@@ -75,10 +75,12 @@ final class CoachScreensTests: XCTestCase {
         snap("coach-chat", app)
 
         // Chats: New chat keeps this one and brings the suggestions back; the list reopens it.
+        app.buttons["coach.menu"].firstMatch.tap()
         let newChat = app.buttons["coach.newChat"]
         XCTAssertTrue(newChat.waitForExistence(timeout: 5), "New chat button missing")
         newChat.tap()
         XCTAssertTrue(app.buttons["coach.prompt.eat"].waitForExistence(timeout: 5), "A new chat shows the suggestions")
+        app.buttons["coach.menu"].firstMatch.tap()
         let chats = app.buttons["coach.chats"]
         XCTAssertTrue(chats.waitForExistence(timeout: 5), "Chats button missing")
         chats.tap()

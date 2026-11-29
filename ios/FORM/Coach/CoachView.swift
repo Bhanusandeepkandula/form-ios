@@ -144,49 +144,28 @@ struct CoachView: View {
                 .accessibilityIdentifier("coach.close")
             }
         }
-        if isChat {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    Haptics.tap()
-                    sheet = .chats
-                } label: {
-                    Label("Chats", systemImage: "bubble.left.and.bubble.right")
-                        .labelStyle(.iconOnly)
-                        .foregroundStyle(Palette.onCanvas)
-                }
-                .accessibilityLabel("Chats")
-                .accessibilityIdentifier("coach.chats")
-            }
-        }
+        // Minimal: close on the left, the title alone, one menu on the right that holds New
+        // chat, Chats, the coach mode and the settings.
         ToolbarItem(placement: .principal) {
-            HStack(spacing: Space.xs) {
-                Text("Coach")
-                    .textStyle(.headline)
-                    .foregroundStyle(Palette.onCanvas)
-                    .accessibilityAddTraits(.isHeader)
-                if isChat {
-                    CoachModePill(isDirect: phase == .direct)
-                }
-            }
-        }
-        if isChat {
-            ToolbarItem(placement: .topBarTrailing) {
-                let isNew = conversation.messages.isEmpty
-                Button {
-                    Haptics.press()
-                    conversation.startNewConversation()
-                } label: {
-                    Label("New chat", systemImage: "square.and.pencil")
-                        .labelStyle(.iconOnly)
-                        .foregroundStyle(isNew ? Palette.onCanvasSecondary : Palette.onCanvas)
-                }
-                .disabled(isNew)
-                .accessibilityLabel("New chat")
-                .accessibilityIdentifier("coach.newChat")
-            }
+            Text("Coach")
+                .textStyle(.headline)
+                .foregroundStyle(Palette.onCanvas)
+                .accessibilityAddTraits(.isHeader)
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
+                if isChat {
+                    Button("New chat", systemImage: "square.and.pencil") {
+                        Haptics.press()
+                        conversation.startNewConversation()
+                    }
+                    .disabled(conversation.messages.isEmpty)
+                    .accessibilityIdentifier("coach.newChat")
+                    Button("Chats", systemImage: "bubble.left.and.bubble.right") { Haptics.tap(); sheet = .chats }
+                        .accessibilityIdentifier("coach.chats")
+                    Divider()
+                    Section(phase == .direct ? "Using your OpenAI key. Advice only." : "FORM coach. Nothing changes until you accept.") {}
+                }
                 if ai.route == .backend && ai.auth.isSignedIn {
                     Button("Memory", systemImage: "brain") { Haptics.tap(); route = .memory }
                         .accessibilityIdentifier("coach.memory")
@@ -215,6 +194,7 @@ struct CoachView: View {
                     .labelStyle(.iconOnly)
                     .foregroundStyle(Palette.onCanvas)
             }
+            .tint(Palette.onCanvas)
             .accessibilityLabel("Coach options")
             .accessibilityIdentifier("coach.menu")
         }
@@ -323,44 +303,3 @@ struct CoachView: View {
     }
 }
 
-/// Which coach is answering. Tap for the one-line rule that comes with it.
-private struct CoachModePill: View {
-    let isDirect: Bool
-    @State private var showInfo = false
-
-    private var title: String { isDirect ? "Your key" : "FORM" }
-    private var detail: String {
-        isDirect ? "Advice only, your plan stays as you set it." : "Nothing changes until you accept."
-    }
-
-    var body: some View {
-        Button {
-            Haptics.tap()
-            showInfo = true
-        } label: {
-            Text(title)
-                .textStyle(.caption)
-                .lineLimit(1)
-                .fixedSize()
-                .foregroundStyle(Palette.onCanvas)
-                .padding(.horizontal, Space.xs)
-                .padding(.vertical, 3)
-                // Outline, not a fill: the text sits on the canvas itself so it keeps full contrast.
-                .background(Capsule().strokeBorder(Palette.onCanvas.opacity(0.5)))
-                .frame(minHeight: Size.minTouch)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .popover(isPresented: $showInfo) {
-            Label(detail, systemImage: isDirect ? "key" : "sparkles")
-                .textStyle(.callout)
-                .foregroundStyle(Palette.ink)
-                .padding(Space.m)
-                .frame(idealWidth: 280)
-                .presentationCompactAdaptation(.popover)
-        }
-        .accessibilityLabel("\(title). \(detail)")
-        .accessibilityHint("Shows what this mode means")
-        .accessibilityIdentifier("coach.ready")
-    }
-}
