@@ -435,7 +435,7 @@ struct TodayView: View {
 
     /// Up to three meals; See all opens the rest in place. History has every past day.
     private func mealsList(_ meals: [MealLog]) -> some View {
-        ShortList(title: "Meals", items: meals, emptyTitle: "No meals yet") { meal in
+        ShortList(title: "Meals", items: meals, limit: 4, emptyTitle: "No meals yet") { meal in
             MealRow(meal: meal) { openLog(for: meal) }
         }
         .accessibilityIdentifier("today.meals")
