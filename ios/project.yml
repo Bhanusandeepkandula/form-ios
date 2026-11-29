@@ -95,6 +95,10 @@ targets:
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
+        # AlarmKit (night backstop alarm) exists only on iOS 26+: weak link it so iOS 18 still
+        # launches. Only for SDKs that have it (2x), so older Xcode runners still link.
+        "OTHER_LDFLAGS[sdk=iphoneos2*]": "$(inherited) -weak_framework AlarmKit"
+        "OTHER_LDFLAGS[sdk=iphonesimulator2*]": "$(inherited) -weak_framework AlarmKit"
       configs:
         Debug:
           FORM_API_BASE_URL: "http://localhost:8000"

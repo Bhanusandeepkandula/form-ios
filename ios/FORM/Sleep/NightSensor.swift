@@ -37,6 +37,8 @@ final class NightSensor: @unchecked Sendable {
     private let motion = CMMotionManager()
     private var motionQueue: OperationQueue?
     private var engine: AVAudioEngine?
+    /// The microphone was running at start, so an interruption or reset should bring it back.
+    private var wantsAudio = false
     private var format: AVAudioFormat?
     private var analyzer: SNAudioStreamAnalyzer?
     private var soundObserver: NightSoundObserver?
@@ -82,6 +84,7 @@ final class NightSensor: @unchecked Sendable {
                 self.onMinute = onMinute
                 self.onInterruption = onInterruption
                 let audio = microphone && self.startAudio()
+                self.wantsAudio = audio
                 self.startMotion()
                 self.startTimer()
                 continuation.resume(returning: audio)
@@ -115,6 +118,9 @@ final class NightSensor: @unchecked Sendable {
             // Play and record to the speaker: recording keeps FORM running with the phone locked
             // (UIBackgroundModes audio) and the alarm tone can play in the same session.
             try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
+            // iOS mutes haptics and system sounds while recording by default: without this the
+            // alarm never vibrates and the night screen's press haptics never play.
+            try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             try session.setActive(true)
         } catch {
             return false
@@ -201,7 +207,9 @@ final class NightSensor: @unchecked Sendable {
 
     /// A call, Siri or a reset stopped the microphone: build the engine again.
     private func restartAudio() {
-        guard config != nil, engine != nil else { return }
+        // Not `engine != nil`: a restart that failed mid-call (route change) leaves no engine, and
+        // the interruption's end must still bring the microphone back.
+        guard config != nil, wantsAudio else { return }
         engine?.inputNode.removeTap(onBus: 0)
         engine?.stop()
         engine = nil
@@ -385,6 +393,7 @@ final class NightSensor: @unchecked Sendable {
         for token in notificationTokens { NotificationCenter.default.removeObserver(token) }
         notificationTokens = []
         config = nil
+        wantsAudio = false
         onMinute = nil
         onInterruption = nil
     }

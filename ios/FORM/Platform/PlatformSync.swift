@@ -207,6 +207,8 @@ enum PlatformSync {
         WaterQueueStore.shared.delete()
         PendingActionStore.shared.update { $0 = SnapshotActionQueue() }
         ReminderSettingsStore.live.delete()
+        // Tracked nights and any kept sound clips (Application Support/Night).
+        NightStore.deleteAll()
         NotificationScheduler.removeAll()
         WidgetCenter.shared.reloadAllTimelines()
         Task { await LiveWorkoutActivityDriver.shared.endAll() }

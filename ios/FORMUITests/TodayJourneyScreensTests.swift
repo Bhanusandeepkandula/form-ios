@@ -54,7 +54,7 @@ final class TodayJourneyScreensTests: XCTestCase {
         XCTAssertTrue(pager.waitForExistence(timeout: 5))
         let pages: [(id: String, action: String)] = [("steps.page", "steps.walk"), ("water.screen", "water.add"),
                                                      ("nutrition.page", "nutrition.addFood"),
-                                                     ("exercise.page", "exercise.log"), ("sleep.page", "sleep.log")]
+                                                     ("exercise.page", "exercise.log"), ("sleep.page", "sleep.startNight")]
         for (index, page) in pages.enumerated() {
             if index > 0 { pager.swipeLeft() }
             XCTAssertTrue(element(app, page.id).waitForExistence(timeout: 5), "\(page.id) not reached")

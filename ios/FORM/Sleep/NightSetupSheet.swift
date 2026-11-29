@@ -57,9 +57,13 @@ struct NightSetupSheet: View {
                         Haptics.tap()
                         dismiss()
                     }
+                    .disabled(isStarting)
                 }
             }
         }
+        // While the microphone and alarm prompts are up, a swipe down would open the night
+        // screen before the night is running, where Hold to end can't end it.
+        .interactiveDismissDisabled(isStarting)
     }
 
     private var headline: some View {

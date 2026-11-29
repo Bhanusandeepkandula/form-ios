@@ -101,7 +101,10 @@ final class TrainingScreensTests: XCTestCase {
         sleep(2)
         snap("sleep", app)
 
-        app.buttons["sleep.log"].tap()
+        // "Log a night by hand" sits below the fold now that the pill starts night tracking.
+        let log = app.buttons["sleep.log"]
+        for _ in 0..<4 where !log.isHittable { app.swipeUp() }
+        log.tap()
         XCTAssertTrue(app.buttons["sleep.save"].waitForExistence(timeout: 5))
         sleep(1)
         snap("sleep-log", app)
