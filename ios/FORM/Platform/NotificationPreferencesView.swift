@@ -138,6 +138,7 @@ struct NotificationPreferencesView: View {
                         .monospacedDigit()
                         .contentTransition(.numericText())
                     Stepper("Daily limit", value: settings.policy.dailyCap, in: 1...12).labelsHidden()
+                        .stepperFeedback(settings.policy.dailyCap.wrappedValue)
                 }
             }
         }

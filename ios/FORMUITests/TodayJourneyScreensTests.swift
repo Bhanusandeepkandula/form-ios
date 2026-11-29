@@ -12,7 +12,7 @@ final class TodayJourneyScreensTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = args + ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         return app
     }
 
@@ -78,7 +78,7 @@ final class TodayJourneyScreensTests: XCTestCase {
 
     func testYouLanding() {
         let app = launch()
-        app.tabBars.buttons["You"].tap()
+        app.buttons["tab.you"].tap()
         XCTAssertTrue(element(app, "you.screen").waitForExistence(timeout: 5))
         XCTAssertTrue(element(app, "you.header").exists)
         sleep(1)

@@ -342,6 +342,7 @@ struct AddJournalEntrySheet: View {
             }
             if !symptom.isObservation {
                 Stepper("Severity \(severity) of 5", value: $severity, in: 1...5)
+                    .stepperFeedback(severity)
             }
         }
         if symptom.isUrgent {

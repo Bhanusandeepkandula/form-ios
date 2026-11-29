@@ -209,10 +209,12 @@ struct EditProfileSheet: View {
                     Stepper(value: heightCm, in: 100...250, step: 1) {
                         LabeledContent("Height", value: AccountFormat.height(heightCm.wrappedValue, metric: true))
                     }
+                    .stepperFeedback(heightCm.wrappedValue)
                 } else {
                     Stepper(value: heightInches, in: 40...98) {
                         LabeledContent("Height", value: AccountFormat.height(heightCm.wrappedValue, metric: false))
                     }
+                    .stepperFeedback(heightInches.wrappedValue)
                 }
                 LabeledContent("Weight") {
                     HStack(spacing: Space.xxs) {

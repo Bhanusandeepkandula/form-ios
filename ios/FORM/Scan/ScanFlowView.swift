@@ -167,7 +167,7 @@ struct ScanFlowView: View {
             .accessibilityIdentifier("scan.working")
         }
         .bottomBar {
-            SecondaryButton(title: "Stop") { scan.cancel() }.tone(.panel)
+            PrimaryButton(title: "Stop", emphasis: .stop) { scan.cancel() }.tone(.panel)
         }
     }
 }

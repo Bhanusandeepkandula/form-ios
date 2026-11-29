@@ -367,7 +367,7 @@ struct OverviewTipTests {
     @Test func everyTipHasSourcesAndNoEmDashes() {
         for tip in OverviewTips.all {
             #expect(!tip.sources.isEmpty)
-            #expect(tip.image.hasPrefix("Scenes/tip-"))
+            #expect(tip.image.hasPrefix("Articles/"))
             let text = ([tip.title, tip.summary] + tip.paragraphs).joined()
             #expect(!text.contains("\u{2014}"))
             #expect(tip.sources.allSatisfy { $0.url.hasPrefix("https://") })

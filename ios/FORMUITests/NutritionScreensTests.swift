@@ -45,7 +45,7 @@ final class NutritionScreensTests: XCTestCase {
 
     func test01_Landing() {
         let app = launch()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["nutrition.addFood"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["nutrition.energy"].firstMatch.exists)
         sleep(2)
@@ -59,7 +59,7 @@ final class NutritionScreensTests: XCTestCase {
     /// Today's meals are a list on the Food page's sheet.
     func test05_TodayMeals() {
         let app = launch()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         let today = app.descendants(matching: .any)["nutrition.today"].firstMatch
         XCTAssertTrue(reveal(today, in: app), "Today's meals list not found")
         sleep(1)
@@ -69,7 +69,7 @@ final class NutritionScreensTests: XCTestCase {
     /// The recipe stack left the landing; recipes open from Kitchen, then a card opens the page.
     func test02_RecipePage() {
         let app = launch()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         let all = app.buttons["nutrition.recipes"].firstMatch
         XCTAssertTrue(reveal(all, in: app), "Recipes link not found")
         all.tap()
@@ -91,7 +91,7 @@ final class NutritionScreensTests: XCTestCase {
 
     func test03_RecipeLibrary() {
         let app = launch()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         let all = app.buttons["nutrition.recipes"].firstMatch
         XCTAssertTrue(reveal(all, in: app), "Recipes link not found")
         all.tap()
@@ -114,7 +114,7 @@ final class NutritionScreensTests: XCTestCase {
 
     func test04_KitchenSheets() {
         let app = launch()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         // Kitchen rows on the Food page.
         for (id, name) in [("nutrition.week", "plan"), ("nutrition.groceries", "groceries"),
                            ("nutrition.pantry", "pantry"), ("nutrition.prep", "prep")] {

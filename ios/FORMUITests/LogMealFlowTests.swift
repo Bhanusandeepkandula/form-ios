@@ -13,7 +13,7 @@ final class LogMealFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-tab", "food", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         return app
     }
 

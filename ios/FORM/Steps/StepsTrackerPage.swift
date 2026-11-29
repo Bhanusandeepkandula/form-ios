@@ -10,6 +10,7 @@ struct StepsTrackerPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var period: TrackerPeriod = .day
     @State private var history: ActivityHistory?
+    @State private var showsTrends = false
 
     private var walk: WalkSession { .shared }
     private var calendar: Calendar { .current }
@@ -20,7 +21,7 @@ struct StepsTrackerPage: View {
         let daily = history?.steps ?? []
         let today = StepsHistory.value(daily, on: now, calendar: calendar)
         let live = walk.isRunning ? max(today ?? 0, Double(walk.baseSteps + walk.steps)) : today
-        TrackerPage(tracker: .steps, period: $period) {
+        TrackerPage(tracker: .steps, period: $period, onTrends: { showsTrends = true }) {
             hero(daily, today: live, now: now)
         } sheet: {
             TrackerHeadline(value: live.map { Format.number($0) } ?? "–", label: "Steps · Today",
@@ -48,6 +49,7 @@ struct StepsTrackerPage: View {
         .sensoryFeedback(.success, trigger: walk.summary) { _, new in new != nil }
         .goalCelebration(reached: walk.isRunning && Double(walk.baseSteps) < goal && (live ?? 0) >= goal,
                          title: "Step goal reached on this walk. Lovely.")
+        .sheet(isPresented: $showsTrends) { TrendsSheet(tracker: .steps, period: TrendPeriod(rawValue: period.rawValue) ?? .week) }
         .accessibilityIdentifier("steps.page")
     }
 

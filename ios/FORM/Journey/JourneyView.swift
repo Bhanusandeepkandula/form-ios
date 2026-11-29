@@ -181,6 +181,7 @@ struct AddWeightSheet: View {
                 Numeral(value: Format.number(kg, decimals: 1), unit: "kg", style: .numeralHero)
                     .animation(Motion.number, value: kg)
                 Stepper("Weight", value: $kg, in: 30...350, step: 0.1).labelsHidden()
+                    .stepperFeedback(kg)
                 DatePicker("When", selection: $date, in: ...Date.now)
                 Label("Your plan follows the 7-day average", systemImage: "waveform.path.ecg")
                     .textStyle(.footnote).foregroundStyle(tone.ink2)

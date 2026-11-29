@@ -55,7 +55,7 @@ final class ScreenshotTests: XCTestCase {
         snap("08-plan-reveal-details", app)
         reveal.tap()
 
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         sleep(2)
         snap("09-today-after-onboarding", app)
     }
@@ -72,7 +72,7 @@ final class ScreenshotTests: XCTestCase {
     /// Today's five tracker pages (swiped in order), then Coach and You.
     private func captureTabs(prefix: String) {
         let app = launch(["-demo"])
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         let pager = app.descendants(matching: .any)["today.pager"].firstMatch
         XCTAssertTrue(pager.waitForExistence(timeout: 10))
         for (i, page) in ["steps", "water", "food", "exercise", "sleep"].enumerated() {
@@ -81,7 +81,7 @@ final class ScreenshotTests: XCTestCase {
             snap("\(prefix)-\(i + 1)-today-\(page)", app)
         }
         for (i, tab) in ["Recipes", "Coach", "You"].enumerated() {
-            app.tabBars.buttons[tab].tap()
+            app.buttons["tab.\(tab.lowercased())"].tap()
             sleep(2)
             snap("\(prefix)-\(i + 6)-\(tab.lowercased())", app)
         }
@@ -93,10 +93,10 @@ final class ScreenshotTests: XCTestCase {
     /// so contrast / label / hit-target issues are visible in CI output.
     func test04_AccessibilityAudit() throws {
         let app = launch(["-demo"])
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         var findings: [String] = []
-        for tab in ["Today", "Recipes", "Coach", "You"] {
-            app.tabBars.buttons[tab].tap()
+        for tab in ["Today", "Overview", "Recipes", "Coach", "You"] {
+            app.buttons["tab.\(tab.lowercased())"].tap()
             sleep(1)
             try app.performAccessibilityAudit { issue in
                 findings.append("[\(tab)] \(issue.auditType), \(issue.compactDescription), \(issue.element?.debugDescription.prefix(160) ?? "")")

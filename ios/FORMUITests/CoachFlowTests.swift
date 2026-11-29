@@ -66,7 +66,7 @@ final class CoachFlowTests: XCTestCase {
 
     func test01_CoachShowsSignedOutOrOfflineState() {
         let app = launch(["-demo", "-tab", "coach", "-resetCoachSession", "-resetAIConsent"])
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         let signedOut = element(app, "coach.signedOut")
         let fallback = element(app, "coach.fallback")
         let keySetup = element(app, "coach.keySetup")

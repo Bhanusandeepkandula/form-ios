@@ -42,7 +42,7 @@ private struct GoalCelebration: ViewModifier {
                 if isShowing {
                     PastelCard(.lemon) {
                         HStack(spacing: Space.s) {
-                            Image("Scenes/celebrate")
+                            Image("Objects/trophy")
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: 44, height: 44)
@@ -179,28 +179,93 @@ private struct HairlineShape: Shape {
     }
 }
 
-/// Soft glows for the canvas only (never under body text on panels).
+/// Soft blurred colour glows for the canvas only. Never on white panels or pastel cards.
 struct GlowBackground: View {
-    enum Style { case streak, dusk }
+    enum Style: CaseIterable, Sendable {
+        case streak, dusk, coolMorning, sunset, mint, berry
+    }
+
+    /// `.subtle` keeps on-canvas body text at 4.5:1 or better on every theme.
+    /// `.vivid` keeps 3:1 or better (large numerals, charts, no body text over the glow).
+    enum Intensity: Sendable { case subtle, vivid }
 
     private let style: Style
+    private let intensity: Intensity
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
-    init(_ style: Style) { self.style = style }
+    init(_ style: Style, intensity: Intensity = .subtle) {
+        self.style = style
+        self.intensity = intensity
+    }
 
     var body: some View {
-        Group {
-            switch style {
-            case .streak:
-                ZStack {
-                    RadialGradient(colors: [Palette.volt.opacity(0.55), .clear], center: .top, startRadius: 0, endRadius: 380)
-                    RadialGradient(colors: [Palette.glowWarm.opacity(0.45), .clear], center: .bottomLeading, startRadius: 0, endRadius: 340)
+        GeometryReader { geo in
+            ZStack {
+                if style == .dusk {
+                    LinearGradient(colors: [Color.white.opacity(0.12 * scale), .clear],
+                                   startPoint: .top, endPoint: .center)
+                } else {
+                    ForEach(Array(style.blobs.enumerated()), id: \.offset) { _, blob in
+                        blobView(blob, in: geo.size)
+                    }
                 }
-            case .dusk:
-                LinearGradient(colors: [Color.white.opacity(0.12), .clear], startPoint: .top, endPoint: .center)
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// Reduce Transparency: no blur and never the vivid tier (unblurred peaks are only
+    /// text-safe at subtle opacities). Increase Contrast: half strength.
+    private var scale: Double {
+        var s = (intensity == .vivid && !reduceTransparency) ? 2.0 : 1.0
+        if contrast == .increased { s *= 0.5 }
+        return s
+    }
+
+    private func blobView(_ blob: GlowBlob, in size: CGSize) -> some View {
+        let r = blob.radius * size.width
+        return Circle()
+            .fill(RadialGradient(colors: [blob.color.opacity(min(1, blob.opacity * scale)), blob.color.opacity(0)],
+                                 center: .center, startRadius: 0, endRadius: r))
+            .frame(width: r * 2, height: r * 2)
+            .position(x: blob.center.x * size.width, y: blob.center.y * size.height)
+            .blur(radius: reduceTransparency ? 0 : blob.blur)
+    }
+}
+
+/// One radial glow: colour at `opacity` in the centre, clear at `radius` (fraction of width).
+private struct GlowBlob {
+    let color: Color
+    let opacity: Double
+    let center: UnitPoint
+    let radius: CGFloat
+    let blur: CGFloat
+}
+
+private extension GlowBackground.Style {
+    // Palette: ember 0xFF6A2B, volt 0xEEFF3A, sky 0x7DE3FF, pink 0xFF5FA2, mint 0x3DDC97, lilac 0xC7B8FF.
+    var blobs: [GlowBlob] {
+        switch self {
+        case .streak:
+            [GlowBlob(color: Color(hex: 0xFF6A2B), opacity: 0.40, center: UnitPoint(x: 0.05, y: 0.12), radius: 0.60, blur: 50),
+             GlowBlob(color: Color(hex: 0xEEFF3A), opacity: 0.22, center: UnitPoint(x: 0.92, y: 0.02), radius: 0.45, blur: 40)]
+        case .coolMorning:
+            [GlowBlob(color: Color(hex: 0x7DE3FF), opacity: 0.34, center: UnitPoint(x: 0.88, y: 0.0), radius: 0.65, blur: 50),
+             GlowBlob(color: .white, opacity: 0.16, center: UnitPoint(x: 0.12, y: 0.08), radius: 0.45, blur: 40)]
+        case .sunset:
+            [GlowBlob(color: Color(hex: 0xFF6A2B), opacity: 0.40, center: UnitPoint(x: 0.0, y: 1.0), radius: 0.65, blur: 50),
+             GlowBlob(color: Color(hex: 0xFF5FA2), opacity: 0.36, center: UnitPoint(x: 1.0, y: 0.08), radius: 0.55, blur: 50)]
+        case .mint:
+            [GlowBlob(color: Color(hex: 0x3DDC97), opacity: 0.42, center: UnitPoint(x: 1.0, y: 0.92), radius: 0.65, blur: 50),
+             GlowBlob(color: Color(hex: 0x7DE3FF), opacity: 0.30, center: UnitPoint(x: 0.08, y: 0.08), radius: 0.50, blur: 40)]
+        case .berry:
+            [GlowBlob(color: Color(hex: 0xFF5FA2), opacity: 0.36, center: UnitPoint(x: 0.08, y: 0.04), radius: 0.60, blur: 50),
+             GlowBlob(color: Color(hex: 0xC7B8FF), opacity: 0.30, center: UnitPoint(x: 0.92, y: 0.88), radius: 0.55, blur: 50)]
+        case .dusk:
+            []
+        }
     }
 }
 

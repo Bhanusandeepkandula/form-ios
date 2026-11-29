@@ -19,6 +19,7 @@ struct ExerciseTrackerPage: View {
     @State private var activeKcal: Double?
     @State private var canConnectHealth = false
     @State private var sheet: ExerciseSheet?
+    @State private var showsTrends = false
     @State private var activeSession: WorkoutSessionRecord?
     @State private var savedTick = 0
 
@@ -33,7 +34,7 @@ struct ExerciseTrackerPage: View {
         let all = entries
         let today = all.filter { calendar.isDate($0.start, inSameDayAs: now) }.sorted { $0.start > $1.start }
         let week = ExerciseTracker.buckets(all, by: .weekOfYear, count: 1, now: now, calendar: calendar).first
-        TrackerPage(tracker: .exercise, period: $period, onTrends: { sheet = .history }) {
+        TrackerPage(tracker: .exercise, period: $period, onTrends: { showsTrends = true }) {
             hero(all, week: week, now: now)
         } sheet: {
             TrackerHeadline(value: Format.number(today.map(\.minutes).reduce(0, +)), unit: "min", label: "Exercise · Today",
@@ -64,6 +65,7 @@ struct ExerciseTrackerPage: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await load() } }
         }
+        .sheet(isPresented: $showsTrends) { TrendsSheet(tracker: .exercise, period: TrendPeriod(rawValue: period.rawValue) ?? .week) }
         .accessibilityIdentifier("exercise.page")
     }
 

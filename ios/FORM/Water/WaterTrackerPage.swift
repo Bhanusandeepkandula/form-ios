@@ -22,6 +22,7 @@ struct WaterTrackerPage: View {
     @State private var showsGoal = false
     @State private var showsReminders = false
     @State private var showsSummary = false
+    @State private var showsTrends = false
     @State private var showsBottles = false
     @State private var addCount = 0
     @State private var undoCount = 0
@@ -45,7 +46,7 @@ struct WaterTrackerPage: View {
         let now = Date.now
         let streak = Hydration.streak(day.entries, goalMl: day.baseGoal, asOf: now, calendar: .current)
         let goal = unit.totalParts(day.goal)
-        TrackerPage(tracker: .water, onTrends: { showsSummary = true }) {
+        TrackerPage(tracker: .water, onTrends: { showsTrends = true }) {
             WaterHero(day: day, unit: unit, bottle: bottle, editGoal: { showsGoal = true }, pickBottle: { showsBottles = true })
         } sheet: {
             TrackerHeadline(value: unit.amount(day.consumed), unit: unit.symbol, label: "Water · Today",
@@ -105,6 +106,7 @@ struct WaterTrackerPage: View {
             NavigationStack { NotificationPreferencesView() }
                 .formSheetStyle()
         }
+        .sheet(isPresented: $showsTrends) { TrendsSheet(tracker: .water) }
         .accessibilityIdentifier("water.screen")
     }
 
@@ -115,7 +117,7 @@ struct WaterTrackerPage: View {
         let pace = Hydration.insight(Hydration.InsightInput(
             consumedMl: day.consumed, goalMl: day.goal, now: now,
             wakeMinutes: profile?.wakeMinutes ?? 7 * 60, bedMinutes: profile?.bedtimeMinutes ?? 23 * 60,
-            entries: day.entries, calendar: .current, locale: .current))
+            entries: day.entries, calendar: .current, locale: .current, unit: unit))
         let lines = WaterInsights.lines(day.entries, goalMl: day.baseGoal, streak: streak, now: now, calendar: .current, unit: unit)
             // The pace card already covers a weekly gap.
             .filter { !(pace.symbol == "chart.bar.fill" && $0.id == "week") }

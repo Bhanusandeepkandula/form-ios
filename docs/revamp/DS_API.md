@@ -173,7 +173,11 @@ struct GroupedPanel<Content: View>: View { init(_ title: String?, @ViewBuilder c
 struct SettingsRow<Accessory: View>: View { init(symbol: String, title: String, @ViewBuilder accessory: () -> Accessory) }
 extension SettingsRow where Accessory == EmptyView { init(symbol: String, title: String) }
 struct DashedHairline: View { init() }        // 1pt, 4/4 dash, solid at Increase Contrast
-struct GlowBackground: View { enum Style { case streak, dusk }; init(_ style: Style) }  // canvas only, never under body text on panels
+struct GlowBackground: View { enum Style { case streak, dusk, coolMorning, sunset, mint, berry }; enum Intensity { case subtle, vivid }
+    init(_ style: Style, intensity: Intensity = .subtle) }  // canvas only, never under body text on panels; recipes in design/gradients.md
+struct BodySize: Hashable, Sendable { init(heightCm: Double? = nil, weightKg: Double? = nil, chestCm: Double? = nil, waistCm: Double? = nil, hipsCm: Double? = nil) }
+struct BodyFigure: View { init(start: BodySize?, current: BodySize?, goal: BodySize? = nil, metric: Bool = true) }  // start dashed, current filled (tone.accent), goal dotted; aspect 0.56; one a11y element
+struct BodyFigureKey: View { enum Style { case current, start, goal }; init(_ style: Style, label: String, value: String) }
 ```
 `GroupedPanel` separates each direct child with a dashed hairline (it uses `Group(subviews:)` on iOS 18), so write rows as siblings:
 ```swift
@@ -195,8 +199,15 @@ extension View {
     func dismissesKeyboardOnTap() -> some View                 // tap on empty background ends editing
     func readableWidth(_ max: CGFloat = 680) -> some View       // centre, max width
     func formSheetStyle(detents: Set<PresentationDetent> = [.large]) -> some View  // logging sheets
+    func prominentGlassButtonStyle() -> some View              // .glassProminent on iOS 26+, .borderedProminent before
+    func glassButtonStyle() -> some View                        // .glass on iOS 26+, .bordered before
+    func stepperFeedback(_ value: some Comparable) -> some View // .increase / .decrease haptic, put right after a Stepper
+    func goalCelebration(reached: Bool, title: String) -> some View  // lemon banner + medium impact + VoiceOver when `reached` turns true
 }
 ```
+Buttons: `enum ActionEmphasis { case accent, stop }` with `fill(_ tone:)` and `text(_ tone:, in: EnvironmentValues)` (stop text is white or ink, whichever contrasts more with `tone.attention`). `PrimaryButton(title:systemImage:emphasis:isEnabled:action:)` and `TrackerAction(title:systemImage:accessibilityID:emphasis: = .accent, perform:)`. The page-change `.selection` haptic lives in `TodayView` (fired when `TrackerSelection.settled` changes), not in the switcher.
+
+Trends: `TrendsSheet(tracker: Tracker, period: TrendPeriod = .week)` opens from each tracker page's trends button (`onTrends`). It sets its own sheet chrome; do not add `.formSheetStyle()`.
 `funFactFooter` sets `.scrollBounceBehavior(.always)`, measures bottom overscroll with `onScrollGeometryChange`, fades/scales one fact in under the content, light haptic at 56pt, advances to the next fact after each full reveal (index stored per topic in `UserDefaults`, key `form.funFact.<topic>`). `ScreenScroll` applies `.funFactFooter(.general)` unless you pass a topic: `ScreenScroll(funFact: .you) { summary } content: { ... }` (`funFact` defaults to `.general`; `ScreenScroll { } content: { }` still compiles). `ScreenScroll` also centres its content at 680pt and dismisses the keyboard interactively.
 
 `formSheetStyle` = detents, visible drag indicator, 40pt corners, `Palette.surface` (white) background, `.tone(.panel)`, `.tint(Palette.panelAccent)`, `.scrollDismissesKeyboard(.interactively)`, hidden scroll-content background. `.formSheet(detents:)` (v3) is the same chrome on `Palette.elevated` grey, for sheets built from `List`/`Form` whose rows are white.
@@ -211,6 +222,6 @@ There is no app-wide volt tint. `FORMApp` tints the app `Palette.panelAccent`; `
 
 ## 8. Shell
 
-`MainTabView`: four tabs `Today` (`sun.max`), `Recipes` (`book.closed`), `Coach` (`sparkles`), `You` (`person.crop.circle`), tab IDs `today`, `recipes`, `coach`, `you` (`-tab` launch argument accepts these plus v3 `nutrition`, `training`, `journey`). It owns `TrackerSelection` (`.environment(selection)`). Deep links: `today` → Today/Steps (`request .water` → Water), `nutrition` → Today/Food, `training` → Today/Exercise, `journey` → You, `coach` → Coach, `recipes` → Recipes. Requests (`PlatformRouter.consumeRequest()`) are left for the destination screen to consume.
+`MainTabView`: five tabs in a custom floating glass pill (the system tab bar is hidden): `Today` (`sun.max`), `Overview` (`chart.bar.xaxis`), `Recipes` (`book.closed`), `Coach` (`bubble.left.and.text.bubble.right`), `You` (`person.crop.circle`), tab IDs `today`, `overview`, `recipes`, `coach`, `you` (`-tab` launch argument accepts these plus v3 `nutrition`, `training`, `journey`). It owns `TrackerSelection` (`.environment(selection)`). Deep links: `today` → Today/Steps (`request .water` → Water), `nutrition` → Today/Food, `training` → Today/Exercise, `journey` → You, `coach` → Coach, `recipes` → Recipes, `overview` → Overview. Requests (`PlatformRouter.consumeRequest()`) are left for the destination screen to consume.
 
-Tab accessibility identifiers are the system ones ("Today", "Recipes", "Coach", "You").
+Tab buttons have accessibility identifiers `tab.<id>` (`tab.today`, `tab.overview`, ...); UI tests use `app.buttons["tab.today"]`.

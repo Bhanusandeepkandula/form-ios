@@ -15,6 +15,7 @@ struct FoodTrackerPage: View {
     @State private var store = NutritionStore()
     @State private var period: TrackerPeriod = .day
     @State private var sheet: NutritionSheet?
+    @State private var showsTrends = false
     @State private var prepDays: [NutritionPrepDay] = []
     @State private var weekSpendUSD: Double?
 
@@ -31,7 +32,7 @@ struct FoodTrackerPage: View {
         let today = meals.filter { calendar.isDate($0.day, inSameDayAs: now) }
         let ledger = DayLedger(entries: today.map(\.entry))
         let todaysEntries = entries.filter { calendar.isDate($0.day, inSameDayAs: now) && $0.isDemo == model.isDemo }
-        TrackerPage(tracker: .food, period: $period) {
+        TrackerPage(tracker: .food, period: $period, onTrends: { showsTrends = true }) {
             hero(ledger: ledger, now: now)
         } sheet: {
             TrackerHeadline(value: Format.number(ledger.eatenKcal), unit: "kcal", label: "Food · Today",
@@ -61,6 +62,7 @@ struct FoodTrackerPage: View {
                 sheet = .prep
             }
         }
+        .sheet(isPresented: $showsTrends) { TrendsSheet(tracker: .food, period: TrendPeriod(rawValue: period.rawValue) ?? .week) }
         .accessibilityIdentifier("nutrition.page")
     }
 

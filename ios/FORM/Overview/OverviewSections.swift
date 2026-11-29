@@ -87,20 +87,21 @@ struct OverviewTipCard: View {
     let tip: OverviewTip
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text(tip.title).textStyle(.headline).foregroundStyle(Palette.ink)
+        // Owner-approved article card: pale card, title top-left, art fills ~70% bottom-aligned.
+        VStack(alignment: .leading, spacing: 20) {
+            Text(tip.title).textStyle(.sectionTitle).foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.leading)
+                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
             Image(tip.image)
                 .resizable()
                 .scaledToFit()
-                .frame(maxWidth: .infinity, maxHeight: 130)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .accessibilityHidden(true)
         }
-        .padding(Space.m)
-        .frame(width: 200, height: 250, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color(hex: 0xF6F4EE)))
+        .padding(20)
+        .frame(width: 256, height: 300, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color(hex: 0xE8ECF6)))
         .environment(\.colorScheme, .light)
         .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .accessibilityElement(children: .ignore)

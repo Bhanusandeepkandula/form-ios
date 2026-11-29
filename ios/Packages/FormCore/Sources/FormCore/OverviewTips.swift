@@ -13,7 +13,7 @@ public struct OverviewTip: Sendable, Equatable, Identifiable {
 
     public var id: String
     public var title: String
-    /// Asset name, `Scenes/tip-*`.
+    /// Asset name, `Articles/*`.
     public var image: String
     public var summary: String
     public var paragraphs: [String]
@@ -52,7 +52,7 @@ public enum OverviewTips {
 
     public static let all: [OverviewTip] = [
         OverviewTip(
-            id: "steps", title: "How many steps are enough?", image: "Scenes/tip-steps",
+            id: "steps", title: "How many steps are enough?", image: "Articles/how-many-steps",
             summary: "Fewer than 10,000 for most of the benefit.",
             paragraphs: [
                 "A 2022 analysis of 15 studies followed about 47,000 adults who wore step counters. More daily steps went with a lower risk of dying early, up to a point.",
@@ -61,7 +61,7 @@ public enum OverviewTips {
             ],
             sources: [paluch]),
         OverviewTip(
-            id: "build", title: "Build up slowly, on purpose", image: "Scenes/tip-steps",
+            id: "build", title: "Build up slowly, on purpose", image: "Articles/small-habits",
             summary: "Small weekly steps beat a big jump.",
             paragraphs: [
                 "WHO recommends adults get 150 to 300 minutes of moderate activity a week, plus muscle strengthening on 2 or more days. Some is better than none, and you can start small.",
@@ -70,7 +70,7 @@ public enum OverviewTips {
             ],
             sources: [who, buist]),
         OverviewTip(
-            id: "sleep", title: "Why 7 hours is the floor", image: "Scenes/tip-sleep",
+            id: "sleep", title: "Why 7 hours is the floor", image: "Articles/sleep-consistency",
             summary: "Adults do best with 7 or more hours.",
             paragraphs: [
                 "Sleep experts from the American Academy of Sleep Medicine and the Sleep Research Society agree that adults should sleep 7 hours or more a night, regularly.",
@@ -79,7 +79,7 @@ public enum OverviewTips {
             ],
             sources: [aasm, nsf]),
         OverviewTip(
-            id: "water", title: "Do you really need 8 glasses?", image: "Scenes/tip-water",
+            id: "water", title: "Do you really need 8 glasses?", image: "Articles/how-much-water",
             summary: "About 2 to 2.5 litres a day, food included.",
             paragraphs: [
                 "The European Food Safety Authority set adequate water intakes of 2.0 litres a day for women and 2.5 litres for men, counting drinks and the water in food.",
@@ -88,7 +88,7 @@ public enum OverviewTips {
             ],
             sources: [efsa]),
         OverviewTip(
-            id: "protein", title: "Protein, strength and enough", image: "Scenes/tip-food",
+            id: "protein", title: "Protein, strength and enough", image: "Articles/protein-basics",
             summary: "Strength work plus enough protein builds muscle.",
             paragraphs: [
                 "A 2018 review of 49 trials found that extra protein helped people doing resistance training gain more strength and muscle.",

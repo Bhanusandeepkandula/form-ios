@@ -190,40 +190,45 @@ public enum Hydration {
         public var entries: [DatedValue]
         public var calendar: Calendar
         public var locale: Locale
+        public var unit: WaterUnit
 
         public init(consumedMl: Double, goalMl: Double, now: Date, wakeMinutes: Int, bedMinutes: Int,
-                    entries: [DatedValue], calendar: Calendar = .gregorianUTC, locale: Locale = .current) {
+                    entries: [DatedValue], calendar: Calendar = .gregorianUTC, locale: Locale = .current,
+                    unit: WaterUnit = .ml) {
             self.consumedMl = consumedMl; self.goalMl = goalMl; self.now = now
             self.wakeMinutes = wakeMinutes; self.bedMinutes = bedMinutes; self.entries = entries
-            self.calendar = calendar; self.locale = locale
+            self.calendar = calendar; self.locale = locale; self.unit = unit
         }
     }
 
     /// The single most useful water decision right now, ranked: goal met, behind pace, weekly gap,
     /// weekly win, on pace. Fewer than 3 logged past days gives a short "log 3 days" state.
     public static func insight(_ i: InsightInput) -> Insight {
+        // ml keeps the original wording; oz uses the person's unit throughout.
+        let vol: (Double, Locale) -> String = { i.unit == .ml ? volume($0, $1) : i.unit.total($0, $1) }
+        let lit: (Double, Locale) -> String = { i.unit == .ml ? litres($0, $1) : i.unit.total($0, $1) }
         let past = dailyTotals(i.entries, days: 8, endingAt: i.now, calendar: i.calendar).dropLast()
         let logged = past.filter { $0.value > 0 }
         let week = Array(past.suffix(7)).map(\.value)
 
         if i.consumedMl >= i.goalMl, i.goalMl > 0 {
             return Insight(kind: .good, symbol: "checkmark.circle.fill", headline: "Goal reached today",
-                           evidence: "\(volume(i.consumedMl, i.locale)) of \(litres(i.goalMl, i.locale))", series: week)
+                           evidence: "\(vol(i.consumedMl, i.locale)) of \(lit(i.goalMl, i.locale))", series: week)
         }
 
         let p = pace(consumed: i.consumedMl, goal: i.goalMl, now: i.now, wakeMinutes: i.wakeMinutes,
                      bedMinutes: i.bedMinutes, calendar: i.calendar)
         if p.state == .behind, let hour = p.checkpointHour, p.catchUpMl > 0 {
             return Insight(kind: .watch, symbol: "drop.fill",
-                           headline: "Drink \(volume(p.catchUpMl, i.locale)) by \(hourText(hour))",
-                           evidence: "\(volume(i.consumedMl, i.locale)) of \(volume(p.expectedMl, i.locale)) due by now",
+                           headline: "Drink \(vol(p.catchUpMl, i.locale)) by \(hourText(hour))",
+                           evidence: "\(vol(i.consumedMl, i.locale)) of \(vol(p.expectedMl, i.locale)) due by now",
                            series: week)
         }
 
         guard logged.count >= 3 else {
             if i.consumedMl == 0 {
                 return Insight(kind: .info, symbol: "drop.fill", headline: "Log your first glass",
-                               evidence: "Goal \(litres(i.goalMl, i.locale))", series: [])
+                               evidence: "Goal \(lit(i.goalMl, i.locale))", series: [])
             }
             return Insight(kind: .info, symbol: "calendar", headline: "Log 3 days to see trends",
                            evidence: "\(logged.count) of 3 days", series: [])
@@ -233,15 +238,15 @@ public enum Hydration {
         let metDays = logged.filter { $0.value >= i.goalMl }.count
         if average < i.goalMl * 0.9 {
             let gap = roundUpTo50(i.goalMl - average)
-            return Insight(kind: .watch, symbol: "chart.bar.fill", headline: "Add \(volume(gap, i.locale)) a day",
-                           evidence: "Average \(litres(average, i.locale)) of \(litres(i.goalMl, i.locale))", series: week)
+            return Insight(kind: .watch, symbol: "chart.bar.fill", headline: "Add \(vol(gap, i.locale)) a day",
+                           evidence: "Average \(lit(average, i.locale)) of \(lit(i.goalMl, i.locale))", series: week)
         }
         if metDays * 2 >= logged.count {
             return Insight(kind: .good, symbol: "flame.fill", headline: "Keep the streak going",
                            evidence: "Goal met \(metDays) of \(logged.count) days", series: week)
         }
         return Insight(kind: .info, symbol: "drop.fill", headline: p.state == .ahead ? "Ahead of pace" : "On pace today",
-                       evidence: "\(volume(i.consumedMl, i.locale)) of \(volume(p.expectedMl, i.locale)) due by now",
+                       evidence: "\(vol(i.consumedMl, i.locale)) of \(vol(p.expectedMl, i.locale)) due by now",
                        series: week)
     }
 

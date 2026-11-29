@@ -17,6 +17,7 @@ struct SleepTrackerPage: View {
     @State private var period: TrackerPeriod = .day
     @State private var recovery = RecoveryModel()
     @State private var sheet: SleepSheet?
+    @State private var showsTrends = false
     @State private var windingDown = BedtimeActivityDriver.shared.isRunning
 
     private var calendar: Calendar { .current }
@@ -29,7 +30,7 @@ struct SleepTrackerPage: View {
 
     var body: some View {
         let r = snapshot
-        TrackerPage(tracker: .sleep, period: $period, onTrends: { sheet = .recovery }) {
+        TrackerPage(tracker: .sleep, period: $period, onTrends: { showsTrends = true }) {
             hero(r)
         } sheet: {
             TrackerHeadline(value: Self.duration(r.lastNight?.asleepSeconds), label: "Sleep · Last night",
@@ -67,6 +68,7 @@ struct SleepTrackerPage: View {
             windingDown = BedtimeActivityDriver.shared.isRunning
             Task { await recovery.refresh(context: context, isDemo: model.isDemo) }
         }
+        .sheet(isPresented: $showsTrends) { TrendsSheet(tracker: .sleep, period: TrendPeriod(rawValue: period.rawValue) ?? .week) }
         .accessibilityIdentifier("sleep.page")
     }
 
@@ -139,8 +141,9 @@ struct SleepTrackerPage: View {
 
     /// Starts the bedtime Live Activity for tonight at your usual times.
     private var windDown: some View {
-        SecondaryButton(title: windingDown ? "End wind-down" : "Start wind-down",
-                        systemImage: windingDown ? "stop.fill" : "moon.fill") {
+        PrimaryButton(title: windingDown ? "End wind-down" : "Start wind-down",
+                      systemImage: windingDown ? "stop.fill" : "moon.fill",
+                      emphasis: windingDown ? .stop : .accent) {
             let driver = BedtimeActivityDriver.shared
             if windingDown {
                 driver.end()

@@ -6,7 +6,7 @@ import glob, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOG = os.path.join(ROOT, "ios/FORM/Resources/Assets.xcassets")
-FOLDERS = ("Food", "Logging", "Scenes", "IconPreview")
+FOLDERS = ("Food", "Logging", "Scenes", "IconPreview", "Articles", "Objects")
 
 
 def catalog_names():

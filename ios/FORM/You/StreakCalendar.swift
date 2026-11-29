@@ -40,7 +40,8 @@ struct StreakCalendar: View {
         let byDay = self.byDay
         let streak = HistoryStats.dayStreak(steps, now: .now, calendar: calendar) { $0 >= goal }
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center) {
+                Image("Objects/flame").resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
                 Text("Streak").textStyle(.sectionTitle).foregroundStyle(tone.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
                 GlassIconButton(systemImage: "chevron.left", accessibilityLabel: "Previous month") { monthOffset -= 1 }

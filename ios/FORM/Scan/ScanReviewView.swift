@@ -106,6 +106,7 @@ struct ScanReviewView: View {
                         Text("g").foregroundStyle(.secondary)
                         Stepper("Portion", value: $item.grams, in: 5...2000, step: 10)
                             .labelsHidden()
+                            .stepperFeedback(item.grams)
                     }
                     HStack(spacing: Space.xs) {
                         if let kcal = item.kcal {

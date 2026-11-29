@@ -35,12 +35,12 @@ final class WaterScreensTests: XCTestCase {
 
     /// `-tab water` lands on Today's Water page; its Add action opens the add sheet.
     private func openAddSheet(_ app: XCUIApplication) {
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["water.screen"].firstMatch.waitForExistence(timeout: 5))
         let add = app.buttons["water.add"].firstMatch
         XCTAssertTrue(reveal(add, in: app), "Water Add action not found")
         add.tap()
-        XCTAssertTrue(app.buttons["water.add.250"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["water.add.confirm"].waitForExistence(timeout: 5))
         sleep(1)
     }
 
@@ -52,7 +52,7 @@ final class WaterScreensTests: XCTestCase {
 
         openAddSheet(app)
         snap("water-add-sheet", app)
-        app.buttons["water.add.250"].tap()
+        app.buttons["water.add.confirm"].tap()
         sleep(1)
         snap("water-page-added", app)
 
@@ -72,9 +72,8 @@ final class WaterScreensTests: XCTestCase {
     func test02_CustomAndGoalSheets() throws {
         let app = launch()
         openAddSheet(app)
-        let field = app.descendants(matching: .any)["water.custom.field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["water.custom.add"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["water.amount"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["water.add.bottle"].exists)
         snap("water-custom", app)
         let close = app.buttons["sheet.close"].firstMatch
         if close.exists { close.tap() } else { app.swipeDown(velocity: .fast) }

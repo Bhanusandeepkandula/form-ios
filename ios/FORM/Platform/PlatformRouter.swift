@@ -11,7 +11,7 @@ final class PlatformRouter {
 
     /// Raw values are the names `MainTabView.route` maps onto tabs and Today's pages.
     enum Destination: String, Sendable {
-        case today, nutrition, training, journey, coach, sleep, recipes
+        case today, nutrition, training, journey, coach, sleep, recipes, overview
     }
 
     enum Request: Equatable, Sendable {
@@ -84,6 +84,7 @@ final class PlatformRouter {
             }
         case "coach": open(.coach)
         case "recipes": open(.recipes)
+        case "overview": open(.overview)
         default: return false
         }
         return true
