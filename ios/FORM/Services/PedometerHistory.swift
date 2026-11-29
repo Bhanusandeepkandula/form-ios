@@ -60,9 +60,13 @@ enum PedometerHistory {
 
     /// The pedometer calls back on its own queue; the closure is built outside any actor and
     /// passes out only a number.
+    /// One long-lived pedometer: a temporary one is released before it answers, and its
+    /// handler then never runs (which left the Overview loading forever).
+    private nonisolated(unsafe) static let pedometer = CMPedometer()
+
     private nonisolated static func query(_ field: Field, from: Date, to: Date) async -> Double? {
         await withCheckedContinuation { continuation in
-            CMPedometer().queryPedometerData(from: from, to: to) { data, _ in
+            pedometer.queryPedometerData(from: from, to: to) { data, _ in
                 let value: Double? = switch field {
                 case .steps: data?.numberOfSteps.doubleValue
                 case .distance: data?.distance?.doubleValue
