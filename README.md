@@ -48,6 +48,8 @@ python3 scripts/engine_reference.py --check
 
 ## Claude Code skills
 
-`scripts/install-skills.sh` installs the iOS skill packs used to build this app
-(rshankras/claude-code-apple-skills, dpearson2699/swift-ios-skills, komako-workshop/stringers)
-into `~/.claude/skills`.
+`scripts/install-skills.sh` installs every skill used to build this app into `~/.claude/skills`:
+rshankras/claude-code-apple-skills, dpearson2699/swift-ios-skills, komako-workshop/stringers,
+all 36 repos indexed by twostraws/swift-agent-skills (SwiftUI Pro, SwiftData Pro, Swift Concurrency
+and Testing, widgets, App Intents, accessibility, Liquid Glass, App Store Connect CLI…),
+theheavenlyd3mon/hermes-profiles `ios-animations`, and the Mobbin plugin (MCP: needs a Mobbin Pro plan).
