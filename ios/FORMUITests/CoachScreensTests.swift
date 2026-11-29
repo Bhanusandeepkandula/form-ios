@@ -64,11 +64,53 @@ final class CoachScreensTests: XCTestCase {
         sleep(1)
         snap("coach-landing", app)
 
+        XCTAssertTrue(app.buttons["coach.prompt.eat"].exists, "Empty chat shows the suggestions")
+        XCTAssertTrue(app.buttons["coach.prompt.sleep"].exists)
+
         let prompt = app.buttons["coach.prompt.eat"]
         XCTAssertTrue(prompt.waitForExistence(timeout: 5))
         prompt.tap()
         XCTAssertTrue(app.buttons["coach.copy"].waitForExistence(timeout: 15), "Stubbed reply never completed")
+        XCTAssertFalse(app.buttons["coach.prompt.eat"].exists, "Suggestions leave once the chat starts")
         snap("coach-chat", app)
+    }
+
+    /// The direct chat with a seeded key: typing in the composer, the options menu and the mode pill.
+    func test03_ComposerMenuAndMode() {
+        let app = launch(["-demo", "-tab", "coach", "-resetCoachSession", "-resetAIConsent", "-stubOpenAI",
+                          "-seedOpenAIKey"])
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+
+        let enable = app.buttons["consent.enable"]
+        if enable.waitForExistence(timeout: 8) { enable.tap() }
+
+        let input = element(app, "coach.input")
+        XCTAssertTrue(input.waitForExistence(timeout: 10), "Composer missing")
+        XCTAssertTrue(element(app, "coach.today").exists, "Empty chat shows today's numbers")
+        snap("coach-empty", app)
+
+        input.tap()
+        input.typeText("Plan a light dinner")
+        let send = app.buttons["coach.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 3))
+        snap("coach-composer", app)
+        send.tap()
+        XCTAssertTrue(app.buttons["coach.copy"].waitForExistence(timeout: 15), "Stubbed reply never completed")
+        snap("coach-reply", app)
+
+        let mode = element(app, "coach.ready")
+        XCTAssertTrue(mode.exists, "Mode pill missing in the chat")
+        mode.tap()
+        sleep(1)
+        snap("coach-mode", app)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() // close the popover
+
+        let menu = app.buttons["coach.menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        let privacy = app.buttons["coach.privacy"].exists ? app.buttons["coach.privacy"] : app.buttons["Privacy"]
+        XCTAssertTrue(privacy.waitForExistence(timeout: 3), "Options menu should hold Privacy")
+        snap("coach-menu", app)
     }
 
     func test02_AccountAndKeySettings() {

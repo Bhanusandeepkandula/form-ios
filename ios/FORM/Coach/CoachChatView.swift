@@ -140,19 +140,19 @@ struct CoachChatView: View {
                     Button("Scan a meal", systemImage: "camera.viewfinder", action: onScan)
                         .accessibilityIdentifier("coach.attach.scan")
                 } label: {
-                    Image(systemName: "plus")
+                    Label("Add", systemImage: "plus")
+                        .labelStyle(.iconOnly)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Palette.onCanvas)
                         .frame(width: Size.minTouch, height: Size.minTouch)
-                        .background(Circle().fill(Palette.canvasTrack))
+                        .modifier(ComposerGlassCircle())
                         .contentShape(Circle())
                 }
-                .accessibilityLabel("Add")
                 .accessibilityIdentifier("coach.attach")
             }
 
             HStack(alignment: .bottom, spacing: 0) {
-                TextField("Ask your coach", text: $draft, axis: .vertical)
+                TextField("Message", text: $draft, axis: .vertical)
                     .textStyle(.body)
                     .lineLimit(1...5)
                     .focused($composerFocused)
@@ -162,6 +162,7 @@ struct CoachChatView: View {
                     .tint(Palette.panelAccent)
                     .padding(.leading, Space.m)
                     .padding(.vertical, Space.s - 1)
+                    .accessibilityLabel("Message the coach")
                     .accessibilityIdentifier("coach.input")
                 sendButton
             }
@@ -171,6 +172,9 @@ struct CoachChatView: View {
         .padding(.vertical, Space.xs)
     }
 
+    private static let stopInputLabels: [String] = ["Stop", "Stop reply"]
+    private static let sendInputLabels: [String] = ["Send"]
+
     /// Send, then Stop while a reply streams. The symbol morphs between the two.
     private var sendButton: some View {
         let streaming = session.isStreaming
@@ -178,7 +182,8 @@ struct CoachChatView: View {
         return Button {
             if streaming { session.cancel() } else { send(draft) }
         } label: {
-            Image(systemName: streaming ? "stop.fill" : "arrow.up")
+            Label(streaming ? "Stop reply" : "Send", systemImage: streaming ? "stop.fill" : "arrow.up")
+                .labelStyle(.iconOnly)
                 .font(.body.weight(.bold))
                 .foregroundStyle(enabled ? Palette.onPanelAccent : Palette.inkTertiary)
                 .contentTransition(.symbolEffect(.replace))
@@ -191,7 +196,7 @@ struct CoachChatView: View {
         .disabled(!enabled)
         .animation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion), value: streaming)
         .animation(Motion.resolve(Motion.number, reduceMotion: reduceMotion), value: enabled)
-        .accessibilityLabel(streaming ? "Stop reply" : "Send")
+        .accessibilityInputLabels(streaming ? Self.stopInputLabels : Self.sendInputLabels)
         .accessibilityIdentifier(streaming ? "coach.stop" : "coach.send")
     }
 
@@ -269,20 +274,17 @@ private struct PromptGrid: View {
         LazyVGrid(columns: columns, spacing: Space.xs) {
             ForEach(prompts) { prompt in
                 Button { onPick(prompt) } label: {
-                    HStack(spacing: Space.xs) {
+                    Label {
+                        Text(prompt.title)
+                            .textStyle(.callout)
+                            .foregroundStyle(Palette.onCanvas)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                    } icon: {
                         Image(systemName: prompt.symbol)
                             .font(.body.weight(.semibold))
                             .symbolRenderingMode(.hierarchical)
                             .foregroundStyle(Palette.volt)
-                            .frame(width: 24)
-                            .accessibilityHidden(true)
-                        Text(prompt.title)
-                            .textStyle(.callout)
-                            .fontWeight(.medium)
-                            .foregroundStyle(Palette.onCanvas)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(2)
-                        Spacer(minLength: 0)
                     }
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, Space.xs)
@@ -318,7 +320,6 @@ private struct PressScaleStyle: ButtonStyle {
 
 private struct MessageRow: View {
     @Environment(AIServices.self) private var ai
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let message: ChatMessage
     let host: CoachHost
     let isStreaming: Bool
@@ -365,16 +366,7 @@ private struct MessageRow: View {
                 .opacity(startsRun ? 1 : 0)
             VStack(alignment: .leading, spacing: Space.s) {
                 if !message.text.isEmpty {
-                    Text(CoachText.render(message.text))
-                        .textStyle(.body)
-                        .foregroundStyle(Palette.onCanvas)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentTransition(.opacity)
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: message.text)
-                        .contentShape(.contextMenuPreview, Rectangle())
-                        .contextMenu { MessageMenu(text: message.text) }
-                        .accessibilityAction(named: "Copy") { UIPasteboard.general.string = message.text }
+                    CoachReplyText(text: message.text)
                 } else if message.status == .streaming {
                     TypingIndicator(status: message.toolStatus)
                 }
@@ -435,6 +427,39 @@ private struct MessageRow: View {
                 let report = host.applyProposal(proposal, plan)
                 ai.coach.setStatus(id, .accepted, note: report.note)
             }
+        }
+    }
+}
+
+/// A coach reply as Markdown on the canvas. Its own view so a finished reply isn't re-parsed
+/// while a newer one streams; new text fades in as it arrives.
+private struct CoachReplyText: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let text: String
+
+    var body: some View {
+        Text(CoachText.render(text))
+            .textStyle(.body)
+            .foregroundStyle(Palette.onCanvas)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentTransition(.opacity)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: text)
+            .contentShape(.contextMenuPreview, Rectangle())
+            .contextMenu { MessageMenu(text: text) }
+            .accessibilityAction(named: "Copy", copy)
+    }
+
+    private func copy() { UIPasteboard.general.string = text }
+}
+
+/// The composer's round control: Liquid Glass on iOS 26, a canvas track before.
+private struct ComposerGlassCircle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            content.background(Circle().fill(Palette.canvasTrack))
         }
     }
 }
@@ -509,29 +534,22 @@ private struct ReplyActions: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Button {
-                UIPasteboard.general.string = text
-                copied = true
-                Task {
-                    try? await Task.sleep(for: .seconds(1.5))
-                    copied = false
-                }
-            } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+            Button(action: copy) {
+                Label(copied ? "Copied" : "Copy reply", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    .labelStyle(.iconOnly)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: Size.minTouch, height: Size.minTouch)
                     .contentShape(Rectangle())
             }
             .sensoryFeedback(.success, trigger: copied) { _, new in new }
-            .accessibilityLabel(copied ? "Copied" : "Copy reply")
             .accessibilityIdentifier("coach.copy")
 
             ShareLink(item: text) {
-                Image(systemName: "square.and.arrow.up")
+                Label("Share reply", systemImage: "square.and.arrow.up")
+                    .labelStyle(.iconOnly)
                     .frame(width: Size.minTouch, height: Size.minTouch)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel("Share reply")
             .accessibilityIdentifier("coach.share")
         }
         .buttonStyle(.plain)
@@ -539,6 +557,17 @@ private struct ReplyActions: View {
         .foregroundStyle(.secondary)
         .padding(.leading, -Space.s)
         .padding(.top, -Space.xs)
+        .task(id: copied) {
+            // Structured: cancelled with the view, so a vanished row never writes back.
+            guard copied else { return }
+            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+            copied = false
+        }
+    }
+
+    private func copy() {
+        UIPasteboard.general.string = text
+        copied = true
     }
 }
 

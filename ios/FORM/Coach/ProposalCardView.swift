@@ -19,7 +19,6 @@ struct ProposalCardView: View {
         VStack(alignment: .leading, spacing: Space.s) {
             Button { showDetails = true } label: {
                 HStack(alignment: .top, spacing: Space.s) {
-                    SymbolTile(symbol: "slider.horizontal.3", size: 28)
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         Text(title)
                             .textStyle(.headline)
@@ -283,7 +282,7 @@ struct ProposalStatusLine: View {
         case .accepted:
             line("checkmark.circle.fill", "Accepted", tone.accent)
         case .rejected:
-            line("xmark.circle", "Rejected", tone.ink2)
+            line("xmark.circle", "Declined", tone.ink2)
         case .expired:
             line("clock", "Expired", tone.ink2)
         case .failed:

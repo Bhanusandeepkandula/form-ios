@@ -7,8 +7,8 @@ struct ProposalHistoryView: View {
     var body: some View {
         List {
             if ai.coach.history.isEmpty {
-                Text("Suggestions you accept or reject show up here.")
-                    .foregroundStyle(.secondary)
+                ContentUnavailableView("No suggestions yet", systemImage: "clock.arrow.circlepath",
+                                       description: Text("Plan changes you accept or decline show here."))
                     .accessibilityIdentifier("history.empty")
             } else {
                 ForEach(ai.coach.history) { record in
@@ -16,7 +16,7 @@ struct ProposalHistoryView: View {
                 }
             }
         }
-        .navigationTitle("Suggestion history")
+        .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
         .task { await ai.refreshProposalHistory() }
         .refreshable { await ai.refreshProposalHistory() }
@@ -33,7 +33,7 @@ private struct HistoryRow: View {
         case .pending: "Waiting for you"
         case .working: "Checking"
         case .accepted: "Accepted"
-        case .rejected: record.isQueued ? "Rejected, syncs later" : "Rejected"
+        case .rejected: record.isQueued ? "Declined, syncs later" : "Declined"
         case .expired: "Expired"
         case .failed: "Couldn't apply"
         }
@@ -51,7 +51,10 @@ private struct HistoryRow: View {
                         Text(ProposalFormat.value(change.from, field: change.field))
                             .strikethrough()
                             .foregroundStyle(.secondary)
-                        Text("to").foregroundStyle(.secondary)
+                        Image(systemName: "arrow.right")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel("to")
                     }
                     Text(ProposalFormat.value(change.to, field: change.field)).fontWeight(.semibold)
                 }

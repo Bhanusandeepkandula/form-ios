@@ -15,7 +15,7 @@ struct MemoryView: View {
                                      set: { on in Task { await model.setEnabled(on, using: ai) } })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Remember between chats")
-                        Text("Preferences like allergies, schedule and budget. Off means nothing new is saved.")
+                        Text("Allergies, schedule, budget")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -25,7 +25,7 @@ struct MemoryView: View {
             Section {
                 content
             } header: {
-                Text("What the coach remembers")
+                Text("Remembered")
             } footer: {
                 if let message = model.message { Text(message) }
             }
@@ -37,7 +37,7 @@ struct MemoryView: View {
                 }
             }
         }
-        .navigationTitle("Coach memory")
+        .navigationTitle("Memory")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load(using: ai) }
         .refreshable { await model.load(using: ai) }
@@ -60,8 +60,8 @@ struct MemoryView: View {
         case .loading where model.items.isEmpty:
             HStack(spacing: Space.xs) { ProgressView(); Text("Loading").foregroundStyle(.secondary) }
         case .offline where model.items.isEmpty:
-            Text("Memory needs a connection. Pull to refresh when you're back online.")
-                .foregroundStyle(.secondary)
+            ContentUnavailableView("You're offline", systemImage: "wifi.slash",
+                                   description: Text("Pull to refresh when you're back online."))
         case .failed(let message) where model.items.isEmpty:
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(message).foregroundStyle(.secondary)
@@ -69,8 +69,8 @@ struct MemoryView: View {
             }
         default:
             if model.items.isEmpty {
-                Text("Nothing yet. Tell the coach about allergies or your schedule and it can remember them.")
-                    .foregroundStyle(.secondary)
+                ContentUnavailableView("Nothing remembered yet", systemImage: "brain",
+                                       description: Text("Tell the coach about allergies or your schedule."))
                     .accessibilityIdentifier("memory.empty")
             } else {
                 ForEach(model.items) { item in

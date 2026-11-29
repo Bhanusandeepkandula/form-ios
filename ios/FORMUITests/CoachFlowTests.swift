@@ -46,9 +46,14 @@ final class CoachFlowTests: XCTestCase {
         }
     }
 
+    /// Privacy lives in the coach's options menu.
     private func openPrivacy(_ app: XCUIApplication) {
-        let privacy = app.buttons["coach.privacy"]
-        XCTAssertTrue(privacy.waitForExistence(timeout: 10), "Coach privacy button missing")
+        let menu = app.buttons["coach.menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "Coach options menu missing")
+        menu.tap()
+        var privacy = app.buttons["coach.privacy"]
+        if !privacy.waitForExistence(timeout: 3) { privacy = app.buttons["Privacy"] }
+        XCTAssertTrue(privacy.waitForExistence(timeout: 3), "Privacy missing from the coach menu")
         privacy.tap()
     }
 

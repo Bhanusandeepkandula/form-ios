@@ -14,13 +14,21 @@ struct CoachView: View {
 
     let host: CoachHost
 
-    @State private var showPrivacy = false
-    @State private var showHistory = false
-    @State private var showMemory = false
-    @State private var showKeySettings = false
-    #if DEBUG
-    @State private var showDiagnostics = false
-    #endif
+    @Environment(\.modelContext) private var context
+
+    @State private var sheet: CoachSheet?
+    @State private var route: CoachRoute?
+    @State private var confirmClear = false
+
+    /// One presentation at a time.
+    enum CoachSheet: String, Identifiable {
+        /// `diagnostics` is reachable only from the debug menu.
+        case keySettings, privacy, scan, diagnostics
+        var id: String { rawValue }
+    }
+
+    /// Pages pushed from the options menu.
+    enum CoachRoute: Hashable { case memory, history }
 
     enum Phase: Equatable { case keySetup, signedOut, needsConsent, offline, ready, direct }
 
@@ -40,6 +48,8 @@ struct CoachView: View {
         }
     }
 
+    private var isChat: Bool { phase == .ready || phase == .direct }
+
     private var conversation: any CoachConversation {
         if ai.route == .direct { return ai.directCoach }
         return ai.coach
@@ -58,31 +68,22 @@ struct CoachView: View {
         NavigationStack {
             content
                 .navigationTitle("Coach")
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbarColorScheme(.dark, for: .navigationBar)
                 .toolbar { toolbar }
-                .navigationDestination(isPresented: $showHistory) { ProposalHistoryView() }
-                .navigationDestination(isPresented: $showMemory) { MemoryView() }
-                .sheet(isPresented: $showKeySettings) {
-                    NavigationStack {
-                        OpenAIKeySettingsView()
-                            .toolbar {
-                                ToolbarItem(placement: .confirmationAction) { Button("Done") { showKeySettings = false } }
-                            }
+                .navigationDestination(item: $route) { route in
+                    switch route {
+                    case .memory: MemoryView()
+                    case .history: ProposalHistoryView()
                     }
-                    .formSheet()
                 }
-                .sheet(isPresented: $showPrivacy) {
-                    NavigationStack {
-                        PrivacyCenterView(host: host.privacy)
-                            .toolbar {
-                                ToolbarItem(placement: .confirmationAction) { Button("Done") { showPrivacy = false } }
-                            }
-                    }
-                    .formSheet()
+                .sheet(item: $sheet) { sheet in
+                    sheetContent(sheet)
                 }
-                #if DEBUG
-                .sheet(isPresented: $showDiagnostics) { NavigationStack { APIDiagnosticsView() } }
-                #endif
+                .confirmationDialog("Clear this chat?", isPresented: $confirmClear, titleVisibility: .visible) {
+                    Button("Clear chat", role: .destructive, action: clearChat)
+                        .accessibilityIdentifier("coach.clear.confirm")
+                }
         }
         .task(id: syncKey) {
             try? await Task.sleep(for: .seconds(2)) // settle while the user is still typing or logging
@@ -97,49 +98,103 @@ struct CoachView: View {
         case .keySetup:
             CoachKeySetupView()
         case .signedOut:
-            CoachSignInView(onUseKey: { showKeySettings = true })
+            CoachSignInView(onUseKey: { sheet = .keySettings })
         case .needsConsent:
             AIConsentView()
         case .offline:
             CoachFallbackView(snapshot: snapshot, reason: .offline)
         case .ready:
-            CoachChatView(host: host, snapshot: snapshot, mode: .backend)
+            CoachChatView(host: host, snapshot: snapshot, mode: .backend, onScan: { sheet = .scan })
         case .direct:
-            CoachChatView(host: host, snapshot: snapshot, mode: .direct(directContext))
+            CoachChatView(host: host, snapshot: snapshot, mode: .direct(directContext), onScan: { sheet = .scan })
         }
     }
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button { showPrivacy = true } label: { Image(systemName: "hand.raised") }
-                .accessibilityLabel("Privacy")
-                .accessibilityIdentifier("coach.privacy")
+        ToolbarItem(placement: .principal) {
+            HStack(spacing: Space.xs) {
+                Text("Coach")
+                    .textStyle(.headline)
+                    .foregroundStyle(Palette.onCanvas)
+                    .accessibilityAddTraits(.isHeader)
+                if isChat {
+                    CoachModePill(isDirect: phase == .direct)
+                }
+            }
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                if phase == .ready || phase == .direct {
-                    Button("New conversation", systemImage: "square.and.pencil") { conversation.startNewConversation() }
-                        .disabled(conversation.isStreaming || conversation.messages.isEmpty)
+                if ai.route == .backend && ai.auth.isSignedIn {
+                    Button("Memory", systemImage: "brain") { route = .memory }
+                        .accessibilityIdentifier("coach.memory")
                 }
                 if ai.route == .backend {
-                    Button("Suggestion history", systemImage: "clock.arrow.circlepath") { showHistory = true }
+                    Button("History", systemImage: "clock.arrow.circlepath") { route = .history }
+                        .accessibilityIdentifier("coach.history")
                 }
-                if ai.route == .backend && ai.auth.isSignedIn {
-                    Button("Coach memory", systemImage: "brain") { showMemory = true }
-                }
-                Button("OpenAI API key", systemImage: "key.fill") { showKeySettings = true }
+                Button("Privacy", systemImage: "hand.raised") { sheet = .privacy }
+                    .accessibilityIdentifier("coach.privacy")
+                Button("OpenAI key", systemImage: "key") { sheet = .keySettings }
                     .accessibilityIdentifier("coach.keySettings")
                 #if DEBUG
-                Button("API diagnostics", systemImage: "stethoscope") { showDiagnostics = true }
+                Button("API diagnostics", systemImage: "stethoscope") { sheet = .diagnostics }
                 #endif
+                if isChat {
+                    Divider()
+                    Button("Clear chat", systemImage: "trash", role: .destructive) { confirmClear = true }
+                        .disabled(conversation.isStreaming || conversation.messages.isEmpty)
+                        .accessibilityIdentifier("coach.clear")
+                }
             } label: {
-                Image(systemName: "ellipsis")
+                // Glass toolbar buttons carry unenclosed symbols (DESIGN.md §4). The title stays
+                // for VoiceOver and Voice Control.
+                Label("Coach options", systemImage: menuSymbol)
+                    .labelStyle(.iconOnly)
             }
             .accessibilityLabel("Coach options")
             .accessibilityIdentifier("coach.menu")
         }
     }
+
+    private var menuSymbol: String {
+        if #available(iOS 26.0, *) { return "ellipsis" }
+        return "ellipsis.circle"
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ sheet: CoachSheet) -> some View {
+        switch sheet {
+        case .keySettings:
+            NavigationStack {
+                OpenAIKeySettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done", action: dismissSheet) }
+                    }
+            }
+            .formSheet()
+        case .privacy:
+            NavigationStack {
+                PrivacyCenterView(host: host.privacy)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done", action: dismissSheet) }
+                    }
+            }
+            .formSheet()
+        case .scan:
+            ScanFlowView(host: .live(model: model, context: context)).formSheet(detents: [.large])
+        case .diagnostics:
+            #if DEBUG
+            NavigationStack { APIDiagnosticsView() }
+            #else
+            EmptyView()
+            #endif
+        }
+    }
+
+    private func dismissSheet() { sheet = nil }
+
+    private func clearChat() { conversation.startNewConversation() }
 
     /// Everything the consent-gated sync depends on. A change re-runs the sync.
     private struct SyncKey: Equatable {
@@ -170,5 +225,41 @@ struct CoachView: View {
         let weight = todaysWeight.map { (kg: $0.kg, fromHealth: $0.sourceRaw == WeightLog.Source.healthKit.rawValue) }
         await ai.syncCoachData(profile: model.profile, mealsToday: todaysMeals, stepsToday: snapshot.stepsToday,
                                weightToday: weight, isDemo: model.isDemo)
+    }
+}
+
+/// Which coach is answering. Tap for the one-line rule that comes with it.
+private struct CoachModePill: View {
+    let isDirect: Bool
+    @State private var showInfo = false
+
+    private var title: String { isDirect ? "Your key" : "FORM" }
+    private var detail: String {
+        isDirect ? "Advice only, your plan stays as you set it." : "Nothing changes until you accept."
+    }
+
+    var body: some View {
+        Button { showInfo = true } label: {
+            Text(title)
+                .textStyle(.caption)
+                .foregroundStyle(Palette.onCanvas.opacity(0.9))
+                .padding(.horizontal, Space.xs)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(Palette.onCanvas.opacity(0.16)))
+                .frame(minHeight: Size.minTouch)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $showInfo) {
+            Label(detail, systemImage: isDirect ? "key" : "sparkles")
+                .textStyle(.callout)
+                .foregroundStyle(Palette.ink)
+                .padding(Space.m)
+                .frame(idealWidth: 280)
+                .presentationCompactAdaptation(.popover)
+        }
+        .accessibilityLabel("\(title). \(detail)")
+        .accessibilityHint("Shows what this mode means")
+        .accessibilityIdentifier("coach.ready")
     }
 }
