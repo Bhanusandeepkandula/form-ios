@@ -10,34 +10,26 @@ struct UserRecipeGridCard: View {
     let recipe: UserRecipe
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            UserRecipeArt(recipe: recipe, size: 112).frame(maxWidth: .infinity)
-            Text(recipe.name).textStyle(.headline).foregroundStyle(Palette.ink)
-                .lineLimit(2, reservesSpace: true)
-            HStack(spacing: Space.xs) {
-                Label(Format.number(recipe.kcal), systemImage: "flame.fill")
-                Label("\(Format.number(recipe.proteinG))g", systemImage: "bolt.fill")
-                Label("\(recipe.cookMinutes)m", systemImage: "clock")
+        let photo = RecipePhotoCache.image(recipe.imageFileName)
+        RecipeTile<AnyView>(title: recipe.name,
+                            meta: RecipeTileStyle.meta(kcal: recipe.kcal, proteinG: recipe.proteinG, minutes: recipe.cookMinutes),
+                            pastel: RecipeTileStyle.pastel(for: recipe.name),
+                            badge: "sparkles",
+                            fillsArt: photo != nil) {
+            if let photo {
+                AnyView(Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(height: 120)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+                    .overlay(alignment: .bottomLeading) { AIImageTag().padding(Space.xs) }
+                    .accessibilityHidden(true))
+            } else {
+                AnyView(UserRecipeArt(recipe: recipe, size: 128, showsLabel: false))
             }
-            .labelStyle(CompactLabelStyle())
-            .textStyle(.caption)
-            .foregroundStyle(Palette.inkSecondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
         }
-        .padding(Space.s)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).fill(Palette.surface))
-        .overlay(alignment: .topLeading) {
-            Image(systemName: "sparkles").font(.footnote.weight(.semibold)).foregroundStyle(Palette.panelAccent)
-                .padding(Space.s)
-                .accessibilityHidden(true)
-        }
-        .tone(.panel)
-        .contentShape(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous))
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(UserRecipeText.label(recipe))
-        .accessibilityAddTraits(.isButton)
     }
 }
 

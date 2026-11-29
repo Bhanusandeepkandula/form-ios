@@ -5,7 +5,8 @@ import FormCore
 // Recipe cards for the library grid, and the actions every recipe offers
 // (log, plan, swap, favourite, groceries, share) from a context menu or the recipe page.
 
-/// Compact card in the two-column library grid.
+/// Compact card in the two-column library grid: a pastel tile like the Overview cards, title
+/// and one quiet meta line on top, the dish art large at the bottom edge.
 struct RecipeGridCard: View {
     @Environment(NutritionStore.self) private var store
     let recipe: Recipe
@@ -13,37 +14,78 @@ struct RecipeGridCard: View {
 
     var body: some View {
         let n = RecipeEngine.nutrition(recipe, catalog: store.catalog)
-        VStack(alignment: .leading, spacing: Space.xs) {
-            ZStack(alignment: .topTrailing) {
-                FoodArt(recipe: recipe, size: 112).frame(maxWidth: .infinity)
-                if isFavourite {
-                    Image(systemName: "heart.fill").font(.footnote).foregroundStyle(Palette.attention)
+        RecipeTile(title: recipe.name,
+                   meta: RecipeTileStyle.meta(kcal: n?.perServing.kcal, proteinG: n?.perServing.proteinG, minutes: recipe.totalMinutes),
+                   pastel: RecipeTileStyle.pastel(for: recipe.name),
+                   badge: isFavourite ? "heart.fill" : nil) {
+            FoodArt(recipe: recipe, size: 128, backdrop: false)
+        }
+        .accessibilityLabel(RecipeCardText.label(recipe, n, isFavourite: isFavourite))
+    }
+}
+
+/// The shared recipe tile. `art` sits at the bottom, centred, and may run off the bottom edge.
+struct RecipeTile<Art: View>: View {
+    let title: String
+    let meta: String
+    let pastel: Pastel
+    var badge: String? = nil
+    var fillsArt = false
+    @ViewBuilder let art: Art
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            HStack(alignment: .top, spacing: Space.xxs) {
+                Text(title)
+                    .textStyle(.headline)
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(2, reservesSpace: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let badge {
+                    Image(systemName: badge)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.ink)
                         .accessibilityHidden(true)
                 }
             }
-            Text(recipe.name).textStyle(.headline).foregroundStyle(Palette.ink)
+            Text(meta)
+                .textStyle(.footnote)
+                .monospacedDigit()
+                .foregroundStyle(Palette.inkSecondary)
                 .lineLimit(2, reservesSpace: true)
-            HStack(spacing: Space.xs) {
-                if let n {
-                    Label(Format.number(n.perServing.kcal), systemImage: "flame.fill")
-                    Label("\(Format.number(n.perServing.proteinG))g", systemImage: "bolt.fill")
-                }
-                Label("\(recipe.totalMinutes)m", systemImage: "clock")
-            }
-            .labelStyle(CompactLabelStyle())
-            .textStyle(.caption)
-            .foregroundStyle(Palette.inkSecondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            Spacer(minLength: Space.xs)
+            art
+                .frame(maxWidth: .infinity, maxHeight: fillsArt ? 120 : nil, alignment: .bottom)
+                .padding(.horizontal, fillsArt ? -Space.m : 0)
+                .padding(.bottom, fillsArt ? -Space.m : -Space.l)
         }
-        .padding(Space.s)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).fill(Palette.surface))
+        .padding(Space.m)
+        .frame(maxWidth: .infinity, minHeight: 252, maxHeight: 252, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(pastel.color))
+        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .tone(.panel)
-        .contentShape(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous))
+        .environment(\.colorScheme, .light)
+        .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(RecipeCardText.label(recipe, n, isFavourite: isFavourite))
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Text and colour for a recipe tile.
+enum RecipeTileStyle {
+    /// "628 kcal · 45 g protein · 40 min", shortened to fit a tile.
+    static func meta(kcal: Double?, proteinG: Double?, minutes: Int) -> String {
+        var parts: [String] = []
+        if let kcal { parts.append("\(Format.number(kcal)) kcal") }
+        if let proteinG { parts.append("\(Format.number(proteinG))g protein") }
+        parts.append("\(minutes) min")
+        return parts.joined(separator: " · ")
+    }
+
+    /// A stable pastel per recipe name, so a recipe keeps its colour between launches.
+    static func pastel(for name: String) -> Pastel {
+        let sum = name.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
+        return Pastel.allCases[sum % Pastel.allCases.count]
     }
 }
 
