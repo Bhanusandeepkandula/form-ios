@@ -74,13 +74,19 @@ struct TrainingHomeView: View {
             .canvasNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                    Button {
+                        Haptics.tap()
+                        dismiss()
+                    } label: { Image(systemName: "xmark") }
                         .canvasBarButton()
                         .accessibilityLabel("Close")
                         .accessibilityIdentifier("sheet.close")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { sheet = .settings } label: { Image(systemName: "slider.horizontal.3") }
+                    Button {
+                        Haptics.tap()
+                        sheet = .settings
+                    } label: { Image(systemName: "slider.horizontal.3") }
                         .canvasBarButton()
                         .accessibilityLabel("Training preferences")
                         .accessibilityIdentifier("training.settings")
@@ -91,9 +97,15 @@ struct TrainingHomeView: View {
             }
             .confirmationDialog(missTitle, isPresented: missBinding, titleVisibility: .visible, presenting: pendingMiss) { session in
                 if let target = WeekRebalancer.rescheduleTarget(for: session.id, in: week, after: today, completedIDs: completedIDs) {
-                    Button("Move to \(target.title)") { miss(session, .reschedule) }
+                    Button("Move to \(target.title)") {
+                        Haptics.tap()
+                        miss(session, .reschedule)
+                    }
                 }
-                Button("Drop it") { miss(session, .drop) }
+                Button("Drop it", role: .destructive) {
+                    Haptics.warning()
+                    miss(session, .drop)
+                }
             } message: { _ in
                 Text("Missed sessions are never doubled up.")
             }
@@ -135,7 +147,10 @@ struct TrainingHomeView: View {
     @ViewBuilder
     private func hero(_ week: WeekPlan) -> some View {
         if let running = inProgress {
-            Button { activeSession = running } label: {
+            Button {
+                Haptics.press()
+                activeSession = running
+            } label: {
                 HeroCard(symbol: running.focus.symbol, title: running.title,
                          subtitle: "\(running.sets.filter { $0.status == .done }.count) of \(running.sets.count) sets") {
                     HeroActionLabel(title: "Resume", symbol: "play.fill")
@@ -144,7 +159,10 @@ struct TrainingHomeView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("training.resume")
         } else if let next = nextSession, next.weekday == today {
-            Button { sheet = .preview(next) } label: {
+            Button {
+                Haptics.tap()
+                sheet = .preview(next)
+            } label: {
                 HeroCard(symbol: next.focus.symbol, title: next.title, subtitle: heroDetail(next)) {
                     HeroActionLabel(title: "Start", symbol: "play.fill")
                 }
@@ -154,7 +172,10 @@ struct TrainingHomeView: View {
         } else if let next = nextSession {
             // Rest day, or today's session is done: the hero says so and points at the next one.
             let doneToday = week.session(on: today).map { completedIDs.contains($0.id) } ?? false
-            Button { sheet = .preview(next) } label: {
+            Button {
+                Haptics.tap()
+                sheet = .preview(next)
+            } label: {
                 HeroCard(symbol: doneToday ? "checkmark.circle.fill" : "moon.zzz.fill",
                          title: doneToday ? "Done for today" : "Rest day",
                          subtitle: "Next \(next.weekday.title), \(next.title.lowercased())") {
@@ -398,10 +419,13 @@ private struct InsightPastel: View {
                 VStack(alignment: .leading, spacing: Space.xxs) {
                     Text(insight.headline).textStyle(.headline)
                     if !insight.evidence.isEmpty {
-                        Text(insight.evidence).textStyle(.footnote).foregroundStyle(.secondary)
+                        Text(insight.evidence).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                     }
                     if let actionTitle {
-                        Button(actionTitle, action: perform)
+                        Button(actionTitle) {
+                            Haptics.tap()
+                            perform()
+                        }
                             .textStyle(.headline)
                             .frame(minHeight: Size.minTouch)
                             .accessibilityIdentifier("training.insight.\(insight.rule.rawValue).action")

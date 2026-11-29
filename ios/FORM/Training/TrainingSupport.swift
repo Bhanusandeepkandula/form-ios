@@ -50,7 +50,10 @@ struct TrainingSheetHost<Content: View>: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { Image(systemName: "xmark") }
+                        Button {
+                            Haptics.tap()
+                            dismiss()
+                        } label: { Image(systemName: "xmark") }
                             .accessibilityLabel("Close")
                             .accessibilityIdentifier("sheet.close")
                     }
@@ -194,7 +197,7 @@ struct TagLabel: View {
         Text(text)
             .textStyle(.caption)
             .foregroundStyle(tone.ink2)
-            .padding(.horizontal, 10).padding(.vertical, 5)
+            .padding(.horizontal, Space.xs).padding(.vertical, Space.xxs)
             .background(Capsule().fill(tone.track))
     }
 }

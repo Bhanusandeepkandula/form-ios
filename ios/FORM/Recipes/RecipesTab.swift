@@ -48,10 +48,12 @@ struct RecipeSearchField: View {
                 .accessibilityLabel("Clear search")
                 .accessibilityIdentifier("recipeSearch.clear")
                 .transition(.opacity)
+            } else {
+                VoiceInputButton(text: $text)
+                    .accessibilityIdentifier("recipeSearch.mic")
             }
         }
         .padding(.leading, Space.m)
-        .padding(.trailing, text.isEmpty ? Space.m : 0)
         .frame(minHeight: Size.pill + 4)
         .background(Capsule().fill(tone.unselected))
         .contentShape(Capsule())

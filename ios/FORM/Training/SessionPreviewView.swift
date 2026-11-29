@@ -61,7 +61,7 @@ struct SessionPreviewView: View {
                         .textStyle(.callout)
                 }
                 Label("Effort about 7 of 10, 2 or 3 reps left", systemImage: "gauge.with.dots.needle.50percent")
-                    .textStyle(.callout).foregroundStyle(.secondary)
+                    .textStyle(.callout).foregroundStyle(Palette.inkSecondary)
                 Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
             }
         }
@@ -96,7 +96,7 @@ struct SessionPreviewView: View {
                       isSelected: choice == .asPlanned) { choice = .asPlanned }
                 .accessibilityIdentifier("session.asPlanned")
             Label("Food targets stay the same", systemImage: "fork.knife")
-                .textStyle(.footnote).foregroundStyle(.secondary)
+                .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
         }
     }
 
@@ -106,14 +106,20 @@ struct SessionPreviewView: View {
                 ForEach(Array(chosen.exercises.enumerated()), id: \.element.id) { i, planned in
                     if i > 0 { RowDivider() }
                     if let exercise = planned.exercise {
-                        Button { detail = SheetID(value: exercise.id) } label: {
+                        Button {
+                            Haptics.tap()
+                            detail = SheetID(value: exercise.id)
+                        } label: {
                             PreviewExerciseRow(planned: planned, exercise: exercise,
                                                last: WorkoutHistory.describe(history.lastSets(exercise.id)),
                                                note: progressionNote(exercise))
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
-                            Button("Details", systemImage: "info.circle") { detail = SheetID(value: exercise.id) }
+                            Button("Details", systemImage: "info.circle") {
+                                Haptics.tap()
+                                detail = SheetID(value: exercise.id)
+                            }
                         }
                     }
                 }

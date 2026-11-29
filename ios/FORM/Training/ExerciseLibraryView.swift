@@ -46,14 +46,21 @@ struct ExerciseLibraryView: View {
                     VStack(spacing: 0) {
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, e in
                             if i > 0 { RowDivider() }
-                            Button { detail = SheetID(value: e.id) } label: {
+                            Button {
+                                Haptics.tap()
+                                detail = SheetID(value: e.id)
+                            } label: {
                                 ExerciseRow(exercise: e)
                             }
                             .buttonStyle(.plain)
                             .contextMenu {
-                                Button("Details", systemImage: "info.circle") { detail = SheetID(value: e.id) }
+                                Button("Details", systemImage: "info.circle") {
+                                    Haptics.tap()
+                                    detail = SheetID(value: e.id)
+                                }
                                 if let muscle = e.primaryMuscles.first {
                                     Button("More for \(muscle.title.lowercased())", systemImage: "line.3.horizontal.decrease.circle") {
+                                        Haptics.selection()
                                         query = muscle.title
                                     }
                                 }
@@ -153,22 +160,22 @@ struct ExerciseDetailView: View {
             Panel(title: "Joints and safety") {
                 Text(exercise.jointNotes).textStyle(.body)
                 ForEach(exercise.safety, id: \.self) { line in
-                    Text(line).textStyle(.body).foregroundStyle(.secondary)
+                    Text(line).textStyle(.body).foregroundStyle(Palette.inkSecondary)
                 }
                 if exercise.needsFloor {
                     Label("Floor work, use a chair to help", systemImage: "chair.fill")
-                        .textStyle(.callout).foregroundStyle(.secondary)
+                        .textStyle(.body).foregroundStyle(Palette.inkSecondary)
                 }
                 if !exercise.avoidWith.isEmpty {
                     Text("Left out of plans if your \(exercise.avoidWith.map { $0.title.lowercased() }.joined(separator: " or ")) hurt.")
-                        .textStyle(.callout).foregroundStyle(.secondary)
+                        .textStyle(.body).foregroundStyle(Palette.inkSecondary)
                 }
             }
             Panel(title: "Muscles") {
                 Text(exercise.primaryMuscles.map(\.title).joined(separator: ", ")).textStyle(.headline)
                 if !exercise.secondaryMuscles.isEmpty {
                     Text("Also \(exercise.secondaryMuscles.map { $0.title.lowercased() }.joined(separator: ", "))")
-                        .textStyle(.callout).foregroundStyle(.secondary)
+                        .textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                 }
             }
             if !easier.isEmpty || !harder.isEmpty || !alternatives.isEmpty {
@@ -193,5 +200,6 @@ struct ExerciseDetailView: View {
             LinkRow(title: e.name, detail: detail)
         }
         .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
     }
 }

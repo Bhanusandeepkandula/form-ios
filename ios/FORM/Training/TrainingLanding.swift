@@ -18,10 +18,13 @@ struct WeekStrip: View {
     let undo: @MainActor (PlannedSession) -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.xs) {
             ForEach(sessions) { session in
                 Button {
-                    if session.focus != .rest { open(session) }
+                    // A rest day opens nothing, so it plays nothing.
+                    guard session.focus != .rest else { return }
+                    Haptics.tap()
+                    open(session)
                 } label: {
                     DayCapsule(session: session, isToday: session.weekday == today, isDone: completedIDs.contains(session.id),
                                isPast: session.weekday < today)
@@ -29,20 +32,28 @@ struct WeekStrip: View {
                 .buttonStyle(.plain)
                 .contextMenu {
                     if session.focus != .rest {
-                        Button("Open", systemImage: "arrow.up.forward.app") { open(session) }
+                        Button("Open", systemImage: "arrow.up.forward.app") {
+                            Haptics.tap()
+                            open(session)
+                        }
                     }
                     if canMarkMissed(session) {
-                        Button("Mark as missed", systemImage: "forward") { markMissed(session) }
+                        Button("Mark as missed", systemImage: "forward") {
+                            Haptics.tap()
+                            markMissed(session)
+                        }
                     }
                     if canUndo(session) {
-                        Button("Undo missed", systemImage: "arrow.uturn.backward") { undo(session) }
+                        Button("Undo missed", systemImage: "arrow.uturn.backward") {
+                            Haptics.warning()
+                            undo(session)
+                        }
                     }
                 }
                 .accessibilityAction(named: "Mark as missed") { if canMarkMissed(session) { markMissed(session) } }
                 .accessibilityIdentifier("training.day.\(session.weekday.rawValue)")
             }
         }
-        .sensoryFeedback(.success, trigger: completedIDs.count)
     }
 }
 

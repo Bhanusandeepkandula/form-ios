@@ -283,6 +283,10 @@ struct CoachChatView: View {
                     .padding(.vertical, Space.s - 1)
                     .accessibilityLabel("Message the coach")
                     .accessibilityIdentifier("coach.input")
+                if !session.isStreaming {
+                    VoiceInputButton(text: $draft)
+                        .accessibilityIdentifier("coach.mic")
+                }
                 sendButton
             }
             .frame(minHeight: Size.minTouch)

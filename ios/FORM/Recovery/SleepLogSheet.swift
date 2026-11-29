@@ -15,7 +15,6 @@ struct SleepLogSheet: View {
     @State private var wake = Date.now
     @State private var prepared = false
     @State private var isSaving = false
-    @State private var savedTick = 0
 
     private var night: SleepNight? {
         SleepAnalysis.manualNight(bedtime: bedtime, wakeTime: wake, calendar: .current)
@@ -51,15 +50,22 @@ struct SleepLogSheet: View {
             .navigationTitle("Log sleep")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { Task { await save() } }
+                    Button("Save") {
+                        Haptics.press()
+                        Task { await save() }
+                    }
                         .disabled(night == nil || isSaving)
                         .accessibilityIdentifier("sleep.save")
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: savedTick)
         .onAppear(perform: prepare)
     }
 
@@ -87,7 +93,7 @@ struct SleepLogSheet: View {
         try? context.save()
         if !isDemo { _ = await SleepService().saveSleep(bedtime: bedtime, wake: wake) }
         PlatformSync.writeSnapshot(context: context, model: model, settings: ReminderSettingsStore.live.load())
-        savedTick += 1
+        Haptics.success()
         dismiss()
     }
 }

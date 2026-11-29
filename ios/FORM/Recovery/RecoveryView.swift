@@ -40,7 +40,10 @@ struct RecoveryView: View {
         .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showLogSleep = true } label: { Image(systemName: "plus") }
+                Button {
+                    Haptics.tap()
+                    showLogSleep = true
+                } label: { Image(systemName: "plus") }
                     .canvasBarButton()
                     .accessibilityLabel("Log a night")
                     .accessibilityIdentifier("recovery.logSleep")
@@ -69,12 +72,12 @@ struct RecoveryView: View {
                     Text(Self.headline(r.assessment.proposal)).textStyle(.title).foregroundStyle(Palette.onCanvas)
                         .fixedSize(horizontal: false, vertical: true)
                     if let reason = Self.mainReason(r) {
-                        Text(reason).textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
+                        Text(reason).textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if r.assessment.level == .low {
                         Label(r.assessment.foodNote, systemImage: "fork.knife")
-                            .textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
+                            .textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
                     }
                 }
                 Spacer(minLength: 0)
@@ -120,7 +123,10 @@ struct RecoveryView: View {
             if r.todayCheckIn == nil {
                 PastelCard(.lemon) {
                     Text("How do you feel today? It shapes the plan.").textStyle(.headline)
-                    Button("Check in") { showCheckIn = true }
+                    Button("Check in") {
+                        Haptics.tap()
+                        showCheckIn = true
+                    }
                         .textStyle(.headline)
                         .frame(minHeight: Size.minTouch)
                         .accessibilityIdentifier("recovery.checkIn")
@@ -162,7 +168,7 @@ struct RecoveryView: View {
                     .accessibilityIdentifier("recovery.sleepChart")
                 if let c = r.week.consistency, let spread = r.week.bedtimeSpreadMinutes {
                     Label("\(c.title), ±\(Format.number(spread)) min bedtime", systemImage: "clock")
-                        .textStyle(.callout).foregroundStyle(.secondary)
+                        .textStyle(.subheadline).foregroundStyle(.secondary)
                 }
             }
             if let last = r.lastNight {
@@ -176,6 +182,7 @@ struct RecoveryView: View {
                     Text("Automatic").tag("")
                     ForEach(sources, id: \.id) { Text($0.name).tag($0.id) }
                 }
+                .onChange(of: preferredSource) { _, _ in Haptics.selection() }
                 .accessibilityIdentifier("recovery.sourcePicker")
             }
         }
@@ -263,7 +270,7 @@ private struct SleepChart: View {
                             Text(s.source.name).textStyle(.caption)
                         }
                         .foregroundStyle(tone.onAccent)
-                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .padding(.horizontal, Space.s).padding(.vertical, Space.xs)
                         .background(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).fill(tone.accent))
                     }
             }
@@ -281,7 +288,8 @@ private struct SleepChart: View {
             }
         }
         .chartXSelection(value: $selection)
-        .sensoryFeedback(.selection, trigger: selection)
+        // One tick per night, not per pixel of the drag.
+        .sensoryFeedback(.selection, trigger: selected?.id)
         .frame(minHeight: 180, maxHeight: 240)
     }
 }
@@ -319,7 +327,10 @@ private struct ManualNightRow: View {
             Spacer()
             ProvenanceTag(provenance: entry.provenance)
             Menu {
-                Button("Delete", systemImage: "trash", role: .destructive) { delete() }
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    Haptics.warning()
+                    delete()
+                }
             } label: {
                 Image(systemName: "ellipsis")
                     .frame(width: Size.minTouch, height: Size.minTouch)
@@ -343,7 +354,6 @@ private struct CheckInSheet: View {
     @State private var fatigue: Int?
     @State private var soreness: Int?
     @State private var mood: Int?
-    @State private var savedTick = 0
 
     var body: some View {
         NavigationStack {
@@ -363,7 +373,12 @@ private struct CheckInSheet: View {
             .navigationTitle("How you feel")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(today == nil ? "Save" : "Update") { save() }
                         .disabled(fatigue == nil || soreness == nil || mood == nil)
@@ -371,7 +386,6 @@ private struct CheckInSheet: View {
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: savedTick)
         .onAppear {
             fatigue = today?.fatigue; soreness = today?.soreness; mood = today?.mood
         }
@@ -385,7 +399,8 @@ private struct CheckInSheet: View {
             context.insert(RecoveryCheckIn(fatigue: fatigue, soreness: soreness, mood: mood, isDemo: isDemo))
         }
         try? context.save()
-        savedTick += 1
+        // Saved straight away: the one haptic for this tap.
+        Haptics.success()
         dismiss()
     }
 }

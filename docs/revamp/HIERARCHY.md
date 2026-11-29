@@ -132,3 +132,9 @@ For every screen and sheet you own:
 - [ ] Every tappable element plays the right `Haptics` call (section 5).
 - [ ] Dynamic Type: accessibility sizes stack or wrap; nothing clips or truncates the value.
 - [ ] Copy without em dashes.
+
+## 7. Voice input
+
+Every free-text field (search, chat, describe a meal, notes, requests) gets
+`VoiceInputButton(text: $binding)` (`ios/FORM/Voice/Dictation.swift`) at its trailing edge,
+inside the field's background. Not on numeric, email, name or key fields.

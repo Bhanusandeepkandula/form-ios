@@ -229,7 +229,11 @@ struct SleepTrackerPage: View {
                     Haptics.tap()
                     Task {
                         await recovery.connectHealth(context: context, isDemo: model.isDemo)
-                        if recovery.syncState == .synced { Haptics.success() } else { Haptics.error() }
+                        switch recovery.syncState {
+                        case .synced: Haptics.success()
+                        case .unavailable: Haptics.error()
+                        case .idle, .syncing: break
+                        }
                     }
                 } label: {
                     SettingsRow(symbol: "heart.text.square", title: "Sync Apple Health") {

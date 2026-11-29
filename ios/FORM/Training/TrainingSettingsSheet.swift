@@ -15,17 +15,19 @@ struct TrainingSettingsSheet: View {
                     } label: {
                         SettingLabel(symbol: "figure.strengthtraining.traditional", title: "Experience")
                     }
+                    .onChange(of: training.settings.experience) { _, _ in Haptics.selection() }
                     Picker("Where you train", selection: binding(\.environment)) {
                         ForEach(TrainingEnvironment.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
+                    .onChange(of: training.settings.environment) { _, _ in Haptics.selection() }
                     .accessibilityIdentifier("training.settings.place")
                     Stepper(value: binding(\.minutesPerSession), in: 15...90, step: 5) {
                         HStack {
                             SettingLabel(symbol: "timer", title: "Per session")
                             Spacer(minLength: Space.xs)
                             Text("\(training.settings.minutesPerSession) min")
-                                .textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))
+                                .textStyle(.headline)
                                 .contentTransition(.numericText())
                         }
                     }
@@ -36,9 +38,12 @@ struct TrainingSettingsSheet: View {
                     ForEach(TrainingWeekday.allCases) { day in
                         Toggle(day.title, isOn: Binding(
                             get: { training.settings.availableDays.contains(day) },
-                            set: { on in training.update { s in
-                                if on { s.availableDays.insert(day) } else { s.availableDays.remove(day) }
-                            } }))
+                            set: { on in
+                                Haptics.selection()
+                                training.update { s in
+                                    if on { s.availableDays.insert(day) } else { s.availableDays.remove(day) }
+                                }
+                            }))
                     }
                 } header: {
                     Text("Days you can train")
@@ -50,9 +55,12 @@ struct TrainingSettingsSheet: View {
                     ForEach(InjuryArea.allCases, id: \.self) { area in
                         Toggle(area.title, isOn: Binding(
                             get: { training.settings.injuries.contains(area) },
-                            set: { on in training.update { s in
-                                if on { s.injuries.insert(area) } else { s.injuries.remove(area) }
-                            } }))
+                            set: { on in
+                                Haptics.selection()
+                                training.update { s in
+                                    if on { s.injuries.insert(area) } else { s.injuries.remove(area) }
+                                }
+                            }))
                     }
                 } header: {
                     Text("Sore or injured areas")
@@ -62,13 +70,18 @@ struct TrainingSettingsSheet: View {
 
                 Section {
                     Label("Clearance is set in your profile", systemImage: "stethoscope")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .textStyle(.footnote).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("Preferences")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        Haptics.press()
+                        dismiss()
+                    }
+                }
             }
         }
     }

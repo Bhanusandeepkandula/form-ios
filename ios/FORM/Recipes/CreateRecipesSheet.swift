@@ -66,12 +66,18 @@ struct CreateRecipesSheet: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text("What would you like to cook?").textStyle(.sectionTitle).foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
-            TextField("For example, a quick dal for two", text: $request, axis: .vertical)
-                .textStyle(.body)
-                .lineLimit(2...4)
-                .focused($fieldFocused)
-                .padding(Space.m)
-                .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.elevated))
+            HStack(alignment: .bottom, spacing: 0) {
+                TextField("For example, a quick dal for two", text: $request, axis: .vertical)
+                    .textStyle(.body)
+                    .lineLimit(2...4)
+                    .focused($fieldFocused)
+                    .padding(Space.m)
+                VoiceInputButton(text: $request)
+                    .padding(.trailing, Space.xxs)
+                    .padding(.bottom, Space.xxs)
+                    .accessibilityIdentifier("createRecipes.mic")
+            }
+            .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.elevated))
                 .onChange(of: request) { _, new in if new.count > 300 { request = String(new.prefix(300)) } }
                 .accessibilityIdentifier("createRecipes.request")
         }
