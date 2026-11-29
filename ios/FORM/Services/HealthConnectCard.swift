@@ -21,7 +21,12 @@ struct HealthConnectCard: View {
             Text("Allow FORM to read \(what) in Apple Health. If you allowed it before, turn it on in Health, Profile, Apps, FORM.")
                 .textStyle(.subheadline)
                 .foregroundStyle(tone.ink2)
-            if let problem {
+            if let problem, problem.contains("entitlement") {
+                Text("This install can't open Apple Health: signing with a free Apple ID removes Health access. FORM reads steps, distance and floors from your iPhone's motion sensor instead. Allow Motion & Fitness when asked.")
+                    .textStyle(.footnote)
+                    .foregroundStyle(tone.ink2)
+                    .accessibilityIdentifier("health.connect.error")
+            } else if let problem {
                 Text(problem)
                     .textStyle(.footnote)
                     .foregroundStyle(Palette.attention)

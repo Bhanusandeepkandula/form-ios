@@ -87,7 +87,11 @@ final class HealthKitService {
     /// (HealthKit deduplicates iPhone and Watch). Days without samples are left out; a denied
     /// read looks the same as no data.
     func dailySums(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from start: Date, through end: Date) async -> [DatedValue] {
-        await daily(id, unit: unit, options: .cumulativeSum, from: start, through: end)
+        let health = await daily(id, unit: unit, options: .cumulativeSum, from: start, through: end)
+        // Nothing from Health (no entitlement on this install, or access off): steps, distance
+        // and floors still come from the iPhone's own motion chip for the last 7 days.
+        guard health.isEmpty, let field = PedometerHistory.Field(id) else { return health }
+        return await PedometerHistory.daily(field, from: start, through: end)
     }
 
     /// Daily averages of a discrete quantity (walking speed), one HKStatisticsCollectionQuery for

@@ -23,10 +23,11 @@ final class OverviewHealthReader {
         let query = HKStatisticsCollectionQueryDescriptor(
             predicate: predicate, options: .cumulativeSum, anchorDate: from,
             intervalComponents: DateComponents(hour: 1))
-        guard let collection = try? await query.result(for: store) else { return [] }
-        return collection.statistics().compactMap { stats in
+        let health = ((try? await query.result(for: store))?.statistics() ?? []).compactMap { stats in
             stats.sumQuantity().map { DatedValue(date: stats.startDate, value: $0.doubleValue(for: .count())) }
         }
+        // No Health access on this install: the iPhone's own step counter for the last 7 days.
+        return health.isEmpty ? await PedometerHistory.hourlySteps(from: start, now: now) : health
     }
 }
 

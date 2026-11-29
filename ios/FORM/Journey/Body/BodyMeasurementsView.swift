@@ -8,6 +8,7 @@ struct BodyMeasurementsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @Query(sort: \BodyMeasurement.date) private var sessions: [BodyMeasurement]
+    @Query(sort: \WeightLog.date) private var weightLogs: [WeightLog]
     @AppStorage("body.lengthUnit") private var unitRaw = BodyLengthUnit.centimeters.rawValue
     @State private var site: BodySite = .waist
     @State private var showAdd = false
@@ -22,6 +23,46 @@ struct BodyMeasurementsView: View {
     private var waistToHeight: WaistToHeight? { BodyMath.waistToHeight(waistCm: latestWaist, heightCm: model.profile?.heightCm) }
     private var waistChange: BodyChange? { BodyMath.change(points(.waist), site: .waist, calendar: .current) }
     private var siteChange: BodyChange? { BodyMath.change(points(site), site: site, calendar: .current) }
+
+    // MARK: Body model
+
+    private var currentWeights: [WeightLog] { weightLogs.filter { $0.supersededBy == nil } }
+    private var startKg: Double? { model.profile?.weightKg ?? currentWeights.first?.kg }
+
+    /// First (start) or latest (now) measured value of a site.
+    private func measured(_ site: BodySite, first: Bool) -> Double? {
+        let series = BodyMath.measured(points(site))
+        return first ? series.first?.value : series.last?.value
+    }
+
+    private func modelBody(first: Bool) -> MannequinBody {
+        MannequinBody(size: BodySize(heightCm: model.profile?.heightCm,
+                                     weightKg: first ? startKg : (currentWeights.last?.kg ?? startKg),
+                                     chestCm: measured(.chest, first: first),
+                                     waistCm: measured(.waist, first: first),
+                                     hipsCm: measured(.hips, first: first)),
+                      armCm: measured(.arm, first: first))
+    }
+
+    /// Start is the onboarding weight (or first weigh-in) and each site's first measurement.
+    private var startBody: MannequinBody? {
+        startKg == nil && sessions.isEmpty ? nil : modelBody(first: true)
+    }
+
+    private var modelDescription: String {
+        guard let latest = measured(site, first: false) else {
+            return "Body model. No \(site.title.lowercased()) yet."
+        }
+        var text = "Body model. \(site.title) \(Format.number(display(latest, site), decimals: 1)) \(symbol(site))"
+        if let c = siteChange {
+            if c.isWithinNoise {
+                text += ", about the same since you started"
+            } else {
+                text += ", \(c.delta < 0 ? "down" : "up") \(Format.number(abs(display(c.delta, site)), decimals: 1)) \(symbol(site)) since you started"
+            }
+        }
+        return text + "."
+    }
 
     /// Display value: lengths in the chosen unit, body fat in percent.
     private func display(_ value: Double, _ site: BodySite) -> Double { site.isLength ? unit.fromCentimeters(value) : value }
@@ -58,6 +99,11 @@ struct BodyMeasurementsView: View {
     private var summary: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             DemoBanner()
+            Mannequin3DView(start: startBody, current: modelBody(first: false), highlight: site,
+                            accessibilityText: modelDescription)
+                .frame(maxWidth: .infinity)
+                .frame(height: 320)
+                .accessibilityIdentifier("measurements.model")
             HStack(alignment: .top) {
                 BigStat(label: "Waist", value: latestWaist.map { display($0, .waist) }, decimals: 1, unit: unit.symbol)
                 BigStat(label: "Waist to height", value: waistToHeight?.ratio, decimals: 2)
