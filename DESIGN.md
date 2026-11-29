@@ -12,7 +12,7 @@ platform: "iOS 18.0+ SwiftUI. Liquid Glass APIs on iOS 26+ behind #available, wi
 3. **Numbers lead.** The largest thing on a screen is a real number from the user's data.
 4. **Honest data.** Every value shows its kind: Measured, Estimate, Planned, Projection or Missing. Missing is a dash, never zero.
 5. **One accent.** Lime (dark) / forest (light) means progress, selection or the primary action. Amber means "have a look" and is never used to shame.
-6. **No eyebrows.** No small uppercase kicker above a heading, anywhere. Context goes in the navigation subtitle, a field label, or the sentence itself.
+6. **No eyebrows, minimal words.** No uppercase or letter-spaced labels anywhere. One short line beats a paragraph; cut any sentence the screen works without.
 
 ## 2. Colour (role tokens — `Palette` in `ios/FORM/DesignSystem/Tokens.swift`)
 | Token | Light | Dark | Use |
