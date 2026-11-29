@@ -45,6 +45,7 @@ private struct ShareCardsContent: View {
     @State private var photo: UIImage?
     @State private var photoVersion = 0
     @State private var photoItem: PhotosPickerItem?
+    @State private var showsPhotoPicker = false
     @State private var photoFailed = false
     @State private var rendered: (key: RenderKey, image: Image)?
 
@@ -217,7 +218,12 @@ private struct ShareCardsContent: View {
 
     /// "Add photo" over the empty frame, or an invisible button over the photo to change it.
     private var photoControl: some View {
-        PhotosPicker(selection: $photoItem, matching: .images) {
+        // A plain Button plus the photosPicker modifier: PhotosPicker's label closure is not
+        // main-actor isolated, so it cannot use the app's text styles under Swift 6.
+        Button {
+            Haptics.tap()
+            showsPhotoPicker = true
+        } label: {
             if photo == nil {
                 VStack(spacing: Space.s) {
                     Image(systemName: "camera.fill")
@@ -237,7 +243,7 @@ private struct ShareCardsContent: View {
             }
         }
         .buttonStyle(.plain)
-        .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
+        .photosPicker(isPresented: $showsPhotoPicker, selection: $photoItem, matching: .images)
         .accessibilityLabel(photo == nil ? "Add photo" : "Change photo")
         .accessibilityIdentifier("share.photo")
     }
