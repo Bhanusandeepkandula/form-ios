@@ -15,6 +15,8 @@ struct RecipeFilter: Equatable {
     var highProtein = false
     var vegetarian = false
     var quick = false
+    /// Only the person's own recipes (saved from the coach or made with AI).
+    var mine = false
 
     /// Filters set in the sheet, for the badge on the filter button.
     var extraCount: Int { [favouritesOnly, sort != .name].filter { $0 }.count }
@@ -25,19 +27,63 @@ struct RecipeFilter: Equatable {
     static let slots: [MealSlot] = [.breakfast, .lunch, .dinner, .snack]
 }
 
+/// One card in the library grid: a built-in recipe or one of the person's own.
+enum RecipeLibraryItem: Identifiable {
+    case builtIn(Recipe)
+    case mine(UserRecipe)
+
+    var id: String {
+        switch self {
+        case .builtIn(let r): r.id
+        case .mine(let r): "mine-\(r.id.uuidString)"
+        }
+    }
+}
+
 /// The Recipes tab (and the Food page's recipe sheet): a big title on the canvas, search, filter
-/// chips and a grid of art cards for the recipes that fit the profile's diet and allergies.
+/// chips and a grid of art cards for the recipes that fit the profile's diet and allergies, with
+/// the person's own recipes first. Create with AI opens from the header.
 struct RecipeLibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(NutritionStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.modelContext) private var context
     @Query private var saved: [SavedMeal]
+    @Query(sort: \UserRecipe.createdAt, order: .reverse) private var ownRecipes: [UserRecipe]
     @State private var query = ""
     @State private var filter = RecipeFilter()
     @State private var showFilters = false
     @State private var open: NutritionSheet?
+    @State private var openMine: UserRecipe?
+    @State private var pendingDelete: UserRecipe?
+    @State private var showCreate = false
 
     private var all: [Recipe] { store.library(model) }
+
+    private var mine: [UserRecipe] { ownRecipes.filter { $0.isDemo == model.isDemo } }
+
+    /// Own recipes that pass the same chips and search. They have no favourites yet.
+    private var shownMine: [UserRecipe] {
+        guard !filter.favouritesOnly else { return [] }
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        let list = mine.filter { r in
+            (filter.slot.map { r.mealType == $0 } ?? true)
+                && (!filter.highProtein || r.proteinG >= RecipeFilter.highProteinG)
+                && (!filter.vegetarian || RecipeDrafting.conflict(r.draft, diet: .vegetarian, allergies: []) == nil)
+                && (!filter.quick || r.cookMinutes <= RecipeFilter.quickMinutes)
+                && (trimmed.isEmpty || r.name.localizedStandardContains(trimmed) || r.summary.localizedStandardContains(trimmed))
+        }
+        switch filter.sort {
+        case .name: return list.sorted { $0.name < $1.name }
+        case .protein: return list.sorted { $0.proteinG > $1.proteinG }
+        case .time: return list.sorted { $0.cookMinutes < $1.cookMinutes }
+        }
+    }
+
+    private var items: [RecipeLibraryItem] {
+        let own = shownMine.map(RecipeLibraryItem.mine)
+        return filter.mine ? own : own + shown.map(RecipeLibraryItem.builtIn)
+    }
 
     private var shown: [Recipe] {
         let catalog = store.catalog
@@ -63,22 +109,17 @@ struct RecipeLibraryView: View {
     private var hiddenCount: Int { store.recipes.count - all.count }
 
     var body: some View {
-        let list = shown
+        let list = items
         ScreenScroll(funFact: .food) {
             header(count: list.count)
         } content: {
             ContentStateView(state: list.isEmpty ? .empty : .loaded(list),
-                             emptyTitle: all.isEmpty ? "No recipes fit yet" : "No recipe matches",
-                             emptyMessage: all.isEmpty ? "Check diet and allergies in your profile." : "Try fewer filters.") { recipes in
+                             emptyTitle: emptyTitle,
+                             emptyMessage: emptyMessage) { recipes in
                 TileGrid {
-                    ForEach(recipes) { recipe in
-                        Button { open = .recipe(recipe.id) } label: {
-                            RecipeGridCard(recipe: recipe, isFavourite: store.isFavourite(recipe.id, saved: saved, isDemo: model.isDemo))
-                        }
-                        .buttonStyle(.plain)
-                        .recipeActions(recipe) { open = .recipe($0) }
-                        .accessibilityIdentifier("recipes.\(recipe.id)")
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+                    ForEach(recipes) { item in
+                        cell(item)
+                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
                     }
                 }
             }
@@ -89,6 +130,21 @@ struct RecipeLibraryView: View {
         .sheet(isPresented: $showFilters) {
             RecipeFilterSheet(filter: $filter).canvasSheet([.medium, .large])
         }
+        .sheet(isPresented: $showCreate) {
+            CreateRecipesSheet()
+                .environment(store)
+                .formSheetStyle()
+        }
+        .sheet(item: $openMine, onDismiss: {
+            if let recipe = pendingDelete {
+                pendingDelete = nil
+                RecipeBook.delete(recipe, context: context)
+            }
+        }) { recipe in
+            UserRecipeDetailView(recipe: recipe) { pendingDelete = recipe }
+                .environment(store)
+                .formSheetStyle()
+        }
         .sheet(item: $open) { sheet in
             if case .recipe(let id) = sheet {
                 RecipeDetailView(recipeID: id)
@@ -96,6 +152,36 @@ struct RecipeLibraryView: View {
                     .canvasSheet([.large])
             }
         }
+    }
+
+    @ViewBuilder
+    private func cell(_ item: RecipeLibraryItem) -> some View {
+        switch item {
+        case .builtIn(let recipe):
+            Button { open = .recipe(recipe.id) } label: {
+                RecipeGridCard(recipe: recipe, isFavourite: store.isFavourite(recipe.id, saved: saved, isDemo: model.isDemo))
+            }
+            .buttonStyle(.plain)
+            .recipeActions(recipe) { open = .recipe($0) }
+            .accessibilityIdentifier("recipes.\(recipe.id)")
+        case .mine(let recipe):
+            Button { openMine = recipe } label: { UserRecipeGridCard(recipe: recipe) }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button("Delete", systemImage: "trash", role: .destructive) { RecipeBook.delete(recipe, context: context) }
+                }
+                .accessibilityIdentifier("recipes.mine.\(recipe.id.uuidString)")
+        }
+    }
+
+    private var emptyTitle: String {
+        if filter.mine && mine.isEmpty { return "No recipes of yours yet" }
+        return all.isEmpty && mine.isEmpty ? "No recipes fit yet" : "No recipe matches"
+    }
+
+    private var emptyMessage: String {
+        if filter.mine && mine.isEmpty { return "Create some with AI, or save one from the coach." }
+        return all.isEmpty && mine.isEmpty ? "Check diet and allergies in your profile." : "Try fewer filters."
     }
 
     private func header(count: Int) -> some View {
@@ -123,9 +209,13 @@ struct RecipeLibraryView: View {
             .textStyle(.callout)
             .foregroundStyle(Palette.onCanvasSecondary)
             RecipeSearchField(text: $query)
+            PrimaryButton(title: "Create with AI", systemImage: "sparkles") { showCreate = true }
+                .accessibilityHint("Describe a meal and get complete recipes to add")
+                .accessibilityIdentifier("recipes.createAI")
             ScrollView(.horizontal) {
                 HStack(spacing: Space.xs) {
-                    chip("All", id: "all", isOn: filter.slot == nil) { filter.slot = nil }
+                    chip("All", id: "all", isOn: filter.slot == nil && !filter.mine) { filter.slot = nil; filter.mine = false }
+                    chip("My recipes", id: "mine", isOn: filter.mine) { filter.mine.toggle() }
                     ForEach(RecipeFilter.slots, id: \.self) { s in
                         chip(s == .snack ? "Snacks" : s.title, id: s.rawValue, isOn: filter.slot == s) {
                             filter.slot = filter.slot == s ? nil : s

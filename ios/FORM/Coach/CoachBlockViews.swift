@@ -37,8 +37,46 @@ struct CoachBlocksView: View {
         case .followUps(let items):
             CoachQuickReplies(prompt: nil, options: items.map { ($0, $0) }, isEnabled: isLatest,
                               identifier: "coach.followUp", onPick: onReply)
+        case .recipe(let recipe): CoachRecipeCard(recipe: recipe, index: index)
         case .proposal: EmptyView()
         }
+    }
+}
+
+// MARK: - Recipe
+
+/// A recipe the coach suggested. "Save to recipes" asks first, then adds it to the Recipes tab
+/// (no photo; the recipe page offers one).
+private struct CoachRecipeCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.modelContext) private var context
+    @Query private var own: [UserRecipe]
+    let recipe: RecipeDraft
+    let index: Int
+    @State private var confirming = false
+    @State private var saves = 0
+
+    private var isSaved: Bool { own.contains { $0.isDemo == model.isDemo && $0.name == recipe.name } }
+
+    private var conflict: String? {
+        let diet = model.profile.flatMap { NutritionDiet(rawValue: $0.diet.rawValue) } ?? .nonVegetarian
+        return RecipeDrafting.conflict(recipe, diet: diet, allergies: FoodAllergen.from(profileLabels: model.profile?.allergies ?? []))
+    }
+
+    var body: some View {
+        RecipeDraftCard(draft: recipe, pastel: .pistachio, conflict: conflict, actionTitle: "Save to recipes", isDone: isSaved,
+                        identifier: "coach.recipe.\(index)") { confirming = true }
+            .sensoryFeedback(.success, trigger: saves)
+            .confirmationDialog("Save \(recipe.name) to your recipes?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Save to recipes") {
+                    RecipeBook.save(recipe, source: .coach, isDemo: model.isDemo, context: context)
+                    saves += 1
+                }
+                .accessibilityIdentifier("coach.recipe.confirm")
+                Button("Not now", role: .cancel) {}
+            } message: {
+                Text("It goes in Recipes under My recipes. The numbers are the coach's estimate.")
+            }
     }
 }
 

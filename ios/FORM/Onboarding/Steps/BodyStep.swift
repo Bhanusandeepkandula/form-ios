@@ -7,6 +7,8 @@ struct BodyStep: View {
     @Environment(\.surfaceTone) private var tone
     @Bindable var store: OnboardingStore
     @FocusState private var focus: Field?
+    @State private var settledSize: BodySize?
+    @State private var settleTick = 0
 
     enum Field: Hashable { case age, weight }
 
@@ -33,20 +35,28 @@ struct BodyStep: View {
                     }
                 }
 
-                HStack(alignment: .top, spacing: Space.l) {
-                    BigField(label: "Age", text: $store.ageText, unit: "years", keyboard: .numberPad)
-                        .focused($focus, equals: .age)
-                        .submitLabel(.next)
-                        .onSubmit { focus = .weight }
-                        .onChange(of: store.ageText) { _, _ in store.commitAge() }
-                        .accessibilityIdentifier("onboarding.age")
-                    BigField(label: "Weight", text: $store.weightText, unit: store.draft.prefersMetric ? "kg" : "lb",
-                             keyboard: .decimalPad)
-                        .focused($focus, equals: .weight)
-                        .submitLabel(.done)
-                        .onChange(of: store.weightText) { _, _ in store.commitWeight() }
-                        .accessibilityIdentifier("onboarding.weight")
+                HStack(alignment: .center, spacing: Space.l) {
+                    // Follows the weight and height as they are typed; neutral until both are known.
+                    BodyFigure(start: nil, current: figureSize, metric: store.draft.prefersMetric)
+                        .frame(height: 180)
+                        .accessibilityIdentifier("onboarding.bodyFigure")
+                    VStack(alignment: .leading, spacing: Space.l) {
+                        BigField(label: "Age", text: $store.ageText, unit: "years", keyboard: .numberPad)
+                            .focused($focus, equals: .age)
+                            .submitLabel(.next)
+                            .onSubmit { focus = .weight }
+                            .onChange(of: store.ageText) { _, _ in store.commitAge() }
+                            .accessibilityIdentifier("onboarding.age")
+                        BigField(label: "Weight", text: $store.weightText, unit: store.draft.prefersMetric ? "kg" : "lb",
+                                 keyboard: .decimalPad)
+                            .focused($focus, equals: .weight)
+                            .submitLabel(.done)
+                            .onChange(of: store.weightText) { _, _ in store.commitWeight() }
+                            .accessibilityIdentifier("onboarding.weight")
+                    }
                 }
+                .sensoryFeedback(.impact(weight: .light), trigger: settleTick)
+                .task(id: figureSize) { await settle() }
 
                 section("Height") {
                     if store.draft.prefersMetric {
@@ -54,6 +64,7 @@ struct BodyStep: View {
                                 in: 100...250, step: 1) {
                             Numeral(value: Format.number(store.draft.heightCm ?? 170), unit: "cm")
                         }
+                        .sensoryFeedback(trigger: store.draft.heightCm) { old, new in Self.stepFeedback(old, new) }
                     } else {
                         HStack(spacing: Space.l) {
                             Stepper(value: $store.heightFeet, in: 3...7) {
@@ -65,6 +76,8 @@ struct BodyStep: View {
                         }
                         .onChange(of: store.heightFeet) { _, _ in store.commitHeight() }
                         .onChange(of: store.heightInches) { _, _ in store.commitHeight() }
+                        .sensoryFeedback(trigger: store.heightFeet) { old, new in Self.stepFeedback(Double(old), Double(new)) }
+                        .sensoryFeedback(trigger: store.heightInches) { old, new in Self.stepFeedback(old, new) }
                     }
                 }
                 .accessibilityIdentifier("onboarding.height")
@@ -104,6 +117,23 @@ struct BodyStep: View {
         .onAppear { store.commitHeight(cm: store.draft.prefersMetric ? store.draft.heightCm : nil) }
         .keyboardDoneButton(previous: focus == .weight ? { focus = .age } : nil,
                             next: focus == .age ? { focus = .weight } : nil)
+    }
+
+    private var figureSize: BodySize {
+        BodySize(heightCm: store.draft.heightCm, weightKg: store.draft.weightKg)
+    }
+
+    /// A light tick once the figure has settled after an edit, not on every keystroke.
+    private func settle() async {
+        guard let settled = settledSize else { settledSize = figureSize; return }
+        guard settled != figureSize, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+        settledSize = figureSize
+        settleTick += 1
+    }
+
+    nonisolated static func stepFeedback(_ old: Double?, _ new: Double?) -> SensoryFeedback? {
+        guard let old, let new, old != new else { return nil }
+        return new > old ? .increase : .decrease
     }
 
     private func section<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {

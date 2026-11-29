@@ -8,6 +8,7 @@ struct JourneyView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \WeightLog.date) private var logs: [WeightLog]
     @Query(sort: \MealLog.day) private var meals: [MealLog]
+    @Query(sort: \BodyMeasurement.date) private var measurements: [BodyMeasurement]
     @State private var range: TimeRange = .month
     @State private var showAddWeight = false
 
@@ -87,7 +88,37 @@ struct JourneyView: View {
                     milestone.flatMap { Trends.weeksToTarget(currentKg: c, targetKg: $0.targetKg, weeklyChangeKg: trend.weeklyChangeKg) }
                 })
                 .accessibilityIdentifier("journey.hero")
+            JourneyBodyCard(start: startSize, current: currentSize(trend))
         }
+    }
+
+    // MARK: Body figure
+
+    /// Start: the profile (or first weigh-in) and the first measured sites. Only real values;
+    /// anything missing leaves the figure neutral there.
+    private var startSize: BodySize? {
+        let kg = model.profile?.weightKg ?? weights.first?.value
+        let waist = model.profile?.waistCm ?? first(\.waistCm)
+        guard kg != nil || waist != nil else { return nil }
+        return BodySize(heightCm: model.profile?.heightCm, weightKg: kg,
+                        chestCm: first(\.chestCm), waistCm: waist, hipsCm: first(\.hipsCm))
+    }
+
+    /// Current: the latest 7-day average (or weigh-in) and the latest measured sites.
+    private func currentSize(_ trend: WeightTrend) -> BodySize? {
+        let kg = trend.latestAverageKg ?? weights.last?.value
+        let waist = last(\.waistCm)
+        guard kg != nil || waist != nil else { return nil }
+        return BodySize(heightCm: model.profile?.heightCm, weightKg: kg ?? startSize?.weightKg,
+                        chestCm: last(\.chestCm), waistCm: waist ?? model.profile?.waistCm, hipsCm: last(\.hipsCm))
+    }
+
+    private func first(_ site: KeyPath<BodyMeasurement, Double?>) -> Double? {
+        measurements.lazy.compactMap { $0[keyPath: site] }.first
+    }
+
+    private func last(_ site: KeyPath<BodyMeasurement, Double?>) -> Double? {
+        measurements.reversed().lazy.compactMap { $0[keyPath: site] }.first
     }
 
     /// The single most useful insight, as a pastel card.

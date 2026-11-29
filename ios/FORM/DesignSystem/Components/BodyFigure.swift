@@ -33,7 +33,7 @@ struct BodyFigure: View {
     static let startStroke = StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round, dash: [4, 4])
     static let goalStroke = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: [0.5, 5])
     /// Width to height of the drawing.
-    static let aspectRatio: CGFloat = 0.56
+    nonisolated static let aspectRatio: CGFloat = 0.56
 
     private struct Key: Hashable { let start: BodySize?; let current: BodySize?; let goal: BodySize? }
 
@@ -62,7 +62,7 @@ struct BodyFigure: View {
             outlines(start: startOutline, goal: goalOutline, color: tone.ink2)
             filled.fill(tone.accent)
             outlines(start: startOutline, goal: goalOutline, color: tone.onAccent)
-                .mask(filled)
+                .mask { filled }
         }
     }
 
@@ -106,7 +106,7 @@ struct BodyProportions: Equatable, Sendable {
         var bmi = 22.0
         if let w = size?.weightKg, let height { bmi = clamp(w / ((height / 100) * (height / 100)), 15...50) }
         // 0 at BMI 22, about 1 at BMI 42.
-        let fat = clamp((bmi - 22) / 20, -0.3, 1.2)
+        let fat = clamp((bmi - 22) / 20, -0.3...1.2)
 
         // A measured circumference wins over the BMI estimate, as a ratio to height.
         func ratio(_ cm: Double?, estimate: Double, _ range: ClosedRange<Double>) -> Double {
@@ -125,12 +125,6 @@ struct BodyProportions: Equatable, Sendable {
         shoulder = CGFloat(max(0.118 + fat * 0.022, chestRatio * 0.19 * 0.95))
         limb = CGFloat(0.03 + fat * 0.014)
     }
-
-    func clamp(_ v: Double, _ lo: Double, _ hi: Double) -> Double { min(max(v, lo), hi) }
-}
-
-private extension BodyProportions {
-    func clamp(_ v: Double, _ r: ClosedRange<Double>) -> Double { min(max(v, r.lowerBound), r.upperBound) }
 }
 
 /// The silhouette: head, neck, torso and legs as one smooth outline, arms hanging just clear of
@@ -186,17 +180,17 @@ struct BodyShape: Shape {
         ]
         func mirror(_ q: CGPoint) -> CGPoint { CGPoint(x: -q.x, y: q.y) }
 
-        var body = Path()
-        body.move(to: pt(origin.x, origin.y))
-        for s in right { body.addCurve(to: pt(s.to.x, s.to.y), control1: pt(s.c1.x, s.c1.y), control2: pt(s.c2.x, s.c2.y)) }
+        var outline = Path()
+        outline.move(to: pt(origin.x, origin.y))
+        for s in right { outline.addCurve(to: pt(s.to.x, s.to.y), control1: pt(s.c1.x, s.c1.y), control2: pt(s.c2.x, s.c2.y)) }
         // Left half: the same segments mirrored and walked backwards, back up to the neck.
         for i in right.indices.reversed() {
             let s = right[i]
             let from = i == 0 ? origin : right[i - 1].to
             let c1 = mirror(s.c2), c2 = mirror(s.c1), to = mirror(from)
-            body.addCurve(to: pt(to.x, to.y), control1: pt(c1.x, c1.y), control2: pt(c2.x, c2.y))
+            outline.addCurve(to: pt(to.x, to.y), control1: pt(c1.x, c1.y), control2: pt(c2.x, c2.y))
         }
-        body.closeSubpath()
+        outline.closeSubpath()
 
         var parts = Path()
         let headRX = 0.052 + fat * 0.006, headRY: CGFloat = 0.062
@@ -216,6 +210,39 @@ struct BodyShape: Shape {
             parts.addCurve(to: q(S - 0.03, 0.25), control1: q(elbow - A * 0.9, 0.31), control2: q(S - 0.02, 0.28))
             parts.closeSubpath()
         }
-        return body.union(parts)
+        return outline.union(parts)
+    }
+}
+
+/// A legend row for `BodyFigure`: a small swatch in the figure's style, a label and a value.
+struct BodyFigureKey: View {
+    enum Style { case current, start, goal }
+    @Environment(\.surfaceTone) private var tone
+    let style: Style
+    let label: String
+    let value: String
+
+    init(_ style: Style, label: String, value: String) {
+        self.style = style; self.label = label; self.value = value
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Space.s) {
+            Group {
+                switch style {
+                case .current: Circle().fill(tone.accent)
+                case .start: Circle().stroke(tone.ink2, style: BodyFigure.startStroke)
+                case .goal: Circle().stroke(tone.ink2, style: BodyFigure.goalStroke)
+                }
+            }
+            .frame(width: 16, height: 16)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).textStyle(.caption).foregroundStyle(tone.ink2)
+                Text(value).textStyle(.headline).monospacedDigit().foregroundStyle(tone.ink)
+                    .contentTransition(.numericText())
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

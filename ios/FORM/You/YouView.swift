@@ -22,12 +22,25 @@ struct YouView: View {
     private var stepGoal: Double { DailyInsights.defaultStepGoal }
     private var latestKg: Double? { logs.last(where: { $0.supersededBy == nil })?.kg ?? model.profile?.weightKg }
 
+    private var currentLogs: [WeightLog] { logs.filter { $0.supersededBy == nil } }
+
+    /// Start from the profile (or the first weigh-in), now from the latest weigh-in. With no
+    /// weight at all the figure stays neutral.
+    private var figureStart: BodySize? {
+        guard let kg = model.profile?.weightKg ?? currentLogs.first?.kg else { return nil }
+        return BodySize(heightCm: model.profile?.heightCm, weightKg: kg)
+    }
+
+    private var figureNow: BodySize {
+        BodySize(heightCm: model.profile?.heightCm, weightKg: currentLogs.last?.kg ?? figureStart?.weightKg)
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             ScreenScroll(funFact: .you) {
                 VStack(alignment: .leading, spacing: Space.l) {
                     DemoBanner()
-                    YouHeader(steps: steps)
+                    YouHeader(steps: steps, figureStart: figureStart, figureNow: figureNow)
                     StreakCalendar(steps: steps, goal: stepGoal)
                     goals
                 }
@@ -203,6 +216,8 @@ private struct YouHeader: View {
     @Environment(AppModel.self) private var model
     @Environment(\.surfaceTone) private var tone
     let steps: [DatedValue]
+    let figureStart: BodySize?
+    let figureNow: BodySize
     @State private var photo: UIImage?
     @State private var pickerItem: PhotosPickerItem?
     @State private var showLibrary = false
@@ -230,7 +245,13 @@ private struct YouHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            avatarMenu
+            HStack(alignment: .bottom) {
+                avatarMenu
+                Spacer(minLength: Space.m)
+                BodyFigure(start: figureStart, current: figureNow, metric: model.profile?.prefersMetric ?? true)
+                    .frame(height: 88)
+                    .accessibilityIdentifier("you.bodyFigure")
+            }
 
             Text(name)
                 .textStyle(.display)

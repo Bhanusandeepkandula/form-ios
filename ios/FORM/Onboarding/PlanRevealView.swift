@@ -9,8 +9,14 @@ struct PlanRevealView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage = 0          // 0 building · 1 number · 2 gauges · 3 details
     @State private var shownCalories: Double = 0
+    /// The goal outline starts on the current body and shrinks to the milestone once.
+    @State private var showGoal = false
 
     private var plan: EnergyPlan { store.plan }
+
+    private var milestone: Milestone? {
+        plan.milestones.first { $0.percent == store.draft.milestonePercent } ?? plan.milestones.first
+    }
 
     var body: some View {
         ScrollView {
@@ -21,6 +27,9 @@ struct PlanRevealView: View {
                     .frame(maxWidth: .infinity, maxHeight: 160)
                     .accessibilityHidden(true)
                 hero
+                if stage >= 1, let nowKg = store.draft.weightKg {
+                    nowToGoal(nowKg).transition(.opacity)
+                }
                 if stage >= 2 {
                     sheet.transition(rise)
                 }
@@ -55,13 +64,16 @@ struct PlanRevealView: View {
         guard stage == 0 else { return }
         if reduceMotion {
             shownCalories = plan.calories?.upper ?? 0
+            showGoal = true
             stage = 3
             return
         }
         try? await Task.sleep(for: .milliseconds(900))
         withAnimation(.smooth(duration: 0.5)) { stage = 1 }
         withAnimation(.smooth(duration: 1.1)) { shownCalories = plan.calories?.upper ?? 0 }
-        try? await Task.sleep(for: .milliseconds(900))
+        try? await Task.sleep(for: .milliseconds(500))
+        showGoal = true
+        try? await Task.sleep(for: .milliseconds(400))
         withAnimation(Motion.fill) { stage = 2 }
         try? await Task.sleep(for: .milliseconds(700))
         withAnimation(.smooth(duration: 0.6)) { stage = 3 }
@@ -113,6 +125,27 @@ struct PlanRevealView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.gutter)
+    }
+
+    /// The figure now, with the first milestone as a dotted outline inside it.
+    private func nowToGoal(_ nowKg: Double) -> some View {
+        let height = store.draft.heightCm
+        let metric = store.draft.prefersMetric
+        return HStack(alignment: .center, spacing: Space.l) {
+            BodyFigure(start: nil, current: BodySize(heightCm: height, weightKg: nowKg),
+                       goal: milestone.map { BodySize(heightCm: height, weightKg: showGoal ? $0.targetKg : nowKg) },
+                       metric: metric)
+                .frame(height: 180)
+                .accessibilityIdentifier("onboarding.reveal.bodyFigure")
+            VStack(alignment: .leading, spacing: Space.m) {
+                BodyFigureKey(.current, label: "Now", value: AccountFormat.weight(nowKg, metric: metric))
+                if let milestone {
+                    BodyFigureKey(.goal, label: "First milestone", value: AccountFormat.weight(milestone.targetKg, metric: metric))
+                }
+            }
+            Spacer(minLength: 0)
+        }
         .padding(.horizontal, Space.gutter)
     }
 

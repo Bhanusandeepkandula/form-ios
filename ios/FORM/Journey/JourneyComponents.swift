@@ -128,3 +128,45 @@ struct GoalProgress: View {
         return text
     }
 }
+
+/// The body figure beside its numbers: start as a dashed outline, now filled. On appear the fill
+/// begins at the start body and settles on the current one, so progress reads as the figure
+/// shrinking (a crossfade under Reduce Motion).
+struct JourneyBodyCard: View {
+    @Environment(\.surfaceTone) private var tone
+    let start: BodySize?
+    let current: BodySize?
+    @State private var settled = false
+
+    var body: some View {
+        let changed = start != current
+        HStack(alignment: .center, spacing: Space.l) {
+            BodyFigure(start: start, current: settled ? current : (start ?? current))
+                .frame(height: 200)
+                .accessibilityIdentifier("journey.bodyFigure")
+            VStack(alignment: .leading, spacing: Space.m) {
+                if current != nil, let value = value(start) {
+                    BodyFigureKey(.start, label: "Start", value: value)
+                }
+                if let value = value(current ?? start) {
+                    BodyFigureKey(.current, label: "Now", value: value)
+                } else {
+                    Text("Add a weigh-in to shape your figure").textStyle(.callout).foregroundStyle(tone.ink2)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: settled) { _, done in done && changed }
+        .task {
+            guard (try? await Task.sleep(for: .milliseconds(350))) != nil else { return }
+            settled = true
+        }
+    }
+
+    /// Weight when there is one, else the waist. Never a made-up number.
+    private func value(_ size: BodySize?) -> String? {
+        if let kg = size?.weightKg { return "\(Format.number(kg, decimals: 1)) kg" }
+        if let cm = size?.waistCm { return "\(Format.number(cm, decimals: 1)) cm waist" }
+        return nil
+    }
+}
