@@ -1,0 +1,483 @@
+<title>FORM Club Preview</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>
+/* Layout: page = review board; phones are 1:1 ports of the SwiftUI screens, tokens mirror DESIGN.md */
+:root {
+  --page: #E9E9F1; --page-ink: #0B0A1F; --page-sub: #5D5C78; --page-line: #D6D6E2;
+  --hero: #3021FB; --hero-deep: #1F14B8; --hero-track: #5A63F6; --on-hero: #FFFFFF; --on-hero-2: rgba(255,255,255,.8);
+  --canvas: #F2F2F7; --sheet: #FFFFFF; --raised: #F6F6FB; --hair: #E3E3EC;
+  --ink: #0B0A1F; --ink-2: #5D5C78; --ink-3: #6E6D88;
+  --volt: #EEFF3A; --on-volt: #0B0A1F; --flare: #FF4F1F; --aqua: #3FA9FF; --fresh: #1FD67A;
+  --font: -apple-system, "SF Pro Display", "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #0E0D24; --page-ink: #F6F6FB; --page-sub: #A9A8C8; --page-line: #2A2950; color-scheme: dark; } }
+:root[data-theme="dark"] { --page: #0E0D24; --page-ink: #F6F6FB; --page-sub: #A9A8C8; --page-line: #2A2950; color-scheme: dark; }
+.phone.dark { --hero: #2418E0; --hero-deep: #160E8F; --hero-track: #4A4FE6; --canvas: #07061A; --sheet: #14132E; --raised: #1D1C3D;
+  --hair: #2A2950; --ink: #F6F6FB; --ink-2: #A9A8C8; --ink-3: #8584A8; --flare: #FF6A3D; }
+
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--page-ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 72px; }
+header.top { display: grid; gap: 10px; margin-bottom: 28px; }
+.kicker { font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--page-sub); }
+h1 { font-size: clamp(34px, 6vw, 56px); font-weight: 900; letter-spacing: -.045em; line-height: .95; margin: 0; text-wrap: balance; }
+h1 em { font-style: normal; color: var(--hero); background: var(--volt); padding: 0 .12em; border-radius: .18em; }
+.lede { max-width: 62ch; color: var(--page-sub); font-size: 16px; line-height: 1.5; margin: 0; }
+h2 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; margin: 52px 0 6px; }
+.h2sub { color: var(--page-sub); margin: 0 0 20px; font-size: 15px; max-width: 70ch; line-height: 1.5; }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.seg { display: inline-flex; background: var(--page-line); border-radius: 999px; padding: 3px; }
+.seg button { border: 0; background: transparent; color: var(--page-ink); font: 600 13px var(--font); padding: 8px 14px; border-radius: 999px; cursor: pointer; min-height: 36px; }
+.seg button[aria-pressed="true"] { background: var(--page-ink); color: var(--page); }
+button:focus-visible { outline: 3px solid var(--volt); outline-offset: 2px; }
+
+/* Phones */
+.rail { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+.device { display: grid; gap: 10px; justify-items: center; }
+.device figcaption { font-size: 13px; color: var(--page-sub); font-weight: 600; text-align: center; max-width: 290px; }
+.phone { width: 300px; height: 640px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 60px -20px rgba(11,10,31,.35), 0 0 0 1px rgba(255,255,255,.06) inset; flex: none; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font); }
+.island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 92px; height: 26px; border-radius: 20px; background: #000; z-index: 20; }
+.status { position: absolute; inset: 0 0 auto; height: 44px; display: flex; justify-content: space-between; align-items: center; padding: 4px 26px 0; font-size: 13px; font-weight: 600; z-index: 15; color: var(--on-hero); }
+.scroll { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.heroBg { background: linear-gradient(var(--hero), var(--hero-deep)); }
+
+/* Type (DESIGN.md §3) */
+.t-display { font-size: 31px; font-weight: 900; letter-spacing: -.045em; line-height: 1; margin: 0; }
+.t-title { font-size: 21px; font-weight: 800; letter-spacing: -.03em; margin: 0; }
+.t-head { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
+.t-body { font-size: 13.5px; line-height: 1.4; }
+.t-cap { font-size: 10.5px; font-weight: 500; }
+.t-label { font-size: 8.5px; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; }
+.num { font-variant-numeric: tabular-nums; letter-spacing: -.04em; font-weight: 800; line-height: .95; }
+.unit { font-weight: 500; letter-spacing: 0; opacity: .8; font-size: .42em; margin-left: 3px; }
+.onHero { color: var(--on-hero); } .onHero2 { color: var(--on-hero-2); } .ink2 { color: var(--ink-2); } .ink3 { color: var(--ink-3); }
+
+/* Components */
+.btn { display: grid; place-items: center; height: 46px; border-radius: 999px; background: var(--volt); color: var(--on-volt); font: 600 14px var(--font); border: 0; width: 100%; cursor: pointer; }
+.btn:active { transform: scale(.97); }
+.ghost { background: transparent; color: var(--on-hero-2); font: 500 12.5px var(--font); border: 0; height: 36px; width: 100%; cursor: pointer; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 8px 13px; border-radius: 14px; background: rgba(255,255,255,.12); color: var(--on-hero); transition: background .25s, color .25s, transform .3s cubic-bezier(.34,1.56,.64,1); }
+.row.sel { background: var(--volt); color: var(--on-volt); transform: scale(1.0); }
+.row .d { font-size: 10.5px; opacity: .75; font-weight: 500; }
+.check { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; flex: none; display: grid; place-items: center; }
+.row.sel .check { background: var(--on-volt); border-color: var(--on-volt); }
+.row.sel .check::after { content: ""; width: 7px; height: 4px; border-left: 2px solid var(--volt); border-bottom: 2px solid var(--volt); transform: rotate(-45deg) translate(1px,-1px); }
+.chip { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,.12); color: var(--on-hero); font-size: 12px; font-weight: 500; }
+.chip.sel { background: var(--volt); color: var(--on-volt); }
+.chip.sel::before { content: "✓"; font-weight: 800; margin-right: 5px; font-size: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.caps { display: flex; gap: 5px; align-items: center; }
+.caps i { height: 5px; width: 10px; border-radius: 9px; background: rgba(255,255,255,.25); transition: width .45s, background .45s; }
+.caps i.on { background: var(--volt); } .caps i.cur { width: 24px; }
+.back { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.14); display: grid; place-items: center; color: #fff; font-size: 15px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 999px; font-size: 7.5px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; background: var(--raised); color: var(--ink-2); }
+.onHero .tag, .tag.h { background: rgba(255,255,255,.12); color: var(--on-hero-2); }
+
+/* Ruler gauge (§5.2) */
+.gauge { display: grid; gap: 4px; }
+.gauge .top { display: flex; justify-content: space-between; align-items: baseline; }
+.gauge .scale { display: flex; justify-content: space-between; font-size: 9px; font-weight: 500; opacity: .85; font-variant-numeric: tabular-nums; }
+.bar { position: relative; height: 20px; }
+.bar canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--volt); width: 0; transition: width .9s cubic-bezier(.3,1.25,.5,1); }
+.est { position: absolute; top: 0; bottom: 0; border-radius: 0 99px 99px 0; width: 0; transition: width .9s cubic-bezier(.3,1.25,.5,1) .1s;
+  background: repeating-linear-gradient(-45deg, var(--volt) 0 2.5px, rgba(238,255,58,.35) 2.5px 7px); }
+.plan { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 99px; border: 1.5px dashed currentColor; opacity: .5; width: 0; transition: width .9s ease .2s; }
+.tmark { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 3px; background: currentColor; }
+.over { position: absolute; top: 0; bottom: 0; background: var(--flare); border-radius: 0 99px 99px 0; width: 0; transition: width .9s ease .2s; }
+
+.sheet { background: var(--sheet); border-radius: 26px 26px 0 0; margin-top: -20px; padding: 20px 16px 90px; position: relative; box-shadow: 0 -8px 24px rgba(11,10,31,.10); display: grid; gap: 22px; min-height: 380px; }
+.sec { display: grid; gap: 10px; }
+.sechead { display: flex; justify-content: space-between; align-items: flex-start; }
+.add { background: var(--raised); color: var(--ink); border: 0; height: 30px; padding: 0 12px; border-radius: 999px; font: 500 12px var(--font); }
+.meal { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--hair); }
+.meal:last-child { border-bottom: 0; }
+.dot { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--hero); color: #fff; font-size: 10px; font-weight: 800; }
+.dot.p { background: transparent; border: 2px dashed var(--ink-3); }
+.cols { display: flex; gap: 7px; height: 110px; align-items: flex-end; }
+.col { flex: 1; height: 100%; border-radius: 99px; background: var(--raised); position: relative; overflow: hidden; }
+.col b { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 99px; background: var(--hero); height: 0; transition: height .8s cubic-bezier(.3,1.25,.5,1); }
+.col.today b { background: var(--volt); }
+.days { display: flex; gap: 7px; } .days span { flex: 1; text-align: center; font-size: 9px; color: var(--ink-3); font-weight: 600; }
+.tabbar { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 56px; border-radius: 28px; display: flex; justify-content: space-around; align-items: center; z-index: 12;
+  background: color-mix(in srgb, var(--sheet) 72%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: 0 6px 20px rgba(11,10,31,.16), inset 0 0 0 1px rgba(255,255,255,.35); }
+.tabbar span { display: grid; justify-items: center; gap: 2px; font-size: 8.5px; font-weight: 600; color: var(--ink-3); }
+.tabbar span.on { color: var(--hero); }
+.tabbar svg { width: 19px; height: 19px; }
+.segp { display: flex; background: var(--raised); border-radius: 9px; padding: 2px; }
+.segp span { flex: 1; text-align: center; font-size: 10px; font-weight: 600; padding: 5px 0; border-radius: 7px; color: var(--ink-2); }
+.segp span.on { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+svg text { font-family: var(--font); }
+
+/* Onboarding stepper transition: push from trailing / leading (§7) */
+.stage { position: absolute; inset: 0; }
+.pane { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 52px 16px 16px; transition: transform .45s cubic-bezier(.32,.72,0,1), opacity .45s; }
+.pane.in-r { transform: translateX(100%); } .pane.out-l { transform: translateX(-100%); }
+.pane.in-l { transform: translateX(-100%); } .pane.out-r { transform: translateX(100%); }
+.pane .body { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 14px; padding-top: 14px; }
+.sticky { display: grid; gap: 4px; }
+.bigfield { display: grid; gap: 2px; border-bottom: 1px solid rgba(255,255,255,.25); padding-bottom: 6px; }
+.notice { border-radius: 14px; padding: 10px 12px; background: rgba(255,79,31,.28); color: #fff; font-size: 11.5px; line-height: 1.35; }
+
+/* System board */
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 18px; }
+.card { background: var(--sheet-page, var(--page)); border: 1px solid var(--page-line); border-radius: 22px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
+.sw { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.sw i { width: 44px; height: 30px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.sw code { font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--page-sub); }
+.ratio { font: 700 12px var(--font); font-variant-numeric: tabular-nums; padding: 3px 8px; border-radius: 99px; background: var(--page-line); }
+.typerow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--page-line); padding-bottom: 8px; }
+.typerow:last-child { border: 0; }
+.typerow small { color: var(--page-sub); font-size: 11px; white-space: nowrap; }
+.motion li { margin-bottom: 6px; line-height: 1.45; font-size: 14px; }
+.motion code { font: 500 12.5px ui-monospace, Menlo, monospace; background: var(--page-line); padding: 1px 6px; border-radius: 6px; }
+.demoCanvas { background: linear-gradient(var(--hero), var(--hero-deep)); border-radius: 18px; padding: 16px; color: #fff; display: grid; gap: 14px; }
+.lightCanvas { background: #fff; color: #0B0A1F; border-radius: 18px; padding: 16px; display: grid; gap: 12px; }
+.refs { color: var(--page-sub); font-size: 13px; line-height: 1.6; }
+.refs a { color: var(--page-ink); }
+@media (prefers-reduced-motion: reduce) { *, .pane, .fill, .est, .col b { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="kicker">FORM · design system "Club" · v1.0</div>
+    <h1>small steps. <em>real change.</em></h1>
+    <p class="lede">Live preview of the native SwiftUI screens, drawn with the same tokens, components and motion as the app. Language studied from GO Club's App Store screens; FORM keeps its own name, mark and copy. Data shown is the labelled sample profile from the brief.</p>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="phone appearance">
+        <button id="ap-light" aria-pressed="true">phones light</button>
+        <button id="ap-dark" aria-pressed="false">phones dark</button>
+      </div>
+      <div class="seg" role="group" aria-label="onboarding playback">
+        <button id="ob-prev">‹ back</button>
+        <button id="ob-play" aria-pressed="true">auto-play</button>
+        <button id="ob-next">next ›</button>
+      </div>
+    </div>
+  </header>
+
+  <h2>onboarding.</h2>
+  <p class="h2sub">Nine screens, value-moment first: answers flow straight into the plan reveal. Steps push in from the direction of travel; selections snap to volt with a selection haptic.</p>
+  <div class="rail">
+    <figure class="device" style="margin:0"><div class="phone" data-ph><div class="screen heroBg"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="stage" id="stage"></div></div></div>
+      <figcaption id="ob-cap">welcome</figcaption></figure>
+
+    <figure class="device" style="margin:0"><div class="phone" data-ph><div class="screen heroBg"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="scroll" style="padding:52px 16px 16px" id="reveal"></div></div></div>
+      <figcaption>plan reveal · the value moment (count-up → gauges → details)</figcaption></figure>
+  </div>
+
+  <h2>today &amp; journey.</h2>
+  <p class="h2sub">One cobalt hero carries the most important number; the sheet below holds what you log. Ruler gauges show eaten (volt), estimated (hatched), planned (dashed) and the target bracket.</p>
+  <div class="rail">
+    <figure class="device" style="margin:0"><div class="phone" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="scroll" id="today"></div><nav class="tabbar" data-tabs="0"></nav></div></div>
+      <figcaption>today · energy &amp; protein gauges, meals, steps</figcaption></figure>
+    <figure class="device" style="margin:0"><div class="phone" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="scroll" id="journey"></div><nav class="tabbar" data-tabs="3"></nav></div></div>
+      <figcaption>journey · weigh-ins, 7-day average, milestone, projection cone</figcaption></figure>
+    <figure class="device" style="margin:0"><div class="phone" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="scroll" id="energy"></div><nav class="tabbar" data-tabs="3"></nav></div></div>
+      <figcaption>journey · 30 days of energy against the range</figcaption></figure>
+  </div>
+
+  <h2>the system.</h2>
+  <p class="h2sub">Role-named tokens (never appearance-named), one text style per role, measured WCAG contrast. Source of truth: <code>DESIGN.md</code> and <code>ios/FORM/DesignSystem</code>.</p>
+  <div class="board">
+    <section class="card" aria-label="colour tokens"><div class="kicker">colour</div><div id="swatches" style="display:grid;gap:9px"></div></section>
+    <section class="card" aria-label="type scale"><div class="kicker">type · SF Pro</div><div id="types" style="display:grid;gap:8px"></div></section>
+    <section class="card" aria-label="components"><div class="kicker">signature components</div>
+      <div class="demoCanvas" id="cmp-hero"></div>
+      <div class="lightCanvas" id="cmp-sheet"></div>
+    </section>
+    <section class="card" aria-label="motion"><div class="kicker">motion · springs only</div>
+      <ul class="motion" style="padding-left:18px;margin:0">
+        <li>numbers roll with <code>.contentTransition(.numericText())</code> + <code>.snappy</code></li>
+        <li>gauges &amp; capsules fill with <code>.spring(duration: 0.6, bounce: 0.15)</code>, staggered 40 ms</li>
+        <li>onboarding steps: <code>.push(from: .trailing)</code>, reversed on back, <code>.smooth(0.45)</code></li>
+        <li>choices: scale + <code>.bouncy</code> + <code>.sensoryFeedback(.selection)</code></li>
+        <li>plan reveal: count-up → gauges → cards rise (<code>.move(edge: .bottom)</code>), one success haptic</li>
+        <li>detail pushes: <code>.navigationTransition(.zoom)</code>; Liquid Glass on controls only (iOS 26+)</li>
+        <li>Reduce Motion: pushes and zooms become fades; count-ups and staggers are skipped</li>
+      </ul>
+    </section>
+  </div>
+  <p class="refs" style="margin-top:28px">Reference: GO Club: Steps + Water (Arkade Club, App Store id6739782103, 2025 App Store Awards finalist). Craft floor: stringers.io. Skills used: rshankras/claude-code-apple-skills, dpearson2699/swift-ios-skills.</p>
+</div>
+
+<script>
+(() => {
+const $ = (s, r = document) => r.querySelector(s);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = (v, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const compact = v => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k' : fmt(v);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- engine (mirrors FormCore, owner fixture) ---------- */
+const H = 182.88, W = 150, AGE = 26;
+const bmr = 10 * W + 6.25 * H - 5 * AGE + 5, tdee = bmr * 1.2;
+const r50 = v => Math.round(v / 50) * 50, r10 = v => Math.round(v / 10) * 10;
+const kcal = [r50(tdee - 800), r50(tdee - 600)];
+const ref = 25 * (H / 100) ** 2, protein = [r10(ref * 1.45), r10(ref * 1.65)];
+const bmi = W / (H / 100) ** 2;
+
+/* ---------- gauge ---------- */
+function gauge({ title, value, est = 0, planned = 0, target, unit, onHero }) {
+  const max = Math.max(target[1] * 1.15, value + planned, 1);
+  const pct = v => Math.min(v, max) / max * 100;
+  const status = value > target[1] ? `${fmt(value - target[1])} over` : value >= target[0] ? 'in range' : `${fmt(target[0] - value)} to go`;
+  const el = document.createElement('div');
+  el.className = 'gauge'; el.style.color = onHero ? 'var(--on-hero)' : 'var(--ink)';
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', `${title}: ${fmt(value)} ${unit} of ${fmt(target[0])} to ${fmt(target[1])}, ${status}`);
+  const sub = onHero ? 'onHero2' : 'ink3';
+  el.innerHTML = `<div class="top"><span class="t-label ${sub}">${title}</span><span class="t-cap ${value > target[1] ? '' : sub}" style="${value > target[1] ? 'color:var(--flare)' : ''}">${status}</span></div>
+    <div style="display:flex;align-items:baseline;gap:6px"><span class="num" style="font-size:22px">${fmt(value)}<span class="unit">${unit}</span></span><span class="t-cap ${sub}">of ${fmt(target[0])}–${fmt(target[1])}</span></div>
+    <div class="scale ${sub}">${[0,1,2,3,4].map(i => `<span>${compact(max * i / 4)}</span>`).join('')}</div>
+    <div class="bar"><canvas></canvas><div class="plan"></div><div class="fill"></div><div class="est"></div><div class="over"></div>
+      <i class="tmark" style="left:calc(${pct(target[0])}% - 1px)"></i><i class="tmark" style="left:calc(${pct(target[1])}% - 1px)"></i></div>`;
+  const inRange = Math.min(value, target[1]), measured = Math.max(0, value - est);
+  const go = () => {
+    $('.fill', el).style.width = pct(Math.min(measured, inRange)) + '%';
+    const e = $('.est', el); e.style.left = pct(Math.min(measured, inRange)) + '%'; e.style.width = Math.max(0, pct(inRange) - pct(Math.min(measured, inRange))) + '%';
+    $('.plan', el).style.width = planned ? pct(value + planned) + '%' : '0';
+    const o = $('.over', el); o.style.left = pct(target[1]) + '%'; o.style.width = value > target[1] ? (pct(value) - pct(target[1])) + '%' : '0';
+    ticks();
+  };
+  const ticks = () => {
+    const c = $('canvas', el), r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    if (!r.width) return;
+    c.width = r.width * dpr; c.height = r.height * dpr;
+    const g = c.getContext('2d'); g.scale(dpr, dpr);
+    g.fillStyle = onHero ? css('--hero-track') : getComputedStyle(el.closest('.screen,.lightCanvas,.card') || el).getPropertyValue('--hair') || '#E3E3EC';
+    let x = r.width * pct(value) / 100 + 6, i = 0;
+    while (x < r.width) { const h = i % 5 === 0 ? r.height : r.height * .55; g.fillRect(x, (r.height - h) / 2, 2, h); x += 7; i++; }
+  };
+  el._go = go; el._ticks = ticks;
+  return el;
+}
+const fillAll = root => requestAnimationFrame(() => requestAnimationFrame(() => root.querySelectorAll('.gauge').forEach(g => g._go())));
+
+/* ---------- tab bar ---------- */
+const icons = ['M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4M12 8a4 4 0 100 8 4 4 0 000-8z',
+  'M7 3v8a2 2 0 002 2v8M7 3v6M10 3v6M4 3v6M17 21V3c-2 1-3 4-3 7h3',
+  'M3 10v4M6 8v8M18 8v8M21 10v4M6 12h12',
+  'M3 6l6 6 4-3 8 8M15 17h6v-6',
+  'M4 5h11v8H8l-4 3zM20 9v9l-3-2h-6v-2'];
+document.querySelectorAll('.tabbar').forEach(n => {
+  const on = +n.dataset.tabs;
+  n.innerHTML = ['today','nutrition','training','journey','coach'].map((t, i) =>
+    `<span class="${i === on ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[i]}"/></svg>${t}</span>`).join('');
+});
+
+/* ---------- onboarding stepper ---------- */
+const steps = [
+  { cap: 'welcome', html: () => `<div class="t-label onHero2">FORM</div>
+      <div style="flex:1;display:grid;align-content:end;gap:20px;padding-bottom:16px">
+        <div style="display:flex;gap:9px;align-items:flex-end;height:120px">${[.42,.66,1].map((h,i)=>`<i class="wcap" style="display:block;width:34px;border-radius:99px;background:${i==2?'var(--volt)':'#fff'};height:14px;transition:height .7s cubic-bezier(.3,1.3,.5,1) ${.15+i*.12}s" data-h="${120*h}"></i>`).join('')}</div>
+        <h3 class="t-display onHero">small steps.<br><span style="color:var(--volt)">real change.</span></h3>
+        <p class="t-body onHero2" style="margin:0">FORM turns what you actually eat, move and sleep into a plan that stays safe, and changes with you.</p></div>
+      <div class="sticky"><button class="btn">build my plan</button><button class="ghost">look around with sample data</button></div>` },
+  { cap: 'about you · big numerals, units toggle, live BMI', step: 0, html: () => q('about you.', 'used only to estimate energy. edit any of this later.', `
+      <div class="segp" style="background:rgba(255,255,255,.12)"><span class="on">ft · lb</span><span style="color:#fff">cm · kg</span></div>
+      <div class="bigfield"><span class="t-label onHero2">age</span><span class="num onHero" style="font-size:34px">26<span class="unit">years</span></span></div>
+      <div class="bigfield"><span class="t-label onHero2">height</span><span class="num onHero" style="font-size:34px">6<span class="unit">ft</span> 0<span class="unit">in</span></span></div>
+      <div class="bigfield"><span class="t-label onHero2">weight</span><span class="num onHero" style="font-size:34px">331<span class="unit">lb</span></span></div>
+      <p class="t-cap onHero2" style="margin:0">BMI ${fmt(bmi,1)}: a screening number, not a verdict.</p>`) },
+  { cap: 'a normal day', step: 1, html: () => q('a normal day.', 'not your best day, your usual one.',
+      rows([['mostly sitting','desk job, few walks',1],['on my feet sometimes','some walking, light chores'],['active most days','exercise 3–5 days a week'],['hard training or physical job','hard exercise most days']])) },
+  { cap: 'keep it safe · clinical gates decide what FORM may suggest', step: 2, html: () => q('keep it safe.', 'health beats deadlines.', `
+      <span class="t-label onHero2">cleared for exercise?</span>${rows([['yes, cleared'],['not yet','walking and mobility until then',1]])}
+      <span class="t-label onHero2">kidney function</span>${rows([['checked and normal'],['not sure','protein stays provisional',1]])}
+      <div class="notice">chest pain, fainting or severe breathlessness during activity means stop and get urgent care.</div>`) },
+  { cap: 'your kitchen · cuisines, diet, allergies, budget', step: 3, html: () => q('your kitchen.', 'plans use food you already like and can afford.', `
+      <span class="t-label onHero2">cuisines</span><div class="chips">${['andhra','telugu','south indian','north indian','hyderabadi','kerala'].map((c,i)=>`<span class="chip ${i<3?'sel':''}">${c}</span>`).join('')}</div>
+      <span class="t-label onHero2">weekly groceries</span><span class="num onHero" style="font-size:34px">$50<span class="unit">/ week</span></span>
+      <div style="height:4px;border-radius:9px;background:rgba(255,255,255,.25);position:relative"><i style="position:absolute;left:0;top:0;bottom:0;width:14%;background:var(--volt);border-radius:9px"></i><i style="position:absolute;left:14%;top:-9px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)"></i></div>`) },
+  { cap: 'your nights · confirms the 2 am – 9 am window', step: 4, html: () => q('your nights.', "we noted 2 am to 9 am. fix it if that's not right.", `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${[['asleep','2:00 AM'],['awake','9:00 AM']].map(([l,t])=>`<div style="background:rgba(255,255,255,.12);border-radius:14px;padding:12px"><div class="t-label onHero2">${l}</div><div class="t-head onHero" style="margin-top:6px">${t}</div></div>`).join('')}</div>
+      <span class="num onHero" style="font-size:34px">7.0<span class="unit">h in bed</span></span>
+      <p class="t-body onHero2" style="margin:0">already use ShutEye? if it saves to Apple Health, FORM can read it next.</p>`) },
+  { cap: 'connect apple health · optional, explained before the system sheet', step: 5, html: () => q('connect apple health.', 'optional. choose each type on the next screen.', `
+      ${[['weight, height, body fat'],['steps, distance, workouts'],['sleep, including ShutEye'],['heart rate, resting HR, HRV']].map(([t])=>`<div class="t-head onHero" style="display:flex;gap:10px;align-items:center"><i style="width:8px;height:8px;border-radius:50%;background:var(--volt)"></i>${t}</div>`).join('')}
+      <p class="t-cap onHero2" style="margin:0">health data stays on this iPhone. nothing goes to the AI coach unless you turn that on.</p>`, 'connect', 'not now') },
+];
+function rows(list) { return `<div style="display:grid;gap:6px">${list.map(([t,d,s])=>`<div class="row ${s?'sel':''}"><div><div class="t-head">${t}</div>${d?`<div class="d">${d}</div>`:''}</div><i class="check"></i></div>`).join('')}</div>`; }
+function q(title, sub, body, cta = 'continue', ghost) {
+  return `<div style="display:flex;gap:12px;align-items:center"><span class="back" aria-hidden="true">‹</span><span class="caps">${[0,1,2,3,4,5].map(i=>`<i data-i="${i}"></i>`).join('')}</span></div>
+    <div class="body"><h3 class="t-display onHero">${title}</h3><p class="t-body onHero2" style="margin:-6px 0 0">${sub}</p>${body}</div>
+    <div class="sticky"><button class="btn">${cta}</button>${ghost?`<button class="ghost">${ghost}</button>`:''}</div>`;
+}
+const stage = $('#stage'); let cur = 0, timer = null, playing = true;
+function show(i, dir = 1) {
+  const s = steps[i], old = stage.querySelector('.pane:not(.leaving)');
+  const p = document.createElement('div'); p.className = 'pane ' + (reduce ? '' : dir > 0 ? 'in-r' : 'in-l'); p.innerHTML = s.html();
+  stage.appendChild(p); $('#ob-cap').textContent = s.cap;
+  p.querySelectorAll('.caps i').forEach(c => { const k = +c.dataset.i; if (k <= s.step) c.classList.add('on'); if (k === s.step) c.classList.add('cur'); });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    p.classList.remove('in-r', 'in-l');
+    p.querySelectorAll('.wcap').forEach(c => c.style.height = c.dataset.h + 'px');
+    if (old) { old.classList.add('leaving', dir > 0 ? 'out-l' : 'out-r'); setTimeout(() => old.remove(), 480); }
+  }));
+}
+const go = d => { cur = (cur + d + steps.length) % steps.length; show(cur, d); };
+const loop = () => { clearInterval(timer); if (playing) timer = setInterval(() => go(1), 2600); };
+$('#ob-next').onclick = () => { go(1); loop(); };
+$('#ob-prev').onclick = () => { go(-1); loop(); };
+$('#ob-play').onclick = e => { playing = !playing; e.currentTarget.setAttribute('aria-pressed', playing); loop(); };
+show(0); if (!reduce) loop(); else { playing = false; $('#ob-play').setAttribute('aria-pressed', 'false'); }
+
+/* ---------- plan reveal ---------- */
+function reveal() {
+  const r = $('#reveal');
+  r.innerHTML = `<h3 class="t-display onHero" id="rv-title">building your plan.</h3>
+    <div id="rv-num" style="margin-top:12px;opacity:0;transition:opacity .5s"><div class="t-label onHero2">daily energy, to start</div>
+      <div class="num onHero" style="font-size:36px;white-space:nowrap">${fmt(kcal[0])}<span style="color:var(--volt)">–<span id="rv-c">0</span></span><span class="unit">kcal</span></div>
+      <span class="tag h" style="margin-top:6px">✦ estimate</span></div>
+    <div id="rv-g" style="display:grid;gap:16px;margin-top:18px;padding:13px;border-radius:20px;background:rgba(255,255,255,.08);opacity:0;transform:translateY(24px);transition:all .6s cubic-bezier(.3,1.2,.5,1)"></div>
+    <div id="rv-d" style="display:grid;gap:12px;margin-top:18px;opacity:0;transform:translateY(24px);transition:all .6s cubic-bezier(.3,1.2,.5,1)">
+      <div><div class="t-label onHero2">where you are</div><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="num onHero" style="font-size:30px">${fmt(bmi,1)}<span class="unit">BMI</span></span><span class="t-head" style="color:var(--volt)">very high risk</span></div>
+      <p class="t-cap onHero2" style="margin:4px 0 0">South Asian action points (23 / 27.5). BMI screens risk; it isn't the goal.</p></div>
+      <div class="t-label onHero2">first milestones</div>
+      ${[[5,142.5,1],[7.5,138.8],[10,135]].map(([p,k,s])=>`<div style="display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 14px;border-radius:99px;background:${s?'var(--volt)':'rgba(255,255,255,.12)'};color:${s?'var(--on-volt)':'#fff'}"><span class="t-head">−${p}%</span><span class="num" style="font-size:20px">${fmt(k,1)}<span class="unit">kg</span></span></div>`).join('')}
+    </div>`;
+  const g = $('#rv-g', r);
+  g.append(gauge({ title: 'energy', value: 0, target: kcal, unit: 'kcal', onHero: true }), gauge({ title: 'protein', value: 0, target: protein, unit: 'g', onHero: true }));
+  const T = reduce ? [0, 0, 0] : [900, 1800, 2500];
+  setTimeout(() => { $('#rv-title').textContent = 'your plan is ready.'; $('#rv-num').style.opacity = 1; countUp($('#rv-c'), kcal[1], reduce ? 0 : 1100); }, T[0]);
+  setTimeout(() => { g.style.opacity = 1; g.style.transform = 'none'; fillAll(g); }, T[1]);
+  setTimeout(() => { const d = $('#rv-d'); d.style.opacity = 1; d.style.transform = 'none'; }, T[2]);
+  if (!reduce) setTimeout(reveal, 9000);
+}
+function countUp(el, to, ms) {
+  if (!ms) { el.textContent = fmt(to); return; }
+  const t0 = performance.now();
+  const f = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(to * e); if (k < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
+reveal();
+
+/* ---------- data ---------- */
+const today = new Date(2026, 10, 29);
+const day = n => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n);
+const noise = [.3,-.2,.1,-.4,.2,0,-.1,.4,-.3,.1];
+const weights = [];
+for (let i = 0; i < 42; i++) { if (i % 5 === 3) continue; weights.push({ d: day(i - 41), v: Math.round((153.8 - .62 / 7 * i + noise[i % 10]) * 10) / 10 }); }
+const ma = weights.map(p => { const win = weights.filter(q => q.d <= p.d && q.d > day(-41 + ((p.d - day(-41)) / 864e5) - 7)); return win.length >= 3 ? { d: p.d, v: win.reduce((a, b) => a + b.v, 0) / win.length } : null; }).filter(Boolean);
+const slope = (() => { const xs = weights.slice(-24).map(p => p.d / 864e5), ys = weights.slice(-24).map(p => p.v), n = xs.length, mx = xs.reduce((a,b)=>a+b)/n, my = ys.reduce((a,b)=>a+b)/n;
+  return xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / xs.reduce((s, x) => s + (x - mx) ** 2, 0) * 7; })();
+const kcalDays = [2310,2180,2450,2260,2390,2040,2620,2280,2210,2350];
+const energy = Array.from({ length: 30 }, (_, i) => ({ d: day(i - 29), v: kcalDays[i % 10] }));
+const steps7 = [3120,4380,2950,5210,4040,6120,3627];
+
+/* ---------- today ---------- */
+function heroBlock(label, title, inner) {
+  return `<div class="heroBg" style="padding:54px 16px 40px;display:grid;gap:14px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="t-cap onHero2">${label}</span><span class="tag h">sample data</span></div><h3 class="t-display onHero">${title}</h3>${inner}</div>`;
+}
+function renderToday() {
+  const t = $('#today');
+  t.innerHTML = heroBlock('sunday, 29 november', 'today, so far.', '<div id="tg" style="display:grid;gap:16px"></div>') + `
+    <div class="sheet"><div class="sec"><div class="sechead"><div><h4 class="t-title">meals</h4><div class="t-cap ink2" style="margin-top:2px">620 kcal still planned</div></div><button class="add">+ add</button></div>
+      ${[['egg bhurji, oats & banana','520 kcal · 32 g protein'],['chicken curry, rice, cabbage poriyal','690 kcal · 46 g protein'],['roasted chana & guava','210 kcal · 11 g protein',1],['pesarattu & palak dal','620 kcal · 34 g protein',0,1]]
+        .map(([n,m,e,p])=>`<div class="meal"><span class="dot ${p?'p':''}">${p?'':'✓'}</span><div style="flex:1;min-width:0"><div class="t-head">${n}</div><div class="t-cap ink2" style="display:flex;gap:6px;align-items:center;margin-top:2px">${m}${e?'<span class="tag">✦ estimate</span>':''}</div></div><span class="ink3">⋯</span></div>`).join('')}</div>
+    <div class="sec"><h4 class="t-title">movement</h4><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="num" style="font-size:30px">3,627<span class="unit">steps today</span></span></div>
+      <div class="cols">${steps7.map((s,i)=>`<div class="col ${i==6?'today':''}"><b data-h="${Math.max(18, s/6000*100)}"></b></div>`).join('')}</div>
+      <div class="days">${['M','T','W','T','F','S','S'].map(d=>`<span>${d}</span>`).join('')}</div></div></div>`;
+  const tg = $('#tg', t);
+  tg.append(gauge({ title: 'energy', value: 1420, est: 210, planned: 620, target: kcal, unit: 'kcal', onHero: true }),
+            gauge({ title: 'protein', value: 89, planned: 34, target: protein, unit: 'g', onHero: true }));
+  fillAll(t);
+  setTimeout(() => t.querySelectorAll('.col b').forEach((b, i) => setTimeout(() => b.style.height = b.dataset.h + '%', reduce ? 0 : i * 40)), 150);
+}
+
+/* ---------- journey: weight chart ---------- */
+function weightChart() {
+  const w = 268, h = 200, pl = 4, pr = 34, pt = 18, pb = 22;
+  const proj = []; const last = ma[ma.length - 1];
+  for (let k = 0; k <= 6; k++) proj.push({ d: new Date(+last.d + k * 7 * 864e5), lo: last.v + slope * 1.25 * k, hi: last.v + slope * .75 * k });
+  const t0 = +weights[0].d, t1 = +proj[proj.length - 1].d;
+  const all = weights.map(p => p.v).concat(proj.flatMap(p => [p.lo, p.hi]), [142.5]);
+  const y0 = Math.floor(Math.min(...all) - 2), y1 = Math.ceil(Math.max(...all) + 2);
+  const X = d => pl + (d - t0) / (t1 - t0) * (w - pl - pr), Y = v => pt + (y1 - v) / (y1 - y0) * (h - pt - pb);
+  const ticks = []; for (let v = Math.ceil(y0 / 4) * 4; v <= y1; v += 4) ticks.push(v);
+  const line = ma.map((p, i) => `${i ? 'L' : 'M'}${X(p.d).toFixed(1)},${Y(p.v).toFixed(1)}`).join('');
+  const cone = 'M' + proj.map(p => `${X(p.d).toFixed(1)},${Y(p.lo).toFixed(1)}`).join('L') + 'L' + proj.slice().reverse().map(p => `${X(p.d).toFixed(1)},${Y(p.hi).toFixed(1)}`).join('L') + 'Z';
+  const len = 900;
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="weight trend: 7-day average falling from ${fmt(ma[0].v,1)} to ${fmt(last.v,1)} kilograms, milestone 142.5">
+    ${ticks.map(v => `<line x1="${pl}" x2="${w - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--hair)"/><text x="${w - pr + 6}" y="${Y(v) + 3}" font-size="9" fill="var(--ink-3)">${v}</text>`).join('')}
+    <path d="${cone}" fill="var(--hero)" opacity=".14"/>
+    <line x1="${pl}" x2="${w - pr}" y1="${Y(142.5)}" y2="${Y(142.5)}" stroke="var(--ink)" stroke-dasharray="4 3" stroke-width="1.2"/>
+    <text x="${pl + 2}" y="${Y(142.5) - 5}" font-size="9" fill="var(--ink-2)">milestone 142.5 kg</text>
+    ${weights.map(p => `<circle cx="${X(p.d).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="2.2" fill="var(--ink-3)" opacity=".55"/>`).join('')}
+    <path d="${line}" fill="none" stroke="var(--hero)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${len}" stroke-dashoffset="${reduce ? 0 : len}"><animate attributeName="stroke-dashoffset" from="${reduce ? 0 : len}" to="0" dur="1.4s" fill="freeze" calcMode="spline" keySplines=".3 0 .2 1" keyTimes="0;1"/></path>
+    <circle cx="${X(last.d)}" cy="${Y(last.v)}" r="5" fill="var(--volt)" stroke="var(--hero)" stroke-width="2"/>
+    <text x="${pl}" y="${h - 6}" font-size="9" fill="var(--ink-3)">${weights[0].d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</text>
+    <text x="${X(last.d)}" y="${h - 6}" font-size="9" fill="var(--ink-3)" text-anchor="middle">today</text>
+  </svg>`;
+}
+function renderJourney() {
+  const j = $('#journey'); const last = ma[ma.length - 1];
+  j.innerHTML = heroBlock('journey', 'trending down, steadily.', `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+      ${[['7-day average', fmt(last.v,1), 'kg', '✓ measured'], ['per week', fmt(slope,2), 'kg', '✦ estimate'], ['to milestone', fmt(Math.max(0,last.v-142.5),1), 'kg', '↗ projection']]
+        .map(([l,v,u,t])=>`<div style="display:grid;gap:3px"><span class="num onHero" style="font-size:22px">${v}<span class="unit">${u}</span></span><span class="t-cap onHero2">${l}</span><span class="tag h" style="justify-self:start">${t}</span></div>`).join('')}</div>`) + `
+    <div class="sheet"><div class="sec"><div class="sechead"><div><h4 class="t-title">weight</h4><div class="t-cap ink2" style="margin-top:2px">trend · high confidence</div></div><button class="add">+ weigh-in</button></div>
+      <div class="segp">${['7d','30d','3m','6m','1y','all'].map((r,i)=>`<span class="${i==3?'on':''}">${r}</span>`).join('')}</div>
+      ${weightChart()}
+      <div style="display:flex;gap:12px;font-size:9.5px;color:var(--ink-2)"><span>● weigh-ins</span><span style="color:var(--hero)">━ 7-day avg</span><span>▮ projection</span></div></div></div>`;
+}
+function renderEnergy() {
+  const e = $('#energy');
+  const inRange = energy.filter(p => p.v >= kcal[0] && p.v <= kcal[1]).length;
+  const w = 268, h = 180, pr = 34, pt = 10, pb = 20, max = Math.max(...energy.map(p => p.v), kcal[1]) * 1.1;
+  const X = i => 4 + i / (energy.length - 1) * (w - 4 - pr - 6), Y = v => pt + (1 - v / max) * (h - pt - pb);
+  const svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${inRange} of 30 days inside ${fmt(kcal[0])} to ${fmt(kcal[1])} kilocalories">
+    <rect x="4" y="${Y(kcal[1])}" width="${w - pr - 4}" height="${Y(kcal[0]) - Y(kcal[1])}" fill="var(--volt)" opacity=".38" rx="3"/>
+    ${[kcal[0], kcal[1]].map(v=>`<text x="${w - pr + 6}" y="${Y(v) + 3}" font-size="9" fill="var(--ink-3)">${compact(v)}</text>`).join('')}
+    ${energy.map((p, i) => `<rect class="hb" x="${X(i) - 1.5}" width="3" rx="1.5" y="${Y(0)}" height="0" data-y="${Y(p.v)}" data-h="${Y(0) - Y(p.v)}" fill="${p.v > kcal[1] ? 'var(--flare)' : 'var(--ink)'}"/>`).join('')}
+    ${[0, 7, 14, 21, 28].map(i => `<text x="${X(i)}" y="${h - 5}" font-size="9" fill="var(--ink-3)" text-anchor="${i ? 'middle' : 'start'}">${energy[i].d.toLocaleDateString('en-US',{day:'numeric',month:'short'})}</text>`).join('')}
+  </svg>`;
+  e.innerHTML = heroBlock('journey', 'most days in range.', `<span class="num onHero" style="font-size:56px">${inRange}<span class="unit">of 30 days</span></span><span class="t-cap onHero2">inside ${fmt(kcal[0])}–${fmt(kcal[1])} kcal. over-range days are flare, never red alarms.</span>`) +
+    `<div class="sheet"><div class="sec"><div><h4 class="t-title">energy</h4><div class="t-cap ink2" style="margin-top:2px">last 30 days against your range</div></div>${svg}
+      <p class="t-cap ink2" style="margin:0">tap any day to see its total. a single day never changes your plan.</p></div></div>`;
+  setTimeout(() => e.querySelectorAll('.hb').forEach((b, i) => setTimeout(() => { b.setAttribute('y', b.dataset.y); b.setAttribute('height', b.dataset.h); }, reduce ? 0 : i * 18)), 300);
+  e.querySelectorAll('.hb').forEach(b => b.style.transition = 'y .6s cubic-bezier(.3,1.25,.5,1), height .6s cubic-bezier(.3,1.25,.5,1)');
+}
+
+/* ---------- system board ---------- */
+function renderSystem() {
+  const sw = [['heroCanvas','#3021FB','white text 7.7:1'],['volt','#EEFF3A','ink text 17.6:1'],['flare','#FF4F1F','large text only 3.3:1'],['aqua','#3FA9FF','hydration fills only'],['fresh','#1FD67A','measured / synced'],['ink','#0B0A1F','on sheet 19.5:1'],['inkSecondary','#5D5C78','6.4:1'],['inkTertiary','#6E6D88','5.0:1'],['sheet / dark','#14132E','dark surface']];
+  $('#swatches').innerHTML = sw.map(([n,h,r]) => `<div class="sw"><i style="background:${h}"></i><div><div style="font-weight:600">${n}</div><code>${h}</code></div><span class="ratio">${r}</span></div>`).join('');
+  const ty = [['display','44 heavy −1.6','tiny habits.',30,900,'-.045em'],['title','28 bold −0.8','weight',22,800,'-.03em'],['headline','17 semibold','chicken curry & rice',15,600,'-.01em'],['body','17 regular','used only to estimate energy.',15,400,'0'],['label','11 semibold +2.2 CAPS','PROTEIN',11,700,'.26em'],['numeralHero','76 bold −3 mono digits','2,400',48,800,'-.045em']];
+  $('#types').innerHTML = ty.map(([n,spec,s,sz,wt,tr]) => `<div class="typerow"><span style="font-size:${sz}px;font-weight:${wt};letter-spacing:${tr};font-variant-numeric:tabular-nums;line-height:1">${s}</span><small>${n} · ${spec}</small></div>`).join('');
+  const hero = $('#cmp-hero');
+  hero.innerHTML = `<div class="t-label" style="opacity:.8">ruler gauge · over target</div>`;
+  hero.append(gauge({ title: 'energy', value: 2610, target: kcal, unit: 'kcal', onHero: true }));
+  const sheet = $('#cmp-sheet');
+  sheet.innerHTML = `<div class="t-label" style="color:#5D5C78">ruler gauge · on sheet, with estimate + plan</div>`;
+  sheet.style.setProperty('--ink', '#0B0A1F'); sheet.style.setProperty('--ink-3', '#6E6D88'); sheet.style.setProperty('--hair', '#E3E3EC');
+  sheet.append(gauge({ title: 'protein', value: 96, est: 24, planned: 30, target: protein, unit: 'g' }));
+  sheet.insertAdjacentHTML('beforeend', `<div style="display:flex;gap:6px;flex-wrap:wrap">${['measured','estimate','planned','projection','missing'].map(t=>`<span class="tag" style="background:#F6F6FB;color:#5D5C78">${t}</span>`).join('')}</div>`);
+  fillAll(document.querySelector('.board'));
+}
+
+renderToday(); renderJourney(); renderEnergy(); renderSystem();
+addEventListener('resize', () => document.querySelectorAll('.gauge').forEach(g => g._ticks()));
+
+/* appearance toggle for the app screens */
+const setAp = dark => {
+  document.querySelectorAll('[data-ph]').forEach(p => p.classList.toggle('dark', dark));
+  $('#ap-light').setAttribute('aria-pressed', !dark); $('#ap-dark').setAttribute('aria-pressed', dark);
+  renderToday(); renderJourney(); renderEnergy();
+  try { localStorage.setItem('form-ap', dark ? 'dark' : 'light'); } catch (e) {}
+};
+$('#ap-light').onclick = () => setAp(false); $('#ap-dark').onclick = () => setAp(true);
+try { if (localStorage.getItem('form-ap') === 'dark') setAp(true); } catch (e) {}
+})();
+</script>
