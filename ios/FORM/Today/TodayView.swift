@@ -17,11 +17,15 @@ struct TodayView: View {
 
     var body: some View {
         NavigationStack {
+          // Read the real top inset here, before the pager ignores the safe area, and hand it
+          // back to each page: the colour runs under the status bar, the buttons stay below it.
+          GeometryReader { outer in
             ScrollView(.horizontal) {
                 // Eager: all five pages stay built, so a swipe never waits on a page being made.
                 HStack(spacing: 0) {
                     ForEach(Tracker.allCases, id: \.self) { tracker in
                         pageView(tracker)
+                            .safeAreaPadding(.top, outer.safeAreaInsets.top)
                             .containerRelativeFrame(.horizontal)
                             // Rounded like the screen, so a page shrinking in the carousel shows
                             // a clean card edge instead of a cut-off top.
@@ -54,6 +58,7 @@ struct TodayView: View {
             .onScrollPhaseChange { _, phase in
                 if phase == .idle { settle() }
             }
+          }
             .onChange(of: selection.current, initial: true) { _, tracker in
                 guard page != tracker else { return }
                 if page == nil || reduceMotion {
