@@ -63,10 +63,6 @@ struct OverviewView: View {
         .sheet(item: $summary) { card in
             NavigationStack { OverviewWeekSummary(card: card) }.formSheetStyle(detents: [.medium, .large])
         }
-        .onChange(of: store.writtenCount) { old, new in
-            // A plan landed while the page is on screen.
-            if new > old, old > 0 { Haptics.success() }
-        }
         .task(id: model.isDemo) { await load() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await load() } }

@@ -94,12 +94,15 @@ struct AccountView: View {
                             }
                         }
                     } else {
+                        // The sign-in hero fills the sheet with the canvas, so the bar reads on it.
                         CoachSignInView(onUseKey: { sheet = .openAIKey })
+                            .canvasNavigationBar()
                     }
                 }
                 .navigationTitle("FORM account")
                 .navigationBarTitleDisplayMode(.inline)
                 .youDoneButton { sheet = nil }
+                .tint(ai.auth.isSignedIn ? Palette.panelAccent : Palette.onCanvas)
             }
         case .export:
             NavigationStack { DataExportView(host: .live(model: model, context: context)).youDoneButton { sheet = nil } }

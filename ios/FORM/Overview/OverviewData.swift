@@ -110,8 +110,6 @@ final class OverviewPlanStore {
 
     private(set) var plan: OverviewWeekPlan?
     private(set) var isWriting = false
-    /// Bumped when a plan is (re)written, for a success haptic.
-    private(set) var writtenCount = 0
 
     private let url: URL
     @ObservationIgnored private var lastAIAttempt: Date?
@@ -154,7 +152,6 @@ final class OverviewPlanStore {
                 save(OverviewWeekPlan(targets: targets, text: written, generatedAt: .now))
             }
         }
-        writtenCount += 1
     }
 
     /// Which week of FORM's plan this is ("Week 3"), counted from the first week a plan was

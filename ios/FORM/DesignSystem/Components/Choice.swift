@@ -75,11 +75,24 @@ struct ChoiceChip: View {
 }
 
 extension View {
-    /// Stepper haptics: `.increase` when `value` goes up, `.decrease` when it goes down.
+    /// Stepper haptics: `.increase` when `value` goes up, `.decrease` when it goes down. Silent for
+    /// the first moment on screen, so a value set in `onAppear` plays nothing (no haptics on appear).
     func stepperFeedback<V: Comparable>(_ value: V) -> some View {
-        sensoryFeedback(trigger: value) { old, new in
-            new > old ? .increase : (new < old ? .decrease : nil)
-        }
+        modifier(StepperFeedback(value: value))
+    }
+}
+
+private struct StepperFeedback<V: Comparable>: ViewModifier {
+    let value: V
+    @State private var appearedAt: Date?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { appearedAt = .now }
+            .sensoryFeedback(trigger: value) { old, new in
+                guard let appearedAt, Date.now.timeIntervalSince(appearedAt) > 0.5 else { return nil }
+                return new > old ? .increase : (new < old ? .decrease : nil)
+            }
     }
 }
 
