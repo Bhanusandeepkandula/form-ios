@@ -41,6 +41,8 @@ struct TrendsData {
     var nights: [SleepNight]?
     /// "Best" for most trackers, "Highest" where more is not better (food).
     var bestWord = "Best"
+    /// Where the numbers come from, shown under the rows.
+    var source = ""
 
     /// The metric the year chart, comparison and bests follow.
     var primary: Metric? { metrics.first }
@@ -97,7 +99,7 @@ enum TrendsLoader {
                                  averageLabel: "Daily average",
                                  format: { (Format.number(metric ? $0 * 3.6 : $0 * 2.236_94, decimals: 1), metric ? "km/h" : "mph") }))
         }
-        return TrendsData(metrics: metrics)
+        return TrendsData(metrics: metrics, source: model.isDemo ? "Sample steps." : "From Apple Health.")
     }
 
     // MARK: Water (FORM's log)
@@ -114,12 +116,12 @@ enum TrendsLoader {
         let total = TrendsData.Metric(
             id: "water", label: "Total water", symbol: "drop.fill", kind: .sum, daily: daily,
             averageLabel: "Per logged day",
-            format: { $0 >= 10_000 ? (Hydration.litresValue($0), "L") : (Format.number($0), "ml") },
+            format: { ml -> (value: String, unit: String?) in ml >= 10_000 ? (Hydration.litresValue(ml), "L") : (Format.number(ml), "ml") },
             chartUnit: "ml a day")
         let rule = TrendsData.DayRule(label: "Days at goal", symbol: "flag.fill", metricID: "water",
                                       test: goal > 0 ? { (ml: Double) -> Bool in ml >= goal } : nil,
                                       note: "Against today's goal of \(Hydration.litresValue(goal)) L")
-        return TrendsData(metrics: [total], rule: rule)
+        return TrendsData(metrics: [total], rule: rule, source: "From the drinks you log in FORM.")
     }
 
     // MARK: Food (FORM's meal log)
@@ -142,7 +144,7 @@ enum TrendsLoader {
                   estimatedDays: estimated, chartUnit: "kcal a day"),
             .init(id: "protein", label: "Protein", symbol: "bolt.fill", kind: .sum, daily: protein,
                   averageLabel: "Per logged day", format: { (Format.number($0), "g") }, estimatedDays: estimated),
-        ], rule: rule, bestWord: "Highest")
+        ], rule: rule, bestWord: "Highest", source: "From the meals you log in FORM. Estimated meals are marked.")
     }
 
     // MARK: Exercise (FORM's workouts, other apps' via Apple Health)
@@ -170,7 +172,7 @@ enum TrendsLoader {
                   averageLabel: "Per workout day", format: { (Format.number($0, decimals: $0 == $0.rounded() ? 0 : 1), nil) }),
             .init(id: "energy", label: "Active energy", symbol: "flame.fill", kind: .sum, daily: kcal,
                   averageLabel: "Daily average", format: { (Format.number($0), "kcal") }),
-        ])
+        ], source: "Workouts from FORM and Apple Health. Active energy from Apple Health.")
     }
 
     // MARK: Sleep (FORM's nights: Apple Health and logged by hand, one source per night)
@@ -185,6 +187,6 @@ enum TrendsLoader {
             .init(id: "sleep", label: "Average sleep", symbol: "moon.zzz.fill", kind: .mean, daily: hours,
                   averageLabel: "Per night", format: { (SleepAnalysis.durationText($0 * 3600), nil) },
                   chartUnit: "hours a night", chartFormat: { Format.number($0, decimals: 1) }, dayLabel: "Asleep"),
-        ], nights: nights)
+        ], nights: nights, source: "From your nights in FORM and Apple Health, one source a night.")
     }
 }

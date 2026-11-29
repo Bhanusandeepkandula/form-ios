@@ -3,8 +3,9 @@ import SwiftData
 import WidgetKit
 import FormCore
 
-/// The Water page: the bottle and a huge percent on the canvas; today's millilitres with Add,
+/// The Water page: the chosen bottle and a huge percent on the canvas; today's amount with Add,
 /// goal, last sip and streak, up to three insight cards, today's drinks with Undo, and Reminders.
+/// The trends button opens today's summary. Amounts follow the ml or oz setting.
 struct WaterTrackerPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -14,10 +15,14 @@ struct WaterTrackerPage: View {
     @Query private var latestWeight: [WeightLog]
     @Query private var sessions: [WorkoutSessionRecord]
     @AppStorage(WaterGoal.overrideKey) private var goalOverride: Double = 0
+    @AppStorage(WaterUnit.storageKey) private var unit: WaterUnit = .ml
+    @AppStorage(WaterBottleStyle.storageKey) private var bottle: WaterBottleStyle = .squareBottle
 
     @State private var showsAdd = false
     @State private var showsGoal = false
     @State private var showsReminders = false
+    @State private var showsSummary = false
+    @State private var showsBottles = false
     @State private var addCount = 0
     @State private var undoCount = 0
 
@@ -39,18 +44,19 @@ struct WaterTrackerPage: View {
         let day = WaterDay(logs: logs, isDemo: model.isDemo, weightKg: weightKg, sessions: sessions, overrideMl: goalOverride)
         let now = Date.now
         let streak = Hydration.streak(day.entries, goalMl: day.baseGoal, asOf: now, calendar: .current)
-        TrackerPage(tracker: .water) {
-            WaterHero(day: day) { showsGoal = true }
+        let goal = unit.totalParts(day.goal)
+        TrackerPage(tracker: .water, onTrends: { showsSummary = true }) {
+            WaterHero(day: day, unit: unit, bottle: bottle, editGoal: { showsGoal = true }, pickBottle: { showsBottles = true })
         } sheet: {
-            TrackerHeadline(value: Format.number(day.consumed), unit: "ml", label: "Water · Today",
+            TrackerHeadline(value: unit.amount(day.consumed), unit: unit.symbol, label: "Water · Today",
                             action: TrackerAction(title: "Add", systemImage: "plus", accessibilityID: "water.add") { showsAdd = true })
             TrackerStats([
-                TrackerStatItem(value: Hydration.litresValue(day.goal), unit: "L", label: "Goal"),
+                TrackerStatItem(value: goal.value, unit: goal.unit, label: "Goal"),
                 TrackerStatItem(value: day.today.first?.date.formatted(date: .omitted, time: .shortened) ?? "–", label: "Last sip"),
                 TrackerStatItem(value: "\(streak.current)", unit: streak.current == 1 ? "day" : "days", label: "Streak"),
             ])
             insights(day, streak: streak, now: now)
-            WaterDrinkList(drinks: day.today, undo: { undo(day) }, delete: delete)
+            WaterDrinkList(drinks: day.today, unit: unit, undo: { undo(day) }, delete: delete, showAll: { showsSummary = true })
             Button { showsReminders = true } label: {
                 SettingsRow(symbol: "bell", title: "Reminders") {
                     Image(systemName: "chevron.right").foregroundStyle(Palette.inkTertiary)
@@ -72,11 +78,22 @@ struct WaterTrackerPage: View {
         .sheet(isPresented: $showsAdd) {
             // A NavigationStack so the keyboard Done toolbar shows reliably on iOS 18.
             NavigationStack {
-                WaterAddSheet { add($0) }
+                WaterAddSheet(bottle: bottle) { add($0) }
                     .background(Palette.surface.ignoresSafeArea())
                     .toolbar(.hidden, for: .navigationBar)
             }
             .formSheetStyle(detents: [.medium, .large])
+        }
+        .sheet(isPresented: $showsSummary) {
+            WaterSummarySheet(drinks: day.today,
+                              week: Hydration.dailyTotals(day.entries, days: 7, endingAt: now, calendar: .current),
+                              goalMl: day.goal,
+                              delete: delete,
+                              restore: { ml, date in add(ml, at: date) })
+                .formSheetStyle()
+        }
+        .sheet(isPresented: $showsBottles) {
+            WaterBottlePicker().formSheetStyle()
         }
         .sheet(isPresented: $showsGoal) {
             WaterGoalSheet(goalOverride: $goalOverride,
@@ -99,7 +116,7 @@ struct WaterTrackerPage: View {
             consumedMl: day.consumed, goalMl: day.goal, now: now,
             wakeMinutes: profile?.wakeMinutes ?? 7 * 60, bedMinutes: profile?.bedtimeMinutes ?? 23 * 60,
             entries: day.entries, calendar: .current, locale: .current))
-        let lines = WaterInsights.lines(day.entries, goalMl: day.baseGoal, streak: streak, now: now, calendar: .current)
+        let lines = WaterInsights.lines(day.entries, goalMl: day.baseGoal, streak: streak, now: now, calendar: .current, unit: unit)
             // The pace card already covers a weekly gap.
             .filter { !(pace.symbol == "chart.bar.fill" && $0.id == "week") }
         PastelCard(pace.kind == .watch ? .peach : .mint) {
@@ -131,9 +148,9 @@ struct WaterTrackerPage: View {
 
     // MARK: Actions
 
-    private func add(_ ml: Double) {
+    private func add(_ ml: Double, at date: Date = .now) {
         withAnimation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion)) {
-            _ = WaterActions.add(ml, context: context, model: model)
+            _ = WaterActions.add(ml, context: context, model: model, at: date)
         }
         addCount += 1
     }
@@ -153,11 +170,15 @@ struct WaterTrackerPage: View {
 
 // MARK: - Hero
 
-/// The bottle on the left; a huge percent, "Completed" and the goal (tap to change) on the right.
+/// The chosen bottle on the left; its name (tap for My bottles), a huge percent, "Completed" and
+/// the goal (tap to change) on the right.
 struct WaterHero: View {
     @Environment(\.surfaceTone) private var tone
     let day: WaterDay
+    let unit: WaterUnit
+    let bottle: WaterBottleStyle
     let editGoal: @MainActor () -> Void
+    let pickBottle: @MainActor () -> Void
 
     private static var percentStyle: TextStyle {
         TextStyle(textStyle: .largeTitle, weight: .bold, displaySize: 96, monospacedDigits: true)
@@ -165,9 +186,23 @@ struct WaterHero: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Space.l) {
-            WaterBottle(fraction: day.fraction)
-                .frame(maxWidth: 150, maxHeight: 280)
+            WaterBottle(style: bottle, fraction: day.fraction)
+                .frame(maxWidth: 170, maxHeight: 280)
             VStack(alignment: .leading, spacing: Space.xs) {
+                Button(action: pickBottle) {
+                    HStack(spacing: Space.xxs) {
+                        Text(bottle.title).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                    }
+                    .textStyle(.callout).fontWeight(.semibold)
+                    .foregroundStyle(tone.ink2)
+                    .frame(minHeight: Size.minTouch)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Bottle, \(bottle.title)")
+                .accessibilityHint("Opens My bottles")
+                .accessibilityIdentifier("water.bottle")
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text("\(day.percent)")
                         .textStyle(Self.percentStyle)
@@ -179,10 +214,10 @@ struct WaterHero: View {
                 .minimumScaleFactor(0.4)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Water")
-                .accessibilityValue("\(day.percent) percent, \(Hydration.volume(day.consumed)) of \(Hydration.litres(day.goal))")
+                .accessibilityValue("\(day.percent) percent, \(unit.spoken(day.consumed)) of \(unit.total(day.goal))")
                 Text("Completed").textStyle(.headline).foregroundStyle(tone.ink)
                 Button(action: editGoal) {
-                    Label("of \(Hydration.litres(day.goal))",
+                    Label("of \(unit.total(day.goal))",
                           systemImage: day.isTrainingDay ? "figure.strengthtraining.traditional" : "target")
                         .textStyle(.callout).fontWeight(.semibold)
                         .foregroundStyle(tone.ink)
@@ -192,7 +227,7 @@ struct WaterHero: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Goal \(Hydration.litres(day.goal))")
+                .accessibilityLabel("Goal \(unit.total(day.goal))")
                 .accessibilityHint("Changes the daily goal")
                 .accessibilityInputLabels([Text("Goal"), Text("Change goal")])
                 .accessibilityIdentifier("action.goal")
@@ -210,10 +245,13 @@ struct WaterHero: View {
 // MARK: - Drinks
 
 /// Today's drinks, newest first, with Undo for the last one; long-press any drink to delete it.
+/// "Summary" opens today's summary sheet.
 struct WaterDrinkList: View {
     let drinks: [WaterLog]
+    let unit: WaterUnit
     let undo: @MainActor () -> Void
     let delete: @MainActor (WaterLog) -> Void
+    let showAll: @MainActor () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
@@ -221,6 +259,10 @@ struct WaterDrinkList: View {
                 Text("Today").textStyle(.sectionTitle).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if !drinks.isEmpty {
+                    Button("Summary", action: showAll)
+                        .textStyle(.callout).fontWeight(.semibold)
+                        .frame(minHeight: Size.minTouch)
+                        .accessibilityIdentifier("water.summary.open")
                     Button("Undo", systemImage: "arrow.uturn.backward", action: undo)
                         .textStyle(.callout).fontWeight(.semibold)
                         .frame(minHeight: Size.minTouch)
@@ -261,7 +303,7 @@ struct WaterDrinkList: View {
                 .accessibilityHidden(true)
             Text(time).textStyle(.callout).foregroundStyle(Palette.inkSecondary).monospacedDigit()
             Spacer(minLength: 0)
-            Numeral(value: Format.number(log.ml), unit: "ml", style: .numeralMedium)
+            Numeral(value: unit.amount(log.ml), unit: unit.symbol, style: .numeralMedium)
         }
         .frame(minHeight: Size.minTouch)
         .contentShape(Rectangle())
@@ -269,7 +311,7 @@ struct WaterDrinkList: View {
             Button("Delete", systemImage: "trash", role: .destructive) { delete(log) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(Format.number(log.ml)) millilitres at \(time)")
+        .accessibilityLabel("\(unit.spoken(log.ml)) at \(time)")
         .accessibilityAction(named: "Delete") { delete(log) }
         .accessibilityIdentifier("water.entry")
     }
