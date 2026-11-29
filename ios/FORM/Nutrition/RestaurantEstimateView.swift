@@ -107,40 +107,40 @@ struct RestaurantQuestionsView: View {
         } content: {
             // Once logged, the answers are fixed; Done closes.
             Group {
-            Panel(title: "Plate size") {
-                ForEach(RestaurantPortion.allCases, id: \.self) { p in
-                    ChoiceRow(title: p.title, detail: gramsText(p), isSelected: portion == p) {
-                        withAnimation(Motion.tap) { portion = p }
+                Panel(title: "Plate size") {
+                    ForEach(RestaurantPortion.allCases, id: \.self) { p in
+                        ChoiceRow(title: p.title, detail: gramsText(p), isSelected: portion == p) {
+                            withAnimation(Motion.tap) { portion = p }
+                        }
                     }
                 }
-            }
-            if dish.askAboutOil {
-                Panel(title: "Oil") {
-                    ForEach(RestaurantOil.allCases, id: \.self) { o in
-                        ChoiceRow(title: o.title, isSelected: oil == o) { withAnimation(Motion.tap) { oil = o } }
+                if dish.askAboutOil {
+                    Panel(title: "Oil") {
+                        ForEach(RestaurantOil.allCases, id: \.self) { o in
+                            ChoiceRow(title: o.title, isSelected: oil == o) { withAnimation(Motion.tap) { oil = o } }
+                        }
                     }
                 }
-            }
-            Panel(title: "Eaten") {
-                Picker("Eaten", selection: $eaten) {
-                    Text("All").tag(1.0)
-                    Text("Three quarters").tag(0.75)
-                    Text("Half").tag(0.5)
-                    Text("A quarter").tag(0.25)
+                Panel(title: "Eaten") {
+                    Picker("Eaten", selection: $eaten) {
+                        Text("All").tag(1.0)
+                        Text("Three quarters").tag(0.75)
+                        Text("Half").tag(0.5)
+                        Text("A quarter").tag(0.25)
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Palette.panelAccent)
+                    .frame(minHeight: Size.minTouch)
+                    .onChange(of: eaten) { _, _ in Haptics.selection() }
+                    // The haptic plays for the person's pick only, not when the sheet picks the current meal.
+                    Picker("Meal", selection: Binding(get: { slot }, set: { new in
+                        Haptics.selection()
+                        slot = new
+                    })) {
+                        ForEach(MealSlot.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
                 }
-                .pickerStyle(.menu)
-                .tint(Palette.panelAccent)
-                .frame(minHeight: Size.minTouch)
-                .onChange(of: eaten) { _, _ in Haptics.selection() }
-                // The haptic plays for the person's pick only, not when the sheet picks the current meal.
-                Picker("Meal", selection: Binding(get: { slot }, set: { new in
-                    Haptics.selection()
-                    slot = new
-                })) {
-                    ForEach(MealSlot.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-            }
             }
             .disabled(saved)
             Panel(title: "Assumptions") {

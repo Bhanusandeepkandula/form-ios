@@ -54,11 +54,15 @@ struct ExerciseLogSheet: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button {
                         Haptics.press()
                         Task { await save() }
+                    } label: {
+                        // Apple Health can take a moment; show that the save is under way.
+                        if isSaving { ProgressView() } else { Text("Save") }
                     }
                         .disabled(isSaving)
+                        .accessibilityLabel("Save")
                         .accessibilityIdentifier("exerciseLog.save")
                 }
             }
@@ -87,7 +91,8 @@ struct ExerciseLogSheet: View {
                     .accessibilityValue("\(minutes) minutes")
                     .accessibilityIdentifier("exerciseLog.duration")
             }
-            HStack(spacing: Space.xs) {
+            // Wraps at large text sizes instead of running off the edge.
+            FlowLayout {
                 ForEach([15, 30, 45, 60, 90], id: \.self) { value in
                     ChoiceChip(title: "\(value)", isSelected: minutes == value) { minutes = value }
                         .accessibilityLabel("\(value) minutes")

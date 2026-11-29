@@ -146,7 +146,7 @@ struct GroceryListView: View {
         return Panel(title: "Already at home", subtitle: covered.isEmpty ? nil : "Covered by your pantry") {
             ContentStateView(state: covered.isEmpty ? .empty : .loaded(covered),
                              emptyTitle: "Nothing covered yet",
-                             emptyMessage: "") { lines in
+                             emptyMessage: "Food in your pantry comes off this list.") { lines in
                 VStack(spacing: 0) {
                     ForEach(lines) { line in
                         NutritionValueRow(label: line.name, value: "\(Format.number(line.neededG)) g")

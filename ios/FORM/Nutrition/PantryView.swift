@@ -34,7 +34,7 @@ struct PantryView: View {
             if items.isEmpty {
                 Panel(title: "Pantry") {
                     ContentStateView<Int, EmptyView>(state: .empty, emptyTitle: "Your pantry is empty",
-                                                     emptyMessage: "Add rice, dal, oil and spices.") { _ in EmptyView() }
+                                                     emptyMessage: "Tap + to add rice, dal, oil and spices.") { _ in EmptyView() }
                 }
             } else {
                 ForEach(grouped) { group in

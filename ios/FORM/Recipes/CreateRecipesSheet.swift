@@ -23,6 +23,7 @@ struct CreateRecipesSheet: View {
     @State private var phase: Phase = .form
     @State private var added: Set<Int> = []
     @State private var task: Task<Void, Never>?
+    @State private var confirmAgain = false
     @FocusState private var fieldFocused: Bool
 
     private static let pastels: [Pastel] = [.pistachio, .lemon, .sky, .peach, .lilac]
@@ -57,6 +58,16 @@ struct CreateRecipesSheet: View {
             .bottomBar { bottomButton }
         }
         .onDisappear { task?.cancel() }
+        .confirmationDialog("Leave these recipes?", isPresented: $confirmAgain, titleVisibility: .visible) {
+            Button("Try another idea", role: .destructive) {
+                Haptics.warning()
+                startOver()
+            }
+            .accessibilityIdentifier("createRecipes.again.confirm")
+            Button("Keep them", role: .cancel) { Haptics.tap() }
+        } message: {
+            Text("Recipes you haven't added go away.")
+        }
     }
 
     // MARK: Form
@@ -188,13 +199,18 @@ struct CreateRecipesSheet: View {
                 phase = .form
             }
             .accessibilityIdentifier("createRecipes.cancel")
-        case .results:
+        case .results(let batch):
             SecondaryButton(title: "Try another idea", systemImage: "arrow.counterclockwise") {
-                added = []
-                phase = .form
+                // Recipes not added yet would be lost, so ask first.
+                if added.count < batch.recipes.count { confirmAgain = true } else { startOver() }
             }
             .accessibilityIdentifier("createRecipes.again")
         }
+    }
+
+    private func startOver() {
+        added = []
+        phase = .form
     }
 
     private func create() {

@@ -287,8 +287,9 @@ struct TrainingHomeView: View {
             TrainingSheetHost { WorkoutHistoryView() }
                 .formSheetStyle()
         case .settings:
+            // Grey sheet so the Form's white rows read as rows.
             TrainingSettingsSheet(training: training)
-                .formSheetStyle()
+                .formSheet()
         case .exercise(let id):
             TrainingSheetHost {
                 if let exercise = ExerciseLibrary.exercise(id) { ExerciseDetailView(exercise: exercise) }

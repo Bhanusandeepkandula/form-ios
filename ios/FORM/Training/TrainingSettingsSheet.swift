@@ -36,6 +36,7 @@ struct TrainingSettingsSheet: View {
 
                 Section {
                     ForEach(TrainingWeekday.allCases) { day in
+                        let days = training.settings.availableDays
                         Toggle(day.title, isOn: Binding(
                             get: { training.settings.availableDays.contains(day) },
                             set: { on in
@@ -44,11 +45,13 @@ struct TrainingSettingsSheet: View {
                                     if on { s.availableDays.insert(day) } else { s.availableDays.remove(day) }
                                 }
                             }))
+                        // No days at all would plan every day, so the last one stays on.
+                        .disabled(days.count == 1 && days.contains(day))
                     }
                 } header: {
                     Text("Days you can train")
                 } footer: {
-                    Text("Never strength two days in a row.")
+                    Text("Keep at least one day. Never strength two days in a row.")
                 }
 
                 Section {

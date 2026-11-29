@@ -92,7 +92,7 @@ private struct DayCapsule: View {
                 .textStyle(.caption)
                 .foregroundStyle(isToday ? tone.accent : tone.ink3)
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(symbolColor)
                 .contentTransition(.symbolEffect(.replace))

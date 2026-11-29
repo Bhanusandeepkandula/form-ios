@@ -10,6 +10,7 @@ struct WeeklyPlanView: View {
     @State private var selectedDay = 0
     @State private var didPickToday = false
     @State private var swapping: NutritionPlannedMeal?
+    @State private var confirmRebuild = false
 
     var body: some View {
         ScreenScroll(funFact: .food) {
@@ -52,15 +53,25 @@ struct WeeklyPlanView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     Haptics.tap()
-                    Task {
-                        await store.regenerate(context: context, model: model)
-                        if store.planState == .ready { Haptics.success() } else if store.planState == .failed { Haptics.error() }
-                    }
+                    confirmRebuild = true
                 } label: { Image(systemName: "arrow.clockwise") }
                 .canvasBarButton()
                 .accessibilityLabel("Rebuild the plan")
                 .accessibilityIdentifier("plan.rebuild")
             }
+        }
+        .confirmationDialog("Rebuild this week's plan?", isPresented: $confirmRebuild, titleVisibility: .visible) {
+            Button("Rebuild") {
+                Haptics.press()
+                Task {
+                    await store.regenerate(context: context, model: model)
+                    if store.planState == .ready { Haptics.success() } else if store.planState == .failed { Haptics.error() }
+                }
+            }
+            .accessibilityIdentifier("plan.rebuild.confirm")
+            Button("Keep this plan", role: .cancel) { Haptics.tap() }
+        } message: {
+            Text("You get a fresh set of meals. Meals you swapped may change.")
         }
         .onAppear {
             guard !didPickToday, let plan = store.plan else { return }

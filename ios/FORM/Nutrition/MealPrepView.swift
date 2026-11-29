@@ -84,8 +84,10 @@ struct MealPrepView: View {
                     selectedID = id
                 })) {
                     ForEach(sessions) { s in
-                        Text("\(s.title.replacingOccurrences(of: " prep", with: "")) \(s.date.formatted(.dateTime.day().month()))")
+                        // Short labels so three sessions fit one row: "Sun 29".
+                        Text(s.date.formatted(.dateTime.weekday(.abbreviated).day()))
                             .tag(Optional(s.id))
+                            .accessibilityLabel(s.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                     }
                 }
                 .pickerStyle(.segmented)

@@ -61,6 +61,12 @@ struct ScanReviewView: View {
     @State private var sauce: SauceAmount?
     @State private var answers: [String: String] = [:]
     @State private var loaded = false
+    @State private var confirmRetake = false
+
+    /// True once the person has changed anything, so Retake asks before throwing it away.
+    private var edited: Bool {
+        items != result.candidates.map(ScanItemDraft.init) || oil != nil || sauce != nil || !answers.isEmpty
+    }
 
     private var included: [ScanItemDraft] { items.filter(\.included) }
 
@@ -189,7 +195,7 @@ struct ScanReviewView: View {
                     .accessibilityIdentifier("scan.save")
                 Button("Retake photo") {
                     Haptics.tap()
-                    onRetake()
+                    if edited { confirmRetake = true } else { onRetake() }
                 }
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("scan.retake")
@@ -202,6 +208,15 @@ struct ScanReviewView: View {
         .scrollDismissesKeyboard(.interactively)
         .keyboardDoneButton()
         .accessibilityIdentifier("scan.review")
+        .confirmationDialog("Retake the photo?", isPresented: $confirmRetake, titleVisibility: .visible) {
+            Button("Retake", role: .destructive) {
+                Haptics.warning()
+                onRetake()
+            }
+            Button("Keep editing", role: .cancel) { Haptics.tap() }
+        } message: {
+            Text("Your changes to this estimate are lost.")
+        }
         .onAppear {
             guard !loaded else { return }
             loaded = true

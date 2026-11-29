@@ -25,7 +25,7 @@ struct StepsTrackerPage: View {
         TrackerPage(tracker: .steps, period: $period, onTrends: { showsTrends = true }) {
             hero(daily, today: live, now: now)
         } sheet: {
-            TrackerHeadline(value: live.map { Format.number($0) } ?? "–", label: "Steps · Today",
+            TrackerHeadline(value: live.map { Format.number($0) } ?? "–", label: "Steps today",
                             provenance: live == nil ? nil : .measured, action: walkAction(today: live))
             if walk.isRunning, let startedAt = walk.startedAt {
                 WalkLiveCard(startedAt: startedAt, steps: walk.steps, distance: distance(walk.meters),

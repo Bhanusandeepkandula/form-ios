@@ -39,9 +39,7 @@ struct ExerciseTrackerPage: View {
             hero(all, week: week, streak: streak, now: now)
         } sheet: {
             TrackerHeadline(value: Format.number(today.map(\.minutes).reduce(0, +)), unit: "min", label: "Exercise today",
-                            action: TrackerAction(title: "Log workout", systemImage: "plus", accessibilityID: "exercise.log") {
-                                sheet = .log
-                            })
+                            action: headlineAction)
             TrackerStats([
                 TrackerStatItem(value: activeKcal.map { Format.number($0) } ?? Format.missing, unit: "kcal", label: "Active energy"),
                 TrackerStatItem(value: "\(today.count)", label: today.count == 1 ? "Session today" : "Sessions today"),
@@ -104,6 +102,18 @@ struct ExerciseTrackerPage: View {
     }
 
     // MARK: Sheet
+
+    /// Log workout, or Resume while a live workout is open, so it is never only below the fold.
+    private var headlineAction: TrackerAction {
+        if let running = inProgress {
+            return TrackerAction(title: "Resume", systemImage: "play.fill", accessibilityID: "exercise.resume") {
+                activeSession = running
+            }
+        }
+        return TrackerAction(title: "Log workout", systemImage: "plus", accessibilityID: "exercise.log") {
+            sheet = .log
+        }
+    }
 
     @ViewBuilder
     private func insights(_ all: [ExerciseEntry], now: Date) -> some View {

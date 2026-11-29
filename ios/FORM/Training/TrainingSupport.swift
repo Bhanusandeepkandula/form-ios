@@ -54,6 +54,8 @@ struct TrainingSheetHost<Content: View>: View {
                             Haptics.tap()
                             dismiss()
                         } label: { Image(systemName: "xmark") }
+                            // The sheet's screens sit on the canvas: panelAccent would vanish on Cobalt.
+                            .canvasBarButton()
                             .accessibilityLabel("Close")
                             .accessibilityIdentifier("sheet.close")
                     }

@@ -128,7 +128,7 @@ struct ActiveWorkoutView: View {
                 discard()
             }
         } message: {
-            Text("\(pendingCount) sets left.")
+            Text(pendingCount == 1 ? "1 set left." : "\(pendingCount) sets left.")
         }
         .sheet(item: $substitute) { target in
             SubstituteSheet(current: session.setRecords(forOrder: target.order).first?.exercise,
@@ -440,8 +440,12 @@ private struct SetCard: View {
                 VoiceInputButton(text: $draft.notes)
                     .accessibilityIdentifier("workout.notes.mic")
             }
+            // The set is saved at once: success for a set, warning when it stops the exercise.
             PrimaryButton(title: draft.pain ? "Log and stop" : "Set done", emphasis: draft.pain ? .stop : .accent,
-                          isEnabled: !isPaused, action: log)
+                          isEnabled: !isPaused, haptic: false) {
+                if draft.pain { Haptics.warning() } else { Haptics.success() }
+                log()
+            }
                 .accessibilityIdentifier("workout.logSet")
             HStack(spacing: Space.s) {
                 SecondaryButton(title: "Skip", systemImage: "forward.fill", action: skip)
@@ -685,7 +689,7 @@ private struct ExerciseProgressRow: View {
                 Haptics.tap()
                 swap()
             }
-            Button("Skip", systemImage: "forward") {
+            Button("Skip exercise", systemImage: "forward") {
                 Haptics.tap()
                 skip()
             }
