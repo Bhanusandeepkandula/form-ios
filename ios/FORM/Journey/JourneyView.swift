@@ -156,11 +156,11 @@ struct JourneyView: View {
         let items = insights.map { insight -> InsightItem in
             switch insight.topic {
             case .weighIns, .trend where trend.confidence == .insufficient:
-                InsightItem(insight, actionTitle: "Weigh in") { showAddWeight = true }
+                return InsightItem(insight, actionTitle: "Weigh in") { showAddWeight = true }
             case .trend where trend.isRapidLoss || trend.isPlateau:
-                InsightItem(insight, actionTitle: "Open review") { showReview = true }
+                return InsightItem(insight, actionTitle: "Open review") { showReview = true }
             default:
-                InsightItem(insight)
+                return InsightItem(insight)
             }
         }
         return InsightStack(items: items, emptyHeadline: "Weigh in 2 weeks to see this")

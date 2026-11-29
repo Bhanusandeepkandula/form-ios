@@ -15,7 +15,7 @@ struct BodyJourneySection: View {
 
     enum Destination: Hashable { case measurements, energy, journal, photos, review }
 
-    struct Link: Identifiable {
+    struct BodyLink: Identifiable {
         let id: Destination
         let symbol: String
         let title: String
@@ -36,12 +36,12 @@ struct BodyJourneySection: View {
         return "\(days.filter { target.contains($0) }.count)/\(days.count)"
     }
 
-    private var links: [Link] {
-        [Link(id: .measurements, symbol: "ruler", title: "Measurements", value: waist),
-         Link(id: .energy, symbol: "flame", title: "Energy", value: energyValue),
-         Link(id: .journal, symbol: "heart.text.square", title: "Health journal", value: journal.isEmpty ? nil : "\(journal.count)"),
-         Link(id: .photos, symbol: "photo.on.rectangle", title: "Progress photos", value: photos.isEmpty ? nil : "\(photos.count)"),
-         Link(id: .review, symbol: "calendar.badge.checkmark", title: "Weekly review", value: nil)]
+    private var links: [BodyLink] {
+        [BodyLink(id: .measurements, symbol: "ruler", title: "Measurements", value: waist),
+         BodyLink(id: .energy, symbol: "flame", title: "Energy", value: energyValue),
+         BodyLink(id: .journal, symbol: "heart.text.square", title: "Health journal", value: journal.isEmpty ? nil : "\(journal.count)"),
+         BodyLink(id: .photos, symbol: "photo.on.rectangle", title: "Progress photos", value: photos.isEmpty ? nil : "\(photos.count)"),
+         BodyLink(id: .review, symbol: "calendar.badge.checkmark", title: "Weekly review", value: nil)]
     }
 
     var body: some View {

@@ -15,7 +15,7 @@ final class WatchModel {
     /// Bumped when the app becomes active, so a snapshot from yesterday rolls over to today.
     private(set) var now = Date.now
 
-    @ObservationIgnored private let receiver = WatchConnectivityReceiver()
+    private let receiver = WatchConnectivityReceiver()
     @ObservationIgnored private var isActivating = false
     /// Actions tapped before the session finished activating.
     @ObservationIgnored private var unsent: [Data] = []

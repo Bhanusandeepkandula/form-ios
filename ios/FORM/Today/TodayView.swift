@@ -409,14 +409,11 @@ struct TodayView: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { showHistory = true } label: {
-                    HStack(spacing: Space.xxs) {
-                        Text("History")
-                        Image(systemName: "arrow.right.circle.fill").symbolRenderingMode(.hierarchical)
-                    }
-                    .textStyle(.callout).fontWeight(.semibold)
-                    .foregroundStyle(Palette.onCanvas.opacity(0.85))
-                    .frame(minHeight: Size.minTouch)
-                    .contentShape(Rectangle())
+                    Text("History")
+                        .textStyle(.callout).fontWeight(.semibold)
+                        .foregroundStyle(Palette.onCanvas.opacity(0.85))
+                        .frame(minHeight: Size.minTouch)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("today.seeHistory")

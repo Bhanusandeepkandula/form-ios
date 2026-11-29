@@ -3,7 +3,8 @@ import SwiftData
 import FormCore
 
 /// Every metric, any past day. Metric chips, a W / M / Y / All range, the average with its change,
-/// capsule bars (a line for weight), streaks, and a month of goal rings that open each day.
+/// capsule bars (a line for weight), one insight, two tiles (streak, best or total) and a month of
+/// goal rings that open each day.
 /// Pushed onto an existing navigation stack; it does not create one.
 struct HistoryView: View {
     @Environment(AppModel.self) private var model
@@ -43,11 +44,13 @@ struct HistoryView: View {
                     .id("\(metric.rawValue)-\(range.rawValue)")
             }
         } content: {
-            insight(series, data: data, targets: targets)
-            tiles(series, data: data, targets: targets)
-            Panel(title: "Goals") {
-                HistoryCalendar(data: data, goals: targets.goals) { date in
-                    selectedDay = HistoryDaySelection(date: date)
+            VStack(alignment: .leading, spacing: Space.xl) {
+                insight(series, data: data, targets: targets)
+                tiles(series, data: data, targets: targets)
+                Panel(title: "Goals") {
+                    HistoryCalendar(data: data, goals: targets.goals) { date in
+                        selectedDay = HistoryDaySelection(date: date)
+                    }
                 }
             }
         }
@@ -219,17 +222,16 @@ struct HistoryView: View {
             "\(metric.higherIsBetter ? "Best" : "Lowest"), \($0.date.formatted(.dateTime.day().month(.abbreviated)))"
         } ?? (metric.higherIsBetter ? "Best day" : "Lowest")
         let showsTotal = [HistoryMetric.steps, .water, .energy].contains(metric)
+        // Streak with the longest run beside it, then the best day (or the total for summed metrics).
         return TileGrid {
-            StatTile(symbol: "flame", value: "\(streak.current)", unit: streakUnit, label: "Current streak",
-                     tint: Palette.attention)
-            StatTile(symbol: "trophy.fill", value: "\(streak.longest)", unit: streakUnit, label: "Longest streak")
-            StatTile(symbol: "star.fill", value: series.best.map { metric.format($0.value) } ?? "—",
-                     unit: series.best == nil ? nil : metric.unit, label: bestLabel)
+            StatTile(symbol: "flame", value: "\(streak.current)", unit: streakUnit,
+                     label: "Streak, best \(streak.longest)", tint: Palette.attention)
             if showsTotal {
                 StatTile(symbol: "sum", value: series.daysWithData > 0 ? metric.format(series.total) : "—",
                          unit: series.daysWithData > 0 ? metric.unit : nil, label: "Total")
             } else {
-                StatTile(symbol: "calendar", value: "\(series.daysWithData)", unit: "d", label: "Days logged")
+                StatTile(symbol: "star.fill", value: series.best.map { metric.format($0.value) } ?? "—",
+                         unit: series.best == nil ? nil : metric.unit, label: bestLabel)
             }
         }
         .accessibilityElement(children: .contain)

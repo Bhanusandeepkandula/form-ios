@@ -55,12 +55,30 @@ final class NutritionScreensTests: XCTestCase {
         snap("nutrition-landing-kitchen", app)
     }
 
-    func test02_RecipeStackAndPage() {
+    /// Today's log, carbs and fat moved from the landing to a sheet behind the hero.
+    func test05_TodaySheet() {
         let app = launch()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'nutrition.stack.'")).firstMatch
-        XCTAssertTrue(reveal(card, in: app), "Recipe stack not found")
-        snap("nutrition-recipe-stack", app)
+        let today = app.buttons["nutrition.today"].firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 10))
+        today.tap()
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
+        sleep(1)
+        snap("nutrition-today", app)
+        closeSheet(app)
+    }
+
+    /// The recipe stack left the landing; recipes open from Kitchen, then a card opens the page.
+    func test02_RecipePage() {
+        let app = launch()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        let all = app.buttons["nutrition.recipes"].firstMatch
+        XCTAssertTrue(reveal(all, in: app), "Recipes link not found")
+        all.tap()
+        XCTAssertTrue(app.buttons["recipes.filters"].waitForExistence(timeout: 5))
+        let card = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'recipes.' AND NOT (identifier IN %@)", ["recipes.filters", "recipes.sort"])).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "Recipe card not found")
         card.tap()
         XCTAssertTrue(app.buttons["recipe.log"].waitForExistence(timeout: 5))
         sleep(1)
@@ -99,7 +117,8 @@ final class NutritionScreensTests: XCTestCase {
     func test04_KitchenSheets() {
         let app = launch()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        for (id, name) in [("nutrition.week", "plan"), ("nutrition.groceries", "groceries"),
+        // Plan and Groceries are quick actions; Pantry and Meal prep are Kitchen rows.
+        for (id, name) in [("action.plan", "plan"), ("action.groceries", "groceries"),
                            ("nutrition.pantry", "pantry"), ("nutrition.prep", "prep")] {
             let row = app.buttons[id].firstMatch
             XCTAssertTrue(reveal(row, in: app), "\(id) not found")

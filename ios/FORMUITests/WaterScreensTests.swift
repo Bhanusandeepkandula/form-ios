@@ -1,6 +1,6 @@
 import XCTest
 
-/// Opens water from the Today card with demo data and keeps a screenshot of each state.
+/// Opens water from Today's quick action with demo data and keeps a screenshot of each state.
 @MainActor
 final class WaterScreensTests: XCTestCase {
     override func setUp() {
@@ -33,12 +33,11 @@ final class WaterScreensTests: XCTestCase {
         return element.exists && element.isHittable
     }
 
-    /// Today card → water sheet. Skips when the card is not on Today yet.
+    /// Today's Water quick action → water sheet.
     private func openWater(_ app: XCUIApplication) throws {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        let open = app.buttons["water.card.open"].firstMatch
-        try XCTSkipUnless(reveal(open, in: app), "Water card is not on Today")
-        snap("water-today-card", app)
+        let open = app.buttons["action.water"].firstMatch
+        XCTAssertTrue(reveal(open, in: app), "Water quick action not found")
         open.tap()
         XCTAssertTrue(app.buttons["water.add.250"].waitForExistence(timeout: 5))
         sleep(1)
@@ -94,13 +93,18 @@ final class WaterScreensTests: XCTestCase {
         snap("water-goal", app)
     }
 
-    func test03_TodayCardQuickAdd() throws {
+    /// The water page of Today's hero carousel adds 250 ml without opening the sheet.
+    func test03_TodayPageQuickAdd() throws {
         let app = launch()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        let add = app.buttons["water.card.add"].firstMatch
-        try XCTSkipUnless(reveal(add, in: app), "Water card is not on Today")
+        let energy = app.descendants(matching: .any)["today.energy"].firstMatch
+        XCTAssertTrue(energy.waitForExistence(timeout: 5))
+        energy.swipeLeft()
+        let add = app.buttons["today.water.add"].firstMatch
+        try XCTSkipUnless(add.waitForExistence(timeout: 3) && add.isHittable, "Water page not reached")
+        snap("water-today-page", app)
         add.tap()
         sleep(1)
-        snap("water-today-card-added", app)
+        snap("water-today-page-added", app)
     }
 }

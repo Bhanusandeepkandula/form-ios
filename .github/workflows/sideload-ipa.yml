@@ -1,7 +1,8 @@
 name: Sideload IPA (free Apple ID)
 
 # Builds FORM.ipa for installing from Windows with Sideloadly (free Apple ID, 7-day signing).
-# The app is ad-hoc signed with its entitlements embedded so the re-signer can carry them over.
+# The app, its widget and the nested Apple Watch app (with its complications) are ad-hoc signed
+# with their entitlements embedded so the re-signer can carry them over.
 # Sign in with Apple is left out: free Apple IDs can't use that capability.
 
 on:
@@ -40,6 +41,8 @@ jobs:
         run: |
           APP=build/dd/Build/Products/Release-iphoneos/FORM.app
           WIDGET="$APP/PlugIns/FORMWidgets.appex"
+          WATCH="$APP/Watch/FORMWatch.app"
+          COMPLICATIONS="$WATCH/PlugIns/FORMWatchComplications.appex"
           cat > build/widget.entitlements <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -47,9 +50,19 @@ jobs:
             <key>com.apple.security.application-groups</key><array><string>group.app.form.coach</string></array>
           </dict></plist>
           PLIST
+          # Sign inside-out: nested bundles first, the app last, or the outer seal breaks.
+          # Watch app and its complications only need the App Group (same file as the widget).
+          if [ -d "$COMPLICATIONS" ]; then codesign -f -s - --entitlements build/widget.entitlements "$COMPLICATIONS"; fi
+          if [ -d "$WATCH" ]; then
+            codesign -f -s - --entitlements build/widget.entitlements "$WATCH"
+            codesign -d --entitlements - "$WATCH" | head -20
+          else
+            echo "::warning::No watch app in $APP/Watch, the IPA is iPhone-only"
+          fi
           if [ -d "$WIDGET" ]; then codesign -f -s - --entitlements build/widget.entitlements "$WIDGET"; fi
           codesign -f -s - --entitlements FORM/Support/FORM-Sideload.entitlements "$APP"
           codesign -d --entitlements - "$APP" | head -40
+          codesign --verify --deep --strict "$APP" || echo "::warning::codesign --verify failed; Sideloadly re-signs anyway"
           mkdir -p build/ipa/Payload && cp -R "$APP" build/ipa/Payload/
           (cd build/ipa && zip -qry ../FORM.ipa Payload)
           ls -lh build/FORM.ipa

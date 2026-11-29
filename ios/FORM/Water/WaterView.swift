@@ -4,9 +4,10 @@ import Charts
 import WidgetKit
 import FormCore
 
-/// Full water screen: bottle and percent, quick adds, one insight, streaks, a week or month of
-/// capsule bars, and today's drinks (swipe to delete). Built on a plain List so rows swipe
-/// natively; it looks like the blue canvas. Does not add its own NavigationStack.
+/// Full water screen: bottle, percent and streaks, quick adds, one insight, a week or month of
+/// capsule bars, and up to three of today's drinks (See all shows the rest; swipe to delete).
+/// Custom and Undo sit in the toolbar; the goal opens from the hero. Built on a plain List so
+/// rows swipe natively; it looks like the blue canvas. Does not add its own NavigationStack.
 struct WaterView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -22,6 +23,7 @@ struct WaterView: View {
     @State private var showsGoal = false
     @State private var addCount = 0
     @State private var undoCount = 0
+    @State private var showsAllEntries = false
 
     init() {
         let calendar = Calendar.current
@@ -46,25 +48,12 @@ struct WaterView: View {
         let streak = Hydration.streak(day.entries, goalMl: day.baseGoal, asOf: now, calendar: .current)
 
         List {
-            WaterHero(day: day)
+            WaterHero(day: day, streak: streak) { showsGoal = true }
                 .waterRow(top: Space.xs)
             QuickAddRow { add($0) }
-                .waterRow()
-            QuickActionRow(actions: [
-                QuickAction("Custom", symbol: "plus") { showsCustom = true },
-                QuickAction("Undo", symbol: "arrow.uturn.backward") { undo(day) },
-                QuickAction("Goal", symbol: "target") { showsGoal = true },
-            ])
-            .waterRow()
+                .waterRow(bottom: Space.l)
             insight(day, now: now)
-                .waterRow()
-            TileGrid {
-                StatTile(symbol: "flame.fill", value: "\(streak.current)", unit: streak.current == 1 ? "day" : "days",
-                         label: "Current streak", tint: Palette.attention)
-                StatTile(symbol: "trophy.fill", value: "\(streak.longest)", unit: streak.longest == 1 ? "day" : "days",
-                         label: "Longest streak", tint: Palette.panelAccent)
-            }
-            .waterRow()
+                .waterRow(bottom: Space.l)
             Panel(title: "History") {
                 Picker("Range", selection: $period) {
                     Text("Week").tag(Hydration.Period.week)
@@ -75,17 +64,21 @@ struct WaterView: View {
                 WaterChart(series: Hydration.series(day.entries, period: period, endingAt: now, calendar: .current),
                            goal: day.goal, period: period)
             }
-            .waterRow()
+            .waterRow(bottom: Space.l)
 
-            SectionHeader(title: "Today")
-                .waterRow(top: Space.s, bottom: Space.xxs)
+            SectionHeader(title: "Today",
+                          action: day.today.count > LandingTrim.listLimit ? (showsAllEntries ? "Less" : "See all") : nil) {
+                withAnimation(Motion.resolve(Motion.step, reduceMotion: reduceMotion)) { showsAllEntries.toggle() }
+            }
+            .accessibilityIdentifier("water.entries.all")
+            .waterRow(top: Space.s, bottom: Space.xxs)
             if day.today.isEmpty {
                 Text("No water yet")
                     .textStyle(.callout)
                     .foregroundStyle(Palette.onCanvas.opacity(0.8))
                     .waterRow()
             } else {
-                ForEach(day.today) { log in
+                ForEach(LandingTrim.preview(day.today, expanded: showsAllEntries).visible) { log in
                     WaterEntryRow(log: log)
                         .waterRow(top: Space.xxs, bottom: Space.xxs)
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -122,6 +115,21 @@ struct WaterView: View {
                                                        isTrainingDay: false, overrideMl: 0),
                            isTrainingDay: day.isTrainingDay)
                 .formSheet()
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { undo(day) } label: { Image(systemName: "arrow.uturn.backward") }
+                    .disabled(day.today.isEmpty)
+                    .accessibilityLabel("Undo last drink")
+                    .accessibilityInputLabels([Text("Undo"), Text("Undo last drink")])
+                    .accessibilityIdentifier("action.undo")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showsCustom = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Custom amount")
+                    .accessibilityInputLabels([Text("Custom"), Text("Custom amount")])
+                    .accessibilityIdentifier("action.custom")
+            }
         }
         .accessibilityIdentifier("water.screen")
     }
@@ -180,9 +188,12 @@ private extension View {
 
 // MARK: - Hero
 
-/// Bottle on the left, a huge percent and consumed of goal on the right.
+/// Bottle on the left; a huge percent, consumed of goal (tap to change the goal) and the
+/// current and longest streaks on the right.
 struct WaterHero: View {
     let day: WaterDay
+    let streak: Hydration.Streak
+    let editGoal: @MainActor () -> Void
 
     private static var percentStyle: TextStyle {
         TextStyle(textStyle: .largeTitle, weight: .bold, design: .rounded, displaySize: 96, monospacedDigits: true)
@@ -205,22 +216,54 @@ struct WaterHero: View {
 
                 Numeral(value: day.consumed < 1_000 ? Format.number(day.consumed) : Hydration.litresValue(day.consumed),
                         unit: day.consumed < 1_000 ? "ml" : "L", style: .numeralMedium)
-                HStack(spacing: Space.xxs) {
-                    Image(systemName: day.isTrainingDay ? "figure.strengthtraining.traditional" : "target")
-                        .accessibilityHidden(true)
-                    Text("of \(Hydration.litres(day.goal))")
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Water")
+                    .accessibilityValue("\(day.percent) percent, \(Hydration.volume(day.consumed)) of \(Hydration.litres(day.goal))")
+                Button(action: editGoal) {
+                    HStack(spacing: Space.xxs) {
+                        Image(systemName: day.isTrainingDay ? "figure.strengthtraining.traditional" : "target")
+                            .accessibilityHidden(true)
+                        Text("of \(Hydration.litres(day.goal))")
+                    }
+                    .textStyle(.callout).fontWeight(.semibold)
+                    .foregroundStyle(Palette.onCanvas)
+                    .padding(.horizontal, Space.s)
+                    .frame(minHeight: Size.minTouch)
+                    .background(Capsule().fill(Palette.onCanvas.opacity(0.14)))
+                    .contentShape(Capsule())
                 }
-                .textStyle(.callout)
-                .foregroundStyle(Palette.onCanvas.opacity(0.8))
+                .buttonStyle(.plain)
+                .accessibilityLabel("Goal \(Hydration.litres(day.goal))")
+                .accessibilityHint("Changes the daily goal")
+                .accessibilityInputLabels([Text("Goal"), Text("Change goal")])
+                .accessibilityIdentifier("action.goal")
+                HStack(spacing: Space.m) {
+                    streakStat("flame.fill", streak.current, label: "Current streak")
+                    streakStat("trophy.fill", streak.longest, label: "Longest streak")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, minHeight: 200)
         .animation(Motion.number, value: day.consumed)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Water")
-        .accessibilityValue("\(day.percent) percent, \(Hydration.volume(day.consumed)) of \(Hydration.litres(day.goal))")
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("water.hero")
+    }
+
+    private func streakStat(_ symbol: String, _ days: Int, label: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
+            Image(systemName: symbol)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Palette.volt)
+            Text("\(days)")
+                .textStyle(TextStyle(textStyle: .headline, weight: .semibold, design: .rounded, monospacedDigits: true))
+                .contentTransition(.numericText())
+            Text("d").textStyle(.footnote).foregroundStyle(Palette.onCanvas.opacity(0.8))
+        }
+        .foregroundStyle(Palette.onCanvas)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(days == 1 ? "1 day" : "\(days) days")
     }
 }
 
@@ -314,7 +357,7 @@ struct WaterChart: View {
                 }
             }
         }
-        .frame(height: 180)
+        .frame(minHeight: 180, maxHeight: 260)
         .animation(Motion.fill, value: period)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)

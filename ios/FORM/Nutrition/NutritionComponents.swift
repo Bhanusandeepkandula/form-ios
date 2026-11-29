@@ -173,33 +173,6 @@ extension FoodCategory {
 
 // MARK: - Rows
 
-/// A tappable row: symbol tile, title, a short trailing value, chevron.
-struct NutritionLinkRow: View {
-    @Environment(\.surfaceTone) private var tone
-    let symbol: String
-    let title: String
-    var value: String? = nil
-
-    var body: some View {
-        HStack(spacing: Space.s) {
-            SymbolTile(symbol: symbol, size: 34)
-            Text(title).textStyle(.headline).foregroundStyle(tone.ink)
-            Spacer(minLength: Space.s)
-            if let value {
-                Text(value).textStyle(.callout).foregroundStyle(tone.ink2).monospacedDigit()
-            }
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(tone.ink3)
-                .accessibilityHidden(true)
-        }
-        .frame(minHeight: Size.choiceRow)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-    }
-}
-
 /// A tappable row inside a panel: title, one quiet detail line, chevron.
 struct NutritionNavRow: View {
     @Environment(\.surfaceTone) private var tone

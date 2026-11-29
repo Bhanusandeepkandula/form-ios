@@ -18,9 +18,18 @@ GitHub's cloud Mac compiles the app (`.github/workflows/sideload-ipa.yml`) into 
 
 **Free Apple ID limits (Apple's rules)**
 - The app stops opening after 7 days. Re-run step 2 to refresh.
-- At most 3 sideloaded apps per device and 10 new app IDs per 7 days (the widget counts as one).
+- At most 3 sideloaded apps per device and 10 new app IDs per 7 days (FORM uses 4: the app, the widget, the watch app and its complications).
 - No push notifications, no Sign in with Apple (this build leaves it out), so the AI coach's sign-in is unavailable in this build.
 - HealthKit and App Groups are allowed for free accounts, but whether Sideloadly keeps them after re-signing is not verified. If Health access or widgets don't work, that's the cause.
+
+### Apple Watch app (route A)
+`FORM.ipa` carries a watch app inside it (`FORM.app/Watch/FORMWatch.app`, watchOS 10 or later) with two watch face complications, Energy and Water. It shows today's rings, water, next meal and workout, and can add water or log the next meal as eaten.
+
+- **Pair the watch first.** The watch app installs through the iPhone's Watch app after FORM is on the iPhone. If it doesn't appear on its own, open Watch on the iPhone > My Watch > scroll to FORM > **Install**.
+- **App IDs.** The watch app and its complications are two more app IDs (`app.form.coach.watchkitapp` and `app.form.coach.watchkitapp.complications`), so one install uses 4 of the 10 new app IDs a free Apple ID gets per 7 days. Refreshing the same build reuses them.
+- **Sideloadly settings.** Leave any option that removes the watch app or app extensions (PlugIns) turned off. If the Sideloadly log says "Watch apps will be stripped from the IPA", it removed the watch app and only the iPhone app is installed.
+- **Same 7-day limit.** The watch app expires with the iPhone app; refreshing with Sideloadly re-signs both.
+- Whether a free Apple ID can install the nested watch app through Sideloadly is not verified (sideloadly.io couldn't be checked when this was written). If it fails, the iPhone app still works without it. TestFlight (route C) installs the watch app reliably.
 
 ## Route B (fully local): build on Windows with xtool in WSL
 [xtool](https://github.com/xtool-org/xtool) is an open-source Xcode replacement that builds SwiftPM iOS apps on Linux or Windows via WSL, signs them with a free or paid Apple ID, and installs over USB.

@@ -17,6 +17,7 @@ struct NutritionHomeView: View {
     @State private var report: GroceryReport?
     @State private var prepDays: [NutritionPrepDay] = []
     @State private var metric: WeekMetric = .energy
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     enum WeekMetric: String, CaseIterable, Identifiable {
         case energy = "Energy", protein = "Protein"
@@ -143,7 +144,11 @@ struct NutritionHomeView: View {
             DemoBanner()
             if let kcal = model.plan?.calories {
                 let protein = model.plan?.protein
-                HStack(spacing: Space.l) {
+                // Ring beside the legend; stacked at accessibility text sizes.
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.l))
+                    : AnyLayout(HStackLayout(spacing: Space.l))
+                layout {
                     ZStack {
                         RingStack(rings: rings(kcal: kcal, protein: protein), lineWidth: 18, gap: 4)
                         VStack(spacing: 0) {
@@ -152,7 +157,10 @@ struct NutritionHomeView: View {
                                 .contentTransition(.numericText())
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
-                            Text("kcal").textStyle(.caption).foregroundStyle(Palette.onCanvas.opacity(0.8))
+                            Text("of \(Format.compact(kcal.lower))–\(Format.compact(kcal.upper))")
+                                .textStyle(.caption).foregroundStyle(Palette.onCanvas.opacity(0.8))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
                         }
                         .padding(.horizontal, 44)
                     }
@@ -160,9 +168,8 @@ struct NutritionHomeView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(heroLabel(kcal: kcal, protein: protein))
                     .accessibilityIdentifier("nutrition.energy")
+                    // Energy lives in the ring's centre, so the legend carries protein only.
                     VStack(alignment: .leading, spacing: Space.m) {
-                        RingLegendRow(color: Palette.seriesEnergy, label: "Energy", value: Format.number(ledger.eatenKcal),
-                                      target: Format.range(kcal.lower, kcal.upper))
                         if let protein {
                             RingLegendRow(color: Palette.seriesProtein, label: "Protein",
                                           value: "\(Format.number(ledger.eatenProteinG)) g",
@@ -183,21 +190,22 @@ struct NutritionHomeView: View {
         }
     }
 
+    private var todayTitle: String {
+        todaysEntries.isEmpty ? "Today" : "\(todaysEntries.count) logged"
+    }
+
     /// Today's log, carbs and fat, one tap from the hero.
     private var todayLink: some View {
         Button { sheet = .today } label: {
-            HStack(spacing: Space.xxs) {
-                Image(systemName: "list.bullet").symbolRenderingMode(.hierarchical)
-                Text(todaysEntries.isEmpty ? "Today" : "\(todaysEntries.count) logged")
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold))
-            }
-            .textStyle(.callout).fontWeight(.semibold)
-            .foregroundStyle(Palette.onCanvas)
-            .padding(.horizontal, Space.s)
-            .frame(minHeight: 36)
-            .background(Capsule().fill(Palette.canvasTrack))
-            .frame(minHeight: Size.minTouch)
-            .contentShape(Rectangle())
+            Label(todayTitle, systemImage: "list.bullet")
+                .labelStyle(.titleAndIcon)
+                .textStyle(.callout).fontWeight(.semibold)
+                .foregroundStyle(Palette.onCanvas)
+                .padding(.horizontal, Space.s)
+                .frame(minHeight: 36)
+                .background(Capsule().fill(Palette.canvasTrack))
+                .frame(minHeight: Size.minTouch)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(todaysEntries.isEmpty ? "Today's log" : "Today's log, \(todaysEntries.count) entries")
@@ -423,7 +431,7 @@ struct WeekIntakeChart: View {
                 AxisValueLabel { Text(Format.compact(v.as(Double.self) ?? 0)).textStyle(.caption) }
             }
         }
-        .frame(height: 180)
+        .frame(minHeight: 180, maxHeight: 260)
         .animation(Motion.fill, value: metric)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(summary(logged))

@@ -33,7 +33,7 @@ struct InsightStack: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
-        .sheet(isPresented: $showAll, onDismiss: runPending) {
+        .sheet(isPresented: $showAll, onDismiss: { runPending() }) {
             SheetStack {
                 ScrollView {
                     VStack(spacing: Space.s) {

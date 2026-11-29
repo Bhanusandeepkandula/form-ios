@@ -59,8 +59,8 @@ final class TodayJourneyScreensTests: XCTestCase {
         sleep(1) // bars fill
         snap("today-landing", app)
 
-        // The paged hero: energy, day arc, water, training.
-        let pages = ["today.energy", "today.dayArc", "today.waterPage", "today.trainingPage"]
+        // The paged hero: energy, water, training.
+        let pages = ["today.energy", "today.waterPage", "today.trainingPage"]
         for (index, id) in pages.enumerated().dropFirst() {
             let previous = element(app, pages[index - 1])
             guard previous.waitForExistence(timeout: 3) else { break }
@@ -76,6 +76,18 @@ final class TodayJourneyScreensTests: XCTestCase {
         snap("today-goal-week", app)
         app.swipeUp(); sleep(1)
         snap("today-sections", app)
+
+        // One insight on the landing; the rest open on a sheet.
+        let more = element(app, "insights.more")
+        if reveal(more, in: app, swipes: 3) {
+            more.tap()
+            if app.buttons["sheet.close"].waitForExistence(timeout: 3) {
+                sleep(1)
+                snap("today-insights-sheet", app)
+                app.buttons["sheet.close"].tap()
+                sleep(1)
+            }
+        }
         app.swipeDown(); app.swipeDown(); app.swipeDown(); sleep(1)
 
         let next = element(app, "today.nextMeal")
@@ -108,8 +120,20 @@ final class TodayJourneyScreensTests: XCTestCase {
         app.swipeUp(); sleep(1)
         snap("journey-chart", app)
         app.swipeUp(); sleep(1)
-        snap("journey-tiles", app)
-        app.swipeDown(); app.swipeDown(); sleep(1)
+        snap("journey-body", app)
+
+        // Energy and logging moved off the landing to their own page.
+        let energy = element(app, "journey.body.energy")
+        if reveal(energy, in: app, swipes: 3) {
+            energy.tap()
+            if app.navigationBars["Energy"].waitForExistence(timeout: 5) {
+                sleep(1)
+                snap("journey-energy", app)
+                app.navigationBars["Energy"].buttons.firstMatch.tap()
+                sleep(1)
+            }
+        }
+        app.swipeDown(); app.swipeDown(); app.swipeDown(); sleep(1)
 
         let measure = element(app, "action.measure")
         XCTAssertTrue(measure.waitForExistence(timeout: 3))

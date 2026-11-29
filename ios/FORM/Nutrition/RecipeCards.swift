@@ -2,47 +2,8 @@ import SwiftUI
 import SwiftData
 import FormCore
 
-// Recipe cards for the landing stack and the library grid, and the actions every recipe offers
+// Recipe cards for the library grid, and the actions every recipe offers
 // (log, plan, swap, favourite, groceries, share) from a context menu or the recipe page.
-
-/// Big card in the landing page's horizontal stack.
-struct RecipeStackCard: View {
-    @Environment(NutritionStore.self) private var store
-    let recipe: Recipe
-    var isFavourite = false
-
-    var body: some View {
-        let n = RecipeEngine.nutrition(recipe, catalog: store.catalog)
-        VStack(alignment: .leading, spacing: Space.s) {
-            ZStack(alignment: .topTrailing) {
-                FoodArt(recipe: recipe, size: 172)
-                    .frame(maxWidth: .infinity)
-                if isFavourite {
-                    Image(systemName: "heart.fill")
-                        .foregroundStyle(Palette.attention)
-                        .padding(Space.xs)
-                        .accessibilityLabel("Favourite")
-                }
-            }
-            Text(recipe.name).textStyle(.headline).foregroundStyle(Palette.ink)
-                .lineLimit(2, reservesSpace: true)
-            HStack(spacing: Space.xs) {
-                if let n {
-                    MetaChip(symbol: "flame.fill", text: "\(Format.number(n.perServing.kcal))")
-                    MetaChip(symbol: "bolt.fill", text: "\(Format.number(n.perServing.proteinG)) g")
-                }
-                MetaChip(symbol: "clock", text: "\(recipe.totalMinutes)m")
-            }
-        }
-        .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
-        .tone(.panel)
-        .contentShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(RecipeCardText.label(recipe, n, isFavourite: isFavourite))
-        .accessibilityAddTraits(.isButton)
-    }
-}
 
 /// Compact card in the two-column library grid.
 struct RecipeGridCard: View {
