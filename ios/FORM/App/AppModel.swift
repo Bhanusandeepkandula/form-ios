@@ -96,7 +96,9 @@ final class AppModel {
             stepsWeek = Self.sampleWeek()
             return
         }
-        stepsWeek = await health.dailySteps()
+        let steps = await health.dailySteps()
+        // Sample data may have been turned on while Health answered: keep the sample week.
+        if !isDemo { stepsWeek = steps }
     }
 
     // MARK: Sample data
