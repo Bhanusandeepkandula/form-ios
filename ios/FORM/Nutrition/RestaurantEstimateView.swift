@@ -12,7 +12,7 @@ struct RestaurantEstimateView: View {
     var body: some View {
         NavigationStack {
             ScreenScroll(funFact: .food) {
-                EmptyView()
+                NutritionSearchField(prompt: "Biryani, dosa, chicken 65", text: $query, accessibilityID: "restaurant.search")
             } content: {
                 Panel(title: "Dishes") {
                     ContentStateView(state: dishes.isEmpty ? .empty : .loaded(dishes),
@@ -35,7 +35,6 @@ struct RestaurantEstimateView: View {
             .navigationTitle("Eating out")
             .navigationBarTitleDisplayMode(.inline)
             .canvasNavigationBar()
-            .searchable(text: $query, prompt: "Biryani, dosa, chicken 65")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -93,7 +92,7 @@ struct RestaurantQuestionsView: View {
                     ProvenanceTag(provenance: .estimated)
                 }
                 Text("\(Format.range(estimate.proteinG.lower, estimate.proteinG.upper)) g protein, \(Format.range(estimate.addedFatG.lower, estimate.addedFatG.upper)) g added fat")
-                    .textStyle(.subheadline).foregroundStyle(.secondary)
+                    .textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("restaurant.range")
@@ -155,6 +154,7 @@ struct RestaurantQuestionsView: View {
                     .accessibilityIdentifier("restaurant.log")
             }
         }
+        .tone(.canvas)
         .onAppear {
             guard !didSetUp else { return }
             didSetUp = true

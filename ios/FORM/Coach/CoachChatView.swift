@@ -90,8 +90,8 @@ struct CoachChatView: View {
         .sheet(item: $reviewing) { item in
             NavigationStack {
                 ScanReviewView(result: CoachPhotoScan.scanResult(from: item.meal), preview: nil, onSave: { meal in
+                    // Save already played press; a second haptic on the same tap would stack.
                     ScanHost.live(model: model, context: context).save(meal)
-                    Haptics.success()
                     reviewing = nil
                 }, onRetake: { reviewing = nil })
                 .navigationTitle("Review meal")

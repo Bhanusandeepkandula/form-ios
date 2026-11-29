@@ -43,7 +43,8 @@ struct SectionHeader: View {
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
                     }
                     .textStyle(.subheadline)
-                    .foregroundStyle(tone.accent)
+                    // Accent text on the canvas falls to 4.4:1 on Berry; the canvas link uses ink.
+                    .foregroundStyle(tone == .panel ? tone.accent : tone.ink)
                 }
                 .buttonStyle(.plain)
             }

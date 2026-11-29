@@ -288,16 +288,17 @@ private struct GlassBackground<S: Shape>: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             if reduceTransparency { solid(content) } else {
-                content.glassEffect(.regular.tint(tone == .canvas ? Palette.canvasWell : tone.ink.opacity(0.08)).interactive(), in: shape)
+                content.glassEffect(.regular.tint(tone == .night ? tone.ink.opacity(0.08) : tone.well).interactive(), in: shape)
             }
         } else {
             solid(content)
         }
     }
 
-    /// On the canvas a lift in the text colour took white text under 4.5:1 (Jade in dark mode,
-    /// Ember and Berry with Reduce Transparency), so the canvas uses its well.
+    /// A lift in the text colour took text under 4.5:1: white on the Jade canvas in dark mode
+    /// (and Ember and Berry with Reduce Transparency), and the attention text of End walk on a
+    /// sheet. Canvas and panel use their well instead; the night canvas keeps the lift.
     private func solid(_ content: Content) -> some View {
-        content.background(shape.fill(tone == .canvas ? Palette.canvasWell : tone.ink.opacity(reduceTransparency ? 0.24 : 0.16)))
+        content.background(shape.fill(tone == .night ? tone.ink.opacity(reduceTransparency ? 0.24 : 0.16) : tone.well))
     }
 }

@@ -77,16 +77,22 @@ struct UserRecipeDetailView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, Space.m)
                 VStack(alignment: .leading, spacing: Space.s) {
-                    TextField("Recipe name", text: $name)
-                        .textStyle(.title)
-                        .foregroundStyle(Palette.ink)
-                        .focused($nameFocused)
-                        .submitLabel(.done)
-                        .onSubmit(commitName)
-                        .onChange(of: nameFocused) { _, focused in if !focused { commitName() } }
-                        .accessibilityLabel("Recipe name")
-                        .accessibilityHint("Edit to rename")
-                        .accessibilityIdentifier("userRecipe.name")
+                    HStack(spacing: Space.xs) {
+                        TextField("Recipe name", text: $name)
+                            .textStyle(.title)
+                            .foregroundStyle(Palette.ink)
+                            .focused($nameFocused)
+                            .submitLabel(.done)
+                            .onSubmit(commitName)
+                            .onChange(of: nameFocused) { _, focused in if !focused { commitName() } }
+                            .accessibilityLabel("Recipe name")
+                            .accessibilityHint("Edit to rename")
+                            .accessibilityIdentifier("userRecipe.name")
+                        VoiceInputButton(text: $name)
+                            .accessibilityIdentifier("userRecipe.name.mic")
+                    }
+                    // Dictation without the keyboard up saves as it lands.
+                    .onChange(of: name) { if !nameFocused { commitName() } }
                     HStack(spacing: Space.xs) {
                         MetaChip(symbol: "clock", text: "\(recipe.cookMinutes) min")
                         MetaChip(symbol: "sun.horizon", text: recipe.mealType.title)

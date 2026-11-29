@@ -60,11 +60,12 @@ struct ProvenanceTag: View {
     let provenance: Provenance
 
     var body: some View {
+        // On the canvas the track (3:1) left ink2 text under 2:1, so tags use the well and ink there.
         Text(title)
             .textStyle(.caption)
-            .foregroundStyle(tone.ink2)
+            .foregroundStyle(tone == .panel ? tone.ink2 : tone.ink)
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Capsule().fill(tone.track))
+            .background(Capsule().fill(tone.well))
             .fixedSize()
             .accessibilityLabel(title)
     }
@@ -94,7 +95,7 @@ struct BigStat: View {
         VStack(alignment: .leading, spacing: Space.xxs) {
             Numeral(value: value.map { Format.number($0, decimals: decimals) } ?? Format.missing,
                     unit: value == nil ? nil : unit, style: .numeralMedium)
-            Text(label).textStyle(.footnote).foregroundStyle(tone.ink2)
+            Text(label).textStyle(.caption).foregroundStyle(tone.ink2)
             ProvenanceTag(provenance: value == nil ? .missing : provenance)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -118,7 +119,7 @@ struct Notice: View {
         .padding(Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous)
-            .fill(isAttention ? tone.attention.opacity(0.14) : tone.track))
+            .fill(tone != .panel ? tone.well : (isAttention ? tone.attention.opacity(0.14) : tone.track)))
     }
 }
 
@@ -160,6 +161,8 @@ struct ContentStateView<Value, Content: View>: View {
                         Haptics.tap()
                         retry()
                     }
+                    // The ambient panelAccent tint is Cobalt on the Cobalt canvas.
+                    .tint(tone == .panel ? tone.accent : tone.ink)
                 }
             }
         case .offline:
@@ -179,9 +182,9 @@ struct DemoBanner: View {
         if model.isDemo {
             Text("Sample data")
                 .textStyle(.caption)
-                .foregroundStyle(tone.ink2)
+                .foregroundStyle(tone == .panel ? tone.ink2 : tone.ink)
                 .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(Capsule().fill(tone.track))
+                .background(Capsule().fill(tone.well))
                 .accessibilityIdentifier("demo.banner")
         }
     }

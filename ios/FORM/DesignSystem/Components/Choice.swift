@@ -19,7 +19,7 @@ struct ChoiceRow: View {
                     if let detail {
                         Text(detail)
                             .textStyle(.footnote)
-                            .foregroundStyle(isSelected ? tone.onAccent : tone.ink2)
+                            .foregroundStyle(isSelected ? tone.onAccent : (tone == .panel ? tone.ink2 : tone.ink))
                     }
                 }
                 Spacer(minLength: Space.s)
@@ -34,7 +34,7 @@ struct ChoiceRow: View {
             .frame(maxWidth: .infinity, minHeight: Size.choiceRow, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
-                    .fill(isSelected ? tone.accent : tone.unselected)
+                    .fill(isSelected ? tone.accent : tone.well)
             )
             .scaleEffect(isSelected ? 1 : 0.985)
             .animation(Motion.tap, value: isSelected)
@@ -66,7 +66,7 @@ struct ChoiceChip: View {
             .foregroundStyle(isSelected ? tone.onAccent : tone.ink)
             .padding(.horizontal, Space.m)
             .frame(minHeight: Size.minTouch)
-            .background(Capsule().fill(isSelected ? tone.accent : tone.unselected))
+            .background(Capsule().fill(isSelected ? tone.accent : tone.well))
             .animation(Motion.tap, value: isSelected)
         }
         .buttonStyle(.plain)

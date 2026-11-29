@@ -92,8 +92,12 @@ struct ScanReviewView: View {
 
             ForEach($items) { $item in
                 Section {
-                    TextField("Food name", text: $item.name)
-                        .accessibilityLabel("Food name")
+                    HStack(spacing: Space.xs) {
+                        TextField("Food name", text: $item.name)
+                            .accessibilityLabel("Food name")
+                        VoiceInputButton(text: $item.name)
+                            .accessibilityIdentifier("scan.item.mic")
+                    }
                     LabeledContent("Looks like", value: "\(Format.range(item.candidate.gramsLow, item.candidate.gramsHigh)) g")
                     HStack {
                         Text("Your portion")
@@ -248,8 +252,12 @@ struct ScanReviewView: View {
         if question.options.isEmpty {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(question.text)
-                TextField("Your answer", text: Binding(get: { answers[question.id] ?? "" },
-                                                        set: { answers[question.id] = $0 }))
+                let answer = Binding(get: { answers[question.id] ?? "" }, set: { answers[question.id] = $0 })
+                HStack(spacing: Space.xs) {
+                    TextField("Your answer", text: answer)
+                    VoiceInputButton(text: answer)
+                        .accessibilityIdentifier("scan.answer.mic")
+                }
             }
         } else {
             Picker(question.text, selection: Binding(get: { answers[question.id] ?? "" },

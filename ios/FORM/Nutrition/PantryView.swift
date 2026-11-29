@@ -181,6 +181,7 @@ struct PantryAddSheet: View {
     var body: some View {
         NavigationStack {
             ScreenScroll(funFact: .food) {
+                NutritionSearchField(prompt: "Rice, dal, oil", text: $query, accessibilityID: "pantryAdd.search")
                 if let picked {
                     VStack(alignment: .leading, spacing: Space.s) {
                         Text(picked.name).textStyle(.title)
@@ -198,7 +199,7 @@ struct PantryAddSheet: View {
                         }
                     }
                 } else {
-                    Label("Pick a food", systemImage: "hand.tap").textStyle(.body).foregroundStyle(.secondary)
+                    Label("Pick a food", systemImage: "hand.tap").textStyle(.body).foregroundStyle(Palette.onCanvasSecondary)
                 }
             } content: {
                 Panel(title: "Foods") {
@@ -222,7 +223,6 @@ struct PantryAddSheet: View {
             .navigationTitle("Add to pantry")
             .navigationBarTitleDisplayMode(.inline)
             .canvasNavigationBar()
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rice, dal, oil")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {

@@ -421,11 +421,61 @@ struct NutritionAmountField: View {
                 value = newValue
             }), in: range, step: step)
                 .labelsHidden()
+                .readableSystemControls()
                 .accessibilityLabel(title)
         }
         .onChange(of: value) { _, newValue in
             if newValue < range.lowerBound { value = range.lowerBound }
             if newValue > range.upperBound { value = range.upperBound }
         }
+    }
+}
+
+/// Search capsule for the kitchen sheets (pantry, eating out), with dictation at its trailing
+/// edge. Return or a scroll ends editing; the clear button empties the query and keeps the keyboard up.
+struct NutritionSearchField: View {
+    @Environment(\.surfaceTone) private var tone
+    let prompt: String
+    @Binding var text: String
+    let accessibilityID: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: "magnifyingglass")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(tone.ink2)
+                .accessibilityHidden(true)
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(tone.ink2))
+                .textStyle(.body)
+                .foregroundStyle(tone.ink)
+                .tint(tone.ink)
+                .focused($focused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .onSubmit { focused = false }
+                .accessibilityIdentifier(accessibilityID)
+            if text.isEmpty {
+                VoiceInputButton(text: $text)
+            } else {
+                Button {
+                    Haptics.tap()
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(tone.ink2)
+                        .frame(width: Size.minTouch, height: Size.minTouch)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.leading, Space.m)
+        .frame(minHeight: Size.pill + 4)
+        .background(Capsule().fill(tone.unselected))
+        .contentShape(Capsule())
+        .onTapGesture { focused = true }
     }
 }

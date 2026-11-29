@@ -50,12 +50,13 @@ struct HairlineHistogram: View {
         .chartYAxis {
             AxisMarks(position: .trailing, values: [target.lower, target.upper]) { value in
                 AxisGridLine().foregroundStyle(tone.hairline)
-                AxisValueLabel { Text(Format.compact(value.as(Double.self) ?? 0)).textStyle(.caption) }
+                AxisValueLabel { Text(Format.compact(value.as(Double.self) ?? 0)).textStyle(.caption).foregroundStyle(tone.ink2) }
             }
         }
         .chartXAxis {
             AxisMarks(values: .stride(by: .day, count: 7)) { _ in
                 AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                    .foregroundStyle(tone.ink2)
             }
         }
         .chartXSelection(value: $selection)
@@ -104,7 +105,7 @@ struct WeightTrendChart: View {
             ForEach(points) { p in
                 PointMark(x: .value("date", p.date), y: .value("weight", p.value))
                     .symbolSize(22)
-                    .foregroundStyle(tone.ink3.opacity(0.55))
+                    .foregroundStyle(tone.muted)
                     .accessibilityLabel(p.date.formatted(date: .abbreviated, time: .omitted))
                     .accessibilityValue("\(Format.number(p.value, decimals: 1)) kilograms measured")
             }
@@ -152,7 +153,7 @@ struct WeightTrendChart: View {
         .chartYAxis {
             AxisMarks(position: .trailing) { _ in
                 AxisGridLine().foregroundStyle(tone.hairline)
-                AxisValueLabel()
+                AxisValueLabel().foregroundStyle(tone.ink2)
             }
         }
         .chartXSelection(value: $selection)
