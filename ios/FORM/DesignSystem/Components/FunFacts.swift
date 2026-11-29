@@ -121,10 +121,9 @@ private struct FunFactFooter: ViewModifier {
     @AppStorage private var index: Int
     @Environment(\.surfaceTone) private var tone
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var overscroll: CGFloat = 0
     @State private var revealed = false
 
-    private static let threshold: CGFloat = 56
+    private static let footerHeight: CGFloat = 88
 
     init(topic: FunFactTopic) {
         self.topic = topic
@@ -138,37 +137,36 @@ private struct FunFactFooter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .scrollBounceBehavior(.always, axes: .vertical)
-            .onScrollGeometryChange(for: CGFloat.self) { geo in
-                // How far the visible bottom is past the furthest resting position.
+            // Scrolling has no rubber band, so the fact waits in a short space after the last
+            // content and fades in once the bottom is reached; leaving the bottom moves on to the
+            // next fact for the next visit.
+            .contentMargins(.bottom, Self.footerHeight, for: .scrollContent)
+            .onScrollGeometryChange(for: Bool.self) { geo in
                 let restingMax = max(geo.contentSize.height + geo.contentInsets.bottom - geo.containerSize.height,
                                      -geo.contentInsets.top)
-                // Clamped so ordinary scrolling does not call the action on every frame.
-                return max(0, geo.contentOffset.y - restingMax)
-            } action: { _, pulled in
-                overscroll = pulled
-                if pulled >= Self.threshold, !revealed {
+                return geo.contentSize.height > geo.containerSize.height * 0.5 && geo.contentOffset.y >= restingMax - 24
+            } action: { _, atEnd in
+                if atEnd, !revealed {
                     revealed = true
-                } else if pulled <= 1, revealed {
+                } else if !atEnd, revealed {
                     revealed = false
                     index += 1
                 }
             }
             .overlay(alignment: .bottom) {
-                let progress = min(overscroll / Self.threshold, 1)
                 Text(fact)
                     .textStyle(.headline)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(tone.ink)
                     .padding(.horizontal, Space.xl)
                     .frame(maxWidth: 560)
-                    .frame(height: overscroll)
-                    .opacity(Double(progress))
-                    .scaleEffect(reduceMotion ? 1 : 0.9 + 0.1 * progress)
+                    .frame(height: Self.footerHeight)
+                    .opacity(revealed ? 1 : 0)
+                    .scaleEffect(reduceMotion || revealed ? 1 : 0.94)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: revealed)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .accessibilityIdentifier("funfact.\(topic.rawValue)")
             }
-            .sensoryFeedback(.impact(weight: .light), trigger: revealed) { _, isRevealed in isRevealed }
     }
 }

@@ -654,11 +654,9 @@ private struct CoachAvatar: View {
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 28
 
     var body: some View {
-        Image(systemName: "sparkles")
-            .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundStyle(Palette.onPanelAccent)
+        CoachGlyph(size: size * 0.62, animated: false)
             .frame(width: size, height: size)
-            .background(Circle().fill(Palette.panelAccent))
+            .background(Circle().fill(Palette.elevated))
             .accessibilityHidden(true)
     }
 }

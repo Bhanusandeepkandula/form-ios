@@ -65,7 +65,7 @@ struct WeeklyReviewView: View {
                 BigStat(label: "Days logged", value: Double(r.adherence.daysLogged), unit: "of 7")
                 BigStat(label: "In energy range", value: model.plan?.calories == nil ? nil : Double(r.adherence.energyDaysInRange),
                         unit: "days", provenance: .estimated)
-                BigStat(label: "Per week", value: r.trend.weeklyChangeKg.map(weight), decimals: 2, unit: weightUnit, provenance: .estimated)
+                BigStat(label: "Per week", value: r.trend.weeklyChangeKg.map { weight($0) }, decimals: 2, unit: weightUnit, provenance: .estimated)
             }
             if r.trend.isRapidLoss {
                 Notice(text: "Losing faster than 1% a week. Let's add food back.", isAttention: true)

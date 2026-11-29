@@ -40,7 +40,7 @@ struct NotificationPreferencesView: View {
             .padding(Space.gutter)
             .readableWidth()
         }
-        .funFactFooter(.water)
+        .funFactFooter(.general)
         .background(Palette.surface.ignoresSafeArea())
         .tone(.panel)
         .tint(Palette.panelAccent)
@@ -126,7 +126,7 @@ struct NotificationPreferencesView: View {
 
     private func quietSection(_ settings: Binding<ReminderSettings>) -> some View {
         let quiet = settings.wrappedValue.policy.quietHours
-        return PanelSection(title: "Quiet time", footer: "Meals and water in quiet hours are dropped. Others wait.") {
+        return PanelSection(title: "Quiet time", footer: "Meal and water nudges in quiet hours are skipped. Others wait until it ends.") {
             SettingsRow(symbol: "moon.fill", title: "Quiet hours") {
                 Toggle("Quiet hours", isOn: settings.policy.quietHours.isEnabled).labelsHidden()
                     .onChange(of: quiet.isEnabled) { Haptics.selection() }
@@ -135,14 +135,14 @@ struct NotificationPreferencesView: View {
                 TimeRow(symbol: "moon.zzz.fill", title: "From", time: quiet.start.asDate) { editing = .quietStart }
                 TimeRow(symbol: "sunrise.fill", title: "Until", time: quiet.end.asDate) { editing = .quietEnd }
             }
-            SettingsRow(symbol: "bell.badge.fill", title: "Daily limit") {
+            SettingsRow(symbol: "bell.badge.fill", title: "Most per day") {
                 HStack(spacing: Space.xs) {
                     Text("\(settings.wrappedValue.policy.dailyCap)")
                         .textStyle(.headline)
                         .foregroundStyle(Palette.ink)
                         .monospacedDigit()
                         .contentTransition(.numericText())
-                    Stepper("Daily limit", value: settings.policy.dailyCap, in: 1...12).labelsHidden()
+                    Stepper("Most reminders per day", value: settings.policy.dailyCap, in: 1...12).labelsHidden()
                         .stepperFeedback(settings.policy.dailyCap.wrappedValue)
                 }
             }
@@ -351,7 +351,7 @@ private struct TimePickerSheet: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: selection)
+        // No extra selection haptic: the wheel already ticks on every step.
     }
 }
 

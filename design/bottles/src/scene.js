@@ -24,7 +24,7 @@ vec3 studio(vec3 R, float rough) {
   L += 7.0 * win(az, 2.62, 2.9, s) * win(el, -0.5, 0.7, s);  // rim strip, back-right
   L += 5.0 * win(az, -2.92, -2.7, s) * win(el, -0.5, 0.7, s);// rim strip, back-left
   L += 3.0 * smoothstep(0.9, 1.3, el);                       // overhead
-  L += 0.5 * smoothstep(-0.2, -1.0, el) * 0.3;               // floor bounce
+  L += 0.15 * (1.0 - smoothstep(-1.0, -0.2, el));           // floor bounce
   return vec3(L) * vec3(0.97, 0.99, 1.03);
 }
 `;
@@ -40,12 +40,12 @@ void main() {
 `;
 
 const GLASS_FRAG = /* glsl */ `
-uniform vec3 uV; uniform float uF0; uniform float uSigma; uniform float uBaseY; uniform float uBaseSigma;
+uniform vec3 uV; uniform float uFlip; uniform float uF0; uniform float uSigma; uniform float uBaseY; uniform float uBaseSigma;
 uniform vec3 uAbs; uniform float uSpec;
 varying vec3 vN; varying vec3 vP;
 ${ENV}
 void main() {
-  vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+  vec3 N = normalize(vN) * uFlip; // three flips the winding for BackSide, so gl_FrontFacing can't tell
   float c = clamp(dot(N, uV), 0.0, 1.0);
   float F = uF0 + (1.0 - uF0) * pow(1.0 - c, 5.0);
   vec3 R = reflect(-uV, N);
@@ -85,6 +85,7 @@ function glassMaterial(side, o = {}) {
     fragmentShader: GLASS_FRAG,
     uniforms: {
       uV: { value: viewDir },
+      uFlip: { value: side === THREE.BackSide ? -1 : 1 },
       uF0: { value: o.f0 ?? 0.03 },
       uSigma: { value: o.sigma ?? 0.018 },
       uBaseY: { value: o.baseY ?? -1 },
@@ -325,7 +326,7 @@ function getRenderer(w, h) {
   return renderer;
 }
 
-function buildScene(style) {
+export function buildScene(style) {
   const d = B[style]();
   const prof = { rzOf: d.rzOf, nOf: d.nOf };
   const outer = sweep(curve(d.outer, 260), prof);
@@ -366,8 +367,9 @@ function buildScene(style) {
 }
 
 // Renders one style. Returns base64 RGBA (premultiplied, bottom-up rows) for glass and mask.
-export function renderStyle(style, { width, height, margin }) {
+export function renderStyle(style, { width, height, margin, only = null }) {
   const { scene, mask } = buildScene(style);
+  if (only) scene.children.forEach((c, i) => { c.visible = only.includes(i); });
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000);
   cam.position.copy(viewDir).multiplyScalar(1500).add(new THREE.Vector3(0, 120, 0));
   cam.lookAt(0, 120, 0);

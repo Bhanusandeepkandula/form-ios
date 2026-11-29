@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 @main
 struct FORMApp: App {
@@ -15,6 +16,9 @@ struct FORMApp: App {
         if launch.demo, !launch.showOnboarding {
             Store.seedDemo(in: container.mainContext)
         }
+        // Scrolling: no rubber-band stretch at the edges, and a quicker, tighter glide.
+        UIScrollView.appearance().bounces = false
+        UIScrollView.appearance().decelerationRate = .fast
         NotificationDelegate.activate()
         WatchBridge.shared.activate()
         MealPrepLiveActivity.update = { state in

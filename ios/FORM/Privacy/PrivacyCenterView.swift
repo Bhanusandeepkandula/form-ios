@@ -5,6 +5,7 @@ import SwiftUI
 struct PrivacyCenterView: View {
     @Environment(AIServices.self) private var ai
     let host: PrivacyHost
+    @State private var confirmSignOut = false
 
     private var policyURL: URL? {
         (Bundle.main.object(forInfoDictionaryKey: "FORMPrivacyPolicyURL") as? String)
@@ -77,7 +78,7 @@ struct PrivacyCenterView: View {
             }
 
             Section {
-                Text("Change what FORM reads in Settings, Health, Data access and devices, FORM.")
+                Text("To change what FORM reads, open Health, tap your picture, then Privacy, Apps, FORM.")
                     .textStyle(.footnote)
                     .foregroundStyle(Palette.inkSecondary)
                 if let policyURL {
@@ -87,7 +88,7 @@ struct PrivacyCenterView: View {
                 if ai.auth.isSignedIn {
                     Button("Sign out") {
                         Haptics.tap()
-                        Task { await ai.auth.signOut() }
+                        confirmSignOut = true
                     }
                         .accessibilityIdentifier("privacy.signOut")
                 }
@@ -98,6 +99,15 @@ struct PrivacyCenterView: View {
         .tint(Palette.panelAccent)
         .navigationTitle("Privacy")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Sign out of FORM?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button("Sign out", role: .destructive) {
+                Haptics.warning()
+                Task { await ai.auth.signOut() }
+            }
+            Button("Cancel", role: .cancel) { Haptics.tap() }
+        } message: {
+            Text("Your logs stay on this iPhone. Sign in again to use the coach.")
+        }
     }
 }
 

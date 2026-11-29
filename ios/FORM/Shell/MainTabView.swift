@@ -148,9 +148,7 @@ private struct FormTabBar: View {
             .modifier(BarGlass(circle: false))
 
             Button(action: onCoach) {
-                Image(systemName: MainTabView.TabID.coach.symbol)
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(Palette.panelAccent)
+                CoachGlyph(size: 28)
                     .frame(width: height, height: height)
                     .contentShape(Circle())
             }

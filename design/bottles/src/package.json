@@ -1,6 +1,7 @@
 {
   "name": "form-bottle-renders",
   "private": true,
+  "type": "module",
   "description": "Renders FORM's glass water bottles (glass overlay, water mask, picker thumb) with three.js in headless Chromium.",
   "dependencies": { "three": "0.170.0" }
 }
