@@ -63,7 +63,11 @@ enum TrackerPeriod: String, CaseIterable, Identifiable, Sendable {
 @MainActor
 @Observable
 final class TrackerSelection {
+    /// The page the person asked for: a swipe that settled, a switcher tap or a deep link.
     var current: Tracker = .steps
+    /// The page the pager last came to rest on. Every other page scrolls back to its top then,
+    /// while it is off screen, so each page opens at the top.
+    var settled: Tracker = .steps
     init() {}
 }
 
@@ -75,6 +79,8 @@ struct TrackerPage<Hero: View, Sheet: View>: View {
     private let sheet: Sheet
 
     @State private var isWide = false
+    @State private var scroll = ScrollPosition(edge: .top)
+    @Environment(TrackerSelection.self) private var selection: TrackerSelection?
 
     init(tracker: Tracker,
          period: Binding<TrackerPeriod>? = nil,
@@ -96,6 +102,9 @@ struct TrackerPage<Hero: View, Sheet: View>: View {
         .onGeometryChange(for: Bool.self) { $0.size.width >= 700 } action: { isWide = $0 }
         .toolbar(.hidden, for: .navigationBar)
         .dismissesKeyboardOnTap()
+        .onChange(of: selection?.settled) { _, settled in
+            if let settled, settled != tracker { scroll.scrollTo(edge: .top) }
+        }
     }
 
     private var canvas: some View {
@@ -140,6 +149,7 @@ struct TrackerPage<Hero: View, Sheet: View>: View {
                     }
             }
         }
+        .scrollPosition($scroll)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .funFactFooter(tracker.funFactTopic)
@@ -152,6 +162,7 @@ struct TrackerPage<Hero: View, Sheet: View>: View {
                 .scrollIndicators(.hidden)
                 .frame(maxWidth: .infinity)
             ScrollView { sheetBody }
+                .scrollPosition($scroll)
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
                 .background(Palette.surface, in: sheetShape)
@@ -229,7 +240,6 @@ private struct TrackerSwitcher: View {
     let tracker: Tracker
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
     @Environment(\.surfaceTone) private var tone
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 2) {
@@ -263,8 +273,9 @@ private struct TrackerSwitcher: View {
         .accessibilityIdentifier("tracker.switcher")
     }
 
+    /// `TodayView` scrolls the pager to the new page with the one page animation.
     private func select(_ item: Tracker) {
-        withAnimation(Motion.resolve(Motion.step, reduceMotion: reduceMotion)) { selection?.current = item }
+        selection?.current = item
     }
 }
 

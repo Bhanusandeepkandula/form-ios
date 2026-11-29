@@ -41,8 +41,7 @@ struct FORMApp: App {
 }
 
 /// Root swap: onboarding *replaces* the app's root, never a sheet over real content.
-/// The main UI is re-identified on a theme change so every computed `Palette` token refreshes.
-/// Onboarding is not (it would lose its step); it repaints its own subtree below its state.
+/// A theme change repaints in place (`Palette` is observed) under `ThemeStore`'s crossfade.
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -52,7 +51,6 @@ struct RootView: View {
         Group {
             if model.hasCompletedOnboarding {
                 MainTabView()
-                    .id(ThemeStore.shared.theme)
                     .transition(.opacity.combined(with: .scale(scale: 1.02)))
             } else {
                 OnboardingRootView { profile, demo in

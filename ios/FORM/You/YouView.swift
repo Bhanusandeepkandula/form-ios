@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import PhotosUI
 import FormCore
 
 /// The You tab: who you are, your streak, your goals, your journey and every setting.
@@ -196,11 +197,17 @@ struct YouView: View {
     }
 }
 
-/// Avatar with initials, name, member since and total steps since then.
+/// Avatar (photo, or initials), name, member since and total steps since then.
+/// Tapping the avatar picks, takes or removes the profile photo.
 private struct YouHeader: View {
     @Environment(AppModel.self) private var model
     @Environment(\.surfaceTone) private var tone
     let steps: [DatedValue]
+    @State private var photo: UIImage?
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var showLibrary = false
+    @State private var showCamera = false
+    @State private var photoFailed = false
 
     private var name: String {
         let n = model.profile?.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -223,16 +230,7 @@ private struct YouHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            ZStack {
-                Circle().fill(tone.unselected)
-                if let initials {
-                    Text(initials).textStyle(.title).foregroundStyle(tone.ink)
-                } else {
-                    Image(systemName: "person.fill").font(.title).foregroundStyle(tone.ink)
-                }
-            }
-            .frame(width: 88, height: 88)
-            .accessibilityHidden(true)
+            avatarMenu
 
             Text(name)
                 .textStyle(.display)
@@ -250,6 +248,95 @@ private struct YouHeader: View {
             DashedHairline()
         }
         .accessibilityIdentifier("you.header")
+        .task { photo = await ProfilePhoto.load() }
+        .photosPicker(isPresented: $showLibrary, selection: $pickerItem, matching: .images)
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    await save(data)
+                } else {
+                    photoFailed = true
+                }
+                pickerItem = nil
+            }
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker(onCapture: { data in
+                showCamera = false
+                Task { await save(data) }
+            }, onCancel: {
+                showCamera = false
+            })
+            .ignoresSafeArea()
+        }
+        .alert("That photo couldn't be used", isPresented: $photoFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Try another one.")
+        }
+    }
+
+    private var avatarMenu: some View {
+        Menu {
+            Button("Choose from library", systemImage: "photo.on.rectangle") { showLibrary = true }
+            if CameraPicker.isAvailable {
+                Button("Take a photo", systemImage: "camera") { showCamera = true }
+            }
+            if photo != nil {
+                Button("Remove photo", systemImage: "trash", role: .destructive) {
+                    ProfilePhoto.delete()
+                    withAnimation(.easeInOut(duration: 0.25)) { photo = nil }
+                }
+            }
+        } label: {
+            avatar
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Profile photo")
+        .accessibilityValue(photo == nil ? "Not set" : "Set")
+        .accessibilityHint("Choose, take or remove your photo")
+        .accessibilityIdentifier("you.avatar")
+    }
+
+    private var avatar: some View {
+        ZStack {
+            Circle().fill(tone.unselected)
+            if let photo {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+                    .transition(.opacity)
+            } else if let initials {
+                Text(initials).textStyle(.title).foregroundStyle(tone.ink)
+                    .transition(.opacity)
+            } else {
+                Image(systemName: "person.fill").font(.title).foregroundStyle(tone.ink)
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: 88, height: 88)
+        .clipShape(Circle())
+        .overlay(alignment: .bottomTrailing) {
+            Image(systemName: "camera.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(tone.unselected)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(tone.ink))
+                .accessibilityHidden(true)
+        }
+        .contentShape(Circle())
+    }
+
+    /// Downscales and stores off the main actor, then fades the new photo in.
+    private func save(_ data: Data) async {
+        do {
+            let image = try await ProfilePhoto.save(data)
+            withAnimation(.easeInOut(duration: 0.25)) { photo = image }
+        } catch {
+            photoFailed = true
+        }
     }
 
     private func stat(_ label: String, _ value: String) -> some View {

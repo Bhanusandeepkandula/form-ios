@@ -143,9 +143,10 @@ private struct FunFactFooter: ViewModifier {
                 // How far the visible bottom is past the furthest resting position.
                 let restingMax = max(geo.contentSize.height + geo.contentInsets.bottom - geo.containerSize.height,
                                      -geo.contentInsets.top)
-                return geo.contentOffset.y - restingMax
+                // Clamped so ordinary scrolling does not call the action on every frame.
+                return max(0, geo.contentOffset.y - restingMax)
             } action: { _, pulled in
-                overscroll = max(0, pulled)
+                overscroll = pulled
                 if pulled >= Self.threshold, !revealed {
                     revealed = true
                 } else if pulled <= 1, revealed {

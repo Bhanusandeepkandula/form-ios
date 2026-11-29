@@ -32,6 +32,9 @@ struct CoachChatView: View {
     @State private var pickerItem: PhotosPickerItem?
     @State private var reviewing: ReviewItem?
     @State private var loggedCount = 0
+    /// The newest message is on screen. Streaming text only follows the bottom while it is,
+    /// so scrolling up to reread never gets yanked down; otherwise a jump button shows.
+    @State private var atBottom = true
     @FocusState private var composerFocused: Bool
 
     private struct ReviewItem: Identifiable {
@@ -54,9 +57,12 @@ struct CoachChatView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if session.messages.isEmpty { hello }
+            if session.messages.isEmpty {
+                hello.transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+            }
             sheet
         }
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: session.messages.isEmpty)
         .background(Palette.canvas.ignoresSafeArea())
         .tone(.canvas)
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
@@ -152,10 +158,26 @@ struct CoachChatView: View {
             .defaultScrollAnchor(session.messages.isEmpty ? .top : .bottom)
             .dismissesKeyboardOnTap()
             .funFactFooter(.coach)
-            .onChange(of: session.messages.last?.text) { scrollToBottom(proxy) }
-            .onChange(of: session.messages.last?.cards.count) { scrollToBottom(proxy) }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                let visibleBottom = geometry.contentOffset.y + geometry.containerSize.height - geometry.contentInsets.bottom
+                return visibleBottom >= geometry.contentSize.height - 120
+            } action: { _, isAtBottom in
+                atBottom = isAtBottom
+            }
+            // A new message (sent or arriving) always comes into view; streamed text and cards
+            // follow without animation, and only while the bottom is already showing.
             .onChange(of: session.messages.count) { scrollToBottom(proxy) }
+            .onChange(of: session.messages.last?.text) { if atBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+            .onChange(of: session.messages.last?.cards.count) { if atBottom { scrollToBottom(proxy) } }
             .onChange(of: composerFocused) { _, focused in if focused { scrollToBottom(proxy) } }
+            .overlay(alignment: .bottom) {
+                if !atBottom && !session.messages.isEmpty {
+                    jumpToBottomButton { scrollToBottom(proxy) }
+                        .padding(.bottom, Space.s)
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6)))
+                }
+            }
+            .animation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion), value: atBottom)
         }
         .tone(.panel)
         .background(
@@ -164,6 +186,23 @@ struct CoachChatView: View {
                 .ignoresSafeArea(edges: .bottom)
         )
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet, style: .continuous))
+    }
+
+    /// Round button that brings the newest message back, shown while scrolled up.
+    private func jumpToBottomButton(_ action: @escaping @MainActor () -> Void) -> some View {
+        Button(action: action) {
+            Label("Jump to latest", systemImage: "arrow.down")
+                .labelStyle(.iconOnly)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Palette.ink)
+                .frame(width: Size.minTouch, height: Size.minTouch)
+                .background(Circle().fill(Palette.surface))
+                .overlay(Circle().strokeBorder(Palette.hairline))
+                .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("coach.scrollToBottom")
     }
 
     // MARK: Transcript
@@ -195,8 +234,10 @@ struct CoachChatView: View {
                                onReviewMeal: { reviewing = ReviewItem(meal: $0) })
                 }
                 .id(row.id)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
             }
         }
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: session.messages.count)
     }
 
     // MARK: Composer
@@ -329,20 +370,22 @@ struct CoachChatView: View {
 struct CoachPrompt: Identifiable, Sendable {
     let id: String
     let symbol: String
+    let pastel: Pastel
     /// Four words at most.
     let title: String
     /// What's sent to the coach.
     let text: String
 
     static let all = [
-        CoachPrompt(id: "eat", symbol: "fork.knife", title: "What to eat now", text: "What should I eat now?"),
-        CoachPrompt(id: "track", symbol: "chart.bar.fill", title: "How's my week", text: "How did my week go across steps, food, water, exercise and sleep?"),
-        CoachPrompt(id: "workout", symbol: "flame.fill", title: "Adjust my workout", text: "How should I adjust today's workout?"),
-        CoachPrompt(id: "sleep", symbol: "moon.zzz.fill", title: "Sleep tips", text: "Any sleep tips for tonight?"),
+        CoachPrompt(id: "eat", symbol: "fork.knife", pastel: .peach, title: "What to eat now", text: "What should I eat now?"),
+        CoachPrompt(id: "track", symbol: "chart.bar.fill", pastel: .sky, title: "How's my week", text: "How did my week go across steps, food, water, exercise and sleep?"),
+        CoachPrompt(id: "workout", symbol: "flame.fill", pastel: .lemon, title: "Adjust my workout", text: "How should I adjust today's workout?"),
+        CoachPrompt(id: "sleep", symbol: "moon.zzz.fill", pastel: .lilac, title: "Sleep tips", text: "Any sleep tips for tonight?"),
     ]
 }
 
-/// Four suggestions as chips, two per row (one per row at accessibility text sizes).
+/// Four suggestions as big pastel tiles, two per row (one per row at accessibility text sizes).
+/// Pastels keep ink text in both modes, like the tracker cards.
 private struct PromptGrid: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let prompts: [CoachPrompt]
@@ -350,29 +393,31 @@ private struct PromptGrid: View {
 
     private var columns: [GridItem] {
         let count = dynamicTypeSize.isAccessibilitySize ? 1 : 2
-        return Array(repeating: GridItem(.flexible(), spacing: Space.xs), count: count)
+        return Array(repeating: GridItem(.flexible(), spacing: Space.s), count: count)
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: Space.xs) {
+        LazyVGrid(columns: columns, spacing: Space.s) {
             ForEach(prompts) { prompt in
                 Button { onPick(prompt) } label: {
-                    Label {
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Image(systemName: prompt.symbol)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Palette.ink)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(.white.opacity(0.7)))
+                        Spacer(minLength: 0)
                         Text(prompt.title)
-                            .textStyle(.callout)
+                            .textStyle(.headline)
                             .foregroundStyle(Palette.ink)
                             .multilineTextAlignment(.leading)
                             .lineLimit(2)
-                    } icon: {
-                        Image(systemName: prompt.symbol)
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(Palette.panelAccent)
                     }
-                    .padding(.horizontal, Space.s)
-                    .padding(.vertical, Space.xs)
-                    .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.elevated))
-                    .contentShape(RoundedRectangle(cornerRadius: Radius.well, style: .continuous))
+                    .padding(Space.m)
+                    .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(prompt.pastel.color))
+                    .environment(\.colorScheme, .light)
+                    .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
                 }
                 .buttonStyle(PressScaleStyle())
                 .accessibilityLabel(prompt.title)

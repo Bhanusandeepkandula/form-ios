@@ -4,26 +4,44 @@ import FormCore
 /// The Today tab: a horizontal pager of the five tracker pages. The page in view, the tracker
 /// switcher and deep links all share `TrackerSelection`, so a swipe, a tap or a link moves the
 /// same state. Each page keeps its own vertical scroll and overscroll.
+///
+/// The scroll view owns `page` and is the only thing that writes it during a swipe. A swipe is
+/// committed to `selection` once the pager comes to rest; a switcher tap or deep link changes
+/// `selection` and the pager scrolls there with one animation. Nothing writes back mid-gesture.
 struct TodayView: View {
     @Environment(TrackerSelection.self) private var selection
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var page: Tracker?
 
     var body: some View {
         NavigationStack {
             ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(Tracker.allCases) { tracker in
-                        page(tracker)
+                // Eager: all five pages stay built, so a swipe never waits on a page being made.
+                HStack(spacing: 0) {
+                    ForEach(Tracker.allCases, id: \.self) { tracker in
+                        pageView(tracker)
                             .containerRelativeFrame(.horizontal)
-                            .id(tracker)
                     }
                 }
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.paging)
-            .scrollPosition(id: position)
+            .scrollPosition(id: $page)
             .scrollIndicators(.hidden)
+            .onScrollPhaseChange { _, phase in
+                if phase == .idle { settle() }
+            }
+            .onChange(of: selection.current, initial: true) { _, tracker in
+                guard page != tracker else { return }
+                if page == nil || reduceMotion {
+                    // First appearance, or Reduce Motion: no sliding across pages.
+                    page = tracker
+                    selection.settled = tracker
+                } else {
+                    withAnimation(Motion.step) { page = tracker }
+                }
+            }
             .toolbar(.hidden, for: .navigationBar)
             .logToastHost()
             .onChange(of: PlatformRouter.shared.request, initial: true) { _, request in
@@ -48,18 +66,15 @@ struct TodayView: View {
         }
     }
 
-    /// Swipes write the page that settles; the switcher and deep links animate the scroll.
-    private var position: Binding<Tracker?> {
-        Binding {
-            selection.current
-        } set: { tracker in
-            guard let tracker, tracker != selection.current else { return }
-            withAnimation(Motion.resolve(Motion.step, reduceMotion: reduceMotion)) { selection.current = tracker }
-        }
+    /// The pager has stopped: the page it rests on becomes the selection.
+    private func settle() {
+        guard let page else { return }
+        if selection.current != page { selection.current = page }
+        selection.settled = page
     }
 
     @ViewBuilder
-    private func page(_ tracker: Tracker) -> some View {
+    private func pageView(_ tracker: Tracker) -> some View {
         switch tracker {
         case .steps: StepsTrackerPage()
         case .water: WaterTrackerPage()

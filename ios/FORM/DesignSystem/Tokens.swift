@@ -1,12 +1,12 @@
 import SwiftUI
 
 // Role-named tokens from DESIGN.md v4. A saturated theme canvas, white sheets rising from the
-// bottom, pastel insight cards. Colours come from the current theme (ThemeTokens.swift); the
-// root view re-identifies on a theme change so every computed token refreshes.
+// bottom, pastel insight cards. Colours come from the current theme (ThemeTokens.swift), read
+// through the observable `ThemeStore`, so every view that draws a token repaints on a change.
 // Views never use raw hex, sizes or radii.
 
 enum Palette {
-    private static var theme: ThemeColors { ThemeID.current.colors }
+    private static var theme: ThemeColors { ThemeStore.shared.theme.colors }
 
     // Canvas: the theme screen everything sits on.
     static var canvas: Color { theme.canvas }
