@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import FormCore
 
 /// Everything the AI features share: one API client, auth, network state, consent, the offline
 /// queue and the coach session. Created once by the app and put in the environment.

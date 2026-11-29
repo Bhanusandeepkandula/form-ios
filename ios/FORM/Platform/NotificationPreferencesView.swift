@@ -88,15 +88,29 @@ struct NotificationPreferencesView: View {
 
     private func remindersSection(_ settings: Binding<ReminderSettings>) -> some View {
         Section("Reminders") {
-            ForEach(settings.rules) { $rule in
-                ReminderRow(identifier: "reminders.\(rule.id)", symbol: Self.symbol(for: rule.kind), title: title(for: rule),
-                            time: timeText(rule), isOn: $rule.isEnabled,
-                            editTime: rule.fixedTime == nil ? nil : { editing = .rule(rule.id) })
-                    .onChange(of: rule.isEnabled) { _, on in
-                        if on, authorization == .notDetermined { Task { await requestPermission() } }
-                    }
+            ForEach(settings.rules) { rule in
+                reminderRow(rule)
             }
         }
+    }
+
+    private func reminderRow(_ rule: Binding<ReminderRule>) -> some View {
+        let value = rule.wrappedValue
+        let ruleID = value.id
+        var edit: (@MainActor () -> Void)? = nil
+        if value.fixedTime != nil {
+            edit = { editing = .rule(ruleID) }
+        }
+        return ReminderRow(identifier: "reminders.\(ruleID)",
+                           symbol: Self.symbol(for: value.kind),
+                           title: title(for: value),
+                           time: timeText(value),
+                           isOn: rule.isEnabled,
+                           editTime: edit)
+            .onChange(of: value.isEnabled) { _, on in
+                guard on, authorization == .notDetermined else { return }
+                Task { await requestPermission() }
+            }
     }
 
     private func quietSection(_ settings: Binding<ReminderSettings>) -> some View {
