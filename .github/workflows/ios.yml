@@ -53,6 +53,8 @@ jobs:
     name: App build, UI tests & screenshots (simulator)
     runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -118,6 +120,24 @@ jobs:
             xcrun xcresulttool get test-results summary --path build/Tests.xcresult --compact > build/summary.json || true
             python3 ../scripts/ci_screenshot_names.py build/screenshots >> "$GITHUB_STEP_SUMMARY" || true
           fi
+
+      - name: Publish screenshots to the ci-screenshots branch
+        if: always() && github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(ios/build/screenshots/*.png ios/build/screenshots/accessibility-audit*)
+          [ ${#files[@]} -gt 0 ] || exit 0
+          out=$(mktemp -d)
+          cp "${files[@]}" "$out"/
+          cd "$out"
+          git init -q -b ci-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots for ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:ci-screenshots
 
       - name: Upload screenshots
         if: always()

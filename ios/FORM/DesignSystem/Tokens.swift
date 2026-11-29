@@ -37,6 +37,13 @@ enum Palette {
     static let panelAccent = Color(light: 0x3124F6, dark: 0xEEFF3A)
     static let onPanelAccent = Color(light: 0xFFFFFF, dark: 0x0B0A1F)
     static let attention = Color(light: 0xBF3F0A, dark: 0xFF7A45)
+    static let success = Color(light: 0x0F7B4A, dark: 0x3DDC97)
+
+    // Data series on the blue canvas (rings, legends). Each passes 3:1 against `canvas`.
+    static let seriesEnergy = volt
+    static let seriesProtein = Color(hex: 0xFF9A62)
+    static let seriesMove = Color(hex: 0x7DE3FF)
+    static let seriesSleep = Color(hex: 0xC7B8FF)
 }
 
 /// Which surface a view sits on. Components read it and pick their colours, so the same
