@@ -134,6 +134,11 @@ struct StepsTrackerPage: View {
         } else {
             history = await model.health.activity(from: start, through: now)
         }
+        let metres = history.flatMap { StepsHistory.value($0.distanceMeters, on: now, calendar: calendar) }
+        PlatformSync.updateTrackers {
+            $0.distanceMeters = metres
+            $0.stepGoal = goal
+        }
     }
 }
 

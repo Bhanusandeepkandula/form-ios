@@ -172,7 +172,8 @@ struct FoodArtTests {
         #expect(FoodArtCategory.category(name: "Chicken 65") == .chicken)
         #expect(FoodArtCategory.category(name: "Prawn fry") == .fish)
         #expect(FoodArtCategory.category(name: "Pulihora") == .rice)
-        #expect(FoodArtCategory.category(name: "Rasam") == .dal)
+        #expect(FoodArtCategory.category(name: "Rasam") == .sambar)
+        #expect(FoodArtCategory.category(name: "Filter kaapi") == .coffee)
         #expect(FoodArtCategory.category(name: "Something new") == nil)
         #expect(FoodArtCategory.category(name: "Something new", role: .snack) == .snack)
         #expect(FoodArtCategory.rice.assetName == "Food/rice")
@@ -196,12 +197,9 @@ struct FoodArtTests {
         #expect(FoodArtCategory.category(name: "Steamed veg") != .chai)
     }
 
-    @Test func newArtFallsBackToAnOriginalDish() {
-        for category in FoodArtCategory.allCases {
-            if let fallback = category.fallback { #expect(fallback.fallback == nil, "\(category)") }
-        }
+    @Test func assetNamesUseRawValues() {
         #expect(FoodArtCategory.chapatiCurry.assetName == "Food/chapati-curry")
-        #expect(FoodArtCategory.biryani.fallback == .rice)
+        #expect(FoodArtCategory.proteinShake.assetName == "Food/protein-shake")
     }
 }
 

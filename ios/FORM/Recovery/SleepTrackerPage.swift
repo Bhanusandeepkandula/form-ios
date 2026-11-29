@@ -61,12 +61,27 @@ struct SleepTrackerPage: View {
             if model.isDemo { TrainingDemo.seedIfNeeded(in: context) }
             await recovery.refresh(context: context, isDemo: model.isDemo)
         }
+        .onChange(of: sleep.count, initial: true) { reportToWidgets() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             windingDown = BedtimeActivityDriver.shared.isRunning
             Task { await recovery.refresh(context: context, isDemo: model.isDemo) }
         }
         .accessibilityIdentifier("sleep.page")
+    }
+
+    /// Last night and the week for the Sleep widgets, dated by the morning each night ended.
+    private func reportToWidgets() {
+        let r = snapshot
+        let nights = r.nights.compactMap { n in n.asleepSeconds.map { DatedValue(date: n.night, value: $0 / 60) } }
+        let lastNight = r.lastNight?.asleepSeconds.map { $0 / 60 }
+        let cal = calendar
+        PlatformSync.updateTrackers {
+            $0.sleepMinutesLastNight = lastNight
+            $0.sleepGoalMinutes = Readiness.enoughSleepSeconds / 60
+            $0.week = SnapshotTrackers.week(endingAt: .now, calendar: cal, exerciseMinutes: $0.series(\.exerciseMinutes),
+                                            sleepMinutes: nights)
+        }
     }
 
     // MARK: Hero

@@ -33,7 +33,11 @@ struct MainTabView: View {
         switch name {
         case "today":
             selection = .today
-            trackers.current = PlatformRouter.shared.request == .water ? .water : .steps
+            switch PlatformRouter.shared.request {
+            case .water?: trackers.current = .water
+            case .sleep?: trackers.current = .sleep
+            default: trackers.current = .steps
+            }
         case "water": selection = .today; trackers.current = .water
         case "nutrition", "food": selection = .today; trackers.current = .food
         case "training", "exercise": selection = .today; trackers.current = .exercise

@@ -65,7 +65,7 @@ struct ExerciseLibraryView: View {
             }
         }
         .navigationTitle("Exercises")
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .searchable(text: $query, prompt: "Exercise or muscle")
         .onAppear {
             guard !seeded else { return }
@@ -185,7 +185,7 @@ struct ExerciseDetailView: View {
             Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
         }
         .navigationTitle(exercise.name)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
     }
 
     private func link(_ e: Exercise, detail: String) -> some View {

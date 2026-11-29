@@ -36,7 +36,7 @@ struct HealthJournalView: View {
             if !symptoms.isEmpty { symptomsPanel }
         }
         .navigationTitle("Health journal")
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showAdd = true } label: { Image(systemName: "plus") }

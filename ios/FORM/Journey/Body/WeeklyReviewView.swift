@@ -49,7 +49,7 @@ struct WeeklyReviewView: View {
             suggestionsPanel(r)
         }
         .navigationTitle("Weekly review")
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .formNavigationSubtitle("\(r.weekStart.formatted(.dateTime.day().month(.abbreviated)))–\(Date.now.formatted(.dateTime.day().month(.abbreviated)))")
     }
 

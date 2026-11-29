@@ -81,7 +81,7 @@ struct CoachView: View {
             content
                 .navigationTitle("Coach")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarColorScheme(.dark, for: .navigationBar)
+                .canvasNavigationBar()
                 .toolbar { toolbar }
                 .navigationDestination(item: $route) { route in
                     switch route {

@@ -102,7 +102,7 @@ extension View {
             safeAreaBar(edge: .bottom) { bar().padding(.horizontal, Space.gutter).padding(.bottom, Space.xs) }
         } else {
             safeAreaInset(edge: .bottom) {
-                bar().padding(.horizontal, Space.gutter).padding(.bottom, Space.xs).background(Palette.canvas)
+                ToneBackground { bar().padding(.horizontal, Space.gutter).padding(.bottom, Space.xs) }
             }
         }
     }
@@ -112,4 +112,12 @@ extension View {
     func formNavigationSubtitle(_ text: String) -> some View {
         if #available(iOS 26.0, *) { navigationSubtitle(text) } else { self }
     }
+}
+
+/// Paints the surrounding surface behind a pre-iOS 26 bottom bar (white on sheets, the canvas on canvas).
+private struct ToneBackground<Content: View>: View {
+    @Environment(\.surfaceTone) private var tone
+    @ViewBuilder var content: Content
+
+    var body: some View { content.background(tone.background) }
 }

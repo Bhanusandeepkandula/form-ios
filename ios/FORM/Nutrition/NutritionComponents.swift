@@ -69,22 +69,15 @@ struct SheetStack<Content: View>: View {
 extension FoodArtCategory {
     /// Soft backdrop tint that matches the dish.
     var tint: Color {
-        if let fallback { return fallback.tint }
         switch self {
-        case .rice, .dal, .oats, .roti: return Color(hex: 0xF2B63C)
-        case .curry, .chicken, .fish: return Color(hex: 0xE2532A)
-        case .egg, .dosa: return Color(hex: 0xF2A93B)
-        case .idli, .greens: return Color(hex: 0x43A047)
-        case .curd: return Color(hex: 0xD59E5E)
-        default: return Color(hex: 0x8CC152)
+        case .rice, .dal, .oats, .roti, .khichdi, .pongal, .upma, .poha, .paratha, .chapatiCurry, .biryani, .banana: Color(hex: 0xF2B63C)
+        case .curry, .chicken, .fish, .sambar, .rajma, .chole, .soup, .pizza, .pasta, .burger, .apple: Color(hex: 0xE2532A)
+        case .egg, .dosa, .vada, .sweets, .chai, .coffee, .nuts, .noodles, .sandwich: Color(hex: 0xF2A93B)
+        case .idli, .greens, .salad: Color(hex: 0x43A047)
+        case .curd, .milk, .yogurtBowl, .proteinShake: Color(hex: 0xD59E5E)
+        case .snack, .fruit, .paneer: Color(hex: 0x8CC152)
+        case .smoothie: Color(hex: 0xFF5FA2)
         }
-    }
-
-    /// The asset to draw: this dish, or its original stand-in while the new art is not bundled.
-    var availableAsset: String? {
-        if UIImage(named: assetName) != nil { return assetName }
-        if let fallback, UIImage(named: fallback.assetName) != nil { return fallback.assetName }
-        return nil
     }
 }
 
@@ -112,8 +105,8 @@ struct FoodArt: View {
             if backdrop {
                 Circle().fill(tone == .panel ? tint.opacity(0.14) : Palette.onCanvas.opacity(0.12))
             }
-            if let asset = category?.availableAsset {
-                Image(asset)
+            if let category {
+                Image(category.assetName)
                     .resizable()
                     .scaledToFit()
                     .padding(backdrop ? size * 0.07 : 0)
@@ -425,21 +418,4 @@ struct NutritionAmountField: View {
             if newValue > range.upperBound { value = range.upperBound }
         }
     }
-}
-
-// MARK: - Canvas navigation bar
-
-private struct CanvasNavigationBar: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View {
-        // shortcut: brief §2.1 lists which light canvases carry white text; read a ThemeColors token once the DS adds one.
-        let whiteText = scheme == .dark || [ThemeID.cobalt, .berry, .midnight].contains(ThemeID.current)
-        content.toolbarColorScheme(whiteText ? .dark : .light, for: .navigationBar)
-    }
-}
-
-extension View {
-    /// Navigation bar text that reads on the theme canvas (white on Cobalt, ink on Daylight).
-    func canvasNavigationBar() -> some View { modifier(CanvasNavigationBar()) }
 }

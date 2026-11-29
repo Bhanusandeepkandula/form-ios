@@ -148,16 +148,12 @@ enum PlatformSync {
             let entries = logs.map(\.entry).filter { $0.status == .eaten }
             return entries.isEmpty ? nil : DatedValue(date: day, value: DayLedger(entries: entries).eatenKcal)
         }
-        let reported = t.week
-        func series(_ value: (SnapshotDay) -> Double?) -> [DatedValue] {
-            reported.compactMap { day in value(day).map { DatedValue(date: day.date, value: $0) } }
-        }
         let steps = model.stepsWeek.filter { $0.date >= since }
         if t.steps == nil { t.steps = steps.last { calendar.isDate($0.date, inSameDayAs: now) }?.value }
         if t.stepGoal == nil { t.stepGoal = DailyInsights.defaultStepGoal }
         t.week = SnapshotTrackers.week(endingAt: now, calendar: calendar, steps: steps,
                                        waterMl: water.map { DatedValue(date: $0.date, value: $0.ml) }, kcal: kcal,
-                                       exerciseMinutes: series(\.exerciseMinutes), sleepMinutes: series(\.sleepMinutes))
+                                       exerciseMinutes: t.series(\.exerciseMinutes), sleepMinutes: t.series(\.sleepMinutes))
         return t
     }
 

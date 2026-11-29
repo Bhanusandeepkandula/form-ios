@@ -37,7 +37,7 @@ struct RecoveryView: View {
             }
         }
         .navigationTitle("Recovery")
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showLogSleep = true } label: { Image(systemName: "plus") }

@@ -220,6 +220,7 @@ struct ExerciseTrackerPage: View {
     // MARK: Data
 
     private func load() async {
+        defer { reportToWidgets() }
         guard !model.isDemo else { healthEntries = []; activeKcal = nil; return }
         let now = Date.now
         let since = calendar.date(byAdding: .month, value: -6, to: calendar.startOfDay(for: now)) ?? now
@@ -227,6 +228,21 @@ struct ExerciseTrackerPage: View {
         let activity = await model.health.activity(from: calendar.startOfDay(for: now), through: now)
         activeKcal = StepsHistory.value(activity.activeKcal, on: now, calendar: calendar)
         canConnectHealth = await health.shouldRequestAccess()
+    }
+
+    /// Today's minutes and the week for the Exercise widgets.
+    private func reportToWidgets() {
+        let now = Date.now
+        let minutes = entries.map { DatedValue(date: $0.start, value: $0.minutes) }
+        let today = minutes.filter { calendar.isDate($0.date, inSameDayAs: now) }.map(\.value).reduce(0, +)
+        let cal = calendar
+        PlatformSync.updateTrackers {
+            $0.exerciseMinutes = today
+            // The plan is weekly (150 min); widgets show a daily ring.
+            $0.exerciseGoalMinutes = (goal / 7).rounded()
+            $0.week = SnapshotTrackers.week(endingAt: now, calendar: cal, exerciseMinutes: minutes,
+                                            sleepMinutes: $0.series(\.sleepMinutes))
+        }
     }
 }
 

@@ -48,7 +48,7 @@ struct ProgressPhotosView: View {
             }
         }
         .navigationTitle("Progress photos")
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if !isLocked { addMenu }

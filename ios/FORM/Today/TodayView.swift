@@ -1,10 +1,12 @@
 import SwiftUI
+import FormCore
 
 /// The Today tab: a horizontal pager of the five tracker pages. The page in view, the tracker
 /// switcher and deep links all share `TrackerSelection`, so a swipe, a tap or a link moves the
 /// same state. Each page keeps its own vertical scroll and overscroll.
 struct TodayView: View {
     @Environment(TrackerSelection.self) private var selection
+    @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -25,9 +27,21 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             .logToastHost()
             .onChange(of: PlatformRouter.shared.request, initial: true) { _, request in
-                if request == .water {
+                // .mealPrep is left for FoodTrackerPage, .weighIn and friends for YouView.
+                switch request {
+                case .water?:
                     _ = PlatformRouter.shared.consumeRequest()
                     selection.current = .water
+                case .sleep?:
+                    _ = PlatformRouter.shared.consumeRequest()
+                    selection.current = .sleep
+                case .startWalk?:
+                    _ = PlatformRouter.shared.consumeRequest()
+                    selection.current = .steps
+                    let today = model.stepsWeek.last { Calendar.current.isDateInToday($0.date) }?.value ?? 0
+                    WalkSession.shared.start(todaySteps: Int(today), goal: Int(DailyInsights.defaultStepGoal))
+                default:
+                    break
                 }
             }
             .accessibilityIdentifier("today.pager")

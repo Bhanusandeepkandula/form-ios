@@ -89,6 +89,7 @@ enum MealLogWriter {
         context.insert(entry)
         remember(draft, context: context, isDemo: isDemo)
         try? context.save()
+        if !isDemo { saveToHealth(placed.meal, at: day) }
         let receipt = LogReceipt(title: "\(draft.slot.title) logged", value: "\(Format.number(kcal)) kcal",
                                  change: .meal(inserted: placed.inserted, entry: entry.id, restore: placed.restore))
         return (entry, receipt)
@@ -113,14 +114,24 @@ enum MealLogWriter {
                            proteinG: (scanned.proteinG ?? 0).rounded(), isEstimate: true, day: .now,
                            replacePlanned: true, isDemo: isDemo, context: context)
         try? context.save()
+        if !isDemo { saveToHealth(placed.meal, at: .now) }
         return LogReceipt(title: "\(slot.title) logged", value: "\(Format.number(scanned.kcalMidpoint)) kcal",
                           change: .meal(inserted: placed.inserted, entry: nil, restore: placed.restore))
+    }
+
+    /// Apple Health gets the meal's energy and protein, keyed by the meal's id.
+    private static func saveToHealth(_ meal: MealLog, at date: Date) {
+        let (id, kcal, protein) = (meal.id, meal.kcal, meal.proteinG)
+        Task { await HealthKitService.shared.saveMeal(kcal: kcal, proteinG: protein, at: date, id: id) }
     }
 
     /// Takes a log back: removes what it added and restores the plan it changed.
     static func undo(_ receipt: LogReceipt, context: ModelContext) {
         switch receipt.change {
         case .meal(let inserted, let entry, let restore):
+            if let id = inserted ?? restore?.id {
+                Task { await HealthKitService.shared.deleteMeal(id: id) }
+            }
             if let id = entry {
                 for e in (try? context.fetch(FetchDescriptor<FoodLogEntry>(predicate: #Predicate { $0.id == id }))) ?? [] {
                     context.delete(e)

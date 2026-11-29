@@ -94,7 +94,7 @@ struct ActiveWorkoutView: View {
         }
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { togglePause() } label: { Image(systemName: session.isPaused ? "play" : "pause") }

@@ -9,9 +9,9 @@ import FormCore
 final class PlatformRouter {
     static let shared = PlatformRouter()
 
-    /// Matches `MainTabView.TabID` raw values.
+    /// Raw values are the names `MainTabView.route` maps onto tabs and Today's pages.
     enum Destination: String, Sendable {
-        case today, nutrition, training, journey, coach
+        case today, nutrition, training, journey, coach, sleep
     }
 
     enum Request: Equatable, Sendable {

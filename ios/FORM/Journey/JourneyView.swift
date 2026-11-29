@@ -58,7 +58,7 @@ struct JourneyView: View {
         }
         .navigationTitle("Weight")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Add a weigh-in", systemImage: "plus") { showAddWeight = true }

@@ -52,7 +52,7 @@ struct AccountView: View {
         }
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .sheet(item: $sheet) { item in
             sheetContent(item)
                 .formSheetStyle(detents: [.large])

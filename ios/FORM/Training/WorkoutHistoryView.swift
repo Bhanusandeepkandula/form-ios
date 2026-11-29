@@ -102,7 +102,7 @@ struct WorkoutHistoryView: View {
             }
         }
         .navigationTitle("History")
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .sheet(item: $opened) { item in
             TrainingSheetHost {
                 if let record = sessions.first(where: { $0.id == item.value }) { WorkoutSummaryView(session: record) }

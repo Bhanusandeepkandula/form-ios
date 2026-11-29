@@ -35,7 +35,7 @@ struct BodyMeasurementsView: View {
             historyPanel
         }
         .navigationTitle("Measurements")
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showAdd = true } label: { Image(systemName: "plus") }

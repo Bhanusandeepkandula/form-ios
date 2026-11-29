@@ -278,21 +278,6 @@ public enum FoodArtCategory: String, CaseIterable, Sendable, Hashable {
     /// Asset catalog path (the Food folder provides a namespace).
     public var assetName: String { "Food/\(rawValue)" }
 
-    /// The closest original dish, drawn while a newer illustration is not in the catalog yet.
-    public var fallback: FoodArtCategory? {
-        switch self {
-        case .sambar, .khichdi, .soup: .dal
-        case .upma, .pongal, .vada: .idli
-        case .poha, .biryani, .noodles: .rice
-        case .paratha, .chapatiCurry, .sandwich, .pizza, .burger: .roti
-        case .paneer, .chole, .rajma, .pasta: .curry
-        case .salad: .greens
-        case .fruit, .banana, .apple, .sweets, .nuts: .snack
-        case .milk, .chai, .coffee, .smoothie, .yogurtBowl, .proteinShake: .curd
-        case .rice, .dal, .curry, .dosa, .idli, .egg, .chicken, .fish, .greens, .curd, .roti, .oats, .snack: nil
-        }
-    }
-
     public static func category(for recipe: Recipe) -> FoodArtCategory? {
         if let name = recipe.imageName, let named = FoodArtCategory(rawValue: name) { return named }
         return category(name: "\(recipe.id) \(recipe.name)", role: recipe.role, foodIDs: recipe.ingredients.map(\.foodID))
@@ -320,7 +305,7 @@ public enum FoodArtCategory: String, CaseIterable, Sendable, Hashable {
         if has("khichdi", "khichadi", "kichdi") { return .khichdi }
         if has("biryani", "biriyani", "pulao", "pulav") { return .biryani }
         if has("curd rice", "daddojanam", "perugu annam") { return .curd }
-        if has("sambar", "sambhar") { return .sambar }
+        if has("sambar", "sambhar", "rasam") { return .sambar }
         if has("rajma", "kidney bean") { return .rajma }
         if has("chole", "chhole", "chana masala", "pindi chana", "chickpea curry") { return .chole }
         if has("oats", "porridge", "muesli") { return .oats }
@@ -333,7 +318,7 @@ public enum FoodArtCategory: String, CaseIterable, Sendable, Hashable {
         if has("soup", "shorba") { return .soup }
         if has("smoothie", "shake", "milkshake") { return .smoothie }
         if has("chai", "tea") { return .chai }
-        if has("coffee", "latte", "cappuccino", "espresso") { return .coffee }
+        if has("coffee", "kaapi", "latte", "cappuccino", "espresso") { return .coffee }
         if has("fruit salad", "fruit bowl") { return .fruit }
         if has("salad", "kosambari", "sprouts") { return .salad }
         if has("yogurt bowl", "yoghurt bowl", "greek yogurt", "parfait", "granola") { return .yogurtBowl }
@@ -352,7 +337,7 @@ public enum FoodArtCategory: String, CaseIterable, Sendable, Hashable {
            uses("chicken") {
             return .chicken
         }
-        if has("dal", "pappu", "rasam") { return .dal }
+        if has("dal", "pappu") { return .dal }
         if has("curry", "kura", "masala", "bhurji", "korma", "chicken", "mutton", "kofta", "sabzi") { return .curry }
         if has("poriyal", "greens", "palak", "spinach", "cabbage", "beans", "vegetable", "thoran") { return .greens }
         if has("curd", "perugu", "yogurt", "yoghurt", "raita", "buttermilk", "lassi", "majjiga") { return .curd }

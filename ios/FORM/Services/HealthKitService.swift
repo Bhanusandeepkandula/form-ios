@@ -6,6 +6,9 @@ import FormCore
 /// privacy design), so every result is optional and the UI shows a neutral empty state.
 @MainActor
 final class HealthKitService {
+    /// One store for the app; `AppModel.health` and `MealLogWriter` share it.
+    static let shared = HealthKitService()
+
     private let store = HKHealthStore()
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
@@ -24,8 +27,11 @@ final class HealthKitService {
         return set
     }()
 
-    /// FORM writes only the water you log, so Apple Health and other apps see it too.
-    static let shareTypes: Set<HKSampleType> = [HKQuantityType(.dietaryWater)]
+    /// FORM writes only what you log (water, meals' energy and protein), so Apple Health and other
+    /// apps see it too. Workouts and sleep ask for their own share access (ExerciseHealth, SleepService).
+    static let shareTypes: Set<HKSampleType> = [
+        HKQuantityType(.dietaryWater), HKQuantityType(.dietaryEnergyConsumed), HKQuantityType(.dietaryProtein),
+    ]
 
     /// Shows the system sheet. Returns normally whether or not the user granted access.
     func requestAuthorization() async throws {
@@ -93,6 +99,32 @@ final class HealthKitService {
         let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier,
                                                     allowedValues: [id.uuidString])
         _ = try? await store.deleteObjects(of: HKQuantityType(.dietaryWater), predicate: predicate)
+    }
+
+    /// Saves one eaten meal as a food correlation (energy and protein), tagged with the meal's id
+    /// so undo can remove it. Fails quietly when sharing is off: the meal is still in FORM.
+    func saveMeal(kcal: Double, proteinG: Double, at date: Date, id: UUID) async {
+        guard isAvailable, store.authorizationStatus(for: HKQuantityType(.dietaryEnergyConsumed)) == .sharingAuthorized else { return }
+        let meta: [String: Any] = [HKMetadataKeySyncIdentifier: id.uuidString, HKMetadataKeySyncVersion: 1]
+        var objects: Set<HKSample> = [HKQuantitySample(type: HKQuantityType(.dietaryEnergyConsumed),
+                                                        quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kcal),
+                                                        start: date, end: date, metadata: meta)]
+        if proteinG > 0, store.authorizationStatus(for: HKQuantityType(.dietaryProtein)) == .sharingAuthorized {
+            objects.insert(HKQuantitySample(type: HKQuantityType(.dietaryProtein),
+                                            quantity: HKQuantity(unit: .gram(), doubleValue: proteinG),
+                                            start: date, end: date, metadata: meta))
+        }
+        try? await store.save(HKCorrelation(type: HKCorrelationType(.food), start: date, end: date, objects: objects, metadata: meta))
+    }
+
+    /// Removes the meal FORM saved for this id, if any.
+    func deleteMeal(id: UUID) async {
+        guard isAvailable else { return }
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [id.uuidString])
+        for type in [HKQuantityType(.dietaryEnergyConsumed), HKQuantityType(.dietaryProtein)]
+        where store.authorizationStatus(for: type) == .sharingAuthorized {
+            _ = try? await store.deleteObjects(of: type, predicate: predicate)
+        }
     }
 
     /// Body-mass samples in kg, newest last.

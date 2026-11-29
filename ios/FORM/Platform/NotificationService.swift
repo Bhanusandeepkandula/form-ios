@@ -299,7 +299,8 @@ struct NotificationRoute: Sendable, Equatable {
         case (.weighIn, ReminderAction.log.rawValue):
             await open(.journey, request: .weighIn)
         case (.appointment, ReminderAction.reschedule.rawValue):
-            await open(.today, request: .notificationSettings)
+            // YouView consumes .notificationSettings (pushes Reminders).
+            await open(.journey, request: .notificationSettings)
         case (_, ReminderAction.skip.rawValue), (_, ReminderAction.complete.rawValue):
             // Nothing to record: skipping a workout never schedules a make-up session.
             PendingActionStore.shared.enqueue(SnapshotPendingAction(kind: .completeReminder(ruleID: route.ruleID), createdAt: now, origin: "notification"))

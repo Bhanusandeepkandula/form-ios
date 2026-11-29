@@ -66,7 +66,7 @@ struct SessionPreviewView: View {
             }
         }
         .navigationTitle(session.title)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .formNavigationSubtitle(session.weekday.title)
         .sheet(item: $detail) { item in
             TrainingSheetHost {

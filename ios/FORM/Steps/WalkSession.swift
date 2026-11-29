@@ -16,11 +16,13 @@ final class WalkSession {
     private(set) var baseSteps = 0
 
     @ObservationIgnored private let pedometer = CMPedometer()
+    @ObservationIgnored private var activitySeen = false
 
     func start(todaySteps: Int, goal: Int) {
         guard !isRunning else { return }
         isRunning = true
         steps = 0
+        activitySeen = false
         baseSteps = todaySteps
         WalkActivityDriver.shared.start(goalSteps: goal, stepsSoFar: todaySteps)
         guard CMPedometer.isStepCountingAvailable() else { return }
@@ -36,6 +38,14 @@ final class WalkSession {
 
     private func receive(steps: Int, meters: Double) {
         guard isRunning else { return }
+        // Ended from the Live Activity's End button: stop the pedometer too. Only once an activity
+        // was seen, so a walk with Live Activities turned off keeps counting.
+        if WalkActivityDriver.shared.isRunning {
+            activitySeen = true
+        } else if activitySeen {
+            end()
+            return
+        }
         self.steps = steps
         WalkActivityDriver.shared.update(steps: baseSteps + steps, distanceMeters: meters)
     }

@@ -460,8 +460,7 @@ enum CoachActionRunner {
         case .water: PlatformRouter.shared.open(.today, request: .water)
         case .food: PlatformRouter.shared.open(.nutrition)
         case .exercise: PlatformRouter.shared.open(.training)
-        // shortcut: no Sleep destination in PlatformRouter yet, so this lands on Today; add one to land on Sleep.
-        case .sleep: PlatformRouter.shared.open(.today)
+        case .sleep: PlatformRouter.shared.open(.sleep)
         }
     }
 }

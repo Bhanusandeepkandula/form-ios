@@ -52,6 +52,9 @@ struct ThemeColors: Sendable {
     let accent: Color
     let onAccent: Color
     let attentionOnCanvas: Color
+    /// True when the light-mode canvas carries white text (Cobalt, Berry, Midnight). Dark-mode
+    /// canvases always carry white text.
+    let canvasUsesLightText: Bool
     // Panels: white sheets and cards.
     let surface: Color
     let elevated: Color
@@ -89,6 +92,7 @@ extension ThemeID {
             accent: Color(light: s.accent.0, dark: s.accent.1),
             onAccent: Color(light: s.onAccent.0, dark: s.onAccent.1),
             attentionOnCanvas: Color(light: s.attention.0, dark: s.attention.1),
+            canvasUsesLightText: s.onCanvasLight == white,
             surface: Color(light: 0xFFFFFF, dark: darkPanel.0),
             elevated: Color(light: 0xF1F1F8, dark: darkPanel.1),
             hairline: Color(light: 0xE4E4EE, dark: darkPanel.2),

@@ -25,6 +25,16 @@ struct WidgetTrackersTests {
         #expect(week[4].steps == nil && week[4].waterMl == nil && week[4].kcal == nil)
     }
 
+    @Test func rebuildingTheWeekKeepsAnotherTrackersSeries() {
+        var t = SnapshotTrackers()
+        t.week = SnapshotTrackers.week(endingAt: at(29), calendar: cal, exerciseMinutes: [DatedValue(date: at(28), value: 30)])
+        t.week = SnapshotTrackers.week(endingAt: at(29), calendar: cal, exerciseMinutes: t.series(\.exerciseMinutes),
+                                       sleepMinutes: [DatedValue(date: at(29, 7), value: 420)])
+        #expect(t.week[5].exerciseMinutes == 30)
+        #expect(t.week[6].sleepMinutes == 420)
+        #expect(t.series(\.steps).isEmpty)
+    }
+
     @Test func oldSnapshotsWithoutTrackersStillDecode() throws {
         let old = WidgetSnapshot(generatedAt: at(29), day: cal.startOfDay(for: at(29)))
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(old)) as! [String: Any]

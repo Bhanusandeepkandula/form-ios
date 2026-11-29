@@ -71,7 +71,7 @@ struct TrainingHomeView: View {
                 }
             }
             .navigationTitle("Program")
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            .canvasNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }

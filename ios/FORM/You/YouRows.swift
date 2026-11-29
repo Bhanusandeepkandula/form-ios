@@ -113,7 +113,7 @@ struct HealthSourcesView: View {
         }
         .navigationTitle("Apple Health")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .task { if !model.isDemo { sources = await HealthConnect.sourceNames() } }
     }
 

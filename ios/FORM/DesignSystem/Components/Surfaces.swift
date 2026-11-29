@@ -180,3 +180,20 @@ struct DemoBanner: View {
         }
     }
 }
+
+// MARK: - Canvas navigation bar
+
+private struct CanvasNavigationBar: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let lightText = scheme == .dark || ThemeID.current.colors.canvasUsesLightText
+        content.toolbarColorScheme(lightText ? .dark : .light, for: .navigationBar)
+    }
+}
+
+extension View {
+    /// Navigation bar text that reads on the theme canvas (white on Cobalt, ink on Daylight).
+    /// Use it on canvas screens instead of forcing a dark navigation bar.
+    func canvasNavigationBar() -> some View { modifier(CanvasNavigationBar()) }
+}

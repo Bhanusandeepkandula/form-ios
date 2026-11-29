@@ -11,7 +11,7 @@ final class AppModel {
     var stepsWeek: [DatedValue] = []
 
     let launch: LaunchOptions
-    let health = HealthKitService()
+    let health = HealthKitService.shared
     private let store: ProfileStore
 
     init(launch: LaunchOptions = .current, store: ProfileStore = .live) {

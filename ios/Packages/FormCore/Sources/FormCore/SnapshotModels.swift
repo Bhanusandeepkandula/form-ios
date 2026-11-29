@@ -75,6 +75,12 @@ public struct SnapshotTrackers: Codable, Sendable, Equatable {
         self.sleepMinutesLastNight = sleepMinutesLastNight; self.sleepGoalMinutes = sleepGoalMinutes; self.week = week
     }
 
+    /// One reported series from `week`, so a tracker can rebuild the week without dropping
+    /// another tracker's values: `.week(..., exerciseMinutes: mine, sleepMinutes: t.series(\.sleepMinutes))`.
+    public func series(_ value: (SnapshotDay) -> Double?) -> [DatedValue] {
+        week.compactMap { day in value(day).map { DatedValue(date: day.date, value: $0) } }
+    }
+
     /// Seven local days ending on `now`'s day. Samples are summed per day; a day without a
     /// sample stays nil. Sleep is dated by the morning it ended.
     public static func week(endingAt now: Date, calendar: Calendar, steps: [DatedValue] = [], waterMl: [DatedValue] = [],

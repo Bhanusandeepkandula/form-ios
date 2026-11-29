@@ -57,7 +57,7 @@ struct HistoryView: View {
         .navigationTitle("History")
         .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.large)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .sheet(item: $selectedDay) { day in
             DayDetailView(date: day.date)
                 .formSheet(detents: [.large])

@@ -72,7 +72,7 @@ struct WorkoutSummaryView: View {
             }
         }
         .navigationTitle(session.title)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .formNavigationSubtitle(session.startedAt.formatted(.dateTime.weekday(.wide).day().month(.wide)))
         .toolbar {
             if let onDone {
