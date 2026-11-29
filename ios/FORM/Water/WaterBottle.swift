@@ -1,117 +1,209 @@
 import SwiftUI
+import CoreMotion
 
-/// Water on the blue canvas reads as water: the move series colour (light cyan, 3:1 on canvas).
+/// Water reads as water on the blue canvas and on white: a light cyan that deepens toward the
+/// floor, under a brighter surface line. Fixed across themes (the series colours turn green or
+/// brown on some canvases).
 enum WaterTint {
-    static var fill: Color { Palette.seriesMove }
-    /// The bottom of the water, a deeper cyan for the gradient.
+    /// The top of the water.
+    static var fill: Color { Color(hex: 0x7DE3FF) }
+    /// The bottom of the water.
     static var deep: Color { Color(hex: 0x38B6E8) }
+    /// The surface line.
+    static var surface: Color { Color(hex: 0xE6FBFF) }
 }
 
-/// A block of water whose top edge is a gentle wave; the surface sits `amplitude` below the top
-/// of the rect. The height of the block (set outside) is the fill level.
-struct WaterWave: Shape {
-    var phase: Double
-    var amplitude: CGFloat
-
-    var animatableData: Double {
-        get { phase }
-        set { phase = newValue }
-    }
-
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        let surface = r.minY + amplitude
-        p.move(to: CGPoint(x: r.minX, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.minX, y: surface))
-        let steps = max(Int(r.width / 3), 8)
-        for i in 0...steps {
-            let x = r.minX + r.width * CGFloat(i) / CGFloat(steps)
-            let angle = Double(i) / Double(steps) * 2 * .pi * 1.2 + phase
-            p.addLine(to: CGPoint(x: x, y: surface + amplitude * CGFloat(sin(angle))))
-        }
-        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
-        p.closeSubpath()
-        return p
-    }
-
-    /// Flattens the wave near empty and full, so it never spills past the bottle.
-    static func amplitude(_ base: CGFloat, level: Double) -> CGFloat {
-        base * CGFloat(min(max(min(level, 1 - level) * 4, 0), 1))
-    }
-}
-
-/// The hero bottle in the chosen shape: a glass body with a soft highlight, a cap or lid, quarter
-/// ticks, and two layers of water that spring up to `fraction` with a gentle wave. With Reduce
-/// Motion the surface is flat and the fill fades instead of springing. Works on the canvas and on
-/// white (strokes follow `tone.ink`).
+/// The hero bottle: a photoreal glass render (design/bottles/README.md) over water that springs
+/// up to `fraction`. The water is drawn first, masked by `-mask`, then `-glass` on top. With a
+/// `tilt` the surface stays level with the real horizon as the phone rolls; a gentle wave runs
+/// along it. Reduce Motion: a flat, still surface and a fade instead of the spring.
 struct WaterBottle: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.surfaceTone) private var tone
     var style: WaterBottleStyle = .squareBottle
     let fraction: Double
-    var waveAmplitude: CGFloat = 6
+    var tilt: WaterTilt? = nil
 
     @State private var shown: Double = 0
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            let span = style.waterSpan, xs = style.bodySpanX
-            let outline = WaterBottlePart(style: style, part: .body)
-            ZStack(alignment: .topLeading) {
-                outline.fill(LinearGradient(colors: [tone.ink.opacity(0.24), tone.ink.opacity(0.08)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                water(height: h * (span.upperBound - span.lowerBound))
-                    .padding(.bottom, h * (1 - span.upperBound))
-                    .frame(width: w, height: h)
-                    .clipShape(outline)
-                // Glass highlight down the left wall.
-                Capsule()
-                    .fill(LinearGradient(colors: [tone.ink.opacity(0.5), tone.ink.opacity(0)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: max(w * 0.05, 3), height: h * (span.upperBound - span.lowerBound) * 0.55)
-                    .offset(x: w * (xs.lowerBound + 0.06), y: h * (span.lowerBound + 0.08))
-                // Quarter marks on the right wall.
-                ForEach([0.25, 0.5, 0.75], id: \.self) { f in
-                    Capsule().fill(tone.ink.opacity(0.6))
-                        .frame(width: max(w * 0.08, 6), height: 2)
-                        .position(x: w * (xs.upperBound - 0.1),
-                                  y: h * (span.upperBound - (span.upperBound - span.lowerBound) * f))
-                }
-                WaterBottlePart(style: style, part: .handle)
-                    .stroke(tone.ink.opacity(0.9), style: StrokeStyle(lineWidth: max(w * 0.05, 2), lineCap: .round))
-                WaterBottlePart(style: style, part: .cap).fill(tone == .panel ? tone.ink : Palette.onVolt)
-                WaterBottlePart(style: style, part: .cap).stroke(tone.ink.opacity(0.9), lineWidth: max(w * 0.012, 1.5))
-                outline.stroke(tone.ink.opacity(0.9), lineWidth: max(w * 0.02, 1.5))
-            }
+        ZStack {
+            WaterBody(span: style.span, level: shown, tilt: reduceMotion ? nil : tilt, moving: !reduceMotion)
+                .mask { Image(style.maskImage).resizable().scaledToFit() }
+            Image(style.glassImage).resizable().scaledToFit()
         }
-        .aspectRatio(style.aspect, contentMode: .fit)
+        .aspectRatio(WaterBottleStyle.canvasAspect, contentMode: .fit)
         .onAppear { fill(to: fraction) }
         .onChange(of: fraction) { _, value in fill(to: value) }
         .accessibilityHidden(true)
     }
 
-    /// The fill level animates the block's height; the timeline only moves the surface, so a
-    /// running spring is never interrupted by the wave. A paler wave behind adds depth.
-    private func water(height: CGFloat) -> some View {
-        let still = reduceMotion || waveAmplitude == 0
-        let amp = still ? 0 : WaterWave.amplitude(waveAmplitude, level: fraction)
-        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { context in
-            let phase = still ? 0 : context.date.timeIntervalSinceReferenceDate
-                .truncatingRemainder(dividingBy: 2 * .pi / 1.4) * 1.4
-            ZStack {
-                WaterWave(phase: -phase * 0.8 + 1.7, amplitude: amp)
-                    .fill(WaterTint.fill.opacity(0.5))
-                WaterWave(phase: phase, amplitude: amp)
-                    .fill(LinearGradient(colors: [WaterTint.fill, WaterTint.deep], startPoint: .top, endPoint: .bottom))
-                    .padding(.top, amp * 0.6)
-            }
-        }
-        .frame(height: shown > 0 ? height * shown + amp : 0)
-        .frame(maxHeight: .infinity, alignment: .bottom)
-    }
-
     private func fill(to value: Double) {
         let target = min(max(value, 0), 1)
         withAnimation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion)) { shown = target }
+    }
+}
+
+/// The water inside the bottle's canvas: a paler wave behind for depth, the body in a cyan
+/// gradient, and a soft bright surface line. Reads `tilt.angle` here, so a motion update redraws
+/// only this view.
+private struct WaterBody: View {
+    let span: WaterBottleStyle.Span
+    let level: Double
+    let tilt: WaterTilt?
+    let moving: Bool
+
+    var body: some View {
+        let angle = tilt?.angle ?? 0
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { context in
+            let t = moving ? context.date.timeIntervalSinceReferenceDate : 0
+            // Each phase wraps at a full turn, so the waves never jump.
+            let front = (t * 1.4).truncatingRemainder(dividingBy: 2 * .pi)
+            let back = (t * 1.1).truncatingRemainder(dividingBy: 2 * .pi)
+            let wave: CGFloat = moving ? 0.008 : 0
+            ZStack {
+                WaterSurface(level: level, tilt: angle, phase: -back + 1.7, waveHeight: wave, span: span)
+                    .fill(WaterTint.fill.opacity(0.35))
+                WaterSurface(level: level, tilt: angle, phase: front, waveHeight: wave, span: span)
+                    .fill(LinearGradient(colors: [WaterTint.fill.opacity(0.62), WaterTint.deep.opacity(0.85)],
+                                         startPoint: UnitPoint(x: 0.5, y: span.top),
+                                         endPoint: UnitPoint(x: 0.5, y: span.bottom)))
+                WaterSurface(level: level, tilt: angle, phase: front, waveHeight: wave, span: span, surfaceOnly: true)
+                    .stroke(WaterTint.surface.opacity(0.35), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                WaterSurface(level: level, tilt: angle, phase: front, waveHeight: wave, span: span, surfaceOnly: true)
+                    .stroke(WaterTint.surface, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+            }
+        }
+    }
+}
+
+/// The water in the bottle's 1:2 canvas (the mask clips it to the inner volume). The surface sits
+/// at `level` of the span, turned by `tilt` (radians, clockwise on screen) about the middle of the
+/// inner width, with a wave of `waveHeight` (a fraction of the height) that flattens near empty
+/// and full. A full bottle has no air to tilt, so the tilt fades out near the top. Only the level
+/// animates; the timeline moves the wave and the motion model moves the tilt.
+struct WaterSurface: Shape {
+    var level: Double
+    var tilt: Double
+    var phase: Double
+    var waveHeight: CGFloat
+    let span: WaterBottleStyle.Span
+    /// Just the surface line, for the highlight stroke.
+    var surfaceOnly = false
+
+    var animatableData: Double {
+        get { level }
+        set { level = newValue }
+    }
+
+    func path(in r: CGRect) -> Path {
+        let level = min(level, 1)
+        guard level > 0.001 else { return Path() }
+        let top = r.minY + r.height * span.top
+        let bottom = r.minY + r.height * span.bottom
+        let surface = bottom - (bottom - top) * CGFloat(level)
+        let x0 = r.minX + r.width * span.minX
+        let inner = max(r.width * (span.maxX - span.minX), 1)
+        let mid = x0 + inner / 2
+        let slope = CGFloat(tan(tilt) * min(max((1 - level) * 5, 0), 1))
+        let amplitude = r.height * waveHeight * CGFloat(min(max(min(level, 1 - level) * 4, 0), 1))
+        let steps = max(Int(r.width / 3), 8)
+        var p = Path()
+        for i in 0...steps {
+            let x = r.minX + r.width * CGFloat(i) / CGFloat(steps)
+            let wave = amplitude * CGFloat(sin(Double((x - x0) / inner) * 2 * .pi * 1.2 + phase))
+            let point = CGPoint(x: x, y: surface + (x - mid) * slope + wave)
+            if i == 0 { p.move(to: point) } else { p.addLine(to: point) }
+        }
+        if !surfaceOnly {
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+            p.closeSubpath()
+        }
+        return p
+    }
+}
+
+// MARK: - Tilt
+
+/// The angle that keeps the water level with the real horizon: the phone's roll from
+/// `deviceMotion` gravity at 30 Hz, turned the other way on screen, clamped to about 25 degrees
+/// and followed by a lightly damped spring, so the water sloshes past and settles. Flat on a
+/// table the roll fades to zero. Device motion needs no permission prompt. Run it only while the
+/// Water page is on screen.
+@MainActor
+@Observable
+final class WaterTilt {
+    /// Radians, clockwise on screen (SwiftUI's direction).
+    private(set) var angle: Double = 0
+
+    /// Made on the first start: SwiftUI may create and discard this model with each page init.
+    @ObservationIgnored private var motion: CMMotionManager?
+    @ObservationIgnored private var velocity: Double = 0
+    @ObservationIgnored private var lastTime: TimeInterval?
+    /// Drops samples that were already on their way to the main actor when updates stopped.
+    @ObservationIgnored private var isRunning = false
+
+    private static let limit = 25.0 * .pi / 180
+    /// About 1.3 Hz with 45 % damping: a small overshoot, settled within a second.
+    private static let stiffness = 70.0
+    private static let damping = 7.5
+
+    init() {}
+
+    func start() {
+        let motion = self.motion ?? CMMotionManager()
+        self.motion = motion
+        guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }
+        let queue = OperationQueue()
+        queue.name = "app.form.water.tilt"
+        queue.maxConcurrentOperationCount = 1
+        queue.qualityOfService = .userInteractive
+        velocity = 0
+        lastTime = nil
+        isRunning = true
+        motion.deviceMotionUpdateInterval = 1.0 / 30
+        // The handler runs on `queue`. It is formed in nonisolated code and only hands plain
+        // numbers to the main actor, so no main-actor closure ever runs off the main thread.
+        motion.startDeviceMotionUpdates(to: queue, withHandler: Self.handler { [weak self] sample in
+            let tilt = self
+            Task { @MainActor in tilt?.apply(sample) }
+        })
+    }
+
+    func stop() {
+        guard let motion, motion.isDeviceMotionActive else { return }
+        motion.stopDeviceMotionUpdates()
+        isRunning = false
+        velocity = 0
+        lastTime = nil
+        angle = 0
+    }
+
+    private struct Sample: Sendable {
+        let x: Double
+        let y: Double
+        let time: TimeInterval
+    }
+
+    private nonisolated static func handler(_ deliver: @escaping @Sendable (Sample) -> Void) -> CMDeviceMotionHandler {
+        { data, _ in
+            guard let data else { return }
+            deliver(Sample(x: data.gravity.x, y: data.gravity.y, time: data.timestamp))
+        }
+    }
+
+    private func apply(_ sample: Sample) {
+        guard isRunning else { return }
+        // Portrait upright: gravity is (0, -1). Rolling the phone clockwise by r turns gravity
+        // to (sin r, -cos r), so the water turns by -r on screen. The in-plane share of gravity
+        // fades the roll out as the phone lies flat, where it is only noise.
+        let roll = atan2(sample.x, -sample.y)
+        let inPlane = min(hypot(sample.x, sample.y) / 0.5, 1)
+        let target = min(max(-roll * inPlane, -Self.limit), Self.limit)
+        let dt = min(max(sample.time - (lastTime ?? sample.time - 1.0 / 30), 1.0 / 120), 1.0 / 10)
+        lastTime = sample.time
+        let acceleration = Self.stiffness * (target - angle) - Self.damping * velocity
+        velocity += acceleration * dt
+        angle = min(max(angle + velocity * dt, -Self.limit * 1.25), Self.limit * 1.25)
     }
 }

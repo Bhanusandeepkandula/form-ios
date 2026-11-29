@@ -58,11 +58,11 @@ final class WaterScreensTests: XCTestCase {
         sleep(1)
     }
 
-    /// Add logs the slider amount straight from the page; the drink shows in the summary.
+    /// Add opens the add sheet; its Add logs the slider amount and the drink shows in the summary.
     func test01_WaterPage() throws {
         let app = launch()
         openWaterPage(app)
-        XCTAssertTrue(app.descendants(matching: .any)["water.amount"].firstMatch.exists, "Slider missing on the page")
+        XCTAssertTrue(app.descendants(matching: .any)["water.hero"].firstMatch.exists, "Hero missing on the page")
         snap("water-page", app)
 
         openSummary(app)
@@ -72,6 +72,12 @@ final class WaterScreensTests: XCTestCase {
         let add = app.buttons["water.add"].firstMatch
         XCTAssertTrue(reveal(add, in: app), "Water Add action not found")
         add.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["water.addSheet"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["water.amount"].firstMatch.exists, "Slider missing in the add sheet")
+        XCTAssertTrue(app.buttons["water.add.bottle"].firstMatch.exists, "Whole bottle button missing")
+        sleep(1)
+        snap("water-add-sheet", app)
+        app.buttons["water.add.confirm"].firstMatch.tap()
         sleep(1)
         snap("water-page-added", app)
 
@@ -86,18 +92,30 @@ final class WaterScreensTests: XCTestCase {
         }
     }
 
-    /// The bottle menu, the goal sheet from the Daily goal chip, and the summary rows.
+    /// My bottles from the bottle (pick one, then back), the goal sheet from the Daily goal chip,
+    /// and the summary rows.
     func test02_BottleGoalAndSummary() throws {
         let app = launch()
         openWaterPage(app)
-        let bottle = app.descendants(matching: .any)["water.bottle"].firstMatch
+        let bottle = app.buttons["water.bottle"].firstMatch
         XCTAssertTrue(bottle.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["water.bottle.name"].firstMatch.exists, "Bottle name link missing")
         bottle.tap()
-        XCTAssertTrue(app.buttons["water.add.bottle"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["water.bottle.change"].exists)
-        snap("water-bottle-menu", app)
-        // Dismiss the menu without picking an item.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["water.bottles"].firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        snap("water-bottles", app)
+        let slim = app.buttons["water.bottle.slimGlass"].firstMatch
+        XCTAssertTrue(reveal(slim, in: app), "Bottle tile not found")
+        slim.tap()
+        sleep(1)
+        snap("water-bottles-picked", app)
+        // Put the default back so later runs start from the same bottle.
+        let square = app.buttons["water.bottle.squareBottle"].firstMatch
+        if reveal(square, in: app) { square.tap() }
+        let close = app.buttons["water.bottles.close"].firstMatch
+        if !close.isHittable { app.swipeDown() }
+        close.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["water.screen"].firstMatch.waitForExistence(timeout: 5))
         sleep(1)
 
         let goal = app.buttons["action.goal"].firstMatch

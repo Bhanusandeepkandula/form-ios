@@ -1,6 +1,53 @@
 import SwiftUI
 import FormCore
 
+/// Add water (the Add pill on the Water page): the amount over a row of capsules that grow in
+/// height. Drag or tap the row to pick an amount (50 ml or 2 oz steps), then Add. A second button
+/// logs the whole chosen bottle. Adding closes the sheet; the page plays the success haptic, and
+/// the drink can be undone from Today's summary.
+struct WaterAddSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(WaterUnit.storageKey) private var unit: WaterUnit = .ml
+    let bottle: WaterBottleStyle
+    let add: @MainActor (Double) -> Void
+
+    @State private var index = 4
+
+    private var pickedMl: Double { unit.toMl(unit.sliderValues[min(index, unit.sliderValues.count - 1)]) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                HStack {
+                    Text("Add water").textStyle(.title).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    GlassIconButton(systemImage: "xmark", accessibilityLabel: "Close") { dismiss() }
+                        .accessibilityIdentifier("sheet.close")
+                }
+                Numeral(value: unit.amount(pickedMl), unit: unit.symbol, style: .numeralLarge)
+                    .accessibilityHidden(true)
+                WaterAmountSlider(index: $index, unit: unit)
+                // `add` plays the success haptic, so the buttons skip their own (one per tap).
+                PrimaryButton(title: "Add", systemImage: "plus", haptic: false) { commit(pickedMl) }
+                    .accessibilityLabel("Add \(unit.spoken(pickedMl))")
+                    .accessibilityIdentifier("water.add.confirm")
+                SecondaryButton(title: "Whole \(bottle.title.lowercased()), \(unit.volume(bottle.capacityMl))",
+                                systemImage: "waterbottle", haptic: false) { commit(bottle.capacityMl) }
+                    .accessibilityLabel("Add a whole \(bottle.title.lowercased()), \(unit.spoken(bottle.capacityMl))")
+                    .accessibilityIdentifier("water.add.bottle")
+            }
+            .padding(Space.gutter)
+        }
+        .onAppear { index = unit.nearestIndex(toMl: unit.toMl(unit.defaultAmount)) }
+        .accessibilityIdentifier("water.addSheet")
+    }
+
+    private func commit(_ ml: Double) {
+        add(ml)
+        dismiss()
+    }
+}
+
 /// A row of capsules that grow from a dot to a tall bar. Everything up to the picked step is
 /// filled in the panel accent. Drag or tap anywhere on the row; one selection haptic per step.
 /// VoiceOver: one adjustable element (swipe up or down).
