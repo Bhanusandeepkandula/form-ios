@@ -11,7 +11,7 @@ struct ScreenScroll<Summary: View, Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xl) {
                 summary
                 content
             }
