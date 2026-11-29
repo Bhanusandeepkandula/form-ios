@@ -15,3 +15,6 @@ ios/Packages/FormCore/.build/
 # misc
 .DS_Store
 __pycache__/
+
+# agent worktrees (local only)
+.claude/worktrees/
