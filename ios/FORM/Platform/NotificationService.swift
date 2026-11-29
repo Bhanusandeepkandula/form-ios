@@ -68,18 +68,31 @@ enum NotificationScheduler {
         UNUserNotificationCenter.current().setNotificationCategories(Set(categories))
     }
 
+    /// One short word or two, with an SF Symbol. Identifiers stay `ReminderAction` raw values,
+    /// so `NotificationRoute.handle` routes them.
     static func action(for action: ReminderAction, kind: ReminderKind) -> UNNotificationAction {
         var options: UNNotificationActionOptions = []
-        var title = action.title
-        switch (kind, action) {
-        case (.meal, .log): title = "Ate as planned"
-        case (.weighIn, .log): title = "Log weight"; options.insert(.foreground)
-        default: break
-        }
+        let label = actionLabel(action, kind: kind)
+        if kind == .weighIn, action == .log { options.insert(.foreground) }
         if action.requiresAuthentication, !options.contains(.foreground) { options.insert(.authenticationRequired) }
         if action.opensApp { options.insert(.foreground) }
         if action == .skip { options.insert(.destructive) }
-        return UNNotificationAction(identifier: action.rawValue, title: title, options: options)
+        return UNNotificationAction(identifier: action.rawValue, title: label.title, options: options,
+                                    icon: UNNotificationActionIcon(systemImageName: label.symbol))
+    }
+
+    static func actionLabel(_ action: ReminderAction, kind: ReminderKind) -> (title: String, symbol: String) {
+        switch (kind, action) {
+        case (.meal, .log): ("Ate it", "checkmark")
+        case (.weighIn, .log): ("Log", "scalemass")
+        case (_, .log): ("Log", "plus")
+        case (_, .skip): ("Skip", "forward")
+        case (_, .snooze): ("Snooze", "clock.arrow.circlepath")
+        case (.prep, .start): ("Start", "frying.pan")
+        case (_, .start): ("Start", "play.fill")
+        case (_, .complete): ("Done", "checkmark")
+        case (_, .reschedule): ("Reschedule", "calendar")
+        }
     }
 
     /// Replaces every scheduled reminder (snoozes and other features' notifications are left alone)
@@ -94,9 +107,11 @@ enum NotificationScheduler {
 
         let plan = ReminderScheduler.plan(rules: settings.rules, policy: settings.policy, from: now, days: 7, calendar: calendar)
         let details = Dictionary(settings.rules.map { ($0.id, $0.detail) }, uniquingKeysWith: { a, _ in a })
+        let snapshot = SnapshotStore.shared.read()
         var added = 0
         for item in plan {
-            let text = ReminderCopy.text(for: item.kind, detail: details[item.ruleID] ?? nil, policy: settings.policy)
+            let text = NotificationCopy.text(for: item.kind, detail: details[item.ruleID] ?? nil, policy: settings.policy,
+                                             snapshot: snapshot, fireDate: item.fireDate, calendar: calendar)
             let request = UNNotificationRequest(identifier: prefix + item.id,
                                                 content: content(text, kind: item.kind, ruleID: item.ruleID, targetID: item.targetID),
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: item.components, repeats: false))
@@ -110,7 +125,8 @@ enum NotificationScheduler {
                        now: Date = .now, calendar: Calendar = .current) async {
         let date = ReminderScheduler.snoozeDate(from: now, policy: settings.policy, calendar: calendar)
         let detail = settings.rules.first { $0.id == ruleID }?.detail
-        let text = ReminderCopy.text(for: kind, detail: detail, policy: settings.policy)
+        let text = NotificationCopy.text(for: kind, detail: detail, policy: settings.policy,
+                                         snapshot: SnapshotStore.shared.read(), fireDate: date, calendar: calendar)
         let interval = max(60, date.timeIntervalSince(now))
         let request = UNNotificationRequest(identifier: snoozePrefix + ruleID,
                                             content: content(text, kind: kind, ruleID: ruleID, targetID: targetID),
@@ -131,11 +147,68 @@ enum NotificationScheduler {
         content.body = text.body
         content.sound = .default
         content.categoryIdentifier = categoryID(kind)
-        content.threadIdentifier = kind.rawValue
-        content.interruptionLevel = kind == .hydration ? .passive : .active
+        content.threadIdentifier = "form.\(kind.rawValue)"
+        content.interruptionLevel = interruptionLevel(for: kind)
         content.relevanceScore = Double(kind.priority) / 10
         content.userInfo = ["kind": kind.rawValue, "ruleID": ruleID, "targetID": targetID ?? ""]
         return content
+    }
+
+    /// Only the workout start window breaks through Focus (needs the Time Sensitive capability;
+    /// without it iOS delivers it as active). Water is passive; everything else active.
+    static func interruptionLevel(for kind: ReminderKind) -> UNNotificationInterruptionLevel {
+        switch kind {
+        case .workout: .timeSensitive
+        case .hydration: .passive
+        default: .active
+        }
+    }
+}
+
+/// Notification words: titles of four words or fewer, bodies on one line. Numbers appear only
+/// when the person allowed details on the Lock Screen and the number belongs to that day.
+enum NotificationCopy {
+    static func text(for kind: ReminderKind, detail: String?, policy: ReminderPolicy, snapshot: WidgetSnapshot?,
+                     fireDate: Date, calendar: Calendar) -> ReminderText {
+        let base = ReminderCopy.text(for: kind, detail: detail, policy: policy)
+        let shown = policy.showsDetailOnLockScreen ? detail?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+        let name = (shown?.isEmpty ?? true) ? nil : shown
+        let sameDay = snapshot.map { calendar.isDate($0.day, inSameDayAs: fireDate) } ?? false
+        // ReminderText has no public initialiser, so start from FormCore's copy and replace it.
+        func make(_ title: String, _ body: String) -> ReminderText {
+            var t = base
+            t.title = title
+            t.body = body
+            return t
+        }
+        switch kind {
+        case .meal:
+            return make("Meal time", name.map { "\($0) is next" } ?? "Your next meal is planned")
+        case .prep:
+            return make("Prep time", name.map { "\($0) is ready to start" } ?? "Your prep is ready to start")
+        case .hydration:
+            return make("Water break", "Time for a glass of water")
+        case .workout:
+            if policy.showsDetailOnLockScreen, sameDay, let w = snapshot?.nextWorkout,
+               let date = w.date, calendar.isDate(date, inSameDayAs: fireDate), let minutes = w.durationMinutes, minutes > 0 {
+                return make("Workout time", "\(w.name), \(minutes) min")
+            }
+            return make("Workout time", name.map { "\($0) is ready" } ?? "Your session is ready")
+        case .grocery:
+            return make("Grocery list", "Your list is ready")
+        case .weighIn:
+            return policy.showsDetailOnLockScreen
+                ? make("Weigh-in", "Same time as usual")
+                : make("Check-in", "A quick check-in is ready")
+        case .sleep:
+            return make("Wind down", "Bedtime is coming up")
+        case .expiry:
+            return make("Use it soon", name.map { "\($0) needs using" } ?? "Something needs using soon")
+        case .weeklyReport:
+            return make("Your week", "Your review is ready")
+        case .appointment:
+            return base
+        }
     }
 }
 

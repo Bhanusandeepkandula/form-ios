@@ -12,6 +12,11 @@ final class AIServices {
     let consent: ConsentManager
     let queue: OfflineQueue
     let coach: CoachSession
+    /// The person's own OpenAI key, for the coach and scans without FORM's server.
+    let openAI: OpenAIKeyStore
+    let direct: DirectOpenAIClient
+    /// The advice-only conversation that runs with that key.
+    let directCoach: DirectCoachSession
     private(set) var pendingMutations = 0
 
     @ObservationIgnored private var started = false
@@ -25,12 +30,27 @@ final class AIServices {
 
     init() {
         let keychain = KeychainStore.formAuth
-        AIServices.clearKeychainAfterReinstall(keychain)
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-resetCoachSession") {
+        let args = ProcessInfo.processInfo.arguments
+        let stubbed = args.contains("-stubOpenAI")
+        let keyKeychain = stubbed ? OpenAIKeyStore.testKeychain : OpenAIKeyStore.liveKeychain
+        #else
+        let stubbed = false
+        let keyKeychain = OpenAIKeyStore.liveKeychain
+        #endif
+        AIServices.clearKeychainAfterReinstall([keychain, keyKeychain])
+        #if DEBUG
+        if args.contains("-resetCoachSession") {
             keychain.removeAll()
+            keyKeychain.removeAll()
             try? FileManager.default.removeItem(at: OfflineQueue.defaultURL)
             try? FileManager.default.removeItem(at: CoachCache.defaultURL)
+            try? FileManager.default.removeItem(at: CoachCache.directURL)
+        }
+        if stubbed, args.contains("-seedOpenAIKey") {
+            // A fake key in the test-only Keychain item, never a real one.
+            try? keyKeychain.set(Data("sk-test-seeded-0000000000000000000000000000".utf8), for: OpenAIKeyStore.account)
+            UserDefaults.standard.set(OpenAIKeyStore.Status.valid.rawValue, forKey: OpenAIKeyStore.statusKey)
         }
         #endif
         let tokens = TokenStore(keychain: keychain)
@@ -41,10 +61,64 @@ final class AIServices {
         self.consent = ConsentManager()
         self.queue = OfflineQueue()
         self.coach = CoachSession(api: api)
+        let keys = OpenAIKeyStore(keychain: keyKeychain)
+        let direct = DirectOpenAIClient(isStubbed: stubbed)
+        self.openAI = keys
+        self.direct = direct
+        self.directCoach = DirectCoachSession(keys: keys, client: direct)
     }
 
     /// The build has a backend URL.
     var isConfigured: Bool { api.isConfigured }
+
+    enum Route: Sendable, Equatable {
+        /// FORM's server (signed in or not yet).
+        case backend
+        /// The person's own OpenAI key, straight from this iPhone. Advice only, no proposals.
+        case direct
+        /// No server in this build and no key yet.
+        case none
+    }
+
+    /// Which path the coach and scans take. FORM's server wins when it's configured and signed
+    /// in, unless the person chose their key in Settings. A key always beats "sign in first",
+    /// since free sideloaded builds can't use Sign in with Apple.
+    var route: Route {
+        let backendReady = isConfigured && auth.isSignedIn
+        if openAI.hasKey && (!backendReady || openAI.preferDirect) { return .direct }
+        return isConfigured ? .backend : .none
+    }
+
+    /// Checks a pasted key with OpenAI and saves it when it's accepted. `saveIfUnchecked`
+    /// stores it anyway when the check couldn't finish (offline), marked as unchecked.
+    func addOpenAIKey(_ raw: String, saveIfUnchecked: Bool = false) async -> DirectOpenAIClient.KeyCheck {
+        let key = OpenAIKeyFormat.normalize(raw)
+        guard OpenAIKeyFormat.isPlausible(key) else { return .rejected }
+        let result = await direct.verify(key: key)
+        switch result {
+        case .valid: try? openAI.save(key, status: .valid)
+        case .rejected: break
+        case .unknown: if saveIfUnchecked { try? openAI.save(key, status: .unchecked) }
+        }
+        return result
+    }
+
+    /// Re-checks the saved key.
+    func recheckOpenAIKey() async -> DirectOpenAIClient.KeyCheck? {
+        guard let key = openAI.currentKey() else { return nil }
+        let result = await direct.verify(key: key)
+        switch result {
+        case .valid: openAI.setStatus(.valid)
+        case .rejected: openAI.setStatus(.rejected)
+        case .unknown: break
+        }
+        return result
+    }
+
+    func removeOpenAIKey() {
+        directCoach.cancel()
+        openAI.remove()
+    }
 
     /// Call from the app's root `.task`. Safe to call more than once.
     func start() async {
@@ -149,6 +223,8 @@ final class AIServices {
         await queue.removeAll()
         pendingMutations = 0
         coach.clear()
+        directCoach.clear()
+        openAI.remove()
         consent.reset()
         await auth.signOut(callServer: false)
         KeychainStore.formAuth.removeAll()
@@ -156,10 +232,10 @@ final class AIServices {
 
     /// Keychain items outlive an uninstall; UserDefaults don't. A missing marker means a fresh
     /// install, so old tokens are removed instead of silently signing someone in.
-    private static func clearKeychainAfterReinstall(_ keychain: KeychainStore) {
+    private static func clearKeychainAfterReinstall(_ keychains: [KeychainStore]) {
         let marker = "form.install.marker"
         if !UserDefaults.standard.bool(forKey: marker) {
-            keychain.removeAll()
+            keychains.forEach { $0.removeAll() }
             UserDefaults.standard.set(true, forKey: marker)
         }
     }

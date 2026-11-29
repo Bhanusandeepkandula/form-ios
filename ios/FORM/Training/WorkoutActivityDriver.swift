@@ -20,6 +20,11 @@ struct WorkoutActivitySnapshot: Codable, Hashable, Sendable {
     /// End of the current rest, nil when not resting.
     var restEndsAt: Date?
     var isFinished: Bool
+    /// SF Symbol for the current exercise.
+    var exerciseSymbol: String? = nil
+    /// 1-based set within the current exercise, and its set count.
+    var setNumber: Int? = nil
+    var setCount: Int? = nil
 }
 
 /// Drives the workout Live Activity. The platform agent provides the ActivityKit
@@ -54,8 +59,12 @@ extension WorkoutSessionRecord {
         let ordered = orderedSets
         let current = ordered.first { $0.status == .pending }
         var setLabel: String?
+        var setNumber: Int?
+        var setCount: Int?
         if let current {
             let group = setRecords(forOrder: current.exerciseOrder)
+            setNumber = current.setIndex + 1
+            setCount = group.count
             setLabel = "Set \(current.setIndex + 1) of \(group.count)"
         }
         let paused = pausedAt.map { _ in elapsed(at: now) }
@@ -63,6 +72,7 @@ extension WorkoutSessionRecord {
             sessionID: id, title: title, exerciseName: current?.exercise?.name, setLabel: setLabel,
             completedSets: ordered.filter { $0.status == .done }.count, totalSets: ordered.count,
             elapsedReference: startedAt.addingTimeInterval(pausedSeconds), isPaused: isPaused,
-            pausedElapsedSeconds: paused, restEndsAt: restEndsAt, isFinished: status != .inProgress)
+            pausedElapsedSeconds: paused, restEndsAt: restEndsAt, isFinished: status != .inProgress,
+            exerciseSymbol: current?.exercise?.symbol, setNumber: setNumber, setCount: setCount)
     }
 }

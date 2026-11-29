@@ -146,6 +146,8 @@ final class GroceryItem {
     var addedToPantry: Bool
     var sortIndex: Int
     var isDemo: Bool
+    /// Set when the user added a recipe's ingredients by hand. The weekly sync leaves these alone.
+    var addedFromRecipe: String? = nil
 
     init(id: UUID = UUID(), weekStart: Date, line: GroceryLine, priceUSD: Double, sortIndex: Int, isDemo: Bool) {
         self.id = id
@@ -164,6 +166,27 @@ final class GroceryItem {
         self.addedToPantry = false
         self.sortIndex = sortIndex
         self.isDemo = isDemo
+    }
+
+    /// An extra line from a recipe's ingredients, outside the weekly plan.
+    init(id: UUID = UUID(), weekStart: Date, need: RecipeGroceryNeed, recipeName: String, sortIndex: Int, isDemo: Bool) {
+        self.id = id
+        self.weekStart = weekStart
+        self.foodID = need.foodID
+        self.name = need.name
+        self.categoryRaw = need.category.rawValue
+        self.neededG = need.neededG
+        self.fromPantryG = need.fromPantryG
+        self.packages = need.packages
+        self.packageLabel = need.packageLabel
+        self.packageG = need.packageG
+        self.priceUSD = need.priceUSD
+        self.isEstimate = need.isEstimate
+        self.isChecked = false
+        self.addedToPantry = false
+        self.sortIndex = sortIndex
+        self.isDemo = isDemo
+        self.addedFromRecipe = recipeName
     }
 
     var category: FoodCategory { FoodCategory(rawValue: categoryRaw) ?? .vegetable }

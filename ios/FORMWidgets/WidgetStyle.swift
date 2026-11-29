@@ -12,6 +12,9 @@ enum WidgetPalette {
     static var volt: Color { hex(0xEEFF3A) }
     static var onVolt: Color { hex(0x0B0A1F) }
     static var attention: Color { hex(0xFFC4A3) }
+    /// Ring and legend colours on the canvas (Palette.seriesEnergy / seriesProtein).
+    static var energy: Color { volt }
+    static var protein: Color { hex(0xFF9A62) }
 
     static func hex(_ value: UInt32) -> Color {
         Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
@@ -38,6 +41,8 @@ struct WidgetColors {
     var progress: Color { isFullColor ? WidgetPalette.volt : .primary }
     var track: Color { isFullColor ? WidgetPalette.canvasTrack : Color.primary.opacity(0.22) }
     var attention: Color { isFullColor ? WidgetPalette.attention : .primary }
+    var energy: Color { isFullColor ? WidgetPalette.energy : .primary }
+    var protein: Color { isFullColor ? WidgetPalette.protein : .primary.opacity(0.7) }
 }
 
 enum WidgetFormat {
@@ -110,13 +115,54 @@ struct WidgetRuler: View {
     }
 }
 
+/// Progress against the middle of a target range. 1 means the range is reached.
+enum WidgetProgress {
+    static func toward(_ value: Double, _ target: ValueRange?) -> Double {
+        guard let target else { return 0 }
+        let goal = max((target.lower + target.upper) / 2, 1)
+        return max(0, value / goal)
+    }
+}
+
+/// Concentric rings: energy outside, protein inside. Over the upper bound turns the attention colour.
+struct WidgetRings: View {
+    @Environment(\.widgetRenderingMode) private var mode
+    let energy: Double
+    let protein: Double
+    var energyOver = false
+    var lineWidth: CGFloat = 11
+    var gap: CGFloat = 3
+
+    var body: some View {
+        let colors = WidgetColors(mode: mode)
+        ZStack {
+            ring(energy, color: energyOver ? colors.attention : colors.energy, inset: 0, colors: colors)
+            ring(protein, color: colors.protein, inset: lineWidth + gap, colors: colors)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func ring(_ progress: Double, color: Color, inset: CGFloat, colors: WidgetColors) -> some View {
+        ZStack {
+            Circle().stroke(colors.isFullColor ? color.opacity(0.25) : colors.track, lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: CGFloat(min(max(progress, 0), 1)))
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .widgetAccentable()
+        }
+        .padding(inset + lineWidth / 2)
+    }
+}
+
 /// Labels sample data wherever it appears.
 struct WidgetDemoTag: View {
     @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
-        Text("Sample data")
+        Text("Sample")
             .font(.caption2.weight(.medium))
             .foregroundStyle(WidgetColors(mode: mode).ink2)
+            .accessibilityLabel("Sample data")
     }
 }
 
@@ -124,12 +170,19 @@ struct WidgetDemoTag: View {
 /// snapshot is from an earlier day.
 struct WidgetMessage: View {
     @Environment(\.widgetRenderingMode) private var mode
+    var symbol: String = "sparkles"
     let title: String
     let message: String
 
     var body: some View {
         let colors = WidgetColors(mode: mode)
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: symbol)
+                .font(.title2.weight(.semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(colors.progress)
+                .accessibilityHidden(true)
+            Spacer(minLength: 0)
             Text(title).font(.headline).foregroundStyle(colors.ink)
             Text(message).font(.footnote).foregroundStyle(colors.ink2)
         }

@@ -45,6 +45,8 @@ struct GroceryListView: View {
             PriceEditSheet(item: item)
                 .environment(store)
                 .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(Radius.panel)
         }
         .task(id: refreshKey) { refresh() }
     }
@@ -84,7 +86,9 @@ struct GroceryListView: View {
                     ForEach(Array(report.messages.dropLast().enumerated()), id: \.offset) { i, line in
                         Notice(text: line, isAttention: i > 0 && report.isOverBudget)
                     }
-                    Text(GroceryPriceTable.note).textStyle(.footnote).foregroundStyle(.secondary)
+                    Label("Estimated prices. Tap one to edit.", systemImage: "info.circle")
+                        .textStyle(.footnote).foregroundStyle(.secondary)
+                        .accessibilityHint(GroceryPriceTable.note)
                 }
             case .blocked(let message):
                 Notice(text: message)
@@ -125,7 +129,7 @@ struct GroceryListView: View {
             case .blocked, .ready:
                 ContentStateView(state: items.isEmpty ? .empty : .loaded(items),
                                  emptyTitle: store.plan == nil ? "No plan yet" : "Nothing to buy",
-                                 emptyMessage: store.plan == nil ? "A plan for the week builds this list." : "Your pantry covers this week's meals.") { list in
+                                 emptyMessage: store.plan == nil ? "Your weekly plan builds this list." : "Your pantry covers the week.") { list in
                     VStack(spacing: 0) {
                         ForEach(list) { item in
                             GroceryRow(item: item) { editing = item }
@@ -142,7 +146,7 @@ struct GroceryListView: View {
         return Panel(title: "Already at home", subtitle: covered.isEmpty ? nil : "Covered by your pantry") {
             ContentStateView(state: covered.isEmpty ? .empty : .loaded(covered),
                              emptyTitle: "Nothing covered yet",
-                             emptyMessage: "Add what you have to the pantry and the list gets shorter.") { lines in
+                             emptyMessage: "") { lines in
                 VStack(spacing: 0) {
                     ForEach(lines) { line in
                         NutritionValueRow(label: line.name, value: "\(Format.number(line.neededG)) g")
@@ -172,8 +176,13 @@ struct GroceryRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name).textStyle(.headline).foregroundStyle(tone.ink)
                             .strikethrough(item.isChecked, color: tone.ink3)
-                        Text("\(item.packages) × \(item.packageLabel), \(Format.number(item.neededG)) g needed")
-                            .textStyle(.footnote).foregroundStyle(tone.ink2)
+                        HStack(spacing: Space.xs) {
+                            Text("\(item.packages) × \(item.packageLabel)")
+                            if let recipe = item.addedFromRecipe {
+                                Label(recipe, systemImage: "fork.knife").labelStyle(CompactLabelStyle()).lineLimit(1)
+                            }
+                        }
+                        .textStyle(.footnote).foregroundStyle(tone.ink2)
                     }
                     Spacer(minLength: Space.xs)
                 }
@@ -191,7 +200,7 @@ struct GroceryRow: View {
                     Text(NutritionText.usd(item.checkoutUSD))
                         .textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))
                         .foregroundStyle(tone.ink)
-                    Text(item.isEstimate ? "Estimate" : "Your price").textStyle(.caption).foregroundStyle(tone.ink2)
+                    Text(item.isEstimate ? "Estimate" : "Yours").textStyle(.caption).foregroundStyle(tone.ink2)
                 }
                 .frame(minWidth: Size.minTouch, minHeight: Size.minTouch, alignment: .trailing)
             }
@@ -222,7 +231,7 @@ struct PriceEditSheet: View {
                         .accessibilityIdentifier("price.field")
                 }
                 NutritionAmountField(title: "Package size", value: $packageG, step: 50, range: 10...20_000)
-                Text("Prices are yours to edit. FORM doesn't read live store prices.")
+                Label("Kept for future weeks. No live store prices.", systemImage: "info.circle")
                     .textStyle(.footnote).foregroundStyle(.secondary)
                 Spacer()
             }

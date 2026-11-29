@@ -3,9 +3,14 @@ import FormCore
 
 /// Every exercise FORM can plan, searchable and filtered by kind and place.
 struct ExerciseLibraryView: View {
+    /// Starting search, e.g. a muscle from a Training insight.
+    var initialQuery = ""
+
     @State private var query = ""
     @State private var kind: ExerciseKind?
     @State private var place: TrainingEnvironment?
+    @State private var detail: SheetID<String>?
+    @State private var seeded = false
 
     private var results: [Exercise] {
         ExerciseLibrary.all.filter { e in
@@ -34,27 +39,45 @@ struct ExerciseLibraryView: View {
                 }
             }
         } content: {
-            Panel(title: "Exercises", subtitle: "Supported and seated options first. No running or jumping.") {
+            Panel(title: "Exercises", subtitle: "Seated and supported first") {
                 ContentStateView(state: results.isEmpty ? .empty : .loaded(results),
                                  emptyTitle: "No matches",
                                  emptyMessage: "Try another word or clear the filters.") { list in
                     VStack(spacing: 0) {
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, e in
                             if i > 0 { RowDivider() }
-                            NavigationLink(value: TrainingRoute.exercise(e.id)) {
+                            Button { detail = SheetID(value: e.id) } label: {
                                 ExerciseRow(exercise: e)
                             }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                Button("Details", systemImage: "info.circle") { detail = SheetID(value: e.id) }
+                                if let muscle = e.primaryMuscles.first {
+                                    Button("More for \(muscle.title.lowercased())", systemImage: "line.3.horizontal.decrease.circle") {
+                                        query = muscle.title
+                                    }
+                                }
+                            }
+                            .accessibilityIdentifier("library.\(e.id)")
                         }
                     }
                 }
             }
-            Text("Text cues only. A trainer or physiotherapist can check your form in person.")
-                .textStyle(.footnote).foregroundStyle(.secondary)
         }
         .navigationTitle("Exercises")
         .toolbarColorScheme(.dark, for: .navigationBar)
         .searchable(text: $query, prompt: "Exercise or muscle")
+        .onAppear {
+            guard !seeded else { return }
+            seeded = true
+            query = initialQuery
+        }
+        .sheet(item: $detail) { item in
+            TrainingSheetHost {
+                if let exercise = ExerciseLibrary.exercise(item.value) { ExerciseDetailView(exercise: exercise) }
+            }
+            .formSheet()
+        }
     }
 }
 
@@ -64,14 +87,10 @@ private struct ExerciseRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            Image(systemName: exercise.symbol)
-                .font(.title3)
-                .foregroundStyle(tone.accent)
-                .frame(width: 28)
-                .accessibilityHidden(true)
+            SymbolTile(symbol: exercise.symbol, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(exercise.name).textStyle(.headline).foregroundStyle(tone.ink)
-                Text("\(exercise.difficulty.title), \(exercise.primaryMuscles.map(\.title).joined(separator: ", ").lowercased())")
+                Text(exercise.primaryMuscles.map(\.title).joined(separator: ", "))
                     .textStyle(.footnote).foregroundStyle(tone.ink2)
             }
             Spacer(minLength: 0)
@@ -118,7 +137,7 @@ struct ExerciseDetailView: View {
                     ForEach(exercise.equipment, id: \.self) { TagLabel(text: $0.title) }
                 }
                 if exercise.checkWeightLimit {
-                    Notice(text: "Check the equipment is rated for your weight before you start.", isAttention: true)
+                    Notice(text: "Check the equipment rating first.", isAttention: true)
                 }
             }
         } content: {
@@ -137,7 +156,8 @@ struct ExerciseDetailView: View {
                     Text(line).textStyle(.body).foregroundStyle(.secondary)
                 }
                 if exercise.needsFloor {
-                    Text("Needs getting down to the floor. Use a chair or bench to help.").textStyle(.callout).foregroundStyle(.secondary)
+                    Label("Floor work, use a chair to help", systemImage: "chair.fill")
+                        .textStyle(.callout).foregroundStyle(.secondary)
                 }
                 if !exercise.avoidWith.isEmpty {
                     Text("Left out of plans if your \(exercise.avoidWith.map { $0.title.lowercased() }.joined(separator: " or ")) hurt.")

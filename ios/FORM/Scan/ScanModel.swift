@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import UIKit
+import FormCore
 
 enum ScanPaths {
     static let scan = "/v1/meals/scan"
@@ -34,13 +35,20 @@ final class ScanModel {
                     return
                 }
                 phase = .working("Estimating, this takes a few seconds")
-                let result: ScanResult = try await ai.api.send(Self.endpoint(jpeg: jpeg))
+                let result: ScanResult
+                if ai.route == .direct {
+                    result = try await ai.directScan(jpeg: jpeg)
+                } else {
+                    result = try await ai.api.send(Self.endpoint(jpeg: jpeg))
+                }
                 try Task.checkCancellation()
                 phase = result.candidates.isEmpty
                     ? .failed("No food was recognised. Try a closer, brighter photo, or log it by hand.")
                     : .review(result)
             } catch is CancellationError {
                 phase = .choose
+            } catch let failure as DirectAIFailure {
+                phase = .failed(failure.userMessage)
             } catch let failure as ImageDownsampler.Failure {
                 phase = .failed(failure == .tooLarge ? "That photo is too large. Try another one." : "That photo couldn't be read.")
             } catch {

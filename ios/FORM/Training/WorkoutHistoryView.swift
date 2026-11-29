@@ -9,9 +9,10 @@ struct WorkoutHistoryView: View {
            sort: \WorkoutSessionRecord.startedAt, order: .reverse)
     private var sessions: [WorkoutSessionRecord]
     @State private var metric: Metric = .sessions
+    @State private var opened: SheetID<UUID>?
 
     enum Metric: String, CaseIterable, Identifiable {
-        case sessions = "Sessions", volume = "Volume", minutes = "Active minutes"
+        case sessions = "Sessions", volume = "Volume", minutes = "Minutes"
         var id: String { rawValue }
         var unit: String {
             switch self {
@@ -62,14 +63,14 @@ struct WorkoutHistoryView: View {
             VStack(alignment: .leading, spacing: Space.m) {
                 DemoBanner()
                 Numeral(value: "\(sessions.count)", unit: sessions.count == 1 ? "workout" : "workouts", style: .numeralHero)
-                HStack(alignment: .top) {
-                    BigStat(label: "Last 30 days", value: Double(last30Days.count), unit: "workouts", provenance: .measured)
-                    BigStat(label: "Active minutes, 30 days", value: Double(last30Days.map(\.activeMinutes).reduce(0, +)),
-                            unit: "min", provenance: .measured)
+                HStack(spacing: Space.s) {
+                    StatTile(symbol: "calendar", value: "\(last30Days.count)", label: "Last 30 days")
+                    StatTile(symbol: "figure.walk", value: "\(last30Days.map(\.activeMinutes).reduce(0, +))", unit: "min",
+                             label: "Active, 30 days")
                 }
             }
         } content: {
-            Panel(title: "By week", subtitle: "Last 12 weeks") {
+            Panel(title: "By week") {
                 Picker("Show", selection: $metric.animation(Motion.step)) {
                     ForEach(Metric.allCases) { Text($0.rawValue).tag($0) }
                 }
@@ -84,14 +85,18 @@ struct WorkoutHistoryView: View {
             Panel(title: "Sessions") {
                 ContentStateView(state: sessions.isEmpty ? .empty : .loaded(sessions),
                                  emptyTitle: "Nothing logged yet",
-                                 emptyMessage: "Start today's session from the Training tab.") { list in
+                                 emptyMessage: "Start a session from Training") { list in
                     VStack(spacing: 0) {
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, session in
                             if i > 0 { RowDivider() }
-                            NavigationLink(value: TrainingRoute.summary(session.id)) {
-                                LinkRow(title: session.title, detail: detail(session))
+                            Button { opened = SheetID(value: session.id) } label: {
+                                HistoryRow(session: session, detail: detail(session))
                             }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                Button("Open", systemImage: "arrow.up.forward.app") { opened = SheetID(value: session.id) }
+                            }
+                            .accessibilityIdentifier("history.row.\(i)")
                         }
                     }
                 }
@@ -99,6 +104,12 @@ struct WorkoutHistoryView: View {
         }
         .navigationTitle("History")
         .toolbarColorScheme(.dark, for: .navigationBar)
+        .sheet(item: $opened) { item in
+            TrainingSheetHost {
+                if let record = sessions.first(where: { $0.id == item.value }) { WorkoutSummaryView(session: record) }
+            }
+            .formSheet()
+        }
     }
 
     private func detail(_ s: WorkoutSessionRecord) -> String {
@@ -109,6 +120,21 @@ struct WorkoutHistoryView: View {
         }
         if s.hadPain { parts.append("pain flagged") }
         return parts.joined(separator: ", ")
+    }
+}
+
+private struct HistoryRow: View {
+    @Environment(\.surfaceTone) private var tone
+    let session: WorkoutSessionRecord
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            SymbolTile(symbol: session.hadPain ? "exclamationmark.triangle.fill" : session.focus.symbol,
+                       tint: session.hadPain ? tone.attention : nil, size: 36)
+            LinkRow(title: session.title, detail: detail)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

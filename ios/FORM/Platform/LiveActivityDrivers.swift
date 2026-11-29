@@ -78,7 +78,8 @@ final class LiveWorkoutActivityDriver: WorkoutActivityDriver {
         return WorkoutActivityAttributes.ContentState(
             exerciseName: s.exerciseName, setLabel: s.setLabel, completedSets: s.completedSets, totalSets: s.totalSets,
             elapsedReference: s.elapsedReference, isPaused: s.isPaused, pausedElapsedSeconds: s.pausedElapsedSeconds,
-            restStartedAt: restStart, restEndsAt: s.restEndsAt, isFinished: s.isFinished)
+            restStartedAt: restStart, restEndsAt: s.restEndsAt, isFinished: s.isFinished,
+            exerciseSymbol: s.exerciseSymbol, setNumber: s.setNumber, setCount: s.setCount)
     }
 
     private func enqueue(_ work: @escaping @MainActor () async -> Void) {

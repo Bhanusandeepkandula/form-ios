@@ -92,14 +92,14 @@ struct FoodLogSheet: View {
     }
 
     private var recipesPanel: some View {
-        Panel(title: "Recipes", subtitle: "Per serving, from USDA-based catalog values") {
+        Panel(title: "Recipes", subtitle: "Per serving") {
             ContentStateView(state: recipes.isEmpty ? .empty : .loaded(recipes),
                              emptyTitle: "No recipe matches",
-                             emptyMessage: "Try a food name, or switch to Foods.") { list in
+                             emptyMessage: "Try Foods instead.") { list in
                 VStack(spacing: 0) {
                     ForEach(list) { recipe in
                         NavigationLink(value: LoggableItem.recipe(recipe.id)) {
-                            NutritionNavRow(title: recipe.name, detail: detail(recipe))
+                            RecipeListRow(recipe: recipe)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("foodLog.recipe.\(recipe.id)")
@@ -114,7 +114,7 @@ struct FoodLogSheet: View {
         Panel(title: "Foods", subtitle: "Per 100 g") {
             ContentStateView(state: foods.isEmpty ? .empty : .loaded(foods),
                              emptyTitle: "No food matches",
-                             emptyMessage: "Try the English or Telugu name, like perugu for curd.") { list in
+                             emptyMessage: "Try the Telugu name, like perugu.") { list in
                 VStack(spacing: 0) {
                     ForEach(list) { food in
                         NavigationLink(value: LoggableItem.food(food.id)) {
@@ -128,11 +128,6 @@ struct FoodLogSheet: View {
                 }
             }
         }
-    }
-
-    private func detail(_ recipe: Recipe) -> String {
-        guard let n = RecipeEngine.nutrition(recipe, catalog: store.catalog) else { return recipe.servingLabel }
-        return "\(Format.number(n.perServing.kcal)) kcal, \(Format.number(n.perServing.proteinG)) g protein, \(recipe.servingLabel)"
     }
 }
 

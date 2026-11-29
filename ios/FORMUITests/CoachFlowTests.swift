@@ -1,8 +1,8 @@
 import XCTest
 
 /// Coach, consent and deletion flows that run with no backend. `-resetCoachSession` clears
-/// Keychain tokens, the offline queue and the coach cache; `-resetAIConsent` restores the
-/// default (everything off). Both are debug-only launch arguments.
+/// Keychain tokens, the OpenAI key, the offline queue and both coach caches; `-resetAIConsent`
+/// restores the default (everything off). Both are debug-only launch arguments.
 @MainActor
 final class CoachFlowTests: XCTestCase {
     override func setUp() {
@@ -64,8 +64,9 @@ final class CoachFlowTests: XCTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
         let signedOut = element(app, "coach.signedOut")
         let fallback = element(app, "coach.fallback")
-        XCTAssertTrue(waitForAny([signedOut, fallback], timeout: 10),
-                      "Without a backend session the coach must show sign in or the offline fallback")
+        let keySetup = element(app, "coach.keySetup")
+        XCTAssertTrue(waitForAny([signedOut, fallback, keySetup], timeout: 10),
+                      "Without a backend session or a key the coach must show key setup, sign in or the offline fallback")
         // Never the chat: there is no session and no consent.
         XCTAssertFalse(element(app, "coach.ready").exists)
         XCTAssertFalse(app.textFields["coach.input"].exists)

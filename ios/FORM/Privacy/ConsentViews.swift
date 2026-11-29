@@ -15,7 +15,9 @@ struct AIConsentView: View {
                 Text(purpose == .coach ? "Before the coach starts" : "Before you scan food")
                     .textStyle(.title)
                     .accessibilityAddTraits(.isHeader)
-                Text("Coach replies and photo estimates are written by OpenAI. FORM's server passes on only what you allow.")
+                Text(ai.route == .direct
+                     ? "Coach replies and photo estimates are written by OpenAI. This iPhone sends only what you allow, with your key."
+                     : "Coach replies and photo estimates are written by OpenAI. FORM's server passes on only what you allow.")
                     .textStyle(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -71,7 +73,9 @@ struct ConsentSettingsView: View {
                 Toggle(isOn: Binding(get: { ai.consent.consent.coachSharing }, set: { ai.consent.setCoachSharing($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Coach and food scanning")
-                        Text("Sends what you type and the photos you scan to OpenAI through FORM's server.")
+                        Text(ai.route == .direct
+                             ? "Sends what you type and the photos you scan to OpenAI with your own key."
+                             : "Sends what you type and the photos you scan to OpenAI through FORM's server.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }

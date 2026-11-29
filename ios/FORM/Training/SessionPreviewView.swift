@@ -16,6 +16,7 @@ struct SessionPreviewView: View {
     let start: @MainActor (PlannedSession, SessionProposalKind) -> Void
 
     @State private var choice: SessionProposalKind = .asPlanned
+    @State private var detail: SheetID<String>?
 
     private var suggestion: SessionProposal? {
         guard let proposal, proposal.kind != .asPlanned else { return nil }
@@ -33,15 +34,20 @@ struct SessionPreviewView: View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: Space.m) {
                 DemoBanner()
-                Numeral(value: "\(chosen.minutes)", unit: "min", style: .numeralHero)
-                    .animation(Motion.number, value: chosen.minutes)
-                HStack(alignment: .top) {
-                    BigStat(label: "Exercises", value: Double(chosen.exercises.count), provenance: .planned)
-                    BigStat(label: "Sets", value: Double(chosen.totalSets), provenance: .planned)
-                    BigStat(label: "Active minutes", value: Double(chosen.activeMinutes), unit: "min", provenance: .planned)
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    Numeral(value: "\(chosen.minutes)", unit: "min", style: .numeralHero)
+                        .animation(Motion.number, value: chosen.minutes)
+                    Spacer(minLength: 0)
+                    ProvenanceTag(provenance: .planned)
+                }
+                HStack(spacing: Space.s) {
+                    StatTile(symbol: "list.bullet", value: "\(chosen.exercises.count)", label: "Exercises")
+                    StatTile(symbol: "repeat", value: "\(chosen.totalSets)", label: "Sets")
                 }
                 if isCompleted {
-                    Notice(text: "Done. Nice work.")
+                    Label("Done", systemImage: "checkmark.circle.fill")
+                        .textStyle(.headline)
+                        .foregroundStyle(Palette.volt)
                 }
             }
         } content: {
@@ -51,19 +57,26 @@ struct SessionPreviewView: View {
             exercisesPanel
             Panel(title: "Before you start") {
                 if chosen.exercises.contains(where: \.checkWeightLimit) {
-                    Text(TrainingNote.checkEquipmentRatings.message).textStyle(.body)
+                    Label(TrainingNote.checkEquipmentRatings.message, systemImage: "scalemass")
+                        .textStyle(.callout)
                 }
-                Text("Leave 2 or 3 reps in reserve. Effort around 7 out of 10 is right for now.")
-                    .textStyle(.body).foregroundStyle(.secondary)
+                Label("Effort about 7 of 10, 2 or 3 reps left", systemImage: "gauge.with.dots.needle.50percent")
+                    .textStyle(.callout).foregroundStyle(.secondary)
                 Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
             }
         }
         .navigationTitle(session.title)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .formNavigationSubtitle(session.weekday.title)
+        .sheet(item: $detail) { item in
+            TrainingSheetHost {
+                if let exercise = ExerciseLibrary.exercise(item.value) { ExerciseDetailView(exercise: exercise) }
+            }
+            .formSheet()
+        }
         .bottomBar {
             if session.focus != .rest && !isCompleted {
-                PrimaryButton(title: canStart ? "Start workout" : "Finish your current workout first", isEnabled: canStart) {
+                PrimaryButton(title: canStart ? "Start workout" : "Finish the open workout first", isEnabled: canStart) {
                     start(chosen, choice)
                 }
                 .tone(.canvas)
@@ -82,7 +95,7 @@ struct SessionPreviewView: View {
             ChoiceRow(title: "As planned", detail: "\(session.totalSets) sets, about \(session.minutes) min",
                       isSelected: choice == .asPlanned) { choice = .asPlanned }
                 .accessibilityIdentifier("session.asPlanned")
-            Text("Food targets stay the same either way.")
+            Label("Food targets stay the same", systemImage: "fork.knife")
                 .textStyle(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -93,12 +106,15 @@ struct SessionPreviewView: View {
                 ForEach(Array(chosen.exercises.enumerated()), id: \.element.id) { i, planned in
                     if i > 0 { RowDivider() }
                     if let exercise = planned.exercise {
-                        NavigationLink(value: TrainingRoute.exercise(exercise.id)) {
+                        Button { detail = SheetID(value: exercise.id) } label: {
                             PreviewExerciseRow(planned: planned, exercise: exercise,
                                                last: WorkoutHistory.describe(history.lastSets(exercise.id)),
                                                note: progressionNote(exercise))
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Details", systemImage: "info.circle") { detail = SheetID(value: exercise.id) }
+                        }
                     }
                 }
             }
@@ -132,16 +148,14 @@ private struct PreviewExerciseRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Space.s) {
-            Image(systemName: exercise.symbol)
-                .font(.title3)
-                .foregroundStyle(tone.accent)
-                .frame(width: 28)
-                .accessibilityHidden(true)
+            SymbolTile(symbol: exercise.symbol, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(exercise.name).textStyle(.headline).foregroundStyle(tone.ink)
                 Text(planned.setsText).textStyle(.callout).foregroundStyle(tone.ink2)
                 if let last {
-                    Text("Last time \(last)").textStyle(.footnote).foregroundStyle(tone.ink2)
+                    Label(last, systemImage: "clock.arrow.circlepath")
+                        .textStyle(.footnote).foregroundStyle(tone.ink2)
+                        .accessibilityLabel("Last time \(last)")
                 }
                 if let note {
                     Text(note).textStyle(.footnote).foregroundStyle(tone.ink2)

@@ -29,14 +29,12 @@ struct PantryView: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 DemoBanner()
                 Numeral(value: "\(items.count)", unit: items.count == 1 ? "item at home" : "items at home", style: .numeralLarge)
-                Text("Grocery lists use these first. Update after shopping or cooking.")
-                    .textStyle(.footnote).foregroundStyle(.secondary)
             }
         } content: {
             if items.isEmpty {
                 Panel(title: "Pantry") {
                     ContentStateView<Int, EmptyView>(state: .empty, emptyTitle: "Your pantry is empty",
-                                                     emptyMessage: "Add rice, dal, oil and spices you already have.") { _ in EmptyView() }
+                                                     emptyMessage: "Add rice, dal, oil and spices.") { _ in EmptyView() }
                 }
             } else {
                 ForEach(grouped) { group in
@@ -65,10 +63,13 @@ struct PantryView: View {
             }
         }
         .sheet(isPresented: $showAdd) {
-            PantryAddSheet(existing: items).environment(store)
+            PantryAddSheet(existing: items).environment(store).formSheet([.large])
         }
         .sheet(item: $editing) { item in
-            PantryEditSheet(item: item).presentationDetents([.medium])
+            PantryEditSheet(item: item)
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(Radius.panel)
         }
     }
 }
@@ -117,7 +118,7 @@ struct PantryEditSheet: View {
             VStack(alignment: .leading, spacing: Space.l) {
                 NutritionAmountField(title: "Amount at home", value: $grams, step: 50, range: 0...50_000)
                     .accessibilityIdentifier("pantry.grams")
-                Text("Weigh it or use the pack size. A rough number is fine.")
+                Label("A rough number is fine.", systemImage: "scalemass")
                     .textStyle(.footnote).foregroundStyle(.secondary)
                 Spacer()
             }
@@ -172,7 +173,7 @@ struct PantryAddSheet: View {
                         }
                     }
                 } else {
-                    Text("Pick a food, then the amount.").textStyle(.body).foregroundStyle(.secondary)
+                    Label("Pick a food", systemImage: "hand.tap").textStyle(.body).foregroundStyle(.secondary)
                 }
             } content: {
                 Panel(title: "Foods") {

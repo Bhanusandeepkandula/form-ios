@@ -82,7 +82,7 @@ struct DataExportView: View {
         var export = host.localExport()
         export.aiConsent = ai.consent.consent
         export.coachMemoryEnabled = ai.coach.memoryEnabled
-        export.coachMessages = ai.coach.messages
+        export.coachMessages = ai.coach.messages + ai.directCoach.messages
         export.proposalHistory = ai.coach.history
         do {
             localFile = try export.write()

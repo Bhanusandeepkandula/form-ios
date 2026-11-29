@@ -1,0 +1,336 @@
+import SwiftUI
+import UIKit
+import FormCore
+
+/// Paste, check and save an OpenAI API key. The key is checked live with `GET /v1/models`
+/// and saved to the Keychain only when OpenAI accepts it (or, when the check can't finish,
+/// after the person chooses to save it unchecked). The field is a SecureField and the key is
+/// never shown again, only `sk-…abcd`.
+struct OpenAIKeyEntry: View {
+    @Environment(AIServices.self) private var ai
+    var onSaved: (@MainActor () -> Void)? = nil
+
+    @State private var draft = ""
+    @State private var state: EntryState = .idle
+    @FocusState private var focused: Bool
+
+    enum EntryState: Equatable {
+        case idle, checking
+        case problem(String)
+        /// The check couldn't finish; offer to save anyway.
+        case unchecked(String)
+    }
+
+    private var isChecking: Bool { state == .checking }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.xs) {
+                Image(systemName: "key.fill")
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Palette.inkSecondary)
+                    .accessibilityHidden(true)
+                SecureField("sk-…", text: $draft)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .privacySensitive()
+                    .focused($focused)
+                    .submitLabel(.go)
+                    .onSubmit { verify() }
+                    .foregroundStyle(Palette.ink)
+                    .accessibilityLabel("OpenAI API key")
+                    .accessibilityIdentifier("openai.key.field")
+                Button(action: paste) {
+                    Image(systemName: "doc.on.clipboard")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Palette.panelAccent)
+                        .frame(width: Size.minTouch, height: Size.minTouch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Paste key")
+                .accessibilityIdentifier("openai.key.paste")
+            }
+            .padding(.leading, Space.s)
+            .frame(minHeight: 52)
+            .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.elevated))
+
+            switch state {
+            case .problem(let message):
+                Label(message, systemImage: "xmark.octagon.fill")
+                    .textStyle(.footnote)
+                    .foregroundStyle(Palette.attention)
+                    .accessibilityIdentifier("openai.key.problem")
+            case .unchecked(let message):
+                Label(message, systemImage: "wifi.exclamationmark")
+                    .textStyle(.footnote)
+                    .foregroundStyle(Palette.inkSecondary)
+            case .checking:
+                HStack(spacing: Space.xs) {
+                    ProgressView().controlSize(.small)
+                    Text("Checking with OpenAI").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                }
+                .accessibilityElement(children: .combine)
+            case .idle:
+                EmptyView()
+            }
+
+            PrimaryButton(title: "Verify", isEnabled: !isChecking && !draft.isEmpty) { verify() }
+                .accessibilityIdentifier("openai.key.verify")
+            if case .unchecked = state {
+                SecondaryButton(title: "Save without checking") { verify(saveIfUnchecked: true) }
+                    .accessibilityIdentifier("openai.key.saveUnchecked")
+            }
+        }
+        .sensoryFeedback(.success, trigger: ai.openAI.hasKey) { _, new in new }
+        .sensoryFeedback(.error, trigger: state) { _, new in if case .problem = new { true } else { false } }
+        .animation(Motion.number, value: state)
+    }
+
+    private func paste() {
+        guard let string = UIPasteboard.general.string else { return }
+        draft = OpenAIKeyFormat.normalize(string)
+        state = .idle
+    }
+
+    private func verify(saveIfUnchecked: Bool = false) {
+        let key = OpenAIKeyFormat.normalize(draft)
+        if let problem = OpenAIKeyFormat.problem(key) {
+            state = .problem(OpenAIKeyFormat.message(for: problem))
+            return
+        }
+        focused = false
+        state = .checking
+        Task {
+            let result = await ai.addOpenAIKey(key, saveIfUnchecked: saveIfUnchecked)
+            switch result {
+            case .valid:
+                saved()
+            case .rejected:
+                state = .problem("OpenAI didn't accept this key.")
+            case .unknown(let failure):
+                if saveIfUnchecked { saved() } else { state = .unchecked(failure.userMessage) }
+            }
+        }
+    }
+
+    private func saved() {
+        draft = ""
+        state = .idle
+        onSaved?()
+    }
+}
+
+/// Verified, not accepted, or not checked yet.
+struct OpenAIKeyStatusLabel: View {
+    let status: OpenAIKeyStore.Status
+
+    var body: some View {
+        Label(title, systemImage: symbol)
+            .textStyle(.footnote)
+            .foregroundStyle(tint)
+            .symbolRenderingMode(.hierarchical)
+            .symbolEffect(.bounce, value: status)
+            .accessibilityIdentifier("openai.key.status")
+    }
+
+    private var title: String {
+        switch status {
+        case .valid: "Verified"
+        case .rejected: "Not accepted by OpenAI"
+        case .unchecked: "Not checked yet"
+        }
+    }
+
+    private var symbol: String {
+        switch status {
+        case .valid: "checkmark.seal.fill"
+        case .rejected: "xmark.octagon.fill"
+        case .unchecked: "questionmark.circle"
+        }
+    }
+
+    private var tint: Color {
+        switch status {
+        case .valid: Palette.success
+        case .rejected: Palette.attention
+        case .unchecked: Palette.inkSecondary
+        }
+    }
+}
+
+/// Link-style note that opens three short facts about the key.
+struct KeyStorageNote: View {
+    @Environment(\.surfaceTone) private var tone
+    @State private var showDetails = false
+
+    var body: some View {
+        Button { showDetails = true } label: {
+            Label("Stored only in this iPhone's Keychain", systemImage: "lock.fill")
+                .textStyle(.footnote)
+                .foregroundStyle(tone.accent)
+                .frame(minHeight: Size.minTouch, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityHint("Shows how your key and data are handled")
+        .accessibilityIdentifier("openai.key.storageNote")
+        .popover(isPresented: $showDetails) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                fact("iphone", "Your key stays on this iPhone and goes only to OpenAI.")
+                fact("creditcard", "Usage is billed to your OpenAI account.")
+                fact("hand.raised", "Health data is sent only if you allow it in Privacy.")
+            }
+            .padding(Space.m)
+            .frame(idealWidth: 300)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private func fact(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+            Image(systemName: symbol).foregroundStyle(Palette.panelAccent).frame(width: 22).accessibilityHidden(true)
+            Text(text).textStyle(.callout).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// The Coach tab when there's no FORM server and no key yet.
+struct CoachKeySetupView: View {
+    private static let keysPage = URL(string: "https://platform.openai.com/api-keys")!
+
+    var body: some View {
+        ScreenScroll {
+            VStack(alignment: .leading, spacing: Space.m) {
+                DemoBanner()
+                SymbolTile(symbol: "sparkles", size: 88)
+                    .symbolEffect(.pulse, options: .nonRepeating)
+                Text("Add your OpenAI key to chat")
+                    .textStyle(.title)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("coach.keySetup")
+        } content: {
+            Panel(title: "API key") {
+                OpenAIKeyEntry()
+                KeyStorageNote()
+            }
+            Link(destination: Self.keysPage) {
+                Label("Get a key", systemImage: "arrow.up.right.square")
+                    .textStyle(.callout)
+                    .frame(minHeight: Size.minTouch)
+            }
+            .foregroundStyle(Palette.onCanvas)
+            .accessibilityIdentifier("openai.key.getKey")
+        }
+    }
+}
+
+/// Key settings: status, replace, remove, model and route. Push it inside a NavigationStack.
+struct OpenAIKeySettingsView: View {
+    @Environment(AIServices.self) private var ai
+    @State private var replacing = false
+    @State private var confirmRemove = false
+    @State private var checking = false
+    @State private var checkMessage: String?
+
+    private var keys: OpenAIKeyStore { ai.openAI }
+
+    var body: some View {
+        Form {
+            Section {
+                if keys.hasKey && !replacing {
+                    HStack(spacing: Space.s) {
+                        SymbolTile(symbol: "key.fill", size: 34)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(keys.maskedKey ?? "sk-…")
+                                .font(.body.monospaced())
+                                .accessibilityLabel("Key ending in \(String((keys.maskedKey ?? "").suffix(4)))")
+                            OpenAIKeyStatusLabel(status: keys.status)
+                        }
+                        Spacer(minLength: 0)
+                        if checking { ProgressView().controlSize(.small) }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("openai.key.saved")
+                    if let checkMessage {
+                        Text(checkMessage).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Button { recheck() } label: { Label("Check again", systemImage: "arrow.clockwise") }
+                        .disabled(checking)
+                        .accessibilityIdentifier("openai.key.recheck")
+                    Button { replacing = true } label: { Label("Replace key", systemImage: "arrow.triangle.2.circlepath") }
+                        .accessibilityIdentifier("openai.key.replace")
+                    Button(role: .destructive) { confirmRemove = true } label: { Label("Remove key", systemImage: "trash") }
+                        .accessibilityIdentifier("openai.key.remove")
+                } else {
+                    OpenAIKeyEntry(onSaved: { replacing = false })
+                        .padding(.vertical, Space.xs)
+                    if replacing {
+                        Button("Keep current key") { replacing = false }
+                    }
+                }
+            } header: {
+                Text("API key")
+            } footer: {
+                KeyStorageNote()
+            }
+
+            Section {
+                Picker("Model", selection: Binding(get: { keys.modelID }, set: { keys.setModel($0) })) {
+                    ForEach(OpenAIModelChoice.options) { option in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(option.title)
+                            Text(option.detail).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .tag(option.id)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityIdentifier("openai.model")
+            } header: {
+                Text("Model")
+            } footer: {
+                Text("Usage is billed to your OpenAI account. Photo scans use \(OpenAIModelChoice.visionID).")
+            }
+
+            if ai.isConfigured {
+                Section {
+                    Toggle("Use my key instead of FORM's server",
+                           isOn: Binding(get: { keys.preferDirect }, set: { keys.setPreferDirect($0) }))
+                        .accessibilityIdentifier("openai.preferDirect")
+                } footer: {
+                    Text("With your key the coach gives advice only. Plan suggestions need FORM's server.")
+                }
+            }
+
+            Section {
+                Label("Health data goes only with your sharing choices.", systemImage: "hand.raised")
+                Label("Chats stay on this iPhone, not in iCloud.", systemImage: "iphone")
+            } header: {
+                Text("Privacy")
+            }
+            .font(.callout)
+        }
+        .navigationTitle("OpenAI API key")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Remove your key?", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove key", role: .destructive) { ai.removeOpenAIKey() }
+                .accessibilityIdentifier("openai.key.remove.confirm")
+        } message: {
+            Text("The coach stops until you add a key again.")
+        }
+    }
+
+    private func recheck() {
+        checking = true
+        checkMessage = nil
+        Task {
+            let result = await ai.recheckOpenAIKey()
+            checking = false
+            if case .unknown(let failure)? = result { checkMessage = failure.userMessage }
+        }
+    }
+}

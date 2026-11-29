@@ -1,14 +1,201 @@
 import SwiftUI
+import UIKit
 import FormCore
 
-/// Destinations inside the Nutrition tab.
-enum NutritionRoute: Hashable {
+/// Inner Nutrition screens. Each opens as a bottom sheet from the landing page.
+enum NutritionSheet: Identifiable, Hashable {
     case recipes
     case recipe(String)
     case plan
     case groceries
     case pantry
     case prep
+    case restaurant
+    case log
+    case scan
+
+    var id: String {
+        switch self {
+        case .recipe(let id): "recipe-\(id)"
+        case .recipes: "recipes"
+        case .plan: "plan"
+        case .groceries: "groceries"
+        case .pantry: "pantry"
+        case .prep: "prep"
+        case .restaurant: "restaurant"
+        case .log: "log"
+        case .scan: "scan"
+        }
+    }
+}
+
+extension View {
+    /// One look for every Nutrition bottom sheet: detents, grabber, panel corners, blue canvas.
+    func formSheet(_ detents: Set<PresentationDetent> = [.medium, .large]) -> some View {
+        presentationDetents(detents)
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(Radius.panel)
+            .presentationBackground(Palette.canvas)
+            .presentationContentInteraction(.scrolls)
+    }
+}
+
+/// Navigation bar and a close button for a screen shown as a sheet.
+struct SheetStack<Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        NavigationStack {
+            content
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarColorScheme(.dark, for: .navigationBar)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: { Image(systemName: "xmark") }
+                            .accessibilityLabel("Close")
+                            .accessibilityIdentifier("sheet.close")
+                    }
+                }
+        }
+    }
+}
+
+// MARK: - Food art
+
+extension FoodArtCategory {
+    /// Soft backdrop tint that matches the dish.
+    var tint: Color {
+        switch self {
+        case .rice, .dal, .oats, .roti: Color(hex: 0xF2B63C)
+        case .curry, .chicken, .fish: Color(hex: 0xE2532A)
+        case .egg, .dosa: Color(hex: 0xF2A93B)
+        case .idli, .greens: Color(hex: 0x43A047)
+        case .curd: Color(hex: 0xD59E5E)
+        case .snack: Color(hex: 0x8CC152)
+        }
+    }
+}
+
+/// Flat dish illustration on a soft tinted circle. Illustrative only. Falls back to an SF Symbol.
+struct FoodArt: View {
+    @Environment(\.surfaceTone) private var tone
+    let category: FoodArtCategory?
+    var size: CGFloat = 120
+    var backdrop = true
+
+    init(category: FoodArtCategory?, size: CGFloat = 120, backdrop: Bool = true) {
+        self.category = category
+        self.size = size
+        self.backdrop = backdrop
+    }
+
+    init(recipe: Recipe, size: CGFloat = 120, backdrop: Bool = true) {
+        self.init(category: FoodArtCategory.category(for: recipe), size: size, backdrop: backdrop)
+    }
+
+    private var tint: Color { category?.tint ?? tone.accent }
+
+    var body: some View {
+        ZStack {
+            if backdrop {
+                Circle().fill(tone == .canvas ? Palette.onCanvas.opacity(0.12) : tint.opacity(0.14))
+            }
+            if let category, UIImage(named: category.assetName) != nil {
+                Image(category.assetName)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(backdrop ? size * 0.07 : 0)
+            } else {
+                Image(systemName: "fork.knife")
+                    .font(.system(size: size * 0.34, weight: .semibold))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(tint)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Marks art as illustrative, never a photo of the meal.
+struct IllustrationTag: View {
+    var body: some View {
+        Label("Illustration", systemImage: "paintbrush.pointed.fill")
+            .labelStyle(.titleAndIcon)
+            .textStyle(.caption)
+            .foregroundStyle(Palette.onCanvas)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(Capsule().fill(Palette.onVolt.opacity(0.35)))
+            .accessibilityLabel("Illustration, not a photo")
+    }
+}
+
+/// Symbol and short value in a capsule ("420 kcal", "32 g", "25 min").
+struct MetaChip: View {
+    @Environment(\.surfaceTone) private var tone
+    let symbol: String
+    let text: String
+    var tint: Color? = nil
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(tint ?? tone.accent)
+            Text(text).textStyle(.caption).foregroundStyle(tone.ink)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(Capsule().fill(tone.unselected))
+    }
+}
+
+extension FoodCategory {
+    var symbol: String {
+        switch self {
+        case .protein: "fork.knife"
+        case .grain: "laurel.leading"
+        case .legume: "circle.grid.2x2.fill"
+        case .dairy: "cup.and.saucer.fill"
+        case .vegetable: "carrot.fill"
+        case .fruit: "basket.fill"
+        case .fat: "drop.fill"
+        case .nutSeed: "leaf.fill"
+        case .spice: "flame.fill"
+        }
+    }
+}
+
+// MARK: - Rows
+
+/// A tappable row: symbol tile, title, a short trailing value, chevron.
+struct NutritionLinkRow: View {
+    @Environment(\.surfaceTone) private var tone
+    let symbol: String
+    let title: String
+    var value: String? = nil
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            SymbolTile(symbol: symbol, size: 34)
+            Text(title).textStyle(.headline).foregroundStyle(tone.ink)
+            Spacer(minLength: Space.s)
+            if let value {
+                Text(value).textStyle(.callout).foregroundStyle(tone.ink2).monospacedDigit()
+            }
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(tone.ink3)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: Size.choiceRow)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
 }
 
 /// A tappable row inside a panel: title, one quiet detail line, chevron.
@@ -74,8 +261,6 @@ struct NutrientPreview: View {
                 macro("Sugars", nutrients.sugarsG, "g")
                 macro("Sodium", nutrients.sodiumMg, "mg")
             }
-            Text("Saturated fat \(Format.number(nutrients.saturatedFatG, decimals: 1)) g")
-                .textStyle(.footnote).foregroundStyle(tone.ink2)
             if let sourceLine {
                 Text(sourceLine).textStyle(.footnote).foregroundStyle(tone.ink3)
             }
@@ -90,6 +275,52 @@ struct NutrientPreview: View {
             Text(label).textStyle(.footnote).foregroundStyle(tone.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Protein, carbs and fat as bars sized by their share of the energy.
+struct MacroBars: View {
+    @Environment(\.surfaceTone) private var tone
+    let nutrients: Nutrients
+
+    private struct Row: Identifiable {
+        let label: String
+        let grams: Double
+        let share: Double
+        let color: Color
+        var id: String { label }
+    }
+
+    private var rows: [Row] {
+        let p = nutrients.proteinG * 4, c = nutrients.carbsG * 4, f = nutrients.fatG * 9
+        let total = max(p + c + f, 1)
+        return [Row(label: "Protein", grams: nutrients.proteinG, share: p / total, color: tone == .canvas ? Palette.seriesProtein : Color(hex: 0xD9622B)),
+                Row(label: "Carbs", grams: nutrients.carbsG, share: c / total, color: tone.accent),
+                Row(label: "Fat", grams: nutrients.fatG, share: f / total, color: tone == .canvas ? Palette.seriesMove : Palette.success)]
+    }
+
+    var body: some View {
+        VStack(spacing: Space.s) {
+            ForEach(rows) { row in
+                let label = row.label, grams = row.grams, share = row.share, color = row.color
+                HStack(spacing: Space.s) {
+                    Text(label).textStyle(.callout).foregroundStyle(tone.ink2).frame(width: 64, alignment: .leading)
+                    GeometryReader { geo in
+                        Capsule().fill(tone.track)
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(color).frame(width: max(6, geo.size.width * share))
+                            }
+                    }
+                    .frame(height: 8)
+                    Text("\(Format.number(grams)) g").textStyle(.headline).foregroundStyle(tone.ink)
+                        .monospacedDigit().frame(width: 56, alignment: .trailing)
+                        .contentTransition(.numericText())
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(label) \(Format.number(grams)) grams, \(Format.number(share * 100)) percent of energy")
+            }
+        }
+        .animation(Motion.fill, value: nutrients.proteinG)
     }
 }
 

@@ -21,12 +21,22 @@ struct WorkoutActivityAttributes: ActivityAttributes, Sendable {
         var restStartedAt: Date?
         var restEndsAt: Date?
         var isFinished: Bool
+        /// Added later as optionals, so states encoded by older builds still decode.
+        /// SF Symbol for the current exercise.
+        var exerciseSymbol: String?
+        /// 1-based set within the current exercise, and how many it has.
+        var setNumber: Int?
+        var setCount: Int?
 
         init(exerciseName: String?, setLabel: String?, completedSets: Int, totalSets: Int, elapsedReference: Date,
              isPaused: Bool = false, pausedElapsedSeconds: TimeInterval? = nil, restStartedAt: Date? = nil,
-             restEndsAt: Date? = nil, isFinished: Bool = false) {
+             restEndsAt: Date? = nil, isFinished: Bool = false, exerciseSymbol: String? = nil,
+             setNumber: Int? = nil, setCount: Int? = nil) {
             self.exerciseName = exerciseName
             self.setLabel = setLabel
+            self.exerciseSymbol = exerciseSymbol
+            self.setNumber = setNumber.map { max(1, $0) }
+            self.setCount = setCount.map { max(1, $0) }
             self.completedSets = max(0, completedSets)
             self.totalSets = max(0, totalSets)
             self.elapsedReference = elapsedReference
@@ -48,7 +58,21 @@ struct WorkoutActivityAttributes: ActivityAttributes, Sendable {
             return min(start, end)...end
         }
 
-        var setProgress: Double { totalSets > 0 ? Double(completedSets) / Double(totalSets) : 0 }
+        var setProgress: Double { totalSets > 0 ? min(1, Double(completedSets) / Double(totalSets)) : 0 }
+
+        /// "2/3" for the compact island, from the numbers when present, else the session count.
+        var shortSetText: String {
+            if let n = setNumber, let c = setCount { return "\(n)/\(c)" }
+            return "\(completedSets)/\(totalSets)"
+        }
+
+        /// "Set 2 of 3".
+        var setText: String? {
+            if let n = setNumber, let c = setCount { return "Set \(n) of \(c)" }
+            return setLabel
+        }
+
+        var symbol: String { exerciseSymbol ?? "figure.strengthtraining.traditional" }
     }
 
     /// Training's session UUID as a string, so a resumed workout updates its own activity.
@@ -83,9 +107,11 @@ struct MealPrepActivityAttributes: ActivityAttributes, Sendable {
         }
 
         func timerInterval(at date: Date) -> ClosedRange<Date>? {
-            guard let start = timerStartedAt, let end = timerEndsAt, end > date else { return nil }
+            guard !isFinished, let start = timerStartedAt, let end = timerEndsAt, end > date else { return nil }
             return min(start, end)...end
         }
+
+        var stepProgress: Double { isFinished ? 1 : min(1, Double(stepNumber - 1) / Double(max(stepCount, 1))) }
     }
 
     var sessionName: String

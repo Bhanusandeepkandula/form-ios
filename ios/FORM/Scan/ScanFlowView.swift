@@ -33,6 +33,7 @@ struct ScanFlowView: View {
     @State private var showCamera = false
     @State private var showLibrary = false
     @State private var pickerItem: PhotosPickerItem?
+    @State private var showKeySettings = false
 
     var body: some View {
         NavigationStack {
@@ -57,6 +58,15 @@ struct ScanFlowView: View {
             .ignoresSafeArea()
         }
         .photosPicker(isPresented: $showLibrary, selection: $pickerItem, matching: .images)
+        .sheet(isPresented: $showKeySettings) {
+            NavigationStack {
+                OpenAIKeySettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showKeySettings = false } }
+                    }
+            }
+            .formSheet()
+        }
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
             Task {
@@ -72,14 +82,21 @@ struct ScanFlowView: View {
 
     @ViewBuilder
     private var content: some View {
-        if !ai.isConfigured {
+        if ai.route == .none {
             ScreenScroll {
-                Text("Photo estimates aren't available in this build.").textStyle(.headline)
+                VStack(alignment: .leading, spacing: Space.m) {
+                    SymbolTile(symbol: "camera.viewfinder", size: 72)
+                    Text("Add your OpenAI key to scan").textStyle(.title).accessibilityAddTraits(.isHeader)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("scan.keySetup")
             } content: {
+                PrimaryButton(title: "Add key") { showKeySettings = true }
+                    .accessibilityIdentifier("scan.addKey")
                 Notice(text: "You can still log meals by hand.")
             }
-        } else if !ai.auth.isSignedIn {
-            CoachSignInView(purpose: .scan)
+        } else if ai.route == .backend && !ai.auth.isSignedIn {
+            CoachSignInView(purpose: .scan, onUseKey: { showKeySettings = true })
         } else if !ai.consent.allowsAI {
             AIConsentView(purpose: .scan)
         } else {

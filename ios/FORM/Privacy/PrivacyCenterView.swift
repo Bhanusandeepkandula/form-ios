@@ -22,9 +22,11 @@ struct PrivacyCenterView: View {
                                ? "Your account, coach memory and suggestions, plus anything you allow below."
                                : "Nothing yet. You're not signed in.")
                 SummaryRow(title: "OpenAI",
-                           detail: ai.consent.allowsAI
-                               ? "Your coach messages, scanned photos and the summaries you allow."
-                               : "Nothing. AI sharing is off.")
+                           detail: !ai.consent.allowsAI
+                               ? "Nothing. AI sharing is off."
+                               : ai.route == .direct
+                                   ? "Your coach messages, scanned photos and the data you allow, sent from this iPhone with your key."
+                                   : "Your coach messages, scanned photos and the summaries you allow.")
                 SummaryRow(title: "Never", detail: "Ads, tracking, data brokers or selling your data.")
             } header: {
                 Text("Where your data goes")
@@ -37,6 +39,13 @@ struct PrivacyCenterView: View {
                     LabeledContent("AI sharing", value: ai.consent.allowsAI ? "On" : "Off")
                 }
                 .accessibilityIdentifier("privacy.aiSharing")
+
+                NavigationLink {
+                    OpenAIKeySettingsView()
+                } label: {
+                    LabeledContent("Your API key", value: ai.openAI.maskedKey ?? "None")
+                }
+                .accessibilityIdentifier("privacy.openAIKey")
 
                 if ai.auth.isSignedIn {
                     NavigationLink("Coach memory") { MemoryView() }

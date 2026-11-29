@@ -8,6 +8,7 @@ struct WorkoutSummaryView: View {
     @Query(sort: \WorkoutSessionRecord.startedAt) private var allSessions: [WorkoutSessionRecord]
     let session: WorkoutSessionRecord
     var onDone: (@MainActor () -> Void)? = nil
+    @State private var appeared = false
 
     private var summary: WorkoutSummary {
         let history = WorkoutHistory(allSessions)
@@ -27,16 +28,27 @@ struct WorkoutSummaryView: View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: Space.m) {
                 DemoBanner()
-                Numeral(value: WorkoutClock.text(s.durationSeconds ?? 0), unit: "total time", style: .numeralHero)
-                HStack(alignment: .top) {
-                    BigStat(label: "Sets done", value: Double(s.doneSets), unit: "of \(s.prescribedSets)", provenance: .measured)
-                    BigStat(label: "Volume", value: s.totalLoadVolumeKg, unit: "kg", provenance: .measured)
-                    BigStat(label: "Reps", value: Double(s.totalReps), provenance: .measured)
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    Image(systemName: session.status == .abandoned ? "xmark.circle.fill" : "checkmark.circle.fill")
+                        .font(.title.weight(.semibold))
+                        .foregroundStyle(Palette.volt)
+                        .symbolEffect(.bounce, value: appeared)
+                        .accessibilityHidden(true)
+                    Numeral(value: WorkoutClock.text(s.durationSeconds ?? 0), unit: "total", style: .numeralHero)
+                }
+                TileGrid {
+                    StatTile(symbol: "checkmark.circle.fill", value: "\(s.doneSets)", unit: "of \(s.prescribedSets)", label: "Sets",
+                             progress: s.prescribedSets > 0 ? Double(s.doneSets) / Double(s.prescribedSets) : nil)
+                    StatTile(symbol: "scalemass.fill", value: s.totalLoadVolumeKg.map { Format.number($0) } ?? "—",
+                             unit: s.totalLoadVolumeKg == nil ? nil : "kg", label: "Volume")
+                    StatTile(symbol: "repeat", value: "\(s.totalReps)", label: "Reps")
+                    StatTile(symbol: "trophy.fill", value: "\(s.personalBests.count)", label: "Personal bests",
+                             tint: s.personalBests.isEmpty ? nil : Palette.success)
                 }
                 if session.status == .abandoned {
-                    Notice(text: "No sets logged, so this doesn't count as a workout.")
+                    Notice(text: "No sets logged, so it doesn't count.")
                 } else if s.hadPain {
-                    Notice(text: "Pain was flagged. Loads won't go up for that exercise until a session is pain free.", isAttention: true)
+                    Notice(text: "Pain flagged. That load holds until a pain-free session.", isAttention: true)
                 }
             }
         } content: {
@@ -58,7 +70,7 @@ struct WorkoutSummaryView: View {
                 }
             }
             if s.totalLoadVolumeKg == nil, s.doneSets > 0 {
-                Text("Volume counts kilograms lifted on machines and weights. Bodyweight and band work count reps.")
+                Text("Volume counts weights and machines. Bodyweight and bands count reps.")
                     .textStyle(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -74,6 +86,7 @@ struct WorkoutSummaryView: View {
             }
         }
         .sensoryFeedback(.success, trigger: s.personalBests.count)
+        .onAppear { appeared = true }
     }
 }
 
@@ -82,10 +95,11 @@ private struct PersonalBestRow: View {
     let best: PersonalBest
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .center, spacing: Space.s) {
+            SymbolTile(symbol: "trophy.fill", tint: Palette.success, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(ExerciseLibrary.exercise(best.exerciseID)?.name ?? best.exerciseID).textStyle(.headline).foregroundStyle(tone.ink)
-                Text("\(best.kind.title), up from \(format(best.previous))").textStyle(.footnote).foregroundStyle(tone.ink2)
+                Text("\(best.kind.title), was \(format(best.previous))").textStyle(.footnote).foregroundStyle(tone.ink2)
             }
             Spacer()
             Text(format(best.value)).textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))

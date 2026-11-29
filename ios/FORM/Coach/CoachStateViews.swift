@@ -6,6 +6,8 @@ import FormCore
 struct CoachSignInView: View {
     @Environment(AIServices.self) private var ai
     var purpose: AIConsentView.Purpose = .coach
+    /// Opens the OpenAI key settings, for builds that can't use Sign in with Apple.
+    var onUseKey: (@MainActor () -> Void)? = nil
 
     var body: some View {
         ScreenScroll {
@@ -40,6 +42,11 @@ struct CoachSignInView: View {
             }
             .accessibilityIdentifier("coach.debugSignIn")
             #endif
+
+            if let onUseKey {
+                SecondaryButton(title: "Use my OpenAI key", systemImage: "key.fill", action: onUseKey)
+                    .accessibilityIdentifier("coach.useKey")
+            }
 
             if ai.auth.state == .signingIn {
                 ProgressView().tint(Palette.onCanvas).frame(maxWidth: .infinity)
@@ -143,7 +150,8 @@ enum CoachText {
     static func render(_ text: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace,
                                                               failurePolicy: .returnPartiallyParsedIfPossible)
-        var attributed = (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+        let prepared = CoachMarkdown.prepare(text) // bullets and headings, which inline parsing skips
+        var attributed = (try? AttributedString(markdown: prepared, options: options)) ?? AttributedString(text)
         let linked = attributed.runs.filter { $0.link != nil }.map(\.range)
         for range in linked { attributed[range].link = nil }
         return attributed

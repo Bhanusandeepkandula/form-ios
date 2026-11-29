@@ -9,6 +9,7 @@ struct WeeklyPlanView: View {
     @Environment(\.modelContext) private var context
     @State private var selectedDay = 0
     @State private var didPickToday = false
+    @State private var swapping: NutritionPlannedMeal?
 
     var body: some View {
         ScreenScroll {
@@ -36,6 +37,17 @@ struct WeeklyPlanView: View {
         }
         .navigationTitle("This week")
         .toolbarColorScheme(.dark, for: .navigationBar)
+        .sheet(item: $swapping) { meal in
+            MealSwapSheet(meal: meal, alternatives: store.plan.map {
+                NutritionWeekPlanner.alternatives(in: $0, day: meal.dayIndex, slot: meal.slot, recipes: store.recipes)
+            } ?? []) { plateID in
+                withAnimation(Motion.fill) {
+                    store.swap(day: meal.dayIndex, slot: meal.slot, to: plateID, context: context, model: model)
+                }
+            }
+            .environment(store)
+            .formSheet()
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -70,8 +82,8 @@ struct WeeklyPlanView: View {
                 .scrollIndicators(.hidden)
                 if let day = plan.days.first(where: { $0.index == selectedDay }) {
                     HStack(alignment: .top) {
-                        BigStat(label: "Planned energy", value: day.totals.kcal, unit: "kcal", provenance: .planned)
-                        BigStat(label: "Planned protein", value: day.totals.proteinG, unit: "g", provenance: .planned)
+                        BigStat(label: "Energy", value: day.totals.kcal, unit: "kcal", provenance: .planned)
+                        BigStat(label: "Protein", value: day.totals.proteinG, unit: "g", provenance: .planned)
                     }
                     ForEach(day.notes, id: \.self) { Notice(text: $0, isAttention: true) }
                 }
@@ -83,11 +95,7 @@ struct WeeklyPlanView: View {
         Panel(title: day.date.formatted(.dateTime.weekday(.wide)), subtitle: rangeLine(plan)) {
             VStack(spacing: 0) {
                 ForEach(day.meals) { meal in
-                    PlannedMealRow(meal: meal, alternatives: NutritionWeekPlanner.alternatives(in: plan, day: day.index, slot: meal.slot)) { plateID in
-                        withAnimation(Motion.fill) {
-                            store.swap(day: day.index, slot: meal.slot, to: plateID, context: context, model: model)
-                        }
-                    }
+                    PlannedMealRow(meal: meal, canSwap: true) { swapping = meal }
                     if meal.id != day.meals.last?.id { NutritionDivider() }
                 }
             }
@@ -97,13 +105,14 @@ struct WeeklyPlanView: View {
     private func weekPanel(_ plan: NutritionWeekPlan) -> some View {
         Panel(title: "The week", subtitle: "\(plan.feasibility.daysInRange) of \(plan.days.count) days in range") {
             NutritionWeekStrip(plan: plan)
-            ForEach(plan.feasibility.messages, id: \.self) { line in
+            if let line = plan.feasibility.messages.first {
                 Text(line).textStyle(.footnote).foregroundStyle(.secondary)
             }
             if !plan.request.foodSwaps.isEmpty {
                 NutritionDivider()
                 ForEach(plan.request.foodSwaps, id: \.self) { swap in
-                    Text("\(name(swap.fromFoodID)) swapped for \(name(swap.toFoodID).lowercased())").textStyle(.callout)
+                    Label("\(name(swap.fromFoodID)) to \(name(swap.toFoodID).lowercased())", systemImage: "arrow.left.arrow.right")
+                        .textStyle(.callout)
                 }
                 SecondaryButton(title: "Undo swaps") {
                     Task { await store.clearSwaps(context: context, model: model) }
@@ -113,7 +122,7 @@ struct WeeklyPlanView: View {
     }
 
     private func rangeLine(_ plan: NutritionWeekPlan) -> String {
-        var s = "Range \(Format.range(plan.request.calories.lower, plan.request.calories.upper)) kcal"
+        var s = "\(Format.range(plan.request.calories.lower, plan.request.calories.upper)) kcal"
         if let p = plan.request.protein { s += ", \(Format.range(p.lower, p.upper)) g protein" }
         return s
     }
@@ -125,43 +134,136 @@ struct PlannedMealRow: View {
     @Environment(\.surfaceTone) private var tone
     @Environment(NutritionStore.self) private var store
     let meal: NutritionPlannedMeal
-    let alternatives: [NutritionPlate]
-    let onSwap: @MainActor (String) -> Void
+    let canSwap: Bool
+    let onSwap: @MainActor () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: Space.s) {
+        HStack(spacing: Space.s) {
+            FoodArt(category: art, size: 52)
             VStack(alignment: .leading, spacing: 2) {
                 Text(meal.slot.title).textStyle(.footnote).foregroundStyle(tone.ink2)
                 Text(meal.title).textStyle(.headline).foregroundStyle(tone.ink)
-                Text(components).textStyle(.footnote).foregroundStyle(tone.ink2)
-                Text("\(Format.number(meal.nutrition.kcal)) kcal, \(Format.number(meal.nutrition.proteinG)) g protein")
-                    .textStyle(.footnote).foregroundStyle(tone.ink2)
-                    .contentTransition(.numericText())
+                HStack(spacing: Space.s) {
+                    Label(Format.number(meal.nutrition.kcal), systemImage: "flame.fill")
+                    Label("\(Format.number(meal.nutrition.proteinG))g", systemImage: "bolt.fill")
+                    if meal.components.contains(where: \.isAddition) {
+                        Label("Topped up", systemImage: "plus.circle")
+                    }
+                }
+                .labelStyle(CompactLabelStyle())
+                .textStyle(.caption)
+                .foregroundStyle(tone.ink2)
+                .contentTransition(.numericText())
             }
             Spacer(minLength: Space.s)
-            if !alternatives.isEmpty {
-                Menu {
-                    ForEach(alternatives) { plate in
-                        Button(plate.title) { onSwap(plate.id) }
-                    }
-                } label: {
+            if canSwap {
+                Button(action: onSwap) {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .frame(width: Size.minTouch, height: Size.minTouch)
                         .foregroundStyle(tone.accent)
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Swap \(meal.slot.title.lowercased())")
                 .accessibilityIdentifier("plan.swap.\(meal.slot.rawValue)")
             }
         }
         .padding(.vertical, Space.xs)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(components)
+    }
+
+    private var art: FoodArtCategory? {
+        let main = meal.components.first { !$0.isAddition }.flatMap { c in store.recipes.first { $0.id == c.recipeID } }
+        return main.flatMap { FoodArtCategory.category(for: $0) } ?? FoodArtCategory.category(name: meal.title)
     }
 
     private var components: String {
         meal.components.map { c in
             let name = store.recipes.first { $0.id == c.recipeID }?.name ?? c.recipeID
-            let portion = NutritionText.servings(c.servings)
-            return c.isAddition ? "\(name), \(portion), added for your targets" : "\(name), \(portion)"
+            return "\(name), \(NutritionText.servings(c.servings))\(c.isAddition ? ", added for your targets" : "")"
         }
         .joined(separator: ". ")
+    }
+}
+
+/// Plates that can replace a planned meal.
+struct MealSwapSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(NutritionStore.self) private var store
+    let meal: NutritionPlannedMeal
+    let alternatives: [NutritionPlate]
+    let onPick: @MainActor (String) -> Void
+
+    var body: some View {
+        SheetStack {
+            ScreenScroll {
+                EmptyView()
+            } content: {
+                Panel(title: meal.title) {
+                    ContentStateView(state: alternatives.isEmpty ? .empty : .loaded(alternatives),
+                                     emptyTitle: "No other plate fits") { list in
+                        VStack(spacing: 0) {
+                            ForEach(list) { plate in
+                                Button {
+                                    onPick(plate.id)
+                                    dismiss()
+                                } label: { row(plate) }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("plan.pick.\(plate.id)")
+                                if plate.id != list.last?.id { NutritionDivider() }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Swap \(meal.slot.title.lowercased())")
+        }
+    }
+
+    private func row(_ plate: NutritionPlate) -> some View {
+        let first = plate.components.first.flatMap { c in store.recipes.first { $0.id == c.recipeID } }
+        return HStack(spacing: Space.s) {
+            FoodArt(category: first.flatMap { FoodArtCategory.category(for: $0) } ?? FoodArtCategory.category(name: plate.title), size: 44)
+            Text(plate.title).textStyle(.headline).foregroundStyle(Palette.ink)
+            Spacer(minLength: 0)
+            Image(systemName: "arrow.left.arrow.right").foregroundStyle(Palette.panelAccent).accessibilityHidden(true)
+        }
+        .frame(minHeight: Size.choiceRow)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Seven compact columns: each day's planned energy and whether it fits.
+struct NutritionWeekStrip: View {
+    @Environment(\.surfaceTone) private var tone
+    let plan: NutritionWeekPlan
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: Space.xs) {
+            ForEach(plan.days) { day in
+                let isToday = Calendar.current.isDateInToday(day.date)
+                VStack(spacing: Space.xxs) {
+                    Text(Format.compact(day.totals.kcal))
+                        .textStyle(.caption)
+                        .foregroundStyle(day.fitsTargets ? tone.ink2 : tone.attention)
+                    Capsule()
+                        .fill(isToday ? tone.accent : (day.fitsTargets ? tone.muted.opacity(0.5) : tone.attention))
+                        .frame(width: 10, height: barHeight(day))
+                    Text(NutritionText.weekday(day.date))
+                        .textStyle(.caption)
+                        .foregroundStyle(isToday ? tone.ink : tone.ink2)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(day.date.formatted(.dateTime.weekday(.wide))), \(Format.number(day.totals.kcal)) kcal, \(Format.number(day.totals.proteinG)) g protein planned\(day.fitsTargets ? "" : ", outside your range")")
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 96)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func barHeight(_ day: NutritionPlannedDay) -> CGFloat {
+        let upper = max(plan.request.calories.upper * 1.15, 1)
+        return max(8, CGFloat(min(day.totals.kcal, upper) / upper) * 56)
     }
 }

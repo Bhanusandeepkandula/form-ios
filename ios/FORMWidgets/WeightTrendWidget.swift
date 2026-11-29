@@ -27,14 +27,15 @@ struct WeightTrendWidgetView: View {
         if let snapshot = entry.recent {
             content(snapshot)
         } else {
-            WidgetMessage(title: "Weight trend", message: "Open FORM to update your trend.")
+            WidgetMessage(symbol: "scalemass.fill", title: "Weight", message: "Weigh in to start")
         }
     }
 
     private func content(_ s: WidgetSnapshot) -> some View {
         let colors = WidgetColors(mode: mode)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Image(systemName: "scalemass.fill").foregroundStyle(colors.progress).accessibilityHidden(true)
                 Text("Weight").font(.headline).foregroundStyle(colors.ink)
                 Spacer(minLength: 0)
                 if s.isDemo { WidgetDemoTag() }
@@ -46,16 +47,17 @@ struct WeightTrendWidgetView: View {
                     .contentTransition(.numericText())
                     .privacySensitive(!s.showsDetailOnLockScreen)
                 if s.weightAverageKg != nil {
-                    Text("kg, 7-day average").font(.widgetUnit).foregroundStyle(colors.ink2)
+                    Text("kg").font(.widgetUnit).foregroundStyle(colors.ink2)
                 }
+                Spacer(minLength: 0)
+                change(s, colors: colors)
             }
-            Text(changeText(s)).font(.footnote).foregroundStyle(colors.ink2)
 
             if s.weightAverages.count >= 2 {
                 WeightSparkline(points: s.weightAverages, milestoneKg: s.milestone?.targetKg)
                     .privacySensitive(!s.showsDetailOnLockScreen)
             } else {
-                Text("Weigh in a few times a week to see a line.")
+                Label("Weigh in 2 more times", systemImage: "chart.xyaxis.line")
                     .font(.footnote).foregroundStyle(colors.ink2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
@@ -70,11 +72,21 @@ struct WeightTrendWidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func changeText(_ s: WidgetSnapshot) -> String {
-        guard let w = s.weeklyChangeKg else { return "Trend needs about 2 weeks of weigh-ins" }
-        let amount = WidgetFormat.number(abs(w), decimals: 1)
-        if abs(w) < 0.05 { return "Holding steady" }
-        return w < 0 ? "Down \(amount) kg a week" : "Up \(amount) kg a week"
+    /// Weekly change as an arrow and "0.6 kg/wk". Nothing until there's a trend.
+    @ViewBuilder
+    private func change(_ s: WidgetSnapshot, colors: WidgetColors) -> some View {
+        if let w = s.weeklyChangeKg {
+            let steady = abs(w) < 0.05
+            Label {
+                Text(steady ? "Steady" : "\(WidgetFormat.number(abs(w), decimals: 1)) kg/wk").monospacedDigit()
+            } icon: {
+                Image(systemName: steady ? "arrow.right" : (w < 0 ? "arrow.down.right" : "arrow.up.right"))
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(colors.ink2)
+            .privacySensitive(!s.showsDetailOnLockScreen)
+            .accessibilityLabel(steady ? "Holding steady" : (w < 0 ? "Down" : "Up") + " \(WidgetFormat.number(abs(w), decimals: 1)) kilograms a week")
+        }
     }
 }
 
@@ -135,11 +147,11 @@ struct MilestoneBar: View {
         let colors = WidgetColors(mode: mode)
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("Milestone \(WidgetFormat.number(milestone.targetKg, decimals: 1)) kg")
+                Label("\(WidgetFormat.number(milestone.targetKg, decimals: 1)) kg", systemImage: "flag.checkered")
                     .font(.footnote.weight(.semibold)).foregroundStyle(colors.ink)
                 Spacer(minLength: 0)
                 if let p = milestone.progress {
-                    Text(verbatim: "\(Int((p * 100).rounded()))% of the way").font(.footnote).foregroundStyle(colors.ink2)
+                    Text(verbatim: "\(Int((p * 100).rounded()))%").font(.footnote.monospacedDigit()).foregroundStyle(colors.ink2)
                 }
             }
             GeometryReader { geo in

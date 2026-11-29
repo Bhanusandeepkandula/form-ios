@@ -12,8 +12,7 @@ struct RestaurantEstimateView: View {
     var body: some View {
         NavigationStack {
             ScreenScroll {
-                Text("Pick the closest dish. Two quick questions narrow the range.")
-                    .textStyle(.body).foregroundStyle(.secondary)
+                EmptyView()
             } content: {
                 Panel(title: "Dishes") {
                     ContentStateView(state: dishes.isEmpty ? .empty : .loaded(dishes),
@@ -22,7 +21,7 @@ struct RestaurantEstimateView: View {
                         VStack(spacing: 0) {
                             ForEach(list) { dish in
                                 NavigationLink(value: dish.id) {
-                                    NutritionNavRow(title: dish.name, detail: rangeText(FoodRestaurant.estimate(dish)))
+                                    DishRow(name: dish.name, detail: rangeText(FoodRestaurant.estimate(dish)))
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityIdentifier("restaurant.dish.\(dish.id)")
@@ -50,7 +49,7 @@ struct RestaurantEstimateView: View {
     }
 
     private func rangeText(_ e: RestaurantEstimate) -> String {
-        "\(Format.range(e.kcal.lower, e.kcal.upper)) kcal before questions"
+        "\(Format.range(e.kcal.lower, e.kcal.upper)) kcal"
     }
 }
 
@@ -92,7 +91,7 @@ struct RestaurantQuestionsView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("restaurant.range")
         } content: {
-            Panel(title: "How big was the plate?") {
+            Panel(title: "Plate size") {
                 ForEach(RestaurantPortion.allCases, id: \.self) { p in
                     ChoiceRow(title: p.title, detail: gramsText(p), isSelected: portion == p) {
                         withAnimation(Motion.tap) { portion = p }
@@ -100,13 +99,13 @@ struct RestaurantQuestionsView: View {
                 }
             }
             if dish.askAboutOil {
-                Panel(title: "How oily was it?") {
+                Panel(title: "Oil") {
                     ForEach(RestaurantOil.allCases, id: \.self) { o in
                         ChoiceRow(title: o.title, isSelected: oil == o) { withAnimation(Motion.tap) { oil = o } }
                     }
                 }
             }
-            Panel(title: "How much did you eat?") {
+            Panel(title: "Eaten") {
                 Picker("Eaten", selection: $eaten) {
                     Text("All").tag(1.0)
                     Text("Three quarters").tag(0.75)
@@ -128,7 +127,7 @@ struct RestaurantQuestionsView: View {
             if saved, let suggestion {
                 Panel(title: "For later today") {
                     Text(suggestion).textStyle(.body)
-                    Text("No need to skip anything. A normal plate keeps the day balanced.")
+                    Text("No need to skip anything.")
                         .textStyle(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -177,5 +176,30 @@ struct RestaurantQuestionsView: View {
                                  source: .restaurant, provenance: .estimated)
         store.log(draft, context: context, isDemo: model.isDemo)
         withAnimation(Motion.fill) { saved = true }
+    }
+}
+
+/// A dish with its illustration and range.
+struct DishRow: View {
+    @Environment(\.surfaceTone) private var tone
+    let name: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            FoodArt(category: FoodArtCategory.category(name: name), size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).textStyle(.headline).foregroundStyle(tone.ink)
+                Label(detail, systemImage: "flame.fill").labelStyle(CompactLabelStyle())
+                    .textStyle(.footnote).foregroundStyle(tone.ink2)
+            }
+            Spacer(minLength: Space.s)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(tone.ink3)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: Size.choiceRow)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }

@@ -1,8 +1,11 @@
 import SwiftUI
 import SwiftData
+import Charts
 import FormCore
 
-/// The Training tab: this week's plan, readiness, the next session and a way into history.
+/// The Training tab: today's session as the hero, readiness, quick actions, data-driven
+/// insights, the week as seven capsules and a sessions chart. Secondary screens are sheets;
+/// the live workout is full screen.
 struct TrainingHomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -14,19 +17,23 @@ struct TrainingHomeView: View {
 
     @State private var training = TrainingModel()
     @State private var recovery = RecoveryModel()
-    @State private var path: [TrainingRoute] = []
+    @State private var sheet: TrainingSheet?
     @State private var activeSession: WorkoutSessionRecord?
-    @State private var showSettings = false
     @State private var pendingMiss: PlannedSession?
+    /// Chosen in the preview sheet; started once the sheet has gone so the cover can present.
+    @State private var pendingStart: PendingStart?
+
+    private struct PendingStart {
+        let session: PlannedSession
+        let kind: SessionProposalKind
+    }
 
     private var calendar: Calendar { .current }
     private var today: TrainingWeekday { TrainingWeekday(date: .now, calendar: calendar) }
     private var weekStart: Date { TrainingModel.monday(of: .now, calendar: calendar) }
 
-    private var completedThisWeek: [WorkoutSessionRecord] {
-        sessions.filter { $0.status == .completed && $0.startedAt >= weekStart }
-    }
-
+    private var completed: [WorkoutSessionRecord] { sessions.filter { $0.status == .completed } }
+    private var completedThisWeek: [WorkoutSessionRecord] { completed.filter { $0.startedAt >= weekStart } }
     private var completedIDs: Set<String> { Set(completedThisWeek.compactMap(\.plannedSessionID)) }
     private var inProgress: WorkoutSessionRecord? { sessions.first { $0.status == .inProgress } }
     private var bodyWeight: Double? { weights.last { $0.supersededBy == nil }?.kg }
@@ -42,39 +49,45 @@ struct TrainingHomeView: View {
     }
 
     var body: some View {
-        let week = plan
-        let readiness = snapshot
-        NavigationStack(path: $path) {
+        let result = plan
+        let week = result.week
+        let readiness = snapshot.assessment
+        let workouts = completed.map(\.completedWorkout)
+        let cards = makeInsights(week: week, readiness: readiness, workouts: workouts)
+        NavigationStack {
             ScreenScroll {
-                summary(week.week, readiness: readiness.assessment)
+                summary(week, readiness: readiness)
             } content: {
-                nextPanel(week.week, readiness: readiness.assessment)
-                weekPanel(week)
-                recoveryPanel(readiness)
-                morePanel
+                if !cards.isEmpty {
+                    VStack(spacing: Space.s) {
+                        ForEach(cards.prefix(3)) { insight in
+                            card(insight, week: week)
+                        }
+                    }
+                    .accessibilityIdentifier("training.insights")
+                }
+                weekPanel(result)
+                chartPanel(workouts, planned: week.sessions.filter(\.isTrainingDay).count)
                 Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
             }
             .navigationTitle("Training")
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .formNavigationSubtitle("Week \(week.week.weekIndex + 1), \(week.week.phase.title.lowercased())")
+            .formNavigationSubtitle("Week \(week.weekIndex + 1), \(week.phase.title.lowercased())")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
+                    Button { sheet = .settings } label: { Image(systemName: "slider.horizontal.3") }
                         .accessibilityLabel("Training preferences")
                         .accessibilityIdentifier("training.settings")
                 }
             }
-            .navigationDestination(for: TrainingRoute.self) { route in
-                destination(route, readiness: readiness.assessment)
-            }
-            .sheet(isPresented: $showSettings) {
-                TrainingSettingsSheet(training: training)
+            .sheet(item: $sheet, onDismiss: { startPending() }) { item in
+                sheetContent(item, readiness: readiness)
             }
             .confirmationDialog(missTitle, isPresented: missBinding, titleVisibility: .visible, presenting: pendingMiss) { session in
-                if let target = WeekRebalancer.rescheduleTarget(for: session.id, in: week.week, after: today, completedIDs: completedIDs) {
-                    Button("Move it to \(target.title)") { miss(session, .reschedule) }
+                if let target = WeekRebalancer.rescheduleTarget(for: session.id, in: week, after: today, completedIDs: completedIDs) {
+                    Button("Move to \(target.title)") { miss(session, .reschedule) }
                 }
-                Button("Drop it, no catch-up") { miss(session, .drop) }
+                Button("Drop it") { miss(session, .drop) }
             } message: { _ in
                 Text("Missed sessions are never doubled up.")
             }
@@ -86,7 +99,7 @@ struct TrainingHomeView: View {
             }
         }
         .environment(recovery)
-        .modifier(TrainingPlatformBridge(next: nextSession, planned: week.week.sessions.filter(\.isTrainingDay).count,
+        .modifier(TrainingPlatformBridge(next: nextSession, planned: week.sessions.filter(\.isTrainingDay).count,
                                          completed: completedThisWeek.count) { _ in openNext() })
         .task {
             training.load(isDemo: model.isDemo)
@@ -102,20 +115,213 @@ struct TrainingHomeView: View {
         let activeDone = completedThisWeek.map(\.activeMinutes).reduce(0, +)
         return VStack(alignment: .leading, spacing: Space.m) {
             DemoBanner()
-            Numeral(value: "\(completedThisWeek.count)", unit: "of \(planned) sessions done", style: .numeralHero)
-                .animation(Motion.number, value: completedThisWeek.count)
-                .accessibilityIdentifier("training.doneCount")
-            HStack(alignment: .top) {
-                BigStat(label: "Active minutes", value: Double(activeDone), unit: "min", provenance: .measured)
-                BigStat(label: "Planned this week", value: Double(week.plannedActiveMinutes), unit: "min", provenance: .planned)
+            hero(week)
+            HStack(alignment: .center, spacing: Space.l) {
+                Button { sheet = .recovery } label: {
+                    ReadinessRing(level: readiness.level, size: 92)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens recovery")
+                .accessibilityIdentifier("training.recovery")
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Numeral(value: "\(completedThisWeek.count)", unit: "of \(planned) sessions", style: .numeralLarge)
+                        .animation(Motion.number, value: completedThisWeek.count)
+                        .accessibilityIdentifier("training.doneCount")
+                    Numeral(value: "\(activeDone)", unit: "of \(week.plannedActiveMinutes) min", style: .numeralMedium)
+                        .animation(Motion.number, value: activeDone)
+                }
+                Spacer(minLength: 0)
             }
-            Text(readiness.level.sentence).textStyle(.headline)
             if week.notes.contains(.notCleared) {
                 Notice(text: TrainingNote.notCleared.message)
             } else if week.notes.contains(.restricted) {
                 Notice(text: TrainingNote.restricted.message)
             }
+            QuickActionRow(actions: [
+                QuickAction("Start", symbol: "play.fill") { openNext() },
+                QuickAction("Library", symbol: "books.vertical.fill") { sheet = .library("") },
+                QuickAction("History", symbol: "clock.arrow.circlepath") { sheet = .history },
+                QuickAction("Recovery", symbol: "heart.fill") { sheet = .recovery },
+            ])
         }
+    }
+
+    /// Resume, today's session, the next one this week, or a rest day.
+    @ViewBuilder
+    private func hero(_ week: WeekPlan) -> some View {
+        if let running = inProgress {
+            Button { activeSession = running } label: {
+                HeroCard(symbol: running.focus.symbol, title: running.title,
+                         subtitle: "\(running.sets.filter { $0.status == .done }.count) of \(running.sets.count) sets") {
+                    HeroActionLabel(title: "Resume", symbol: "play.fill")
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("training.resume")
+        } else if let next = nextSession {
+            let isToday = next.weekday == today
+            Button { sheet = .preview(next) } label: {
+                HeroCard(symbol: next.focus.symbol, title: next.title, subtitle: heroDetail(next, isToday: isToday)) {
+                    HeroActionLabel(title: isToday ? "Start" : "View", symbol: isToday ? "play.fill" : "eye.fill")
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("training.next")
+        } else {
+            HeroCard(symbol: "checkmark.seal.fill", title: "Week done", subtitle: "New plan Monday")
+                .accessibilityIdentifier("training.weekDone")
+        }
+    }
+
+    private func heroDetail(_ s: PlannedSession, isToday: Bool) -> String {
+        var parts: [String] = []
+        if !isToday { parts.append(s.weekday.title) }
+        let exercises = s.exercises.filter { $0.exercise?.kind == .strength }.count
+        if s.focus.isStrength, exercises > 0 { parts.append("\(exercises) exercises") }
+        if s.minutes > 0 { parts.append("\(s.minutes) min") }
+        return parts.joined(separator: ", ")
+    }
+
+    // MARK: Insights
+
+    private func makeInsights(week: WeekPlan, readiness: ReadinessAssessment, workouts: [CompletedWorkout]) -> [TrainingInsight] {
+        let history = WorkoutHistory(sessions)
+        let ids = Set(history.sessions.flatMap { $0.sets.map(\.exerciseID) })
+        var performances: [String: [ExercisePerformance]] = [:]
+        for id in ids where ExerciseLibrary.exercise(id)?.isLoadTracked == true {
+            performances[id] = history.performances(id)
+        }
+        let input = TrainingInsightInput(workouts: workouts, week: week, today: today, completedPlannedIDs: completedIDs,
+                                         readiness: readiness, performances: performances,
+                                         clearance: model.profile?.clearance ?? .notYet, now: .now)
+        return TrainingInsights.make(input, calendar: calendar)
+    }
+
+    private func card(_ insight: TrainingInsight, week: WeekPlan) -> some View {
+        let kind: InsightCard.Kind = switch insight.kind {
+        case .good: .good
+        case .watch: .watch
+        case .info: .info
+        }
+        var handler: (@MainActor () -> Void)?
+        if let action = insight.action {
+            handler = { perform(action, week: week) }
+        }
+        return InsightCard(kind: kind, symbol: insight.symbol, headline: insight.headline, evidence: insight.evidence,
+                           series: insight.series, actionTitle: actionTitle(insight.action), action: handler)
+            .accessibilityIdentifier("training.insight.\(insight.rule.rawValue)")
+    }
+
+    private func actionTitle(_ action: TrainingInsight.Action?) -> String? {
+        switch action {
+        case .lighterSession: "See session"
+        case .reviewMissed: "Review"
+        case .openHistory: "History"
+        case .openExercise: "Details"
+        case .openLibrary: "Exercises"
+        case nil: nil
+        }
+    }
+
+    private func perform(_ action: TrainingInsight.Action, week: WeekPlan) {
+        switch action {
+        case .lighterSession:
+            if let s = week.session(on: today) { sheet = .preview(s) }
+        case .reviewMissed(let id):
+            pendingMiss = week.session(id: id)
+        case .openHistory:
+            sheet = .history
+        case .openExercise(let id):
+            sheet = .exercise(id)
+        case .openLibrary(let muscle):
+            sheet = .library(muscle.title)
+        }
+    }
+
+    // MARK: Week
+
+    private func weekPanel(_ result: RebalanceResult) -> some View {
+        let week = result.week
+        return Panel(title: "This week") {
+            WeekStrip(sessions: week.sessions, today: today, completedIDs: completedIDs,
+                      canMarkMissed: { canMarkMissed($0) },
+                      canUndo: { training.missedEvent(for: $0.id, weekIndex: week.weekIndex) != nil },
+                      open: { sheet = .preview($0) },
+                      markMissed: { pendingMiss = $0 },
+                      undo: { s in withAnimation(Motion.step) { training.undoMissed(sessionID: s.id, weekIndex: week.weekIndex) } })
+            ForEach(Array(result.adjustments.enumerated()), id: \.offset) { _, adjustment in
+                Notice(text: adjustment.summary)
+            }
+            let notes = week.notes.filter { [TrainingNote.fewerDaysAvailable, .injuryAdjusted].contains($0) }
+            ForEach(notes, id: \.self) { note in
+                Text(note.message).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+            }
+        }
+    }
+
+    // MARK: Chart
+
+    private func chartPanel(_ workouts: [CompletedWorkout], planned: Int) -> some View {
+        let weeks = TrainingInsights.weeklyTotals(workouts, weeks: 6, asOf: .now, calendar: calendar)
+        return VStack(alignment: .leading, spacing: Space.s) {
+            SectionHeader(title: "Sessions", action: "History") { sheet = .history }
+            Group {
+                if workouts.isEmpty {
+                    ContentStateView<Never, EmptyView>(state: .empty, emptyTitle: "No workouts yet",
+                                                       emptyMessage: "Finish a session to start the chart") { _ in EmptyView() }
+                } else {
+                    WeeklySessionsChart(weeks: weeks, planned: planned)
+                }
+            }
+            .tone(.panel)
+            .padding(Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
+        }
+    }
+
+    // MARK: Sheets
+
+    @ViewBuilder
+    private func sheetContent(_ item: TrainingSheet, readiness: ReadinessAssessment) -> some View {
+        switch item {
+        case .preview(let session):
+            TrainingSheetHost {
+                SessionPreviewView(session: session,
+                                   proposal: session.weekday == today ? SessionAdjuster.propose(for: session, readiness: readiness) : nil,
+                                   readiness: readiness.level, clearance: model.profile?.clearance ?? .notYet,
+                                   isCompleted: completedIDs.contains(session.id),
+                                   canStart: inProgress == nil && session.status != .missed) { chosen, kind in
+                    pendingStart = PendingStart(session: chosen, kind: kind)
+                    sheet = nil
+                }
+            }
+            .formSheet()
+        case .library(let query):
+            TrainingSheetHost { ExerciseLibraryView(initialQuery: query) }
+                .formSheet()
+        case .history:
+            TrainingSheetHost { WorkoutHistoryView() }
+                .formSheet()
+        case .recovery:
+            TrainingSheetHost { RecoveryView() }
+                .environment(recovery)
+                .formSheet(detents: [.large])
+        case .settings:
+            TrainingSettingsSheet(training: training)
+                .formSheet()
+        case .exercise(let id):
+            TrainingSheetHost {
+                if let exercise = ExerciseLibrary.exercise(id) { ExerciseDetailView(exercise: exercise) }
+            }
+            .formSheet()
+        }
+    }
+
+    private func startPending() {
+        guard let pending = pendingStart else { return }
+        pendingStart = nil
+        start(pending.session, kind: pending.kind, readiness: snapshot.assessment.level)
     }
 
     // MARK: Next session
@@ -126,67 +332,12 @@ struct TrainingHomeView: View {
         }
     }
 
-    @ViewBuilder
-    private func nextPanel(_ week: WeekPlan, readiness: ReadinessAssessment) -> some View {
-        if let running = inProgress {
-            Panel(title: "Workout in progress", subtitle: running.title) {
-                Text("\(running.sets.filter { $0.status == .done }.count) of \(running.sets.count) sets done")
-                    .textStyle(.body).foregroundStyle(.secondary)
-                PrimaryButton(title: "Resume workout") { activeSession = running }
-                    .accessibilityIdentifier("training.resume")
-            }
-        } else if let next = nextSession {
-            Panel(title: next.weekday == today ? "Today" : next.weekday.title, subtitle: next.title) {
-                NextSessionSummary(session: next)
-                if next.weekday == today {
-                    let proposal = SessionAdjuster.propose(for: next, readiness: readiness)
-                    if proposal.kind != .asPlanned {
-                        Notice(text: proposal.kind.title + ". " + readiness.foodNote)
-                    }
-                }
-                PrimaryButton(title: "See session") { path.append(.preview(next)) }
-                    .accessibilityIdentifier("training.next")
-            }
-        } else {
-            Panel(title: "Next session") {
-                ContentStateView<Never, EmptyView>(state: .empty, emptyTitle: "Nothing left this week",
-                                                   emptyMessage: "Rest up. Next week's plan starts Monday.") { _ in EmptyView() }
-            }
-        }
-    }
-
-    // MARK: Week
-
-    private func weekPanel(_ result: RebalanceResult) -> some View {
-        let week = result.week
-        return Panel(title: "This week", subtitle: "\(week.strengthSessionCount) strength, \(week.plannedActiveMinutes) active minutes planned") {
-            VStack(spacing: 0) {
-                ForEach(Array(week.sessions.enumerated()), id: \.element.id) { i, session in
-                    if i > 0 { RowDivider() }
-                    WeekDayRow(session: session, isToday: session.weekday == today,
-                               isDone: completedIDs.contains(session.id),
-                               canMarkMissed: canMarkMissed(session),
-                               canUndo: training.missedEvent(for: session.id, weekIndex: week.weekIndex) != nil,
-                               open: { path.append(.preview(session)) },
-                               markMissed: { pendingMiss = session },
-                               undo: { withAnimation(Motion.step) { training.undoMissed(sessionID: session.id, weekIndex: week.weekIndex) } })
-                }
-            }
-            ForEach(Array(result.adjustments.enumerated()), id: \.offset) { _, adjustment in
-                Notice(text: adjustment.summary)
-            }
-            ForEach(week.notes.filter { $0 != .notCleared && $0 != .restricted }, id: \.self) { note in
-                Text(note.message).textStyle(.footnote).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    /// From Siri, a widget or a notification: resume, or show the next session.
+    /// Quick action, Siri, a widget or a notification: resume, or show the next session.
     private func openNext() {
         if let running = inProgress {
             activeSession = running
         } else if let next = nextSession {
-            path = [.preview(next)]
+            sheet = .preview(next)
         }
     }
 
@@ -208,71 +359,6 @@ struct TrainingHomeView: View {
             training.markMissed(session, resolution: resolution, today: today)
         }
         pendingMiss = nil
-    }
-
-    // MARK: Recovery
-
-    private func recoveryPanel(_ r: RecoverySnapshot.Result) -> some View {
-        Panel(title: "Recovery", subtitle: r.lastNight.map { "Slept \(SleepAnalysis.durationText($0.asleepSeconds)), from \($0.source.name)" }) {
-            ForEach(Array(r.assessment.reasons.prefix(3).enumerated()), id: \.offset) { _, reason in
-                ReasonRow(reason: reason)
-            }
-            NavigationLink(value: TrainingRoute.recovery) {
-                LinkRow(title: "Sleep and recovery")
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("training.recovery")
-        }
-    }
-
-    // MARK: More
-
-    private var morePanel: some View {
-        Panel(title: "History and exercises") {
-            if let last = sessions.first(where: { $0.status == .completed }) {
-                Text("Last workout \(last.startedAt.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))), \(last.title.lowercased())")
-                    .textStyle(.callout).foregroundStyle(.secondary)
-            }
-            VStack(spacing: 0) {
-                NavigationLink(value: TrainingRoute.history) { LinkRow(title: "Workout history") }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("training.history")
-                RowDivider()
-                NavigationLink(value: TrainingRoute.library) { LinkRow(title: "Exercise library") }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("training.library")
-            }
-        }
-    }
-
-    // MARK: Navigation
-
-    @ViewBuilder
-    private func destination(_ route: TrainingRoute, readiness: ReadinessAssessment) -> some View {
-        switch route {
-        case .preview(let session):
-            SessionPreviewView(session: session,
-                               proposal: session.weekday == today ? SessionAdjuster.propose(for: session, readiness: readiness) : nil,
-                               readiness: readiness.level, clearance: model.profile?.clearance ?? .notYet,
-                               isCompleted: completedIDs.contains(session.id),
-                               canStart: inProgress == nil && session.status != .missed) { chosen, kind in
-                start(chosen, kind: kind, readiness: readiness.level)
-            }
-        case .history:
-            WorkoutHistoryView()
-        case .library:
-            ExerciseLibraryView()
-        case .recovery:
-            RecoveryView()
-        case .exercise(let id):
-            if let exercise = ExerciseLibrary.exercise(id) {
-                ExerciseDetailView(exercise: exercise)
-            }
-        case .summary(let id):
-            if let record = sessions.first(where: { $0.id == id }) {
-                WorkoutSummaryView(session: record)
-            }
-        }
     }
 
     // MARK: Start
@@ -313,30 +399,11 @@ struct TrainingHomeView: View {
             }
         }
         try? context.save()
-        path.removeAll()
         activeSession = record
     }
 }
 
 // MARK: - Rows
-
-private struct NextSessionSummary: View {
-    @Environment(\.surfaceTone) private var tone
-    let session: PlannedSession
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.l) {
-            Numeral(value: "\(session.minutes)", unit: "min", style: .numeralMedium)
-            if session.focus.isStrength {
-                Numeral(value: "\(session.exercises.filter { $0.exercise?.kind == .strength }.count)", unit: "exercises", style: .numeralMedium)
-            }
-        }
-        Text(session.exercises.compactMap { $0.exercise?.name }.prefix(4).joined(separator: ", "))
-            .textStyle(.callout)
-            .foregroundStyle(tone.ink2)
-            .lineLimit(2)
-    }
-}
 
 struct LinkRow: View {
     @Environment(\.surfaceTone) private var tone
@@ -360,92 +427,3 @@ struct LinkRow: View {
     }
 }
 
-private struct WeekDayRow: View {
-    @Environment(\.surfaceTone) private var tone
-    let session: PlannedSession
-    let isToday: Bool
-    let isDone: Bool
-    let canMarkMissed: Bool
-    let canUndo: Bool
-    let open: @MainActor () -> Void
-    let markMissed: @MainActor () -> Void
-    let undo: @MainActor () -> Void
-
-    var body: some View {
-        HStack(spacing: Space.s) {
-            Button(action: open) {
-                HStack(spacing: Space.s) {
-                    Image(systemName: symbol)
-                        .font(.title3)
-                        .foregroundStyle(symbolColor)
-                        .frame(width: 28)
-                        .contentTransition(.symbolEffect(.replace))
-                        .accessibilityHidden(true)
-                    Text(session.weekday.short)
-                        .textStyle(.headline)
-                        .foregroundStyle(isToday ? tone.accent : tone.ink)
-                        .frame(width: 44, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(session.title)
-                            .textStyle(.body)
-                            .foregroundStyle(tone.ink)
-                            .strikethrough(session.status == .missed, color: tone.ink3)
-                        if let detail { Text(detail).textStyle(.footnote).foregroundStyle(tone.ink2) }
-                    }
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 52)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(session.focus == .rest)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(session.weekday.title), \(session.title)\(statusLabel)")
-            .accessibilityIdentifier("training.day.\(session.weekday.rawValue)")
-
-            if canMarkMissed || canUndo {
-                Menu {
-                    if canMarkMissed {
-                        Button("Mark as missed", systemImage: "forward") { markMissed() }
-                    }
-                    if canUndo {
-                        Button("Undo", systemImage: "arrow.uturn.backward") { undo() }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .frame(width: Size.minTouch, height: Size.minTouch)
-                        .foregroundStyle(tone.ink2)
-                }
-                .accessibilityLabel("Change \(session.weekday.title)")
-            }
-        }
-        .opacity(session.status == .missed ? 0.55 : 1)
-        .sensoryFeedback(.success, trigger: isDone)
-    }
-
-    private var detail: String? {
-        if session.status == .moved, let from = session.movedFrom { return "Moved from \(from.title)" }
-        if session.status == .missed { return "Missed" }
-        guard session.focus != .rest else { return nil }
-        return "\(session.minutes) min"
-    }
-
-    private var symbol: String {
-        if isDone { return "checkmark.circle.fill" }
-        if session.status == .missed { return "forward.circle" }
-        if session.focus == .rest { return "moon" }
-        return isToday ? "circle.inset.filled" : "circle"
-    }
-
-    private var symbolColor: Color {
-        if isDone || isToday { return tone.accent }
-        return tone.ink3
-    }
-
-    private var statusLabel: String {
-        if isDone { return ", done" }
-        if session.status == .missed { return ", missed" }
-        if isToday { return ", today" }
-        return ""
-    }
-}

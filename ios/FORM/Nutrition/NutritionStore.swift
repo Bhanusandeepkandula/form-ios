@@ -194,7 +194,7 @@ final class NutritionStore {
     /// Rebuilds this week's list from the plan. Checked items and edited prices are kept.
     func syncGroceries(_ report: GroceryReport, existing: [GroceryItem], context: ModelContext, isDemo: Bool) {
         let week = plan?.request.startDate ?? Self.weekStart()
-        let current = existing.filter { $0.weekStart == week && $0.isDemo == isDemo }
+        let current = existing.filter { $0.weekStart == week && $0.isDemo == isDemo && $0.addedFromRecipe == nil }
         var byFood: [String: GroceryItem] = [:]
         for item in current { byFood[item.foodID] = item }
         let wanted = report.toBuy
@@ -237,6 +237,53 @@ final class NutritionStore {
             item.updatedAt = .now
         }
         try? context.save()
+    }
+
+    // MARK: Recipe actions
+
+    /// Favourites live on `SavedMeal`, the same record the log sheet shows as favourites.
+    func isFavourite(_ recipeID: String, saved: [SavedMeal], isDemo: Bool) -> Bool {
+        saved.contains { $0.recipeID == recipeID && $0.isDemo == isDemo && $0.isFavourite }
+    }
+
+    func toggleFavourite(_ recipe: Recipe, saved: [SavedMeal], context: ModelContext, isDemo: Bool) {
+        if let match = saved.first(where: { $0.recipeID == recipe.id && $0.isDemo == isDemo }) {
+            match.isFavourite.toggle()
+        } else if let n = RecipeEngine.nutrition(recipe, catalog: catalog) {
+            context.insert(SavedMeal(name: recipe.name, recipeID: recipe.id, servings: 1, unit: .serving,
+                                     nutrients: n.perServing, isFavourite: true, isDemo: isDemo))
+        }
+        try? context.save()
+    }
+
+    /// Adds what a recipe needs, minus the pantry, to this week's grocery list. Returns the line count.
+    @discardableResult
+    func addToGroceries(_ recipe: Recipe, servings: Double, pantryItems: [PantryItem], context: ModelContext,
+                        isDemo: Bool) -> Int {
+        let stock = pantry(pantryItems.filter { $0.isDemo == isDemo })
+        let needs = RecipeActions.groceryNeeds(recipe, servings: servings, pantry: stock,
+                                               prices: prices(context: context, isDemo: isDemo), catalog: catalog)
+        let week = plan?.request.startDate ?? Self.weekStart()
+        let existing = (try? context.fetch(FetchDescriptor<GroceryItem>(
+            predicate: #Predicate { $0.weekStart == week && $0.isDemo == isDemo }))) ?? []
+        let nextIndex = (existing.map(\.sortIndex).max() ?? 0) + 1
+        for (i, need) in needs.enumerated() {
+            if let item = existing.first(where: { $0.foodID == need.foodID && $0.addedFromRecipe != nil && !$0.isChecked }) {
+                item.neededG += need.neededG
+                item.packages = max(1, Int((item.neededG / max(item.packageG, 1)).rounded(.up)))
+            } else {
+                context.insert(GroceryItem(weekStart: week, need: need, recipeName: recipe.name,
+                                           sortIndex: nextIndex + i, isDemo: isDemo))
+            }
+        }
+        try? context.save()
+        return needs.count
+    }
+
+    /// Meals this week a recipe could take over.
+    func planSlots(for recipeID: String, now: Date = .now) -> [RecipePlanSlot] {
+        guard let plan else { return [] }
+        return RecipeActions.planSlots(for: recipeID, in: plan, from: now, recipes: recipes, calendar: .current)
     }
 
     // MARK: Logging

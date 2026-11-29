@@ -259,6 +259,11 @@ struct CoachCache: Sendable {
         return dir.appending(path: "coach-cache.json")
     }
 
+    /// The advice-only conversation that runs with the person's own OpenAI key.
+    static var directURL: URL {
+        defaultURL.deletingLastPathComponent().appending(path: "coach-direct-cache.json")
+    }
+
     func load() -> Snapshot? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONCoding.decoder().decode(Snapshot.self, from: data)

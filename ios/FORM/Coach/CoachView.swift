@@ -2,9 +2,10 @@ import SwiftUI
 import SwiftData
 import FormCore
 
-/// The Coach tab. One of five states, checked in this order:
-/// no backend in this build, signed out, AI sharing not allowed, offline, ready.
-/// Offline and unreachable show today's numbers from FormCore, never a dead end.
+/// The Coach tab. The route comes first (`AIServices.route`): FORM's server, the person's own
+/// OpenAI key, or neither. Then, in order: key setup (neither), signed out (server only), AI
+/// sharing not allowed, offline, ready. Offline and unreachable show today's numbers from
+/// FormCore, never a dead end.
 struct CoachView: View {
     @Environment(AIServices.self) private var ai
     @Environment(AppModel.self) private var model
@@ -16,18 +17,32 @@ struct CoachView: View {
     @State private var showPrivacy = false
     @State private var showHistory = false
     @State private var showMemory = false
+    @State private var showKeySettings = false
     #if DEBUG
     @State private var showDiagnostics = false
     #endif
 
-    enum Phase: Equatable { case notConfigured, signedOut, needsConsent, offline, ready }
+    enum Phase: Equatable { case keySetup, signedOut, needsConsent, offline, ready, direct }
 
     private var phase: Phase {
-        if !ai.isConfigured { return .notConfigured }
-        if !ai.auth.isSignedIn { return .signedOut }
-        if !ai.consent.allowsAI { return .needsConsent }
-        if !ai.network.isOnline { return .offline }
-        return .ready
+        switch ai.route {
+        case .none:
+            return .keySetup
+        case .backend:
+            if !ai.auth.isSignedIn { return .signedOut }
+            if !ai.consent.allowsAI { return .needsConsent }
+            if !ai.network.isOnline { return .offline }
+            return .ready
+        case .direct:
+            if !ai.consent.allowsAI { return .needsConsent }
+            if !ai.network.isOnline { return .offline }
+            return .direct
+        }
+    }
+
+    private var conversation: any CoachConversation {
+        if ai.route == .direct { return ai.directCoach }
+        return ai.coach
     }
 
     private var todaysMeals: [MealEntry] {
@@ -47,6 +62,15 @@ struct CoachView: View {
                 .toolbar { toolbar }
                 .navigationDestination(isPresented: $showHistory) { ProposalHistoryView() }
                 .navigationDestination(isPresented: $showMemory) { MemoryView() }
+                .sheet(isPresented: $showKeySettings) {
+                    NavigationStack {
+                        OpenAIKeySettingsView()
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) { Button("Done") { showKeySettings = false } }
+                            }
+                    }
+                    .formSheet()
+                }
                 .sheet(isPresented: $showPrivacy) {
                     NavigationStack {
                         PrivacyCenterView(host: host.privacy)
@@ -69,16 +93,18 @@ struct CoachView: View {
     @ViewBuilder
     private var content: some View {
         switch phase {
-        case .notConfigured:
-            CoachFallbackView(snapshot: snapshot, reason: .notConfigured)
+        case .keySetup:
+            CoachKeySetupView()
         case .signedOut:
-            CoachSignInView()
+            CoachSignInView(onUseKey: { showKeySettings = true })
         case .needsConsent:
             AIConsentView()
         case .offline:
             CoachFallbackView(snapshot: snapshot, reason: .offline)
         case .ready:
-            CoachChatView(host: host, snapshot: snapshot)
+            CoachChatView(host: host, snapshot: snapshot, mode: .backend)
+        case .direct:
+            CoachChatView(host: host, snapshot: snapshot, mode: .direct(directContext))
         }
     }
 
@@ -91,14 +117,18 @@ struct CoachView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                if ai.auth.isSignedIn {
-                    Button("New conversation", systemImage: "square.and.pencil") { ai.coach.startNewConversation() }
-                        .disabled(ai.coach.isStreaming || ai.coach.messages.isEmpty)
+                if phase == .ready || phase == .direct {
+                    Button("New conversation", systemImage: "square.and.pencil") { conversation.startNewConversation() }
+                        .disabled(conversation.isStreaming || conversation.messages.isEmpty)
                 }
-                Button("Suggestion history", systemImage: "clock.arrow.circlepath") { showHistory = true }
-                if ai.auth.isSignedIn {
+                if ai.route == .backend {
+                    Button("Suggestion history", systemImage: "clock.arrow.circlepath") { showHistory = true }
+                }
+                if ai.route == .backend && ai.auth.isSignedIn {
                     Button("Coach memory", systemImage: "brain") { showMemory = true }
                 }
+                Button("OpenAI API key", systemImage: "key.fill") { showKeySettings = true }
+                    .accessibilityIdentifier("coach.keySettings")
                 #if DEBUG
                 Button("API diagnostics", systemImage: "stethoscope") { showDiagnostics = true }
                 #endif
@@ -119,6 +149,11 @@ struct CoachView: View {
         var consent: AIConsent
         var signedIn: Bool
         var online: Bool
+    }
+
+    /// Today's app data for the on-device coach, filtered by the person's sharing choices.
+    private var directContext: CoachContext {
+        CoachContext.make(model: model, consent: ai.consent.consent, mealsToday: todaysMeals, weighIns: weightLogs)
     }
 
     private var todaysWeight: WeightLog? {
