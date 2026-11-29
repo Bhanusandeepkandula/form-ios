@@ -23,6 +23,7 @@ struct BodyStep: View {
                     Text("cm · kg").tag(true)
                 }
                 .pickerStyle(.segmented)
+                .readableSystemControls()
 
                 section("Energy equation") {
                     HStack(spacing: Space.xs) {
