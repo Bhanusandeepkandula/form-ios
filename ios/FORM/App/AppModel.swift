@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import FormCore
 
-/// App-wide state. Business state only — views own presentation.
+/// App-wide state. Business state only, views own presentation.
 @MainActor
 @Observable
 final class AppModel {

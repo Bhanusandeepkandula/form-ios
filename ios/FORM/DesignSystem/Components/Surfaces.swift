@@ -50,8 +50,7 @@ struct ProvenanceTag: View {
     let provenance: Provenance
 
     var body: some View {
-        Label(title, systemImage: symbol)
-            .labelStyle(.titleAndIcon)
+        Text(title)
             .textStyle(.caption)
             .foregroundStyle(Palette.inkSecondary)
             .padding(.horizontal, 8).padding(.vertical, 3)
@@ -70,15 +69,6 @@ struct ProvenanceTag: View {
         }
     }
 
-    private var symbol: String {
-        switch provenance {
-        case .measured: "checkmark.seal"
-        case .estimated: "wand.and.stars"
-        case .planned: "calendar"
-        case .projected: "chart.line.uptrend.xyaxis"
-        case .missing: "minus"
-        }
-    }
 }
 
 /// Number + unit + label + provenance. Missing shows an em dash, never 0.
@@ -103,14 +93,15 @@ struct BigStat: View {
 /// Calm notice for safety and coaching messages.
 struct Notice: View {
     let text: String
-    var systemImage = "info.circle"
     var isAttention = false
 
     var body: some View {
-        Label {
+        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+            if isAttention {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.attention)
+                    .accessibilityLabel("Warning")
+            }
             Text(text).textStyle(.callout).foregroundStyle(Palette.ink)
-        } icon: {
-            Image(systemName: systemImage).foregroundStyle(isAttention ? Palette.attention : Palette.inkSecondary)
         }
         .padding(Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -151,7 +142,7 @@ struct ContentStateView<Value, Content: View>: View {
             ContentUnavailableView {
                 Label("Couldn't load", systemImage: "exclamationmark.triangle")
             } actions: {
-                if let retry { Button("Try Again", action: retry) }
+                if let retry { Button("Try again", action: retry) }
             }
         case .offline:
             ContentUnavailableView("You're offline", systemImage: "wifi.slash",
@@ -167,7 +158,7 @@ struct DemoBanner: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if model.isDemo {
-            Label("Sample data", systemImage: "eyeglasses")
+            Text("Sample data")
                 .textStyle(.caption)
                 .foregroundStyle(Palette.inkSecondary)
                 .padding(.horizontal, 10).padding(.vertical, 5)

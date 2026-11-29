@@ -16,7 +16,7 @@ struct ConnectStep: View {
 
     private var secondaryAction: (title: LocalizedStringKey, action: @MainActor () -> Void)? {
         if isDemo { return nil }
-        return (title: "Not Now", action: { store.advance() })
+        return (title: "Not now", action: { store.advance() })
     }
 
     var body: some View {
@@ -28,19 +28,14 @@ struct ConnectStep: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(reads.enumerated()), id: \.offset) { i, item in
                     if i > 0 { Divider().overlay(Palette.hairline) }
-                    Label {
-                        Text(item.1).textStyle(.body).foregroundStyle(Palette.ink)
-                    } icon: {
-                        Image(systemName: item.0).foregroundStyle(Palette.accent).frame(width: 28)
-                    }
-                    .frame(minHeight: 52, alignment: .leading)
+                    Text(item.1).textStyle(.body).foregroundStyle(Palette.ink)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                 }
             }
             .padding(.horizontal, Space.m)
             .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.surface))
 
-            Notice(text: "Stays on this iPhone.",
-                   systemImage: "lock")
+            Notice(text: "Stays on this iPhone.")
             if requesting { ProgressView() }
         }
     }
@@ -73,7 +68,7 @@ struct StartStep: View {
 
     var body: some View {
         OnboardingScaffold(store: store, title: "When do we start?",
-                                                      cta: choice == .today ? "Start Today" : "Remind Me That Morning",
+                                                      cta: choice == .today ? "Start today" : "Remind me that morning",
                            onContinue: finish) {
             VStack(spacing: Space.xs) {
                 ChoiceRow(title: "Today", detail: nil,

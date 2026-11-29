@@ -1,6 +1,6 @@
 name: TestFlight (manual)
 
-# Ships a signed build to TestFlight from GitHub's cloud Mac — no Mac needed on your side.
+# Ships a signed build to TestFlight from GitHub's cloud Mac, no Mac needed on your side.
 # One-time setup (all in a browser, works from Windows) is in docs/INSTALL_ON_IPHONE.md.
 # Required repository secrets:
 #   APPLE_TEAM_ID            10-character team ID (developer.apple.com › Membership)

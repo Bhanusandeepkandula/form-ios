@@ -33,9 +33,9 @@ struct NutritionView: View {
                 }
                 Panel(title: "Your kitchen") {
                     if let profile = model.profile {
-                        Text(profile.cuisines.isEmpty ? "No cuisines picked yet" : profile.cuisines.joined(separator: " · "))
+                        Text(profile.cuisines.isEmpty ? "No cuisines picked yet" : profile.cuisines.joined(separator: ", "))
                             .textStyle(.headline).foregroundStyle(Palette.ink)
-                        Text("\(profile.diet.title) · $\(Format.number(profile.weeklyBudgetUSD)) a week")
+                        Text("\(profile.diet.title), $\(Format.number(profile.weeklyBudgetUSD)) a week")
                             .textStyle(.callout).foregroundStyle(Palette.inkSecondary)
                         if !profile.allergies.isEmpty {
                             Text("Blocked: \(profile.allergies.joined(separator: ", "))")
@@ -108,8 +108,7 @@ struct TrainingView: View {
                         }
                     }
                 }
-                Notice(text: "Chest pain, fainting or severe breathlessness: stop and get urgent care.",
-                       systemImage: "cross.case", isAttention: true)
+                Notice(text: "Stop and get urgent care if you have chest pain, fainting or severe breathlessness.", isAttention: true)
             }
             .navigationTitle("Training")
             .formNavigationSubtitle("Week one")
@@ -142,10 +141,6 @@ struct CoachView: View {
     }
 
     private func bullet(_ text: String) -> some View {
-        Label {
-            Text(text).textStyle(.callout).foregroundStyle(Palette.ink)
-        } icon: {
-            Image(systemName: "checkmark").foregroundStyle(Palette.accent)
-        }
+        Text(text).textStyle(.callout).foregroundStyle(Palette.ink)
     }
 }

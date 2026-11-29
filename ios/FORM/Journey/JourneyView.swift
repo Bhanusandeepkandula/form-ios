@@ -65,7 +65,7 @@ struct JourneyView: View {
 
     private var headline: String {
         guard let w = trend.weeklyChangeKg else { return "Your trend starts here" }
-        return w < -0.05 ? "Trending down, steadily" : (w > 0.05 ? "Up a little — it happens" : "Holding steady")
+        return w < -0.05 ? "Trending down" : (w > 0.05 ? "Up a little" : "Holding steady")
     }
 
     private var summary: some View {
@@ -77,8 +77,7 @@ struct JourneyView: View {
                 BigStat(label: "To milestone", value: toMilestone, decimals: 1, unit: "kg", provenance: .projected)
             }
             if trend.isRapidLoss {
-                Notice(text: "Losing faster than 1% a week. Let's add food back.",
-                       systemImage: "exclamationmark.circle", isAttention: true)
+                Notice(text: "Losing faster than 1% a week. Let's add food back.", isAttention: true)
             } else if trend.isPlateau {
                 Notice(text: "Steady for 3 weeks. That's normal.")
             }
@@ -114,30 +113,16 @@ struct JourneyView: View {
                                  projection: range == .week ? [] : projection)
                     .accessibilityIdentifier("journey.weightChart")
             }
-            legend
         }
     }
 
     private var trendSubtitle: String {
         switch trend.confidence {
-        case .insufficient: "The trend needs 2 weeks of weigh-ins"
-        case .low: "Trend · low confidence"
-        case .moderate: "Trend · moderate confidence"
-        case .high: "Trend · high confidence"
+        case .insufficient: "Needs 2 weeks of weigh-ins"
+        case .low: "Low confidence"
+        case .moderate: "Moderate confidence"
+        case .high: "High confidence"
         }
-    }
-
-    private var legend: some View {
-        HStack(spacing: Space.m) {
-            legendItem(Circle().fill(Palette.inkTertiary.opacity(0.55)).frame(width: 8, height: 8), "Weigh-ins")
-            legendItem(Capsule().fill(Palette.accent).frame(width: 18, height: 3), "7-day average")
-            legendItem(RoundedRectangle(cornerRadius: 2).fill(Palette.accent.opacity(0.18)).frame(width: 18, height: 10), "Projection")
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func legendItem(_ mark: some View, _ text: String) -> some View {
-        HStack(spacing: 6) { mark; Text(text).textStyle(.caption).foregroundStyle(Palette.inkSecondary) }
     }
 
     private var dailyEnergy: [DatedValue] {
@@ -148,7 +133,7 @@ struct JourneyView: View {
     }
 
     private var energyPanel: some View {
-        Panel(title: "Energy", subtitle: "Last 30 days against your range") {
+        Panel(title: "Energy", subtitle: "Last 30 days") {
             ContentStateView(state: dailyEnergy.count < 3 || model.plan?.calories == nil ? .empty : .loaded(dailyEnergy),
                              emptyTitle: "A few days of logs first",
                              emptyMessage: "Appears after 3 days of logging.") { series in
@@ -183,7 +168,7 @@ struct AddWeightSheet: View {
             }
             .padding(Space.gutter)
             .background(Palette.canvas)
-            .navigationTitle("Weigh-In")
+            .navigationTitle("Weigh-in")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

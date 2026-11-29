@@ -83,7 +83,7 @@ def main():
     text = json.dumps(data, indent=2, sort_keys=True) + "\n"
     if "--check" in sys.argv:
         ok = path.exists() and path.read_text() == text
-        print("golden up to date" if ok else "golden is stale — rerun without --check")
+        print("golden up to date" if ok else "golden is stale, rerun without --check")
         sys.exit(0 if ok else 1)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)

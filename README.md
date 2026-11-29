@@ -1,4 +1,4 @@
-# FORM — built by you.
+# FORM, built by you.
 
 A native SwiftUI transformation coach: adaptive nutrition, Indian meal planning, training,
 recovery and an AI coach. Every number is deterministic, labelled (measured · estimate ·
@@ -11,14 +11,14 @@ screenshots in the browser and install on your iPhone through TestFlight.
 
 | Area | Status |
 |---|---|
-| Design system v2 — FORM palette, Apple text styles, native Liquid Glass (`DESIGN.md`, `ios/FORM/DesignSystem`) | done |
-| Deterministic engine — BMI, Mifflin–St Jeor, TDEE, safe calorie/protein ranges, macros, trends, plateaus, rapid-loss, projections (`ios/Packages/FormCore`) | done, tested |
-| Onboarding — 9 screens, value-moment-first, safety gates, plan reveal | done |
-| Today — energy & protein ruler gauges, meal log with eaten/skipped, steps capsules | done |
-| Journey — weight trend chart (7-day avg, milestone, projection cone), 30-day energy histogram, weigh-in logging | done |
-| HealthKit — authorization + steps/weight reads | done (device verification pending) |
+| Design system v2, FORM palette, Apple text styles, native Liquid Glass (`DESIGN.md`, `ios/FORM/DesignSystem`) | done |
+| Deterministic engine, BMI, Mifflin–St Jeor, TDEE, safe calorie/protein ranges, macros, trends, plateaus, rapid-loss, projections (`ios/Packages/FormCore`) | done, tested |
+| Onboarding, 9 screens, value-moment-first, safety gates, plan reveal | done |
+| Today, energy & protein ruler gauges, meal log with eaten/skipped, steps capsules | done |
+| Journey, weight trend chart (7-day avg, milestone, projection cone), 30-day energy histogram, weigh-in logging | done |
+| HealthKit, authorization + steps/weight reads | done (device verification pending) |
 | Nutrition / Training / Coach tabs | honest first versions; recipes, AI coach and workout execution are later phases |
-| Backend (FastAPI + OpenAI proxy), widgets, Live Activities | phases 3–6 — see `docs/ROADMAP.md` |
+| Backend (FastAPI + OpenAI proxy), widgets, Live Activities | phases 3–6, see `docs/ROADMAP.md` |
 
 ## Repository
 
@@ -49,7 +49,7 @@ python3 scripts/engine_reference.py --check
 ## Claude Code skills
 
 `scripts/install-skills.sh` installs every skill used to build this app into `~/.claude/skills`:
-rshankras/claude-code-apple-skills, dpearson2699/swift-ios-skills, komako-workshop/stringers,
+rshankras/claude-code-apple-skills, dpearson2699/swift-ios-skills, komako-workshop/stringers, felipebasurto/unslop-ui,
 all 36 repos indexed by twostraws/swift-agent-skills (SwiftUI Pro, SwiftData Pro, Swift Concurrency
 and Testing, widgets, App Intents, accessibility, Liquid Glass, App Store Connect CLI…),
 theheavenlyd3mon/hermes-profiles `ios-animations`, and the Mobbin plugin (MCP: needs a Mobbin Pro plan).

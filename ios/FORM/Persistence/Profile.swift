@@ -1,7 +1,7 @@
 import Foundation
 import FormCore
 
-/// The user's editable profile. Optional fields mean "skipped" — unknown is never zero.
+/// The user's editable profile. Optional fields mean "skipped", unknown is never zero.
 struct Profile: Codable, Equatable, Sendable {
     static let schemaVersion = 1
     var schemaVersion = Profile.schemaVersion
@@ -25,7 +25,7 @@ struct Profile: Codable, Equatable, Sendable {
     var diet: Diet = .nonVegetarian
     var allergies: [String] = []
     var weeklyBudgetUSD: Double = 50
-    var bedtimeMinutes: Int = 2 * 60          // 2:00 am — confirmed during onboarding
+    var bedtimeMinutes: Int = 2 * 60          // 2:00 am, confirmed during onboarding
     var wakeMinutes: Int = 9 * 60             // 9:00 am
     var prefersMetric = false
     var healthKitRequested = false

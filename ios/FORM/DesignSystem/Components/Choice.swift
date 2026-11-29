@@ -110,7 +110,7 @@ struct FlowLayout: Layout {
     }
 }
 
-/// Onboarding progress as a row of capsules. Status, not a control — so no glass.
+/// Onboarding progress as a row of capsules. Status, not a control, so no glass.
 struct StepCapsules: View {
     let current: Int
     let total: Int
@@ -129,7 +129,7 @@ struct StepCapsules: View {
     }
 }
 
-/// Field label above an input — sentence case, not an eyebrow.
+/// Field label above an input, sentence case, not an eyebrow.
 struct FieldLabel: View {
     let text: String
     var body: some View {

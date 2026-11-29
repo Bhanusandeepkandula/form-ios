@@ -6,7 +6,7 @@ public enum Provenance: String, Codable, Sendable, CaseIterable {
     case estimated    // derived by an equation or model
     case planned      // part of a plan, not yet happened
     case projected    // forward-looking range
-    case missing      // unknown — never treated as zero
+    case missing      // unknown, never treated as zero
 }
 
 /// A number with its kind. `value == nil` means unknown.
@@ -39,7 +39,7 @@ public enum Units {
     }
 }
 
-/// Inclusive numeric range used for every recommendation — FORM never gives a single "magic" number.
+/// Inclusive numeric range used for every recommendation, FORM never gives a single "magic" number.
 public struct ValueRange: Codable, Sendable, Equatable {
     public var lower: Double
     public var upper: Double

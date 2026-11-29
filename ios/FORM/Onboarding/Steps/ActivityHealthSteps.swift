@@ -67,8 +67,8 @@ struct HealthStep: View {
                 .padding(.horizontal, Space.m)
                 .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.surface))
 
-                Notice(text: "Chest pain, fainting or severe breathlessness: stop and get urgent care.",
-                       systemImage: "cross.case", isAttention: true)
+                Notice(text: "Stop and get urgent care if you have chest pain, fainting or severe breathlessness.",
+                       isAttention: true)
             }
         }
     }

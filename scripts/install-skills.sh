@@ -8,6 +8,7 @@ repos=(
   rshankras/claude-code-apple-skills
   dpearson2699/swift-ios-skills
   komako-workshop/stringers
+  felipebasurto/unslop-ui
 )
 # Every skill repo listed in Paul Hudson's index (github.com/twostraws/swift-agent-skills).
 git clone --depth 1 -q https://github.com/twostraws/swift-agent-skills "${tmp}/index"

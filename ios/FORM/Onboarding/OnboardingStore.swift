@@ -12,12 +12,12 @@ enum OnboardingPhase: Int, CaseIterable, Comparable {
     static let questionSteps: [OnboardingPhase] = [.body, .activity, .health, .food, .sleep, .connect]
 }
 
-/// Business state for onboarding. Plain object — no navigation or view types inside.
+/// Business state for onboarding. Plain object, no navigation or view types inside.
 @MainActor
 @Observable
 final class OnboardingStore {
     var phase: OnboardingPhase = .welcome
-    /// +1 forward, −1 back — drives the push direction of the step transition.
+    /// +1 forward, −1 back, drives the push direction of the step transition.
     private(set) var direction = 1
     var draft = Profile()
     var heightFeet = 6
@@ -85,7 +85,7 @@ final class OnboardingStore {
         }
     }
 
-    /// Fills the brief's development fixture — for "look around with sample data".
+    /// Fills the brief's development fixture, for "look around with sample data".
     func loadDemo() {
         draft = .demo
         ageText = "\(draft.ageYears ?? 26)"

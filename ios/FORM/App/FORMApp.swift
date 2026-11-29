@@ -24,7 +24,7 @@ struct FORMApp: App {
     }
 }
 
-/// Root swap: onboarding *replaces* the app's root — never a sheet over real content.
+/// Root swap: onboarding *replaces* the app's root, never a sheet over real content.
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context

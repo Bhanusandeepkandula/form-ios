@@ -25,13 +25,10 @@ struct WelcomeStep: View {
 
             VStack(alignment: .leading, spacing: Space.s) {
                 Text("FORM")
-                    .textStyle(.title)
+                    .textStyle(TextStyle(textStyle: .largeTitle, weight: .bold, displaySize: 52))
                     .foregroundStyle(Palette.ink)
-                Text("Small steps.\n\(Text("Real change.").foregroundStyle(Palette.accent))")
-                    .textStyle(TextStyle(textStyle: .largeTitle, weight: .heavy, displaySize: 46))
-                    .foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("A safe plan built from how you actually live.")
+                    .accessibilityAddTraits(.isHeader)
+                Text("A safe plan built from how you live.")
                     .textStyle(.body)
                     .foregroundStyle(Palette.inkSecondary)
             }
@@ -46,9 +43,9 @@ struct WelcomeStep: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .bottomBar {
             VStack(spacing: Space.xxs) {
-                PrimaryButton(title: "Build My Plan", action: onStart)
+                PrimaryButton(title: "Build my plan", action: onStart)
                     .accessibilityIdentifier("onboarding.start")
-                Button("Explore with Sample Data", action: onDemo)
+                Button("Explore with sample data", action: onDemo)
                     .textStyle(.callout)
                     .foregroundStyle(Palette.inkSecondary)
                     .frame(minHeight: Size.minTouch)

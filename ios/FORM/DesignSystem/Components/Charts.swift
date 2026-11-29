@@ -105,6 +105,14 @@ struct WeightTrendChart: View {
                     .accessibilityLabel(p.date.formatted(date: .abbreviated, time: .omitted))
                     .accessibilityValue("\(Format.number(p.value, decimals: 1)) kilograms measured")
             }
+            if let end = projection.last {
+                PointMark(x: .value("date", end.date), y: .value("projection", (end.low + end.high) / 2))
+                    .symbolSize(0)
+                    .annotation(position: .top, alignment: .trailing) {
+                        Text("Projection").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
+                    }
+                    .accessibilityHidden(true)
+            }
             ForEach(movingAverage) { p in
                 LineMark(x: .value("date", p.date), y: .value("7-day average", p.value))
                     .interpolationMethod(.monotone)
@@ -129,7 +137,7 @@ struct WeightTrendChart: View {
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         VStack(spacing: 0) {
                             Text("\(Format.number(s.value, decimals: 1)) kg").textStyle(.headline)
-                            Text("7-day average · \(s.date.formatted(.dateTime.day().month(.abbreviated)))").textStyle(.caption)
+                            Text(s.date.formatted(.dateTime.day().month(.abbreviated))).textStyle(.caption)
                         }
                         .foregroundStyle(Palette.onAccent)
                         .padding(.horizontal, 10).padding(.vertical, 6)

@@ -62,7 +62,7 @@ struct SecondaryButton: View {
     }
 }
 
-/// Circular icon control (back, close). Plain, unenclosed symbols — the glass is the enclosure.
+/// Circular icon control (back, close). Plain, unenclosed symbols, the glass is the enclosure.
 struct GlassIconButton: View {
     let systemImage: String
     let accessibilityLabel: LocalizedStringKey

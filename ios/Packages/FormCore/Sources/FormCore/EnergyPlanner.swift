@@ -1,15 +1,15 @@
 import Foundation
 
 public enum KidneyStatus: String, Codable, Sendable, CaseIterable {
-    case unknown          // never tested / not sure — protein shown as provisional, ask to confirm
+    case unknown          // never tested / not sure, protein shown as provisional, ask to confirm
     case normal           // confirmed normal by a clinician or lab
-    case impaired         // known kidney disease — protein target withheld, clinician sets it
+    case impaired         // known kidney disease, protein target withheld, clinician sets it
 }
 
 public enum ClearanceStatus: String, Codable, Sendable, CaseIterable {
     case cleared          // clinician OK'd exercise
-    case notYet           // hasn't been evaluated — walking + mobility only
-    case restricted       // clinician gave limits — follow them, no strength progression by FORM
+    case notYet           // hasn't been evaluated, walking + mobility only
+    case restricted       // clinician gave limits, follow them, no strength progression by FORM
 }
 
 /// Everything the engine needs. Optional = user skipped (unknown is not zero).
@@ -108,7 +108,7 @@ public struct Milestone: Codable, Sendable, Equatable, Identifiable {
 }
 
 public enum EnergyPlanner {
-    /// kcal per kg of body-weight change — conventional approximation, used only for ranges.
+    /// kcal per kg of body-weight change, conventional approximation, used only for ranges.
     public static let kcalPerKg = 7700.0
     public static let maxWeeklyLossFraction = 0.01   // never plan faster than 1 % body weight / week
     public static func calorieFloor(for sex: EquationSex) -> Double { sex == .female ? 1200 : 1500 }
@@ -166,7 +166,7 @@ public enum EnergyPlanner {
             loss = ValueRange((tdee.midpoint - upper) * 7 / kcalPerKg, (tdee.midpoint - lower) * 7 / kcalPerKg)
         }
 
-        // Protein — g/kg of reference weight (weight at BMI 25 when BMI > 25), rounded to 10 g.
+        // Protein, g/kg of reference weight (weight at BMI 25 when BMI > 25), rounded to 10 g.
         var protein: ValueRange?
         if let override = input.clinicianProteinRange {
             protein = override

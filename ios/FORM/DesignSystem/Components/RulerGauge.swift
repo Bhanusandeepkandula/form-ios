@@ -23,9 +23,9 @@ struct RulerGauge: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).textStyle(.headline).foregroundStyle(Palette.ink)
                 Spacer()
-                Text(statusText)
-                    .textStyle(.footnote)
-                    .foregroundStyle(isOver ? Palette.attention : Palette.inkSecondary)
+                if isOver {
+                    Text(statusText).textStyle(.footnote).foregroundStyle(Palette.attention)
+                }
             }
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Numeral(value: Format.number(value), unit: unit, style: .numeralMedium)

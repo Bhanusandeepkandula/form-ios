@@ -28,7 +28,7 @@ struct PlanRevealView: View {
         }
         .scrollIndicators(.hidden)
         .bottomBar {
-            PrimaryButton(title: "Looks Good", isEnabled: stage >= 3) { store.advance() }
+            PrimaryButton(title: "Looks good", isEnabled: stage >= 3) { store.advance() }
                 .opacity(stage >= 3 ? 1 : 0)
                 .accessibilityIdentifier("onboarding.reveal.continue")
         }
@@ -173,7 +173,7 @@ struct PlanRevealView: View {
 
     private var notes: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            ForEach(plan.blockers, id: \.self) { Notice(text: $0.message, systemImage: "exclamationmark.circle", isAttention: true) }
+            ForEach(plan.blockers, id: \.self) { Notice(text: $0.message, isAttention: true) }
             ForEach(plan.notes, id: \.self) { Notice(text: $0.message) }
         }
     }
@@ -185,13 +185,13 @@ enum WeekOne {
 
     static func plan(cleared: Bool) -> [Item] {
         [
-            Item(id: "mon", day: "Mon", plan: cleared ? "Upper body · 1–2 light sets" : "Easy walk · 10–15 min"),
-            Item(id: "tue", day: "Tue", plan: "Easy walk · 15–20 min"),
-            Item(id: "wed", day: "Wed", plan: cleared ? "Lower body · 1–2 light sets" : "Gentle mobility · 10 min"),
-            Item(id: "thu", day: "Thu", plan: "Recovery · stretching"),
-            Item(id: "fri", day: "Fri", plan: cleared ? "Full body · light" : "Easy walk · 15–20 min"),
+            Item(id: "mon", day: "Mon", plan: cleared ? "Upper body, 1–2 light sets" : "Easy walk, 10–15 min"),
+            Item(id: "tue", day: "Tue", plan: "Easy walk, 15–20 min"),
+            Item(id: "wed", day: "Wed", plan: cleared ? "Lower body, 1–2 light sets" : "Gentle mobility, 10 min"),
+            Item(id: "thu", day: "Thu", plan: "Stretching"),
+            Item(id: "fri", day: "Fri", plan: cleared ? "Light full body" : "Easy walk, 15–20 min"),
             Item(id: "sat", day: "Sat", plan: "Easy walk or cycle"),
-            Item(id: "sun", day: "Sun", plan: "Rest · meal prep"),
+            Item(id: "sun", day: "Sun", plan: "Rest and meal prep"),
         ]
     }
 }

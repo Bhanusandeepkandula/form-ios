@@ -7,8 +7,7 @@ struct FoodStep: View {
     private let allergens = ["Peanut", "Tree nuts", "Milk", "Egg", "Wheat / gluten", "Soy", "Fish", "Shellfish", "Sesame"]
 
     var body: some View {
-        OnboardingScaffold(store: store, title: "Your kitchen",
-                           subtitle: "Food you like, at a price you can afford.") {
+        OnboardingScaffold(store: store, title: "Your kitchen") {
             VStack(alignment: .leading, spacing: Space.l) {
                 chips("Cuisines", cuisines, in: \.cuisines)
                 VStack(alignment: .leading, spacing: Space.xs) {

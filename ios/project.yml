@@ -47,7 +47,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSHealthShareUsageDescription: "FORM reads the measurements you choose — like weight, steps, sleep and heart rate — to show your trends and keep your plan safe. Health data stays on this iPhone unless you turn on coach sharing."
+        NSHealthShareUsageDescription: "FORM reads the measurements you choose, such as weight, steps, sleep and heart rate, to show your trends and keep your plan safe. Health data stays on this iPhone unless you turn on coach sharing."
         NSHealthUpdateUsageDescription: "FORM can save the meals and workouts you log to Apple Health, only if you allow it."
         ITSAppUsesNonExemptEncryption: false
     settings:

@@ -54,7 +54,7 @@ public enum BodyMetrics {
         }
     }
 
-    /// Weight at a given BMI for this height — used as the protein reference weight.
+    /// Weight at a given BMI for this height, used as the protein reference weight.
     public static func weight(atBMI bmi: Double, heightCm: Double) -> Double {
         let m = heightCm / 100
         return bmi * m * m

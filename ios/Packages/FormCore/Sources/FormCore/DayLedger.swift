@@ -34,7 +34,7 @@ public struct DayLedger: Codable, Sendable, Equatable {
         plannedRemainingProteinG = planned.map(\.proteinG).reduce(0, +)
     }
 
-    /// Remaining to the *lower* bound of the target — FORM never tells someone to eat to zero.
+    /// Remaining to the *lower* bound of the target, FORM never tells someone to eat to zero.
     public func remaining(to target: ValueRange) -> ValueRange {
         ValueRange(max(0, target.lower - eatenKcal), max(0, target.upper - eatenKcal))
     }

@@ -39,7 +39,7 @@ struct TodayView: View {
         }
     }
 
-    // MARK: Summary — today's energy against the plan
+    // MARK: Summary, today's energy against the plan
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: Space.l) {
@@ -93,11 +93,7 @@ struct TodayView: View {
             ContentStateView(state: model.stepsWeek.isEmpty ? .empty : .loaded(model.stepsWeek),
                              emptyTitle: "No step data",
                              emptyMessage: "Connect Apple Health in your profile.") { days in
-                HStack(alignment: .firstTextBaseline) {
-                    Numeral(value: Format.number(days.last?.value ?? 0), unit: "steps today")
-                    Spacer()
-                    ProvenanceTag(provenance: .measured)
-                }
+                Numeral(value: Format.number(days.last?.value ?? 0), unit: "steps today")
                 CapsuleColumns(days: days, goal: 6000)
             }
         }
@@ -118,16 +114,16 @@ struct MealRow: View {
                 Text(meal.name).textStyle(.headline).foregroundStyle(Palette.ink)
                     .strikethrough(meal.status == .skipped, color: Palette.inkTertiary)
                 HStack(spacing: Space.xs) {
-                    Text("\(Format.number(meal.kcal)) kcal · \(Format.number(meal.proteinG)) g protein")
+                    Text("\(Format.number(meal.kcal)) kcal, \(Format.number(meal.proteinG)) g protein")
                         .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                     if meal.isEstimate { ProvenanceTag(provenance: .estimated) }
                 }
             }
             Spacer()
             Menu {
-                Button("Ate It", systemImage: "checkmark") { set(.eaten) }
+                Button("Ate it", systemImage: "checkmark") { set(.eaten) }
                 Button("Skipped", systemImage: "forward") { set(.skipped) }
-                Button("Back to Planned", systemImage: "calendar") { set(.planned) }
+                Button("Back to planned", systemImage: "calendar") { set(.planned) }
             } label: {
                 Image(systemName: "ellipsis")
                     .frame(width: Size.minTouch, height: Size.minTouch)

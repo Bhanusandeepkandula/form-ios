@@ -14,7 +14,7 @@ platform: "iOS 18.0+ SwiftUI. Liquid Glass APIs on iOS 26+ behind #available, wi
 5. **One accent.** Lime (dark) / forest (light) means progress, selection or the primary action. Amber means "have a look" and is never used to shame.
 6. **No eyebrows, minimal words.** No uppercase or letter-spaced labels anywhere. One short line beats a paragraph; cut any sentence the screen works without.
 
-## 2. Colour (role tokens — `Palette` in `ios/FORM/DesignSystem/Tokens.swift`)
+## 2. Colour (role tokens, `Palette` in `ios/FORM/DesignSystem/Tokens.swift`)
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `canvas` | `#F7F8F4` | `#101310` | App background |
@@ -30,7 +30,7 @@ platform: "iOS 18.0+ SwiftUI. Liquid Glass APIs on iOS 26+ behind #available, wi
 
 Canvas, surface, elevated, ink, secondary and accent come from the product brief; the rest are derived. Measured WCAG contrast on `surface`: ink 16.7 / 15.2, inkSecondary 6.6 / 7.1, inkTertiary 5.0 / 5.2, accent 6.3 / 12.5, attention 5.3 / 8.9, onAccent on accent 6.3 / 14.3 (light / dark). No gradients.
 
-## 3. Typography — Apple text styles
+## 3. Typography, Apple text styles
 Built on `Font.TextStyle`, so Dynamic Type, optical sizes and tracking come from the system. No manual tracking, no forced case, no fixed point sizes on text (display numerals scale through `@ScaledMetric(relativeTo:)`).
 | Role | Style | Weight | Design |
 |---|---|---|---|
@@ -48,27 +48,27 @@ Built on `Font.TextStyle`, so Dynamic Type, optical sizes and tracking come from
 | `numeralMedium` | Title 2 | Semibold | SF Pro Rounded, monospaced digits |
 | unit beside a numeral | one step down | Medium | SF Pro Rounded, `inkSecondary` |
 
-Case: sentence case for titles and body; title case for buttons and menu items (HIG). Numbers roll with `.contentTransition(.numericText())`.
+Case: sentence case everywhere, buttons and menus included. No em dashes; end the sentence or use a comma. En dashes only in ranges (2,200–2,400). No colons joining two clauses. Numbers roll with `.contentTransition(.numericText())`.
 
 ## 4. Liquid Glass (iOS 26+)
 - Tab bar, navigation bar and toolbar items: system, so they are glass automatically.
 - Primary action: `.buttonStyle(.glassProminent)` tinted `accent`, label `onAccent`, capsule, `.controlSize(.large)`.
-- Secondary action: `.buttonStyle(.glass)`. Icon buttons: `.glass` + `.buttonBorderShape(.circle)` with an unenclosed symbol (`chevron.left`, `plus` — never `plus.circle`).
+- Secondary action: `.buttonStyle(.glass)`. Icon buttons: `.glass` + `.buttonBorderShape(.circle)` with an unenclosed symbol (`chevron.left`, `plus`, never `plus.circle`).
 - Bottom actions: `.safeAreaBar(edge: .bottom)` (scroll-edge blur), not an overlay.
 - Never glass inside scrolling content (rows, chips, panels).
 - Fallbacks before iOS 26: `.borderedProminent` / `.bordered`, `safeAreaInset`.
 
 ## 5. Components
-1. **RulerGauge** — headline title and status on one row, numeral + "of range" below, then the bar: accent capsule (eaten), 45° hatch (estimated part), dashed outline (planned, not eaten), hairline ticks (remaining), two ink brackets (target range), attention segment past the upper bound.
-2. **CapsuleColumns** — 7 capsules on `elevated` tracks; past days `inkSecondary`, today `accent`; tap shows the value.
-3. **HairlineHistogram** — 30 thin capsule bars, target band in accent at 35 %, over-range bars in attention.
-4. **WeightTrendChart** — weigh-ins as faint dots, 7-day average as a 3pt accent line, milestone as a dashed rule, projection as an accent cone at 14 %.
-5. **BigStat** — numeral + unit, footnote label, provenance tag.
-6. **ChoiceRow / ChoiceChip** — `surface` when unselected, `accent` fill with `onAccent` text and check when selected.
-7. **Panel** — section title (Title 3 semibold) above a `surface` block with 24pt continuous corners.
-8. **Notice** — calm inline message; attention variant tints amber at 14 %.
-9. **ProvenanceTag** — Caption, sentence case ("Estimate"), on `elevated`.
-10. **ContentStateView** — loading, empty, offline and error states for every async section.
+1. **RulerGauge**, headline title and status on one row, numeral + "of range" below, then the bar: accent capsule (eaten), 45° hatch (estimated part), dashed outline (planned, not eaten), hairline ticks (remaining), two ink brackets (target range), attention segment past the upper bound.
+2. **CapsuleColumns**, 7 capsules on `elevated` tracks; past days `inkSecondary`, today `accent`; tap shows the value.
+3. **HairlineHistogram**, 30 thin capsule bars, target band in accent at 35 %, over-range bars in attention.
+4. **WeightTrendChart**, weigh-ins as faint dots, 7-day average as a 3pt accent line, milestone as a dashed rule, projection as an accent cone at 14 %.
+5. **BigStat**, numeral + unit, footnote label, provenance tag.
+6. **ChoiceRow / ChoiceChip**, `surface` when unselected, `accent` fill with `onAccent` text and check when selected.
+7. **Panel**, section title (Title 3 semibold) above a `surface` block with 24pt continuous corners.
+8. **Notice**, calm inline message; attention variant tints amber at 14 %.
+9. **ProvenanceTag**, Caption, sentence case ("Estimate"), on `elevated`.
+10. **ContentStateView**, loading, empty, offline and error states for every async section.
 
 Spacing: 4 · 8 · 12 · 16 · 24 · 32 · 48, gutter 20. Radii by role: panel 24, well 16, chip 12, capsule. Touch targets ≥ 44pt.
 

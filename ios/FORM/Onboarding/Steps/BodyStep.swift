@@ -60,7 +60,7 @@ struct BodyStep: View {
                 }
 
                 if let bmi = store.plan.bmi {
-                    Notice(text: "BMI \(Format.number(bmi, decimals: 1)) — a screening number only.")
+                    Notice(text: "BMI \(Format.number(bmi, decimals: 1)), a screening number only.")
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
@@ -89,7 +89,7 @@ struct BodyStep: View {
         switch sex {
         case .male: "Male equation"
         case .female: "Female equation"
-        case .unspecified: "Skip — show me a range"
+        case .unspecified: "Skip and show a range"
         }
     }
 

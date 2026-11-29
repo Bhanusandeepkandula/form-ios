@@ -2,7 +2,7 @@ import Foundation
 
 public extension PlanInput {
     /// Editable development fixture from the product brief. Used for previews, UI tests and
-    /// demo mode only — never as business logic. Real users enter their own profile.
+    /// demo mode only, never as business logic. Real users enter their own profile.
     static let ownerFixture = PlanInput(
         ageYears: 26,
         heightCm: Units.centimeters(feet: 6, inches: 0),

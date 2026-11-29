@@ -106,7 +106,7 @@ final class ScreenshotTests: XCTestCase {
             app.tabBars.buttons[tab].tap()
             sleep(1)
             try app.performAccessibilityAudit { issue in
-                findings.append("[\(tab)] \(issue.auditType) — \(issue.compactDescription) — \(issue.element?.debugDescription.prefix(160) ?? "")")
+                findings.append("[\(tab)] \(issue.auditType), \(issue.compactDescription), \(issue.element?.debugDescription.prefix(160) ?? "")")
                 return true
             }
         }

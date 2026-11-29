@@ -44,7 +44,7 @@ struct ProfileSheet: View {
                     }
                 }
                 Section("Apple Health") {
-                    Button("Connect or Review Access") { Task { try? await model.health.requestAuthorization() } }
+                    Button("Manage Health access") { Task { try? await model.health.requestAuthorization() } }
                     Text("iOS doesn't tell apps whether you allowed reading, so FORM treats \"no data\" and \"not allowed\" the same. Change access in Settings › Health › Data Access.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -54,9 +54,9 @@ struct ProfileSheet: View {
                 }
                 Section {
                     if model.isDemo {
-                        Button("Leave Sample Data and Set Up Mine") { reset() }
+                        Button("Leave sample data") { reset() }
                     }
-                    Button("Delete All My Data", role: .destructive) { confirmDelete = true }
+                    Button("Delete all my data", role: .destructive) { confirmDelete = true }
                         .accessibilityIdentifier("profile.deleteAll")
                 }
             }
@@ -66,7 +66,7 @@ struct ProfileSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .confirmationDialog("Delete everything?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete All Data", role: .destructive) { reset(all: true) }
+                Button("Delete all data", role: .destructive) { reset(all: true) }
             } message: {
                 Text("Removes your profile, meals and weigh-ins. Apple Health is untouched.")
             }
