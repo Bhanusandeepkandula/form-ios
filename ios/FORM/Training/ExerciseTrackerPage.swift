@@ -2,9 +2,10 @@ import SwiftUI
 import SwiftData
 import FormCore
 
-/// The Exercise page: minutes per day, week or month as capsule bars, the weekly goal and
-/// sessions as chips, today's minutes with Log workout, energy, sessions and streak, up to three
-/// insights, today's workouts (FORM's and Apple Health's), and links to the program and history.
+/// The Exercise page at the Water page's anatomy: minutes per day, week or month as capsule bars,
+/// the weekly goal, sessions and streak as chips. The white sheet holds today's minutes with
+/// Log workout and one stats row. Below the fold: up to three insights, today's workouts (FORM's
+/// and Apple Health's), and links to the live workout, program, library and history.
 struct ExerciseTrackerPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -21,7 +22,6 @@ struct ExerciseTrackerPage: View {
     @State private var sheet: ExerciseSheet?
     @State private var showsTrends = false
     @State private var activeSession: WorkoutSessionRecord?
-    @State private var savedTick = 0
 
     private var calendar: Calendar { .current }
     private var goal: Double { ExerciseTracker.weeklyGoalMinutes }
@@ -34,23 +34,24 @@ struct ExerciseTrackerPage: View {
         let all = entries
         let today = all.filter { calendar.isDate($0.start, inSameDayAs: now) }.sorted { $0.start > $1.start }
         let week = ExerciseTracker.buckets(all, by: .weekOfYear, count: 1, now: now, calendar: calendar).first
+        let streak = ExerciseTracker.streakDays(all, now: now, calendar: calendar)
         TrackerPage(tracker: .exercise, period: $period, onTrends: { showsTrends = true }) {
-            hero(all, week: week, now: now)
+            hero(all, week: week, streak: streak, now: now)
         } sheet: {
-            TrackerHeadline(value: Format.number(today.map(\.minutes).reduce(0, +)), unit: "min", label: "Exercise · Today",
+            TrackerHeadline(value: Format.number(today.map(\.minutes).reduce(0, +)), unit: "min", label: "Exercise today",
                             action: TrackerAction(title: "Log workout", systemImage: "plus", accessibilityID: "exercise.log") {
                                 sheet = .log
                             })
             TrackerStats([
-                TrackerStatItem(value: activeKcal.map { Format.number($0) } ?? "–", unit: "kcal", label: "Active energy"),
-                TrackerStatItem(value: "\(today.count)", label: today.count == 1 ? "Session" : "Sessions"),
-                TrackerStatItem(value: "\(ExerciseTracker.streakDays(all, now: now, calendar: calendar))", unit: "days", label: "Streak"),
+                TrackerStatItem(value: activeKcal.map { Format.number($0) } ?? Format.missing, unit: "kcal", label: "Active energy"),
+                TrackerStatItem(value: "\(today.count)", label: today.count == 1 ? "Session today" : "Sessions today"),
+                TrackerStatItem(value: Format.number(today.compactMap(\.energyKcal).reduce(0, +)), unit: "kcal", label: "Workout energy"),
             ])
+        } extras: {
             insights(all, now: now)
             todayList(today)
             links
         }
-        .sensoryFeedback(.success, trigger: savedTick)
         .sheet(item: $sheet, onDismiss: { Task { await load() } }) { item in sheetContent(item) }
         .fullScreenCover(item: $activeSession) { session in
             ActiveWorkoutView(session: session, injuries: training.settings.injuries,

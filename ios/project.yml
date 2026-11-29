@@ -68,6 +68,7 @@ targets:
         NSHealthShareUsageDescription: "FORM reads the measurements you choose, such as weight, steps, sleep and heart rate, to show your trends and keep your plan safe. Health data stays on this iPhone unless you turn on coach sharing."
         NSHealthUpdateUsageDescription: "FORM can save the meals, workouts, sleep and water you log to Apple Health, only if you allow it."
         NSMotionUsageDescription: "FORM counts your steps live while a walk you started is running."
+        NSLocationWhenInUseUsageDescription: "FORM uses your rough location to check the local weather forecast and suggest the best time for a walk today. Your location is not stored."
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
         NSCameraUsageDescription: "FORM uses the camera when you scan a meal or take a progress or profile photo. Progress and profile photos stay on this iPhone; a meal photo is sent for an estimate only when you scan."

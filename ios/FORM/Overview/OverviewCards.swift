@@ -21,10 +21,10 @@ struct OverviewInsightCard: View {
         case .todayVsUsual: .pistachio
         case .weekSteps: .lemon
         case .yearSteps: .peach
-        case .water: .sky
+        case .water: .mint
         case .stepCapsules: .blush
         case .sleep: .lilac
-        case .protein: .mint
+        case .protein: .sky
         }
     }
 
@@ -67,18 +67,23 @@ private struct TodayVsUsualCard: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Today").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
-                CardNumber(value: Format.number(card.today.last ?? 0), unit: nil)
+                Text("Today").textStyle(.subheadline).foregroundStyle(Palette.success)
+                Text(Format.number(card.today.last ?? 0)).textStyle(.numeralLarge)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .foregroundStyle(Palette.success)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text("Your usual").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
-                Text(Format.number(card.usual[card.hour])).textStyle(.numeralMedium).foregroundStyle(Palette.inkSecondary)
+                Text("Average").textStyle(.subheadline).foregroundStyle(Palette.ink)
+                Text(Format.number(card.usual[card.hour])).textStyle(.numeralLarge)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .foregroundStyle(Palette.ink)
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Today \(Format.number(card.today.last ?? 0)) steps, average by this hour \(Format.number(card.usual[card.hour]))")
         TodayVsUsualChart(card: card)
-            .frame(height: 120)
+            .frame(minHeight: 120, maxHeight: .infinity)
         Text(card.sentence).textStyle(.callout).foregroundStyle(Palette.ink)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -91,19 +96,19 @@ private struct TodayVsUsualChart: View {
         Chart {
             ForEach(Array(card.usual.enumerated()), id: \.offset) { h, v in
                 LineMark(x: .value("Hour", h + 1), y: .value("Steps", v), series: .value("Series", "Usual"))
-                    .foregroundStyle(Palette.inkSecondary)
+                    .foregroundStyle(Palette.ink)
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 4]))
                     .interpolationMethod(.monotone)
             }
             ForEach(Array(card.today.enumerated()), id: \.offset) { h, v in
                 LineMark(x: .value("Hour", h + 1), y: .value("Steps", v), series: .value("Series", "Today"))
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(Palette.success)
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                     .interpolationMethod(.monotone)
             }
             if let last = card.today.last {
                 PointMark(x: .value("Hour", card.today.count), y: .value("Steps", last))
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(Palette.success)
                     .symbolSize(60)
             }
         }
@@ -143,14 +148,58 @@ private struct TodayVsUsualDescriptor: AXChartDescriptorRepresentable {
 private struct WeekStepsCard: View {
     let card: OverviewCard.WeekSteps
 
+    private var values: [Double?] { card.days.map { $0?.value } }
+    private var top: Double { max(values.compactMap { $0 }.max() ?? 0, card.average, 1) }
+
     var body: some View {
-        Text("Average steps").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
-        CardNumber(value: Format.number(card.average), unit: "a day")
-        CapsuleBarChart(values: card.days.map { $0?.value }, labels: weekdayLabels(card.dates),
-                        highlightIndex: card.days.indices.last, goal: card.average, unit: "steps", format: { Format.compact($0) })
-            .frame(height: 130)
-        Text(card.sentence).textStyle(.callout).foregroundStyle(Palette.ink)
-            .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        Text("Average steps").textStyle(.subheadline).foregroundStyle(Palette.ink)
+        GeometryReader { geo in
+            let height = geo.size.height - 20
+            let ruleY = height * (1 - CGFloat(card.average / top))
+            ZStack(alignment: .topLeading) {
+                bars(height: height)
+                    .frame(width: geo.size.width * 0.5)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                Capsule().fill(Palette.attention)
+                    .frame(height: 4)
+                    .offset(y: ruleY - 2)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(Format.number(card.average)).textStyle(.numeralLarge)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .foregroundStyle(Palette.attention)
+                    Text("steps a day").textStyle(.subheadline).foregroundStyle(Palette.ink)
+                }
+                .frame(width: geo.size.width * 0.48, alignment: .leading)
+                .offset(y: min(ruleY + Space.xs, max(0, height - 60)))
+            }
+        }
+        .frame(minHeight: 170)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Average steps, \(Format.number(card.average)) a day over the last 7 days")
+        .accessibilityValue(dayList)
+    }
+
+    private func bars(height: CGFloat) -> some View {
+        HStack(alignment: .bottom, spacing: Space.xxs) {
+            ForEach(Array(card.dates.enumerated()), id: \.offset) { i, date in
+                VStack(spacing: Space.xxs) {
+                    Spacer(minLength: 0)
+                    Capsule()
+                        .fill(Palette.attention.opacity(0.18))
+                        .frame(height: values[i].map { max(10, height * CGFloat($0 / top)) } ?? 4)
+                    Text(date.formatted(.dateTime.weekday(.narrow))).textStyle(.caption).foregroundStyle(Palette.inkSecondary)
+                        .frame(height: 16)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private var dayList: String {
+        card.dates.enumerated().map { i, date in
+            "\(date.formatted(.dateTime.weekday(.wide))) \(values[i].map { Format.number($0) } ?? "no data")"
+        }.joined(separator: ", ")
     }
 }
 
@@ -160,7 +209,6 @@ private struct YearStepsCard: View {
     let card: OverviewCard.YearSteps
 
     var body: some View {
-        Text("This year against last").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
         let top = max(card.average, card.previousAverage, 1)
         VStack(alignment: .leading, spacing: Space.m) {
             yearRow(year: card.year, value: card.average, top: top, emphasised: true)
@@ -174,17 +222,19 @@ private struct YearStepsCard: View {
     private func yearRow(year: Int, value: Double, top: Double, emphasised: Bool) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                Text(Format.number(value)).textStyle(emphasised ? .numeralMedium : .headline)
-                Text("steps a day").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
+                Text(Format.number(value)).textStyle(.numeralLarge)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .foregroundStyle(emphasised ? Palette.attention : Palette.ink)
+                Text("steps a day").textStyle(.subheadline).foregroundStyle(emphasised ? Palette.attention : Palette.ink)
             }
             Capsule()
-                .fill(emphasised ? Palette.ink : Palette.ink.opacity(0.18))
-                .frame(height: 28)
+                .fill(emphasised ? Palette.attention : Palette.ink.opacity(0.08))
+                .frame(minHeight: 40)
                 .overlay(alignment: .leading) {
-                    Text(String(year)).textStyle(.caption).foregroundStyle(emphasised ? Color.white : Palette.ink)
-                        .padding(.leading, Space.s)
+                    Text(String(year)).textStyle(.headline).foregroundStyle(emphasised ? Color.white : Palette.ink)
+                        .padding(.leading, Space.m)
                 }
-                .containerRelativeFrame(.horizontal) { width, _ in max(width * 0.75 * CGFloat(value / top), 72) }
+                .containerRelativeFrame(.horizontal) { width, _ in max(width * 0.75 * CGFloat(value / top), 96) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(String(year)), \(Format.number(value)) steps a day")
@@ -198,12 +248,11 @@ private struct WaterWeekCard: View {
 
     var body: some View {
         CardNumber(value: Format.number(card.average / 1000, decimals: 1), unit: "L a day")
-        Text("Average water, last 7 days").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
+        Text("Your average water on the days you logged this week.").textStyle(.headline).foregroundStyle(Palette.ink)
+            .fixedSize(horizontal: false, vertical: true)
         CapsuleBarChart(values: card.days.map { $0.map { $0 / 1000 } }, labels: weekdayLabels(card.dates),
                         highlightIndex: card.days.indices.last, unit: "litres", format: { Format.number($0, decimals: 1) })
-            .frame(height: 130)
-        Text(card.sentence).textStyle(.callout).foregroundStyle(Palette.ink)
-            .fixedSize(horizontal: false, vertical: true)
+            .frame(minHeight: 130, maxHeight: .infinity)
     }
 }
 
@@ -244,7 +293,10 @@ private struct StepCapsulesCard: View {
         .onAppear {
             withAnimation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion)) { grown = true }
         }
-        Button(action: onViewSummary) {
+        Button {
+            Haptics.tap()
+            onViewSummary()
+        } label: {
             Label("View summary", systemImage: "chevron.right")
                 .labelStyle(TrailingIconLabel())
                 .textStyle(.headline)
