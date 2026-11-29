@@ -22,8 +22,6 @@ struct ActiveWorkoutView: View {
     @State private var draftSetID: UUID?
     @State private var restEndsAt: Date?
     @State private var restStartedAt: Date?
-    @State private var restDoneTick = 0
-    @State private var loggedTick = 0
     @State private var showFinish = false
     @State private var substitute: SubstituteTarget?
     @State private var finished = false
@@ -60,7 +58,6 @@ struct ActiveWorkoutView: View {
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: finished) { _, new in new }
     }
 
     private var workout: some View {
@@ -99,7 +96,10 @@ struct ActiveWorkoutView: View {
         .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { togglePause() } label: { Image(systemName: session.isPaused ? "play" : "pause") }
+                Button {
+                    Haptics.tap()
+                    togglePause()
+                } label: { Image(systemName: session.isPaused ? "play" : "pause") }
                     .canvasBarButton()
                     .accessibilityLabel(session.isPaused ? "Resume" : "Pause")
                     .accessibilityIdentifier("workout.pause")
@@ -107,9 +107,10 @@ struct ActiveWorkoutView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 // Stop colour, like End walk: attention-tinted glass with readable text.
                 Button {
+                    Haptics.press()
                     if pendingCount > 0 { showFinish = true } else { finish() }
                 } label: {
-                    Text("Finish").fontWeight(.semibold)
+                    Text("Finish").textStyle(.headline)
                         .foregroundStyle(ActionEmphasis.stop.text(.canvas, in: environmentValues))
                 }
                 .prominentGlassButtonStyle()
@@ -118,8 +119,14 @@ struct ActiveWorkoutView: View {
             }
         }
         .confirmationDialog("Finish workout?", isPresented: $showFinish, titleVisibility: .visible) {
-            Button("Finish, skip the rest") { finish() }
-            Button("Discard workout", role: .destructive) { discard() }
+            Button("Finish, skip the rest") {
+                Haptics.press()
+                finish()
+            }
+            Button("Discard workout", role: .destructive) {
+                Haptics.warning()
+                discard()
+            }
         } message: {
             Text("\(pendingCount) sets left.")
         }
@@ -136,13 +143,11 @@ struct ActiveWorkoutView: View {
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard !Task.isCancelled, restEndsAt == end else { return }
             restEndsAt = nil
-            restDoneTick += 1
+            Haptics.success()
             pushUpdate()
         }
         .onChange(of: currentSet?.id, initial: true) { _, _ in prepareDraft() }
         .onAppear { activityDriver.start(session.activitySnapshot(restEndsAt: restEndsAt)) }
-        .sensoryFeedback(.success, trigger: restDoneTick)
-        .sensoryFeedback(.impact(weight: .medium), trigger: loggedTick)
     }
 
     // MARK: Pieces
@@ -226,7 +231,6 @@ struct ActiveWorkoutView: View {
         set.notes = draft.notes.trimmingCharacters(in: .whitespacesAndNewlines)
         set.status = .done
         set.completedAt = .now
-        loggedTick += 1
 
         if draft.pain {
             // Pain stops this exercise and its progression. Emergencies stop the session.
@@ -381,23 +385,21 @@ private struct SetCard: View {
             SetDots(current: setNumber, total: setCount)
             if let previous {
                 Label(previous, systemImage: "clock.arrow.circlepath")
-                    .textStyle(.callout).foregroundStyle(.secondary)
+                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                     .accessibilityLabel("Last time \(previous)")
             } else if exercise.kind == .strength {
                 Label("First time, stop with 3 reps left", systemImage: "sparkles")
-                    .textStyle(.callout).foregroundStyle(.secondary)
+                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             }
             if exercise.isLoadTracked {
                 StepperRow(symbol: "scalemass.fill", label: "Load", value: TrainingFormat.kgNumber(draft.loadKg), unit: "kg") {
-                    Stepper("Load", value: $draft.loadKg, in: 0...400, step: exercise.loadIncrementKg ?? 2.5)
-                        .stepperFeedback(draft.loadKg)
+                    Stepper("Load", value: stepped(\.loadKg), in: 0...400, step: exercise.loadIncrementKg ?? 2.5)
                 }
                 .accessibilityIdentifier("workout.load")
             }
             if hasReps {
                 StepperRow(symbol: "repeat", label: "Reps", value: "\(draft.reps)", unit: "reps") {
-                    Stepper("Reps", value: $draft.reps, in: 0...50)
-                        .stepperFeedback(draft.reps)
+                    Stepper("Reps", value: stepped(\.reps), in: 0...50)
                 }
                 .accessibilityIdentifier("workout.reps")
             }
@@ -405,8 +407,7 @@ private struct SetCard: View {
                 let long = (record.prescribedDurationSeconds ?? 60) >= 120
                 StepperRow(symbol: "timer", label: "Time", value: long ? "\(draft.durationSeconds / 60)" : "\(draft.durationSeconds)",
                            unit: long ? "min" : "s") {
-                    Stepper("Time", value: $draft.durationSeconds, in: 0...7200, step: long ? 60 : 5)
-                        .stepperFeedback(draft.durationSeconds)
+                    Stepper("Time", value: stepped(\.durationSeconds), in: 0...7200, step: long ? 60 : 5)
                 }
                 .accessibilityIdentifier("workout.time")
             }
@@ -419,6 +420,7 @@ private struct SetCard: View {
             .textStyle(.body)
             .tint(tone.accent)
             .frame(minHeight: Size.minTouch)
+            .onChange(of: draft.pain) { _, _ in Haptics.selection() }
             .accessibilityIdentifier("workout.pain")
             if draft.pain {
                 FlowLayout {
@@ -428,7 +430,7 @@ private struct SetCard: View {
                 }
                 Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
                 Text(TrainingSafety.response(to: draft.painKind).message)
-                    .textStyle(.callout).foregroundStyle(.secondary)
+                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             }
             TextField("Notes", text: $draft.notes, axis: .vertical)
                 .textStyle(.body)
@@ -445,6 +447,16 @@ private struct SetCard: View {
                     .accessibilityIdentifier("workout.swap")
             }
         }
+    }
+
+    /// A stepper binding that plays one selection haptic per step the person takes. Not
+    /// `.stepperFeedback`, which would also fire when the next set loads its starting values.
+    private func stepped<Value>(_ keyPath: WritableKeyPath<SetDraft, Value>) -> Binding<Value> {
+        Binding(get: { draft[keyPath: keyPath] },
+                set: { value in
+                    Haptics.selection()
+                    draft[keyPath: keyPath] = value
+                })
     }
 }
 
@@ -577,7 +589,7 @@ private struct SetProgress: View {
             .frame(height: 8)
             .animation(Motion.fill, value: done)
             Label("\(done)/\(total)", systemImage: "checkmark.circle.fill")
-                .textStyle(TextStyle(textStyle: .subheadline, weight: .semibold, design: .rounded, monospacedDigits: true))
+                .textStyle(.headline)
                 .foregroundStyle(Palette.onCanvas)
                 .contentTransition(.numericText())
                 .fixedSize()
@@ -627,7 +639,10 @@ private struct ExerciseProgressRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            Button(action: select) {
+            Button {
+                Haptics.tap()
+                select()
+            } label: {
                 HStack(spacing: Space.s) {
                     Image(systemName: pendingCount == 0 ? "checkmark.circle.fill" : (isCurrent ? "circle.inset.filled" : "circle"))
                         .font(.title3)
@@ -662,11 +677,27 @@ private struct ExerciseProgressRow: View {
 
     @ViewBuilder private var actions: some View {
         if pendingCount > 0 {
-            Button("Swap", systemImage: "arrow.left.arrow.right") { swap() }
-            Button("Skip", systemImage: "forward") { skip() }
+            Button("Swap", systemImage: "arrow.left.arrow.right") {
+                Haptics.tap()
+                swap()
+            }
+            Button("Skip", systemImage: "forward") {
+                Haptics.tap()
+                skip()
+            }
         }
-        if canMoveUp { Button("Move up", systemImage: "arrow.up") { moveUp() } }
-        if canMoveDown { Button("Move down", systemImage: "arrow.down") { moveDown() } }
+        if canMoveUp {
+            Button("Move up", systemImage: "arrow.up") {
+                Haptics.tap()
+                moveUp()
+            }
+        }
+        if canMoveDown {
+            Button("Move down", systemImage: "arrow.down") {
+                Haptics.tap()
+                moveDown()
+            }
+        }
     }
 
     private var detail: String {
@@ -707,7 +738,12 @@ private struct SubstituteSheet: View {
             .navigationTitle(current.map { "Swap \($0.name.lowercased())" } ?? "Swap exercise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                }
             }
         }
     }

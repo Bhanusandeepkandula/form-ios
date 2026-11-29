@@ -138,3 +138,11 @@ For every screen and sheet you own:
 Every free-text field (search, chat, describe a meal, notes, requests) gets
 `VoiceInputButton(text: $binding)` (`ios/FORM/Voice/Dictation.swift`) at its trailing edge,
 inside the field's background. Not on numeric, email, name or key fields.
+
+## 8. Readability on coloured canvases
+
+System controls (segmented `Picker`, `DatePicker`, `Toggle`, `Menu` labels) ignore the canvas
+colour and draw black labels on Cobalt. Add `.readableSystemControls()` to every such control on
+a canvas or night surface. Never put `Palette.ink` / `.primary` / `.secondary` text directly on a
+canvas: use `tone.ink` / `tone.ink2` (or `Palette.onCanvas` / `onCanvasSecondary`). Every text and
+icon must reach 4.5:1 against what is actually behind it (3:1 for large text and icons).
