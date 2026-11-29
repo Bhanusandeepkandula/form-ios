@@ -195,11 +195,11 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     }
 
     /// Card margin from the screen edges.
-    private static let cardInset: CGFloat = 8
+    private static var cardInset: CGFloat { 8 }
     /// Tab bar height plus its gaps, kept clear inside the card.
-    private static let barRoom: CGFloat = 92
+    private static var barRoom: CGFloat { 92 }
     /// The card reaches past the bottom safe area to `cardInset` from the screen edge.
-    private static let bottomGap: CGFloat = 26
+    private static var bottomGap: CGFloat { 26 }
 
     private var wideLayout: some View {
         HStack(alignment: .top, spacing: Space.l) {
