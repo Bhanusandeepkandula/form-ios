@@ -44,8 +44,7 @@ struct ExerciseTrackerPage: View {
                             })
             TrackerStats([
                 TrackerStatItem(value: activeKcal.map { Format.number($0) } ?? Format.missing, unit: "kcal", label: "Active energy"),
-                TrackerStatItem(value: "\(today.count)", label: today.count == 1 ? "Session today" : "Sessions today"),
-                TrackerStatItem(value: Format.number(today.compactMap(\.energyKcal).reduce(0, +)), unit: "kcal", label: "Workout energy"),
+                TrackerStatItem(value: "\(today.count)", label: today.count == 1 ? "Session" : "Sessions"),
             ])
         } extras: {
             insights(all, now: now)
@@ -73,15 +72,17 @@ struct ExerciseTrackerPage: View {
     // MARK: Hero
 
     @ViewBuilder
-    private func hero(_ all: [ExerciseEntry], week: ExerciseBucket?, now: Date) -> some View {
+    private func hero(_ all: [ExerciseEntry], week: ExerciseBucket?, streak: Int, now: Date) -> some View {
         let bars = ExerciseTracker.buckets(all, by: bucket.component, count: bucket.count, now: now, calendar: calendar)
         CapsuleBarChart(values: bars.map { $0.minutes }, labels: bars.map { label($0.start) },
                         highlightIndex: bars.indices.last, goal: period == .week ? goal : nil,
                         unit: "min", format: { Format.number($0) })
+            .frame(maxHeight: .infinity)
             .accessibilityIdentifier("exercise.chart")
         HeroChips([
             HeroChip(symbol: "flag.fill", value: "\(Format.number(week?.minutes ?? 0)) of \(Format.number(goal))", label: "Weekly goal"),
-            HeroChip(symbol: "figure.run", value: "\(week?.sessions ?? 0)", label: "Sessions this week"),
+            HeroChip(symbol: "figure.run", value: "\(week?.sessions ?? 0)", label: "This week"),
+            HeroChip(symbol: "flame.fill", value: "\(streak) \(streak == 1 ? "day" : "days")", label: "Streak"),
         ])
     }
 
@@ -150,25 +151,38 @@ struct ExerciseTrackerPage: View {
 
     private var links: some View {
         GroupedPanel(nil) {
-            Button { startLive() } label: {
+            Button {
+                Haptics.tap()
+                startLive()
+            } label: {
                 SettingsRow(symbol: inProgress == nil ? "play.fill" : "arrow.clockwise",
                             title: inProgress == nil ? "Start live workout" : "Resume workout") { Chevron() }
             }
             .accessibilityIdentifier("exercise.live")
-            Button { sheet = .program(startsNext: false) } label: {
+            Button {
+                Haptics.tap()
+                sheet = .program(startsNext: false)
+            } label: {
                 SettingsRow(symbol: "calendar", title: "Program") { Chevron() }
             }
             .accessibilityIdentifier("exercise.program")
-            Button { sheet = .library } label: {
+            Button {
+                Haptics.tap()
+                sheet = .library
+            } label: {
                 SettingsRow(symbol: "books.vertical", title: "Exercise library") { Chevron() }
             }
             .accessibilityIdentifier("exercise.library")
-            Button { sheet = .history } label: {
+            Button {
+                Haptics.tap()
+                sheet = .history
+            } label: {
                 SettingsRow(symbol: "clock.arrow.circlepath", title: "History") { Chevron() }
             }
             .accessibilityIdentifier("exercise.history")
             if canConnectHealth {
                 Button {
+                    Haptics.tap()
                     Task { await health.requestAccess(); await load() }
                 } label: {
                     SettingsRow(symbol: "heart.text.square", title: "Show Apple Health workouts") { Chevron() }
@@ -185,7 +199,7 @@ struct ExerciseTrackerPage: View {
         case .log:
             ExerciseLogSheet(weightKg: weights.last { $0.supersededBy == nil }?.kg ?? model.profile?.weightKg,
                              isDemo: model.isDemo, health: health) {
-                savedTick += 1
+                Haptics.success()
                 PlatformSync.writeSnapshot(context: context, model: model, settings: ReminderSettingsStore.live.load())
             }
             .formSheetStyle()

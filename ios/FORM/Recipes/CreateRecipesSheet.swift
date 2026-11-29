@@ -133,12 +133,8 @@ struct CreateRecipesSheet: View {
     // MARK: Working
 
     private var working: some View {
-        VStack(spacing: Space.m) {
-            ProgressView().controlSize(.large).tint(Palette.panelAccent)
-            Text(count == 1 ? "Writing your recipe" : "Writing \(count) recipes").textStyle(.headline).foregroundStyle(Palette.ink)
-            Text("This takes about half a minute.").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
-        }
-        .frame(maxWidth: .infinity, minHeight: 280)
+        CookingProgressView(title: count == 1 ? "Cooking up your recipe" : "Cooking up \(count) recipes")
+            .frame(maxWidth: .infinity, minHeight: 280)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("createRecipes.working")
     }

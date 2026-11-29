@@ -34,6 +34,7 @@ struct ExerciseLogSheet: View {
                             ForEach(ExerciseIntensity.allCases) { Text($0.title).tag($0) }
                         }
                         .pickerStyle(.segmented)
+                        .onChange(of: intensity) { _, _ in Haptics.selection() }
                         .accessibilityIdentifier("exerciseLog.intensity")
                     }
                     DatePicker("Finished", selection: $end, in: ...Date.now)
@@ -46,9 +47,17 @@ struct ExerciseLogSheet: View {
             .navigationTitle("Log workout")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { Task { await save() } }
+                    Button("Save") {
+                        Haptics.press()
+                        Task { await save() }
+                    }
                         .disabled(isSaving)
                         .accessibilityIdentifier("exerciseLog.save")
                 }
@@ -62,7 +71,6 @@ struct ExerciseLogSheet: View {
                 TypeButton(activity: kind, isSelected: activity == kind) { activity = kind }
             }
         }
-        .sensoryFeedback(.selection, trigger: activity)
     }
 
     private var duration: some View {
@@ -71,9 +79,11 @@ struct ExerciseLogSheet: View {
                 Numeral(value: "\(minutes)", unit: "min", style: .numeralLarge)
                     .animation(Motion.number, value: minutes)
                 Spacer()
-                Stepper("Duration", value: $minutes, in: 5...600, step: 5)
+                // One selection haptic per step. A chip tap plays its own, so this is not
+                // `.stepperFeedback`, which would fire on chip taps too.
+                Stepper("Duration", value: Binding(get: { minutes }, set: { Haptics.selection(); minutes = $0 }),
+                        in: 5...600, step: 5)
                     .labelsHidden()
-                    .stepperFeedback(minutes)
                     .accessibilityValue("\(minutes) minutes")
                     .accessibilityIdentifier("exerciseLog.duration")
             }
@@ -117,12 +127,15 @@ private struct TypeButton: View {
     let select: @MainActor () -> Void
 
     var body: some View {
-        Button(action: select) {
+        Button {
+            Haptics.selection()
+            select()
+        } label: {
             VStack(spacing: Space.xxs) {
                 Image(systemName: activity.symbol)
                     .font(.title2.weight(.semibold))
                     .frame(height: 32)
-                Text(activity.title).textStyle(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                Text(activity.title).textStyle(.caption).lineLimit(2).multilineTextAlignment(.center)
             }
             .foregroundStyle(isSelected ? Palette.onPanelAccent : Palette.ink)
             .frame(maxWidth: .infinity, minHeight: 72)

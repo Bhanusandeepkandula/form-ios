@@ -2,8 +2,9 @@ import SwiftUI
 import FormCore
 
 /// The Steps page: capsule bars for the period, goal and percent chips, today's steps with a
-/// Start walk action, distance, active energy and floors, and up to three insight cards. While a
-/// walk runs, a live card shows its timer, steps, distance and goal ring; ending shows a summary.
+/// Start walk action, then ONE content block: distance, active energy and floors, or while a walk
+/// runs a live card with its timer, steps, distance and goal ring (a summary once it ends). The
+/// insight cards, and the day's stats while a walk card shows, sit below the fold.
 struct StepsTrackerPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -33,8 +34,14 @@ struct StepsTrackerPage: View {
             } else if let summary = walk.summary {
                 WalkSummaryCard(summary: summary, distance: distance(summary.meters)) { walk.summary = nil }
                     .transition(.opacity)
+            } else {
+                TrackerStats(stats(now: now))
             }
-            TrackerStats(stats(now: now))
+        } extras: {
+            // A walk card takes the content block, so the day's stats move below the fold.
+            if walk.isRunning || walk.summary != nil {
+                TrackerStats(stats(now: now))
+            }
             insights(daily, now: now)
         }
         .task(id: model.isDemo) { await load() }
@@ -117,7 +124,7 @@ struct StepsTrackerPage: View {
                     .frame(maxWidth: 220)
                     .accessibilityHidden(true)
                 Text("No steps yet. Carry your iPhone or wear your Watch, and allow Steps in Apple Health.")
-                    .textStyle(.callout)
+                    .textStyle(.subheadline)
                     .foregroundStyle(Palette.inkSecondary)
                     .multilineTextAlignment(.center)
             }
@@ -182,7 +189,7 @@ private struct WalkLiveCard: View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.xs) {
                 Image(systemName: "circle.fill")
-                    .font(.system(size: 10))
+                    .font(.caption2)
                     .foregroundStyle(Palette.success)
                     .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
                     .accessibilityHidden(true)
@@ -232,7 +239,7 @@ private struct WalkLiveCard: View {
     private func stat(_ value: String, unit: String, label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Numeral(value: value, unit: unit, style: .numeralMedium)
-            Text(label).textStyle(.callout).foregroundStyle(tone.ink2)
+            Text(label).textStyle(.caption).foregroundStyle(tone.ink2)
         }
         .accessibilityElement(children: .combine)
     }
@@ -249,9 +256,12 @@ private struct WalkSummaryCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Walk done. Nice one.").textStyle(.headline).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: Space.xs)
-                Button(action: dismiss) {
+                Button {
+                    Haptics.tap()
+                    dismiss()
+                } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.headline)
                         .frame(width: Size.minTouch, height: Size.minTouch)
                         .contentShape(Rectangle())
                 }
