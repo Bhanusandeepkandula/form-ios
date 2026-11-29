@@ -20,7 +20,8 @@ struct MainTabView: View {
     var body: some View {
         TabView(selection: $selection) {
             Tab("Today", systemImage: TabID.today.symbol, value: TabID.today) {
-                TodayView().toolbar(.hidden, for: .tabBar).tabBarSpace(!keyboardShown, banner: model.isDemo)
+                // Tracker pages keep the bar inside their floating white card, so no reserved space.
+                TodayView().toolbar(.hidden, for: .tabBar)
             }
             Tab("Overview", systemImage: TabID.overview.symbol, value: TabID.overview) {
                 NavigationStack { OverviewView(onAskCoach: { openCoach() }) }

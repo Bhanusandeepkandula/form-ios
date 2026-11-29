@@ -92,7 +92,7 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
 
     /// Share of the visible height (between the status bar and the tab bar) the canvas takes.
-    private static var heroShare: CGFloat { 0.6 }
+    private static var heroShare: CGFloat { 0.64 }
 
     init(tracker: Tracker,
          period: Binding<TrackerPeriod>? = nil,
@@ -133,11 +133,12 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     /// `maxHeight: .infinity`) takes all the free height; a fixed one sits at the foot.
     private func header(minHeight: CGFloat) -> some View {
         FillHeight(minHeight: minHeight) {
-            VStack(spacing: Space.l) {
+            VStack(spacing: Space.m) {
                 TrackerTopBar(tracker: tracker, period: period, onTrends: onTrends)
-                Spacer(minLength: 0)
-                VStack(spacing: Space.l) { hero }
-                    .layoutPriority(1)
+                // A flexible hero (chart, bottle) takes all the free height; a fixed one sits at
+                // the foot. No spacer, so the leftover height never becomes empty gaps.
+                VStack(spacing: Space.m) { hero }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
             }
             .padding(.horizontal, Space.gutter)
             .padding(.top, Space.xs)
@@ -165,27 +166,37 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet, style: .continuous)
     }
 
+    /// GO Club style: the white section is a floating card, inset from the screen edges with
+    /// every corner rounded, and the tab bar sits inside its foot. Short pages still fill the
+    /// screen (the space is inside the card, after the content); long pages scroll the card.
     private var stackedLayout: some View {
         let heroHeight = viewport * Self.heroShare
         return ScrollView {
             VStack(spacing: 0) {
                 header(minHeight: heroHeight)
-                // Extras follow the content block with the normal section gap (no forced fold:
-                // a short sheet left a large empty band before them). The white runs on below.
                 sheetBody(minHeight: 0)
-                    .background(alignment: .top) {
-                        // Runs on under the content so the native tab bar and the bottom
-                        // overscroll stay white. The tab bar sets the bottom safe area itself.
-                        sheetShape.fill(Palette.surface).padding(.bottom, -2000)
-                    }
+                    // Room inside the card for the floating tab bar.
+                    .padding(.bottom, Self.barRoom)
+                    .frame(minHeight: max(viewport - heroHeight + Self.bottomGap, 0), alignment: .top)
+                    .background(RoundedRectangle(cornerRadius: Radius.sheet, style: .continuous).fill(Palette.surface))
+                    .padding(.horizontal, Self.cardInset)
             }
         }
+        .contentMargins(.bottom, Self.cardInset, for: .scrollContent)
+        .ignoresSafeArea(edges: .bottom)
         .scrollPosition($scroll)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .funFactFooter(tracker.funFactTopic)
+        .funFactFooter(tracker.funFactTopic, lift: Self.barRoom)
         .tone(.panel)
     }
+
+    /// Card margin from the screen edges.
+    private static let cardInset: CGFloat = 8
+    /// Tab bar height plus its gaps, kept clear inside the card.
+    private static let barRoom: CGFloat = 92
+    /// The card reaches past the bottom safe area to `cardInset` from the screen edge.
+    private static let bottomGap: CGFloat = 26
 
     private var wideLayout: some View {
         HStack(alignment: .top, spacing: Space.l) {

@@ -111,13 +111,15 @@ extension View {
     /// Reveals a fun fact when the person pushes past the end of this vertical scroll view.
     /// Text colour follows the `surfaceTone` in effect where the modifier is applied, so apply
     /// it outside the scroll view and set the tone of the surface behind the content's end.
-    func funFactFooter(_ topic: FunFactTopic) -> some View {
-        modifier(FunFactFooter(topic: topic))
+    /// `lift` raises the fact above something floating at the bottom (the tab bar).
+    func funFactFooter(_ topic: FunFactTopic, lift: CGFloat = 0) -> some View {
+        modifier(FunFactFooter(topic: topic, lift: lift))
     }
 }
 
 private struct FunFactFooter: ViewModifier {
     let topic: FunFactTopic
+    var lift: CGFloat = 0
     @AppStorage private var index: Int
     @Environment(\.surfaceTone) private var tone
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -125,8 +127,9 @@ private struct FunFactFooter: ViewModifier {
 
     private static let footerHeight: CGFloat = 88
 
-    init(topic: FunFactTopic) {
+    init(topic: FunFactTopic, lift: CGFloat = 0) {
         self.topic = topic
+        self.lift = lift
         _index = AppStorage(wrappedValue: 0, "form.funFact.\(topic.rawValue)")
     }
 
@@ -140,7 +143,7 @@ private struct FunFactFooter: ViewModifier {
             // Scrolling has no rubber band, so the fact waits in a short space after the last
             // content and fades in once the bottom is reached; leaving the bottom moves on to the
             // next fact for the next visit.
-            .contentMargins(.bottom, Self.footerHeight, for: .scrollContent)
+            .contentMargins(.bottom, Self.footerHeight + lift, for: .scrollContent)
             .onScrollGeometryChange(for: Bool.self) { geo in
                 let restingMax = max(geo.contentSize.height + geo.contentInsets.bottom - geo.containerSize.height,
                                      -geo.contentInsets.top)
@@ -169,7 +172,7 @@ private struct FunFactFooter: ViewModifier {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .accessibilityIdentifier("funfact.\(topic.rawValue)")
-                    .position(x: geo.size.width / 2, y: geo.size.height - Self.footerHeight / 2)
+                    .position(x: geo.size.width / 2, y: geo.size.height - lift - Self.footerHeight / 2)
                 }
             }
     }

@@ -33,7 +33,8 @@ struct CapsuleBarChart: View {
         Self.niceCeiling(max(values.compactMap { $0 }.max() ?? 0, goal ?? 0, 1))
     }
 
-    private var ticks: [Double] { (1...4).map { scaleMax * Double($0) / 4 } }
+    /// Eight light ticks, like a ruler beside the bars.
+    private var ticks: [Double] { (1...8).map { scaleMax * Double($0) / 8 } }
 
     /// Show at most about seven x labels (every label for a week, a stride for a month).
     private var labelStride: Int { max(1, Int((Double(values.count) / 7).rounded(.up))) }
@@ -41,12 +42,12 @@ struct CapsuleBarChart: View {
     private var highlightColor: Color { tone == .panel ? tone.accent : tone.ink }
 
     var body: some View {
-        VStack(spacing: Space.xs) {
+        VStack(spacing: Space.xxs) {
             HStack(alignment: .top, spacing: Space.xxs) {
                 yAxis.frame(width: axisWidth)
                 plot
             }
-            .frame(minHeight: 120, idealHeight: 340, maxHeight: 420)
+            .frame(minHeight: 120, maxHeight: .infinity)
             xAxis
         }
         .onAppear { appeared = true }
@@ -74,7 +75,7 @@ struct CapsuleBarChart: View {
         GeometryReader { geo in
             let count = max(values.count, 1)
             let slot = geo.size.width / CGFloat(count)
-            let barWidth = min(slot * 0.62, 44)
+            let barWidth = min(slot * 0.7, 52)
             ZStack(alignment: .bottomLeading) {
                 if let goal { goalLine(goal, size: geo.size) }
                 HStack(alignment: .bottom, spacing: 0) {
