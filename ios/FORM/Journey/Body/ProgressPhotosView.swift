@@ -101,7 +101,7 @@ struct ProgressPhotosView: View {
             PhotoDetailSheet(photo: photo)
         }
         .alert("Couldn't open that photo", isPresented: $loadFailed) {
-            Button("OK", role: .cancel) {}
+            Button("OK", role: .cancel) { Haptics.tap() }
         }
     }
 
@@ -114,7 +114,7 @@ struct ProgressPhotosView: View {
                 .accessibilityHidden(true)
             Text("Photos are locked").textStyle(.title).foregroundStyle(Palette.onCanvas)
             if let lockMessage {
-                Text(lockMessage).textStyle(.callout).foregroundStyle(Palette.onCanvasSecondary)
+                Text(lockMessage).textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
                     .multilineTextAlignment(.center)
             }
             PrimaryButton(title: "Unlock") { Task { await unlock() } }
@@ -139,6 +139,7 @@ struct ProgressPhotosView: View {
         }
         do {
             isUnlocked = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock your progress photos")
+            if isUnlocked { Haptics.success() }
             lockMessage = nil
         } catch {
             isUnlocked = false
@@ -157,6 +158,7 @@ struct ProgressPhotosView: View {
                 ForEach(ProgressPhoto.Pose.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
+            .onChange(of: pose) { Haptics.selection() }
             .accessibilityIdentifier("photos.pose")
         }
     }
@@ -164,7 +166,10 @@ struct ProgressPhotosView: View {
     private var addMenu: some View {
         Menu {
             if cameraAvailable {
-                Button("Take photo", systemImage: "camera") { showCamera = true }
+                Button("Take photo", systemImage: "camera") {
+                    Haptics.tap()
+                    showCamera = true
+                }
             }
             PhotosPicker(selection: $pickerItem, matching: .images) {
                 Label("Choose from library", systemImage: "photo.on.rectangle")
@@ -186,7 +191,10 @@ struct ProgressPhotosView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: Space.s) {
                         ForEach(items.reversed()) { photo in
-                            Button { selected = photo } label: {
+                            Button {
+                                Haptics.tap()
+                                selected = photo
+                            } label: {
                                 PhotoTile(photo: photo)
                             }
                             .buttonStyle(.plain)
@@ -214,8 +222,9 @@ struct ProgressPhotosView: View {
         }
     }
 
+    /// A binding, not onChange: `resetComparison` also sets these and must stay silent.
     private func photoPicker(_ title: String, selection: Binding<UUID?>) -> some View {
-        Picker(title, selection: selection) {
+        Picker(title, selection: Binding(get: { selection.wrappedValue }, set: { Haptics.selection(); selection.wrappedValue = $0 })) {
             ForEach(posePhotos) { photo in
                 Text(photo.takenAt.formatted(date: .abbreviated, time: .omitted)).tag(Optional(photo.id))
             }
@@ -231,7 +240,8 @@ struct ProgressPhotosView: View {
 
     private var privacyPanel: some View {
         Panel(title: "Privacy") {
-            Toggle("Lock with Face ID", isOn: $lockRequested)
+            // A binding, not onChange: onAppear and a failed unlock also set it and must stay silent.
+            Toggle("Lock with Face ID", isOn: Binding(get: { lockRequested }, set: { Haptics.selection(); lockRequested = $0 }))
                 .textStyle(.body)
                 .accessibilityIdentifier("photos.lockToggle")
             if let lockMessage, !lockEnabled {
@@ -248,6 +258,7 @@ struct ProgressPhotosView: View {
         defer { pickerItem = nil }
         guard let data = try? await item.loadTransferable(type: Data.self),
               let preview = await ProgressPhotoPreview.make(from: data) else {
+            Haptics.error()
             loadFailed = true
             return
         }
@@ -309,10 +320,12 @@ struct AddPhotoSheet: View {
                         .accessibilityLabel("Photo to save")
                 }
                 Section {
-                    Picker("Pose", selection: $pose) {
+                    // Bindings, not onChange: onAppear sets both and must stay silent.
+                    Picker("Pose", selection: Binding(get: { pose }, set: { Haptics.selection(); pose = $0 })) {
                         ForEach(ProgressPhoto.Pose.allCases) { Text($0.title).tag($0) }
                     }
-                    DatePicker("Taken", selection: $date, in: ...Date.now, displayedComponents: .date)
+                    DatePicker("Taken", selection: Binding(get: { date }, set: { Haptics.selection(); date = $0 }),
+                               in: ...Date.now, displayedComponents: .date)
                     LabeledContent("Weight that day",
                                    value: weightOn(date).map { "\(Format.number($0, decimals: 1)) kg" } ?? "No weigh-in nearby")
                 } footer: {
@@ -325,9 +338,17 @@ struct AddPhotoSheet: View {
             .navigationTitle("New photo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { Task { await save() } }
+                    Button("Save") {
+                        Haptics.press()
+                        Task { await save() }
+                    }
                         .disabled(isSaving)
                         .accessibilityIdentifier("photos.save")
                 }
@@ -348,8 +369,10 @@ struct AddPhotoSheet: View {
                                          weightKg: weightOn(date), pixelWidth: saved.pixelWidth,
                                          pixelHeight: saved.pixelHeight, isDemo: isDemo))
             try context.save()
+            Haptics.success()
             dismiss()
         } catch {
+            Haptics.error()
             failed = true
         }
     }
@@ -372,9 +395,9 @@ struct PhotoTile: View {
             .frame(width: 120, height: 160)
             .clipShape(RoundedRectangle(cornerRadius: Radius.well, style: .continuous))
             Text(photo.takenAt.formatted(.dateTime.day().month(.abbreviated).year()))
-                .textStyle(.caption).foregroundStyle(tone.ink)
+                .textStyle(.footnote).foregroundStyle(tone.ink)
             Text(photo.weightKg.map { "\(Format.number($0, decimals: 1)) kg" } ?? "No weigh-in")
-                .textStyle(.caption).foregroundStyle(tone.ink2)
+                .textStyle(.footnote).foregroundStyle(tone.ink2)
         }
         .frame(width: 120)
         .task(id: photo.fileName) {
@@ -411,7 +434,7 @@ struct PhotoComparison: View {
                         .offset(x: width * split - 1)
                     Circle().fill(Color.white)
                         .frame(width: Size.minTouch, height: Size.minTouch)
-                        .overlay { Image(systemName: "arrow.left.and.right").font(.footnote.weight(.bold)).foregroundStyle(Color.black) }
+                        .overlay { Image(systemName: "arrow.left.and.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.black) }
                         .offset(x: width * split - Size.minTouch / 2)
                         .shadow(radius: 2)
                 }
@@ -433,6 +456,7 @@ struct PhotoComparison: View {
                 }
             }
             .accessibilityIdentifier("photos.compare")
+            .sensoryFeedback(.selection, trigger: Int((split * 10).rounded()))
 
             HStack {
                 caption(for: before, label: "Before")
@@ -479,7 +503,7 @@ struct PhotoDetailSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(photo.takenAt.formatted(date: .long, time: .omitted)).textStyle(.headline)
                     Text(photo.weightKg.map { "\(Format.number($0, decimals: 1)) kg that day" } ?? "No weigh-in near this date")
-                        .textStyle(.callout).foregroundStyle(.secondary)
+                        .textStyle(.subheadline).foregroundStyle(.secondary)
                 }
             }
             .padding(Space.gutter)
@@ -488,14 +512,25 @@ struct PhotoDetailSheet: View {
             .navigationTitle(photo.pose.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") {
+                        Haptics.press()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .destructiveAction) {
-                    Button("Delete", role: .destructive) { confirmDelete = true }
+                    Button("Delete", role: .destructive) {
+                        Haptics.tap()
+                        confirmDelete = true
+                    }
                         .accessibilityIdentifier("photos.delete")
                 }
             }
             .confirmationDialog("Delete this photo?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete photo", role: .destructive) { delete() }
+                Button("Delete photo", role: .destructive) {
+                    Haptics.warning()
+                    delete()
+                }
             } message: {
                 Text("It's removed from this iPhone for good.")
             }

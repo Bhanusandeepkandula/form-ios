@@ -99,11 +99,11 @@ struct HealthSourcesView: View {
 
                 GroupedPanel("Sources") {
                     if model.isDemo {
-                        Text("Sample data, no apps connected.").textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                        Text("Sample data, no apps connected.").textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                             .padding(.vertical, Space.s)
                     } else if let sources {
                         if sources.isEmpty {
-                            Text("No apps have shared data with FORM yet.").textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                            Text("No apps have shared data with FORM yet.").textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                                 .padding(.vertical, Space.s)
                         } else {
                             ForEach(sources, id: \.self) { name in

@@ -39,7 +39,10 @@ struct HealthJournalView: View {
         .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showAdd = true } label: { Image(systemName: "plus") }
+                Button {
+                    Haptics.tap()
+                    showAdd = true
+                } label: { Image(systemName: "plus") }
                     .canvasBarButton()
                     .accessibilityLabel("Add a journal entry")
                     .accessibilityIdentifier("journal.add")
@@ -204,7 +207,10 @@ struct JournalRow: View {
             }
             Spacer()
             Menu {
-                Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    Haptics.warning()
+                    onDelete()
+                }
             } label: {
                 Image(systemName: "ellipsis")
                     .frame(width: Size.minTouch, height: Size.minTouch)
@@ -269,7 +275,9 @@ struct AddJournalEntrySheet: View {
                         ForEach(JournalEntry.Kind.allCases) { Text($0 == .lab ? "Lab or reading" : "Symptom").tag($0) }
                     }
                     .pickerStyle(.segmented)
+                    .onChange(of: kind) { Haptics.selection() }
                     DatePicker("When", selection: $date, in: ...Date.now)
+                        .onChange(of: date) { Haptics.selection() }
                 }
                 if kind == .lab { labSections } else { symptomSections }
                 Section {
@@ -283,14 +291,25 @@ struct AddJournalEntrySheet: View {
             .navigationTitle("Journal entry")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
-                        .disabled(!canSave)
-                        .accessibilityIdentifier("journal.save")
+                    Button("Save") {
+                        Haptics.press()
+                        save()
+                    }
+                    .disabled(!canSave)
+                    .accessibilityIdentifier("journal.save")
                 }
             }
-            .onChange(of: lab) { _, newLab in unit = newLab.units.first ?? "" }
+            .onChange(of: lab) { _, newLab in
+                Haptics.selection()
+                unit = newLab.units.first ?? ""
+            }
         }
     }
 
@@ -307,7 +326,8 @@ struct AddJournalEntrySheet: View {
                 numberField("Diastolic", text: $secondValue)
             }
             if lab.units.count > 1 {
-                Picker("Unit", selection: $unit) {
+                // A binding, not onChange: picking a test also resets the unit and plays once.
+                Picker("Unit", selection: Binding(get: { unit }, set: { Haptics.selection(); unit = $0 })) {
                     ForEach(lab.units, id: \.self) { Text($0).tag($0) }
                 }
             } else if lab.units.isEmpty {
@@ -318,6 +338,7 @@ struct AddJournalEntrySheet: View {
             Picker("From", selection: $source) {
                 ForEach(sources, id: \.self) { Text($0).tag($0) }
             }
+            .onChange(of: source) { Haptics.selection() }
         } header: {
             Text("Result")
         } footer: {
@@ -340,6 +361,7 @@ struct AddJournalEntrySheet: View {
             Picker("What", selection: $symptom) {
                 ForEach(BodySymptomKind.allCases) { Text($0.title).tag($0) }
             }
+            .onChange(of: symptom) { Haptics.selection() }
             if !symptom.isObservation {
                 Stepper("Severity \(severity) of 5", value: $severity, in: 1...5)
                     .stepperFeedback(severity)

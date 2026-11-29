@@ -39,6 +39,7 @@ struct ScanFlowView: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button {
+                            Haptics.tap()
                             scan.cancel()
                             if let onClose { onClose() } else { dismiss() }
                         } label: { Image(systemName: onClose == nil ? "xmark" : "chevron.left") }
@@ -61,7 +62,12 @@ struct ScanFlowView: View {
             NavigationStack {
                 OpenAIKeySettingsView()
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showKeySettings = false } }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") {
+                                Haptics.press()
+                                showKeySettings = false
+                            }
+                        }
                     }
             }
             .formSheet()
@@ -90,7 +96,7 @@ struct ScanFlowView: View {
                     .accessibilityIdentifier("scan.keySetup")
                 PrimaryButton(title: "Add key") { showKeySettings = true }
                     .accessibilityIdentifier("scan.addKey")
-                Text("You can still log meals by hand.").textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                Text("You can still log meals by hand.").textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
             }
         } else if ai.route == .backend && !ai.auth.isSignedIn {
             CoachSignInView(purpose: .scan, onUseKey: { showKeySettings = true })
@@ -124,7 +130,7 @@ struct ScanFlowView: View {
                 Text("Snap your plate").textStyle(.largeTitle).foregroundStyle(Palette.ink)
                     .accessibilityAddTraits(.isHeader)
                 Text("FORM estimates each food as a range. You check every number before it's saved.")
-                    .textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                    .textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
             }
             if let message {
                 Notice(text: message, isAttention: true)

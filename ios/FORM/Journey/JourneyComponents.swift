@@ -18,7 +18,7 @@ struct JourneyHero: View {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Numeral(value: currentKg.map { Format.number($0, decimals: 1) } ?? Format.missing,
                         unit: currentKg == nil ? nil : "kg", style: .numeralHero)
-                Text("7-day average").textStyle(.footnote).foregroundStyle(tone.ink2)
+                Text("7-day average").textStyle(.subheadline).foregroundStyle(tone.ink2)
             }
             .accessibilityElement(children: .combine)
             HStack(alignment: .top, spacing: Space.l) {
@@ -56,14 +56,14 @@ struct ChangeStat: View {
     var body: some View {
         HStack(alignment: .top, spacing: Space.xs) {
             Image(systemName: symbol)
-                .font(.headline.weight(.bold))
+                .font(.title2)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(tone.accent)
                 .frame(width: 24, height: 24)
                 .contentTransition(.symbolEffect(.replace))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(text).textStyle(TextStyle(textStyle: .headline, weight: .semibold, design: .rounded, monospacedDigits: true))
+                Text(text).textStyle(.numeralMedium)
                     .foregroundStyle(tone.ink)
                     .contentTransition(.numericText())
                 HStack(spacing: Space.xxs) {
@@ -94,15 +94,15 @@ struct GoalProgress: View {
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(tone.accent)
                     .accessibilityHidden(true)
-                Text("\(Format.number(targetKg, decimals: 1)) kg").textStyle(.callout).foregroundStyle(tone.ink)
+                Text("\(Format.number(targetKg, decimals: 1)) kg").textStyle(.subheadline).foregroundStyle(tone.ink)
                 Spacer(minLength: Space.xs)
                 if let weeks {
                     Text("\(Format.range(weeks.lower.rounded(), weeks.upper.rounded())) wk")
-                        .textStyle(.callout).foregroundStyle(tone.ink2)
+                        .textStyle(.subheadline).foregroundStyle(tone.ink2)
                     ProvenanceTag(provenance: .projected)
                 } else if let progress {
                     Text(progress.formatted(.percent.precision(.fractionLength(0))))
-                        .textStyle(.callout).foregroundStyle(tone.ink2)
+                        .textStyle(.subheadline).foregroundStyle(tone.ink2)
                 }
             }
             GeometryReader { geo in
@@ -139,7 +139,6 @@ struct JourneyBodyCard: View {
     @State private var settled = false
 
     var body: some View {
-        let changed = start != current
         HStack(alignment: .center, spacing: Space.l) {
             BodyFigure(start: start, current: settled ? current : (start ?? current))
                 .frame(height: 200)
@@ -151,12 +150,11 @@ struct JourneyBodyCard: View {
                 if let value = value(current ?? start) {
                     BodyFigureKey(.current, label: "Now", value: value)
                 } else {
-                    Text("Add a weigh-in to shape your figure").textStyle(.callout).foregroundStyle(tone.ink2)
+                    Text("Add a weigh-in to shape your figure").textStyle(.subheadline).foregroundStyle(tone.ink2)
                 }
             }
             Spacer(minLength: 0)
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: settled) { _, done in done && changed }
         .task {
             guard (try? await Task.sleep(for: .milliseconds(350))) != nil else { return }
             settled = true

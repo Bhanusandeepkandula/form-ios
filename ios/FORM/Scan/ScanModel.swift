@@ -32,6 +32,7 @@ final class ScanModel {
                 preview = UIImage(data: jpeg)
                 guard ai.network.isOnline else {
                     phase = .failed("Scanning needs a connection. You can log this meal by hand.")
+                    Haptics.error()
                     return
                 }
                 phase = .working("Estimating, this takes a few seconds")
@@ -45,16 +46,20 @@ final class ScanModel {
                 phase = result.candidates.isEmpty
                     ? .failed("No food was recognised. Try a closer, brighter photo, or log it by hand.")
                     : .review(result)
+                if result.candidates.isEmpty { Haptics.error() } else { Haptics.success() }
             } catch is CancellationError {
                 phase = .choose
             } catch let failure as DirectAIFailure {
                 phase = .failed(failure.userMessage)
+                Haptics.error()
             } catch let failure as ImageDownsampler.Failure {
                 phase = .failed(failure == .tooLarge ? "That photo is too large. Try another one." : "That photo couldn't be read.")
+                Haptics.error()
             } catch {
                 let mapped = APIError.from(error)
                 ai.handle(mapped)
                 phase = mapped == .cancelled ? .choose : .failed(mapped.userMessage)
+                if mapped != .cancelled { Haptics.error() }
             }
         }
     }
@@ -70,7 +75,10 @@ final class ScanModel {
         preview = nil
     }
 
-    func fail(_ message: String) { phase = .failed(message) }
+    func fail(_ message: String) {
+        phase = .failed(message)
+        Haptics.error()
+    }
 
     /// multipart/form-data with one `image` part (the server also accepts an optional `note`).
     /// Idempotent, so a retry after a timeout doesn't run a second scan.

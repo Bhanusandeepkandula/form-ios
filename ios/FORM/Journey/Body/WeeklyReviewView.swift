@@ -179,7 +179,7 @@ struct ReviewLine: View {
             Image(systemName: systemImage)
                 .foregroundStyle(emphasis ? tone.accent : tone.ink3)
                 .accessibilityHidden(true)
-            Text(text).textStyle(.callout).foregroundStyle(tone.ink)
+            Text(text).textStyle(.body).foregroundStyle(tone.ink)
         }
     }
 }
@@ -194,13 +194,13 @@ struct SuggestionCard: View {
                 Text(suggestion.title).textStyle(.headline).foregroundStyle(tone.ink)
                 Spacer()
                 Text("Suggestion")
-                    .textStyle(.caption)
+                    .textStyle(.footnote)
                     .foregroundStyle(tone.ink2)
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Capsule().fill(tone.track))
                     .fixedSize()
             }
-            Text(suggestion.reason).textStyle(.callout).foregroundStyle(tone.ink2)
+            Text(suggestion.reason).textStyle(.footnote).foregroundStyle(tone.ink2)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("review.suggestion.\(suggestion.kind.rawValue)")

@@ -62,7 +62,10 @@ struct JourneyView: View {
         .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Add a weigh-in", systemImage: "plus") { showAddWeight = true }
+                Button("Add a weigh-in", systemImage: "plus") {
+                    Haptics.tap()
+                    showAddWeight = true
+                }
                     .canvasBarButton()
                     .accessibilityIdentifier("journey.addWeight")
             }
@@ -153,6 +156,7 @@ struct JourneyView: View {
                 ForEach(TimeRange.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
+            .onChange(of: range) { Haptics.selection() }
             .accessibilityIdentifier("journey.range")
             ContentStateView(state: visible.count < 2 ? .empty : .loaded(visible),
                              emptyTitle: "Two weigh-ins start a line") { points in
@@ -183,6 +187,7 @@ struct AddWeightSheet: View {
                 Stepper("Weight", value: $kg, in: 30...350, step: 0.1).labelsHidden()
                     .stepperFeedback(kg)
                 DatePicker("When", selection: $date, in: ...Date.now)
+                    .onChange(of: date) { Haptics.selection() }
                 Label("Your plan follows the 7-day average", systemImage: "waveform.path.ecg")
                     .textStyle(.footnote).foregroundStyle(tone.ink2)
                 Spacer()
@@ -193,9 +198,15 @@ struct AddWeightSheet: View {
             .navigationTitle("Weigh-in")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
+                        Haptics.press()
                         context.insert(WeightLog(date: date, kg: (kg * 10).rounded() / 10, source: isDemo ? .demo : .manual))
                         try? context.save()
                         dismiss()

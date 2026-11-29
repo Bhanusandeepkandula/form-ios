@@ -1,9 +1,9 @@
 import SwiftUI
 import FormCore
 
-// Tracker page anatomy (V4_BRIEF §1, §4.2): theme canvas with a top bar and a hero chart,
-// then a white sheet rising from the bottom with the hero number, one action, three stats,
-// at most three pastel cards and one list. Pull past the end for a fun fact.
+// Tracker page anatomy (docs/revamp/HIERARCHY.md section 3): theme canvas with a top bar and a
+// hero that fills about 60% of the screen, then a white sheet with the big number, one action
+// and one content block. Extras go below the fold. Pull past the end for a fun fact.
 
 enum Tracker: String, CaseIterable, Identifiable, Sendable {
     case steps, water, food, exercise, sleep
@@ -71,27 +71,38 @@ final class TrackerSelection {
     init() {}
 }
 
-struct TrackerPage<Hero: View, Sheet: View>: View {
+/// A tracker page at GO Club parity (docs/revamp/HIERARCHY.md section 3): the canvas holds the
+/// top bar (period pill, page dots, one round glass button) and the hero, which fills about 60%
+/// of the screen with the hero chips at its foot. The white sheet holds the headline with its
+/// action pill and ONE content block. `extras` (optional) sits below the fold.
+struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     private let tracker: Tracker
     private let period: Binding<TrackerPeriod>?
     private let onTrends: (@MainActor () -> Void)?
     private let hero: Hero
     private let sheet: Sheet
+    private let extras: Extras
 
     @State private var isWide = false
+    @State private var viewport: CGFloat = 0
     @State private var scroll = ScrollPosition(edge: .top)
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
+
+    /// Share of the visible height (between the status bar and the tab bar) the canvas takes.
+    private static var heroShare: CGFloat { 0.6 }
 
     init(tracker: Tracker,
          period: Binding<TrackerPeriod>? = nil,
          onTrends: (@MainActor () -> Void)? = nil,
          @ViewBuilder hero: () -> Hero,
-         @ViewBuilder sheet: () -> Sheet) {
+         @ViewBuilder sheet: () -> Sheet,
+         @ViewBuilder extras: () -> Extras) {
         self.tracker = tracker
         self.period = period
         self.onTrends = onTrends
         self.hero = hero()
         self.sheet = sheet()
+        self.extras = extras()
     }
 
     var body: some View {
@@ -100,6 +111,7 @@ struct TrackerPage<Hero: View, Sheet: View>: View {
         }
         .background { canvas.ignoresSafeArea() }
         .onGeometryChange(for: Bool.self) { $0.size.width >= 700 } action: { isWide = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
         .toolbar(.hidden, for: .navigationBar)
         .dismissesKeyboardOnTap()
         .onChange(of: selection?.settled) { _, settled in
@@ -114,24 +126,36 @@ struct TrackerPage<Hero: View, Sheet: View>: View {
         }
     }
 
-    private var header: some View {
-        VStack(spacing: Space.l) {
-            TrackerTopBar(tracker: tracker, period: period, onTrends: onTrends)
-            VStack(spacing: Space.l) { hero }
+    /// Top bar, then the hero pushed down to the sheet. A flexible hero (a chart or bottle with
+    /// `maxHeight: .infinity`) takes all the free height; a fixed one sits at the foot.
+    private func header(minHeight: CGFloat) -> some View {
+        FillHeight(minHeight: minHeight) {
+            VStack(spacing: Space.l) {
+                TrackerTopBar(tracker: tracker, period: period, onTrends: onTrends)
+                Spacer(minLength: 0)
+                VStack(spacing: Space.l) { hero }
+                    .layoutPriority(1)
+            }
+            .padding(.horizontal, Space.gutter)
+            .padding(.top, Space.xs)
+            .padding(.bottom, Space.l)
         }
         .tone(tracker.tone)
         .tint(Palette.panelAccent)
-        .padding(.horizontal, Space.gutter)
-        .padding(.top, Space.xs)
     }
 
-    private var sheetBody: some View {
-        VStack(alignment: .leading, spacing: Space.l) { sheet }
-            .tone(.panel)
-            .padding(.horizontal, Space.gutter)
-            .padding(.top, Space.l + Space.xxs)
-            .padding(.bottom, Space.xxl)
-            .frame(maxWidth: .infinity, alignment: .leading)
+    /// The headline, its action and one content block, then the optional extras below the fold.
+    private func sheetBody(minHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            VStack(alignment: .leading, spacing: Space.l) { sheet }
+                .frame(minHeight: minHeight, alignment: .top)
+            VStack(alignment: .leading, spacing: Space.l) { extras }
+        }
+        .tone(.panel)
+        .padding(.horizontal, Space.gutter)
+        .padding(.top, Space.l)
+        .padding(.bottom, Space.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var sheetShape: UnevenRoundedRectangle {
@@ -139,12 +163,15 @@ struct TrackerPage<Hero: View, Sheet: View>: View {
     }
 
     private var stackedLayout: some View {
-        ScrollView {
-            VStack(spacing: Space.l) {
-                header
-                sheetBody
+        let heroHeight = viewport * Self.heroShare
+        return ScrollView {
+            VStack(spacing: 0) {
+                header(minHeight: heroHeight)
+                // The sheet fills the rest of the first screen, so extras start below the fold.
+                sheetBody(minHeight: max(viewport - heroHeight - Space.l * 2, 0))
                     .background(alignment: .top) {
-                        // Runs on below the content so the tab bar and the bottom overscroll stay white.
+                        // Runs on under the content so the native tab bar and the bottom
+                        // overscroll stay white. The tab bar sets the bottom safe area itself.
                         sheetShape.fill(Palette.surface).padding(.bottom, -2000)
                     }
             }
@@ -158,10 +185,10 @@ struct TrackerPage<Hero: View, Sheet: View>: View {
 
     private var wideLayout: some View {
         HStack(alignment: .top, spacing: Space.l) {
-            ScrollView { header.padding(.bottom, Space.l) }
+            ScrollView { header(minHeight: 0) }
                 .scrollIndicators(.hidden)
                 .frame(maxWidth: .infinity)
-            ScrollView { sheetBody }
+            ScrollView { sheetBody(minHeight: 0) }
                 .scrollPosition($scroll)
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
@@ -177,7 +204,35 @@ struct TrackerPage<Hero: View, Sheet: View>: View {
     }
 }
 
-/// Period pill, tracker switcher and trends button on the canvas.
+extension TrackerPage where Extras == EmptyView {
+    /// A tracker page with nothing below the fold.
+    init(tracker: Tracker,
+         period: Binding<TrackerPeriod>? = nil,
+         onTrends: (@MainActor () -> Void)? = nil,
+         @ViewBuilder hero: () -> Hero,
+         @ViewBuilder sheet: () -> Sheet) {
+        self.init(tracker: tracker, period: period, onTrends: onTrends, hero: hero, sheet: sheet, extras: { EmptyView() })
+    }
+}
+
+/// Proposes at least `minHeight` to its content, even inside a scroll view (where a plain
+/// `.frame(minHeight:)` leaves the content at its ideal height), and grows past it when the
+/// content needs more (accessibility text sizes).
+private struct FillHeight: Layout {
+    var minHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first else { return .zero }
+        let ideal = content.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? ideal.width, height: max(ideal.height, minHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+/// Period pill (left), page dots (centre) and one round glass button (right) on the canvas.
 private struct TrackerTopBar: View {
     let tracker: Tracker
     let period: Binding<TrackerPeriod>?
@@ -187,14 +242,17 @@ private struct TrackerTopBar: View {
 
     var body: some View {
         ZStack {
-            TrackerSwitcher(tracker: tracker)
+            TrackerPageDots(tracker: tracker)
             HStack {
                 if let period { PeriodPill(period: period) }
                 Spacer(minLength: 0)
                 if let onTrends {
-                    Button(action: onTrends) {
+                    Button {
+                        Haptics.tap()
+                        onTrends()
+                    } label: {
                         Image(systemName: "chart.bar.fill")
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.body.weight(.semibold))
                             .foregroundStyle(tone.ink)
                             .frame(width: Size.glassControl, height: Size.glassControl)
                             .glassBackground(Circle())
@@ -205,6 +263,7 @@ private struct TrackerTopBar: View {
                 }
             }
         }
+        .frame(minHeight: Size.glassControl)
     }
 }
 
@@ -220,45 +279,50 @@ private struct PeriodPill: View {
         } label: {
             HStack(spacing: Space.xs) {
                 Text(period.wrappedValue.title).textStyle(.headline)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold))
+                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
             }
             .foregroundStyle(tone.ink)
             .lineLimit(1)
-            .padding(.horizontal, Space.m + Space.xxs)
+            .padding(.horizontal, Space.m)
             .frame(minHeight: Size.pill)
             .glassBackground(Capsule())
         }
         .tint(Palette.panelAccent)
-        .sensoryFeedback(.selection, trigger: period.wrappedValue)
+        .onChange(of: period.wrappedValue) { _, _ in Haptics.selection() }
         .accessibilityLabel("Period")
         .accessibilityValue(period.wrappedValue.title)
         .accessibilityIdentifier("tracker.period")
     }
 }
 
-/// Five small symbols; the current page's is filled. Adjustable for VoiceOver.
-private struct TrackerSwitcher: View {
+/// Small page dots for the five trackers: the current one in ink, the rest in the track colour.
+/// Tap a dot to jump (selection haptic); a swipe plays its haptic once, in `TodayView`, when the
+/// pager settles. One adjustable element for VoiceOver.
+private struct TrackerPageDots: View {
     let tracker: Tracker
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
     @Environment(\.surfaceTone) private var tone
+    @ScaledMetric(relativeTo: .caption) private var dot: CGFloat = 7
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             ForEach(Tracker.allCases) { item in
-                Button { select(item) } label: {
-                    Image(systemName: item.symbol)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(item == tracker ? tone.background : tone.ink2)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(item == tracker ? tone.ink : .clear))
-                        .frame(width: 32, height: Size.minTouch)
+                Button {
+                    guard item != tracker else { return }
+                    Haptics.selection()
+                    select(item)
+                } label: {
+                    Capsule()
+                        .fill(item == tracker ? tone.ink : tone.hairline)
+                        .frame(width: item == tracker ? dot * 2.4 : dot, height: dot)
+                        .frame(width: dot * 2.4 + Space.xs, height: Size.minTouch)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tracker.switcher.\(item.rawValue)")
             }
         }
-        // The page-change haptic plays once, in TodayView, when the pager settles.
+        .animation(Motion.tap, value: tracker)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tracker")
         .accessibilityValue("\(tracker.title), \((Tracker.allCases.firstIndex(of: tracker) ?? 0) + 1) of \(Tracker.allCases.count)")
@@ -298,7 +362,7 @@ struct TrackerAction {
     }
 }
 
-/// First thing inside the sheet: huge number, a short label, one action.
+/// First thing inside the sheet: the big number with its unit, a short label, one action pill.
 struct TrackerHeadline: View {
     private let value: String
     private let unit: String?
@@ -320,12 +384,12 @@ struct TrackerHeadline: View {
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: Space.s))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s))
         layout {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Numeral(value: value, unit: unit, style: .numeralHero)
+                Numeral(value: value, unit: unit, style: .numeralLarge)
                 HStack(spacing: Space.xs) {
-                    Text(label).textStyle(.headline).foregroundStyle(tone.ink)
+                    Text(label).textStyle(.subheadline).foregroundStyle(tone.ink2)
                     if let provenance { ProvenanceTag(provenance: provenance) }
                 }
             }
@@ -339,29 +403,30 @@ struct TrackerHeadline: View {
     }
 }
 
-/// Tinted glass in the panel accent (or attention for `.stop`), press haptic.
+/// Light glass with a hairline and ink text (GO Club "+ Add"). `.stop` draws the text and the
+/// hairline in the attention colour. Press haptic.
 private struct ActionPill: View {
     let action: TrackerAction
     @Environment(\.surfaceTone) private var tone
-    @Environment(\.self) private var environment
 
     var body: some View {
+        let color = action.emphasis == .stop ? tone.attention : tone.ink
         Button {
             Haptics.press()
             action.perform()
         } label: {
             Label(action.title, systemImage: action.systemImage)
                 .textStyle(.headline)
-                .foregroundStyle(action.emphasis.text(tone, in: environment))
-                .padding(.horizontal, Space.xxs)
-                .frame(minHeight: Size.pill - 14)
+                .foregroundStyle(color)
                 .fixedSize()
                 .contentTransition(.symbolEffect(.replace))
+                .padding(.horizontal, Space.m + Space.xxs)
+                .frame(minHeight: Size.pill)
+                .glassBackground(Capsule())
+                .overlay(Capsule().strokeBorder(action.emphasis == .stop ? color : tone.hairline, lineWidth: 1))
+                .contentShape(Capsule())
         }
-        .prominentGlassButtonStyle()
-        .buttonBorderShape(.capsule)
-        .tint(action.emphasis.fill(tone))
-        .controlSize(.large)
+        .buttonStyle(.plain)
         .accessibilityIdentifier(action.accessibilityID)
     }
 }
@@ -380,7 +445,8 @@ struct TrackerStatItem: Identifiable, Sendable {
     }
 }
 
-/// Three sub-stats under the headline; stacks at accessibility sizes.
+/// Up to three stats in one size: value `numeralMedium`, label `caption` in ink2. Stacks at
+/// accessibility sizes.
 struct TrackerStats: View {
     private let items: [TrackerStatItem]
     @Environment(\.surfaceTone) private var tone
@@ -394,9 +460,9 @@ struct TrackerStats: View {
             : AnyLayout(HStackLayout(alignment: .top, spacing: Space.s))
         layout {
             ForEach(items) { item in
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
                     Numeral(value: item.value, unit: item.unit, style: .numeralMedium)
-                    Text(item.label).textStyle(.callout).foregroundStyle(tone.ink2).lineLimit(1)
+                    Text(item.label).textStyle(.caption).foregroundStyle(tone.ink2).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -405,53 +471,78 @@ struct TrackerStats: View {
     }
 }
 
-struct HeroChip: Identifiable, Sendable {
+/// One fact under the hero. With `action` the chip is a button (tap haptic).
+struct HeroChip: Identifiable {
     let id: String
     let symbol: String
     let value: String
     let label: String
+    let accessibilityID: String?
+    let action: (@MainActor () -> Void)?
 
-    init(symbol: String, value: String, label: String) {
+    init(symbol: String, value: String, label: String,
+         accessibilityID: String? = nil, action: (@MainActor () -> Void)? = nil) {
         self.id = label
         self.symbol = symbol
         self.value = value
         self.label = label
+        self.accessibilityID = accessibilityID
+        self.action = action
     }
 }
 
-/// Two or three facts under the hero chart, separated by thin rules, on the canvas.
+/// One row of up to three facts under the hero, separated by thin vertical rules (GO Club):
+/// value `numeralMedium` in ink with its symbol in the canvas accent, label `caption` in ink2.
 struct HeroChips: View {
     private let chips: [HeroChip]
     @Environment(\.surfaceTone) private var tone
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(_ chips: [HeroChip]) { self.chips = chips }
+    init(_ chips: [HeroChip]) { self.chips = Array(chips.prefix(3)) }
 
     var body: some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.m))
         layout {
             ForEach(Array(chips.enumerated()), id: \.element.id) { index, chip in
                 if index > 0, !stacked {
-                    Rectangle().fill(tone.hairline).frame(width: 1, height: 36).accessibilityHidden(true)
+                    Rectangle().fill(tone.hairline).frame(width: 1).frame(maxHeight: .infinity)
+                        .accessibilityHidden(true)
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Image(systemName: chip.symbol)
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(tone.accent)
-                            .accessibilityHidden(true)
-                        Text(chip.value).textStyle(.sectionTitle).monospacedDigit().foregroundStyle(tone.ink)
+                if let action = chip.action {
+                    Button {
+                        Haptics.tap()
+                        action()
+                    } label: {
+                        fact(chip).contentShape(Rectangle())
                     }
-                    Text(chip.label).textStyle(.footnote).foregroundStyle(tone.ink)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(chip.accessibilityID ?? "hero.chip")
+                } else {
+                    fact(chip)
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func fact(_ chip: HeroChip) -> some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            HStack(spacing: Space.xs) {
+                Image(systemName: chip.symbol)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(tone.accent)
+                    .accessibilityHidden(true)
+                Text(chip.value).textStyle(.numeralMedium).foregroundStyle(tone.ink)
+                    .contentTransition(.numericText())
+            }
+            Text(chip.label).textStyle(.caption).foregroundStyle(tone.ink2)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, minHeight: Size.minTouch, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }

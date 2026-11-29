@@ -38,7 +38,10 @@ struct BodyMeasurementsView: View {
         .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showAdd = true } label: { Image(systemName: "plus") }
+                Button {
+                    Haptics.tap()
+                    showAdd = true
+                } label: { Image(systemName: "plus") }
                     .canvasBarButton()
                     .accessibilityLabel("Add measurements")
                     .accessibilityIdentifier("measurements.add")
@@ -115,6 +118,7 @@ struct BodyMeasurementsView: View {
                 Text("in").tag(BodyLengthUnit.inches.rawValue)
             }
             .pickerStyle(.segmented)
+            .onChange(of: unitRaw) { Haptics.selection() }
             .accessibilityIdentifier("measurements.unit")
         }
     }
@@ -139,13 +143,16 @@ struct MeasurementRow: View {
                 Text(session.date.formatted(date: .abbreviated, time: .omitted)).textStyle(.headline).foregroundStyle(tone.ink)
                 Text(summary).textStyle(.footnote).foregroundStyle(tone.ink2)
                 if let method = session.bodyFatMethod, session.bodyFatPercent != nil {
-                    Text("Body fat by \(method.title.lowercased())").textStyle(.caption).foregroundStyle(tone.ink3)
+                    Text("Body fat by \(method.title.lowercased())").textStyle(.footnote).foregroundStyle(tone.ink3)
                 }
             }
             Spacer()
             ProvenanceTag(provenance: session.provenance)
             Menu {
-                Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    Haptics.warning()
+                    onDelete()
+                }
             } label: {
                 Image(systemName: "ellipsis")
                     .frame(width: Size.minTouch, height: Size.minTouch)
@@ -242,7 +249,9 @@ struct AddMeasurementSheet: View {
             Form {
                 Section {
                     DatePicker("When", selection: $date, in: ...Date.now)
-                    Picker("Units", selection: $entryUnit) {
+                        .onChange(of: date) { Haptics.selection() }
+                    // A binding, not onChange: onAppear sets the unit and must stay silent.
+                    Picker("Units", selection: Binding(get: { entryUnit }, set: { Haptics.selection(); entryUnit = $0 })) {
                         Text("cm").tag(BodyLengthUnit.centimeters)
                         Text("in").tag(BodyLengthUnit.inches)
                     }
@@ -264,6 +273,7 @@ struct AddMeasurementSheet: View {
                         Picker("Measured by", selection: $method) {
                             ForEach(BodyFatMethod.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
+                        .onChange(of: method) { Haptics.selection() }
                     }
                 } header: {
                     Text("Body fat")
@@ -275,11 +285,19 @@ struct AddMeasurementSheet: View {
             .navigationTitle("Measurements")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
-                        .disabled(!canSave)
-                        .accessibilityIdentifier("measurements.save")
+                    Button("Save") {
+                        Haptics.press()
+                        save()
+                    }
+                    .disabled(!canSave)
+                    .accessibilityIdentifier("measurements.save")
                 }
             }
         }
@@ -301,7 +319,7 @@ struct AddMeasurementSheet: View {
                     .accessibilityIdentifier("measurements.field.\(site.rawValue)")
             }
             if invalid {
-                Text("That looks off. Check the number and unit.").font(.footnote).foregroundStyle(Palette.attention)
+                Text("That looks off. Check the number and unit.").textStyle(.footnote).foregroundStyle(Palette.attention)
             }
         }
     }

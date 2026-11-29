@@ -103,7 +103,7 @@ struct ScanReviewView: View {
                             .multilineTextAlignment(.trailing)
                             .frame(width: 64)
                             .accessibilityLabel("Portion in grams")
-                        Text("g").foregroundStyle(.secondary)
+                        Text("g").foregroundStyle(Palette.inkSecondary)
                         Stepper("Portion", value: $item.grams, in: 5...2000, step: 10)
                             .labelsHidden()
                             .stepperFeedback(item.grams)
@@ -115,7 +115,7 @@ struct ScanReviewView: View {
                             ProvenanceTag(provenance: .estimated)
                         } else {
                             Text("No energy estimate for this food")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Palette.inkSecondary)
                             Spacer()
                             ProvenanceTag(provenance: .missing)
                         }
@@ -125,18 +125,19 @@ struct ScanReviewView: View {
                         LabeledContent("Looks", value: preparation.prefix(1).uppercased() + preparation.dropFirst())
                     }
                     if let protein = item.proteinG {
-                        Text("About \(Format.number(protein)) g protein").foregroundStyle(.secondary)
+                        Text("About \(Format.number(protein)) g protein").foregroundStyle(Palette.inkSecondary)
                     }
-                    Text(item.candidate.confidenceTitle).font(.footnote).foregroundStyle(.secondary)
+                    Text(item.candidate.confidenceTitle).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                     if let source = item.candidate.nutritionSource {
                         Text(item.candidate.nutritionVerified == true ? "Nutrition from \(source)" : "Nutrition from \(source), not verified live")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                     }
                     ForEach(item.candidate.assumptions, id: \.self) { assumption in
                         Text("Assumes \(assumption.prefix(1).lowercased() + assumption.dropFirst())")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                     }
                     Toggle("Include in this meal", isOn: $item.included)
+                        .onChange(of: item.included) { Haptics.selection() }
                 } header: {
                     Text(item.name.isEmpty ? "Food" : item.name)
                 }
@@ -151,6 +152,7 @@ struct ScanReviewView: View {
                     }
                 }
                 .accessibilityIdentifier("scan.oil")
+                .onChange(of: oil) { Haptics.selection() }
                 Picker("Sauce, chutney or gravy", selection: $sauce) {
                     Text("Not answered").tag(SauceAmount?.none)
                     ForEach(SauceAmount.allCases) { amount in
@@ -158,6 +160,7 @@ struct ScanReviewView: View {
                     }
                 }
                 .accessibilityIdentifier("scan.sauce")
+                .onChange(of: sauce) { Haptics.selection() }
             } header: {
                 Text("Oil and sauces")
             } footer: {
@@ -180,7 +183,10 @@ struct ScanReviewView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                     .accessibilityIdentifier("scan.save")
-                Button("Retake photo") { onRetake() }
+                Button("Retake photo") {
+                    Haptics.tap()
+                    onRetake()
+                }
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("scan.retake")
             } footer: {
@@ -214,25 +220,25 @@ struct ScanReviewView: View {
                     let rounded = ScanRounding.kcal(total)
                     Numeral(value: Format.range(rounded.lower, rounded.upper), unit: "kcal", style: .numeralMedium)
                     if let protein = totalProtein {
-                        Text("About \(Format.number(protein)) g protein").font(.subheadline).foregroundStyle(.secondary)
+                        Text("About \(Format.number(protein)) g protein").textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                     }
                     ProvenanceTag(provenance: .estimated)
                 }
             }
             .accessibilityElement(children: .combine)
             Text("From a photo, so it's a rough range. Adjust the portions to match what you ate.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             if oil == nil {
                 Text("Cooking oil isn't counted until you answer below.")
-                    .font(.footnote).foregroundStyle(Palette.attention)
+                    .textStyle(.footnote).foregroundStyle(Palette.attention)
             }
             if !unknownEnergy.isEmpty {
                 Text(unknownEnergy.count == 1 ? "One food has no energy estimate and isn't counted."
                                               : "\(unknownEnergy.count) foods have no energy estimate and aren't counted.")
-                    .font(.footnote).foregroundStyle(Palette.attention)
+                    .textStyle(.footnote).foregroundStyle(Palette.attention)
             }
             if let notes = result.notes, !notes.isEmpty {
-                Text(notes).font(.footnote).foregroundStyle(.secondary)
+                Text(notes).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             }
         }
     }
@@ -251,6 +257,7 @@ struct ScanReviewView: View {
                 Text("Not answered").tag("")
                 ForEach(question.options, id: \.self) { option in Text(option).tag(option) }
             }
+            .onChange(of: answers[question.id]) { Haptics.selection() }
         }
     }
 

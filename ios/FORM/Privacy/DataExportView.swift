@@ -25,13 +25,17 @@ struct DataExportView: View {
                     ShareLink(item: localFile) {
                         Label("Share export file", systemImage: "square.and.arrow.up")
                     }
+                    .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
                     .accessibilityIdentifier("export.local.share")
                 } else {
-                    Button("Create export file") { buildLocal() }
+                    Button("Create export file") {
+                        Haptics.press()
+                        buildLocal()
+                    }
                         .accessibilityIdentifier("export.local.create")
                 }
                 if let localError {
-                    Text(localError).font(.footnote).foregroundStyle(Palette.attention)
+                    Text(localError).textStyle(.footnote).foregroundStyle(Palette.attention)
                 }
             } header: {
                 Text("On this iPhone")
@@ -57,7 +61,10 @@ struct DataExportView: View {
     private var remoteRow: some View {
         switch remote {
         case .idle:
-            Button("Request account export") { Task { await requestRemote() } }
+            Button("Request account export") {
+                Haptics.press()
+                Task { await requestRemote() }
+            }
                 .accessibilityIdentifier("export.remote.request")
         case .working:
             HStack(spacing: Space.xs) {
@@ -66,15 +73,23 @@ struct DataExportView: View {
             }
         case .file(let url):
             ShareLink(item: url) { Label("Share account export", systemImage: "square.and.arrow.up") }
+                .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
         case .link(let url):
             Link(destination: url) { Label("Download account export", systemImage: "arrow.down.circle") }
-            Text("The link expires soon. Download it now.").font(.footnote).foregroundStyle(.secondary)
+                .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
+            Text("The link expires soon. Download it now.").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
         case .preparing:
             Text("FORM is preparing it. Check back here in a few minutes.")
-            Button("Check again") { Task { await requestRemote() } }
+            Button("Check again") {
+                Haptics.tap()
+                Task { await requestRemote() }
+            }
         case .failed(let message):
             Text(message).foregroundStyle(Palette.attention)
-            Button("Try again") { Task { await requestRemote() } }
+            Button("Try again") {
+                Haptics.tap()
+                Task { await requestRemote() }
+            }
         }
     }
 
@@ -87,7 +102,9 @@ struct DataExportView: View {
         do {
             localFile = try export.write()
             localError = nil
+            Haptics.success()
         } catch {
+            Haptics.error()
             localError = "Couldn't create the file. Check free space and try again."
         }
     }
@@ -97,10 +114,12 @@ struct DataExportView: View {
         do {
             let data = try await ai.api.sendData(Endpoint.mutation(.post, PrivacyPaths.export))
             remote = Self.interpret(data)
+            if case .failed = remote { Haptics.error() } else { Haptics.success() }
         } catch {
             let mapped = APIError.from(error)
             ai.handle(mapped)
             remote = .failed(mapped.userMessage)
+            Haptics.error()
         }
     }
 

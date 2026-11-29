@@ -39,6 +39,7 @@ struct PrivacyCenterView: View {
                     LabeledContent("AI sharing", value: ai.consent.allowsAI ? "On" : "Off")
                 }
                 .accessibilityIdentifier("privacy.aiSharing")
+                .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
 
                 NavigationLink {
                     OpenAIKeySettingsView()
@@ -46,11 +47,14 @@ struct PrivacyCenterView: View {
                     LabeledContent("Your API key", value: ai.openAI.maskedKey ?? "None")
                 }
                 .accessibilityIdentifier("privacy.openAIKey")
+                .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
 
                 if ai.auth.isSignedIn {
                     NavigationLink("Coach memory") { MemoryView() }
                         .accessibilityIdentifier("privacy.memory")
+                        .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
                     NavigationLink("Suggestion history") { ProposalHistoryView() }
+                        .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
                 }
             } header: {
                 Text("Coach")
@@ -59,6 +63,7 @@ struct PrivacyCenterView: View {
             Section {
                 NavigationLink("Export your data") { DataExportView(host: host) }
                     .accessibilityIdentifier("privacy.export")
+                    .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
                 NavigationLink {
                     AccountDeletionView(host: host)
                 } label: {
@@ -66,18 +71,24 @@ struct PrivacyCenterView: View {
                         .foregroundStyle(Palette.attention)
                 }
                 .accessibilityIdentifier("privacy.delete")
+                .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
             } header: {
                 Text("Your data")
             }
 
             Section {
                 Text("Change what FORM reads in Settings, Health, Data access and devices, FORM.")
-                    .font(.footnote)
+                    .textStyle(.footnote)
+                    .foregroundStyle(Palette.inkSecondary)
                 if let policyURL {
                     Link("Privacy policy", destination: policyURL)
+                        .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
                 }
                 if ai.auth.isSignedIn {
-                    Button("Sign out") { Task { await ai.auth.signOut() } }
+                    Button("Sign out") {
+                        Haptics.tap()
+                        Task { await ai.auth.signOut() }
+                    }
                         .accessibilityIdentifier("privacy.signOut")
                 }
             } header: {
@@ -96,8 +107,8 @@ private struct SummaryRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.headline)
-            Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            Text(title).textStyle(.headline).foregroundStyle(Palette.ink)
+            Text(detail).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
