@@ -100,7 +100,7 @@ struct TrendsReportTests {
         #expect(r.averageMinutes == 0) // midnight, not noon
         #expect(r.consistency == .variable) // spread ≈ 49 min
         let one = TrendsReport.bedtime([night(24, bedHour: 22, bedMinute: 30)], in: week)
-        #expect(one.averageMinutes == 22 * 60 + 30)
+        #expect(one.averageMinutes == Double(22 * 60 + 30))
         #expect(one.consistency == nil)
     }
 }
