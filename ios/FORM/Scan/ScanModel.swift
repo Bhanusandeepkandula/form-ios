@@ -1,0 +1,84 @@
+import Foundation
+import Observation
+import UIKit
+
+enum ScanPaths {
+    static let scan = "/v1/meals/scan"
+}
+
+/// One scan: downsample, upload, then hand the result to the review screen.
+@MainActor
+@Observable
+final class ScanModel {
+    enum Phase: Equatable {
+        case choose
+        case working(String)
+        case review(ScanResult)
+        case failed(String)
+    }
+
+    private(set) var phase: Phase = .choose
+    private(set) var preview: UIImage?
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    func process(_ original: Data, using ai: AIServices) {
+        task?.cancel()
+        phase = .working("Preparing the photo")
+        task = Task {
+            do {
+                let jpeg = try await ImageDownsampler.jpeg(from: original)
+                try Task.checkCancellation()
+                preview = UIImage(data: jpeg)
+                guard ai.network.isOnline else {
+                    phase = .failed("Scanning needs a connection. You can log this meal by hand.")
+                    return
+                }
+                phase = .working("Estimating, this takes a few seconds")
+                let result: ScanResult = try await ai.api.send(Self.endpoint(jpeg: jpeg))
+                try Task.checkCancellation()
+                phase = result.candidates.isEmpty
+                    ? .failed("No food was recognised. Try a closer, brighter photo, or log it by hand.")
+                    : .review(result)
+            } catch is CancellationError {
+                phase = .choose
+            } catch let failure as ImageDownsampler.Failure {
+                phase = .failed(failure == .tooLarge ? "That photo is too large. Try another one." : "That photo couldn't be read.")
+            } catch {
+                let mapped = APIError.from(error)
+                ai.handle(mapped)
+                phase = mapped == .cancelled ? .choose : .failed(mapped.userMessage)
+            }
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+        phase = .choose
+    }
+
+    func reset() {
+        cancel()
+        preview = nil
+    }
+
+    func fail(_ message: String) { phase = .failed(message) }
+
+    /// multipart/form-data with one `image` part (the server also accepts an optional `note`).
+    /// Idempotent, so a retry after a timeout doesn't run a second scan.
+    static func endpoint(jpeg: Data) -> Endpoint {
+        let boundary = "form-\(UUID().uuidString)"
+        var body = Data()
+        func line(_ s: String) { body.append(Data((s + "\r\n").utf8)) }
+        line("--\(boundary)")
+        line("Content-Disposition: form-data; name=\"image\"; filename=\"meal.jpg\"")
+        line("Content-Type: image/jpeg")
+        line("")
+        body.append(jpeg)
+        line("")
+        line("--\(boundary)--")
+        return Endpoint(method: .post, path: ScanPaths.scan, body: body,
+                        contentType: "multipart/form-data; boundary=\(boundary)",
+                        idempotencyKey: UUID().uuidString, timeout: 60)
+    }
+}

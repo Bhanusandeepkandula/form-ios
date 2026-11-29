@@ -6,7 +6,6 @@ struct ProfileSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmDelete = false
 
     var body: some View {
         NavigationStack {
@@ -48,36 +47,31 @@ struct ProfileSheet: View {
                     Text("iOS doesn't tell apps whether you allowed reading, so FORM treats \"no data\" and \"not allowed\" the same. Change access in Settings › Health › Data Access.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+                Section("Reminders") {
+                    NavigationLink("Reminders") { NotificationPreferencesView() }
+                        .accessibilityIdentifier("profile.reminders")
+                }
                 Section("Privacy") {
-                    Text("Stored only on this iPhone. Never sent to AI unless you turn it on.")
-                        .font(.footnote)
+                    NavigationLink("Privacy and AI sharing") { PrivacyCenterView(host: .live(model: model, context: context)) }
+                        .accessibilityIdentifier("profile.privacy")
                 }
                 Section {
                     if model.isDemo {
                         Button("Leave sample data") { reset() }
                     }
-                    Button("Delete all my data", role: .destructive) { confirmDelete = true }
+                    NavigationLink("Delete account and data") { AccountDeletionView(host: .live(model: model, context: context)) }
+                        .foregroundStyle(Palette.attention)
                         .accessibilityIdentifier("profile.deleteAll")
                 }
             }
             .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .confirmationDialog("Delete everything?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete all data", role: .destructive) { reset(all: true) }
-            } message: {
-                Text("Removes your profile, meals and weigh-ins. Apple Health is untouched.")
-            }
         }
     }
 
-    private func reset(all: Bool = false) {
+    private func reset() {
         Store.clearDemo(in: context)
-        if all {
-            try? context.delete(model: WeightLog.self)
-            try? context.delete(model: MealLog.self)
-            try? context.save()
-        }
         dismiss()
         model.resetEverything()
     }

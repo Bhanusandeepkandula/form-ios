@@ -10,10 +10,16 @@
 7. Privacy/security hardening, accessibility pass, performance (Instruments/MetricKit on device).
 8. TestFlight → App Store readiness.
 
-## Known limitations of this slice (honest list)
-- Nothing was compiled in the authoring environment (Linux, no Swift toolchain reachable). The first real compile happens on GitHub's macOS runner; expect a fix-up round.
-- HealthKit reads are implemented but not verified on a physical device; the simulator has no step data.
-- Nutrition tab shows targets only; recipes wait for USDA-verified data. Coach tab is an honest offline state until the backend exists. Training shows week one with done-ticks, not set-by-set execution.
-- The quick "add" on Today logs a 200 kcal estimated snack, a placeholder for the real logging flow (phase 2), clearly labelled as an estimate.
-- Profile edits cover activity, clearance and kidney status; full re-onboarding edits are phase 2. Plan revisions/undo history are not yet versioned.
-- Weight chart y-axis is fitted to data ± 2 kg (honest for weight), not zero-based, by design.
+## Status
+All eight phases have code. What is verified so far: the FormCore engine (nutrition, training, recovery, reminders, review; tests pass on Linux Swift 6.x) and the backend (79 tests on SQLite and Postgres, Docker stack starts). Everything in the iOS app target is unverified until the first macOS CI run.
+
+## Known limitations
+- iOS app, widget extension and UI tests have never been compiled. Expect a round of compile fixes on the first CI run.
+- No real OpenAI call yet (no key here). Model prices in the backend are placeholders until checked on the pricing page.
+- Food values: catalog values are transcribed from USDA SR Legacy and marked unverified; `backend/scripts/fdc_sync.py` refreshes them with a free api.data.gov key. Grocery prices are labelled estimates.
+- Account deletion does not yet revoke the Sign in with Apple token server-side (needs the authorization-code exchange). App Review may ask for it.
+- Training preferences (gym or home, days, minutes, injuries) live in a Training settings sheet, not onboarding.
+- Extra workouts from Apple Health are handled in the engine but not yet read from HealthKit.
+- Scanned meals store the kcal midpoint; MealLog needs range fields to keep the estimate range.
+- Not built: voice transcription, lab import from documents, a water log, undo for accepted proposals.
+- PRIVACY.md needs legal review before publishing, especially whether HealthKit-derived summaries may go to OpenAI.

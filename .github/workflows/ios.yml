@@ -20,7 +20,7 @@ jobs:
   engine-linux:
     name: Engine tests (Linux, Swift + Python reference)
     runs-on: ubuntu-latest
-    container: swift:6.4
+    container: swift:6.2
     steps:
       - uses: actions/checkout@v4
       - name: Reference fixtures are current
@@ -30,6 +30,22 @@ jobs:
       - name: swift test (FormCore)
         working-directory: ios/Packages/FormCore
         run: swift test --parallel
+
+  backend:
+    name: Backend tests (FastAPI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -r backend/requirements-dev.txt
+      - name: pytest and OpenAPI contract check
+        working-directory: backend
+        run: |
+          python -m pytest -q
+          python scripts/export_openapi.py --check
 
   ios:
     name: App build, UI tests & screenshots (simulator)

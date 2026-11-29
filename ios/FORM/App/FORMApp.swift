@@ -4,6 +4,7 @@ import SwiftData
 @main
 struct FORMApp: App {
     @State private var model = AppModel()
+    @State private var ai = AIServices()
     private let container: ModelContainer
 
     init() {
@@ -12,14 +13,29 @@ struct FORMApp: App {
         if launch.demo, !launch.showOnboarding {
             Store.seedDemo(in: container.mainContext)
         }
+        NotificationDelegate.activate()
+        MealPrepLiveActivity.update = { state in
+            let driver = LiveMealPrepActivityDriver.shared
+            let step = min(state.completedSteps + 1, max(state.totalSteps, 1))
+            if driver.isRunning {
+                driver.update(stepTitle: state.stepText, stepNumber: step, stepCount: state.totalSteps, timerEndsAt: state.stepEndsAt)
+            } else {
+                driver.start(sessionName: state.sessionTitle, stepTitle: state.stepText, stepNumber: step,
+                             stepCount: state.totalSteps, timerEndsAt: state.stepEndsAt)
+            }
+        }
+        MealPrepLiveActivity.end = { LiveMealPrepActivityDriver.shared.end() }
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                .formPlatform()
                 .environment(model)
+                .environment(ai)
                 .modelContainer(container)
                 .tint(Palette.panelAccent)
+                .task { await ai.start() }
         }
     }
 }

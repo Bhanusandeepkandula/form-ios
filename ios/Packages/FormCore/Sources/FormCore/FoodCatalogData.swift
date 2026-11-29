@@ -1,0 +1,306 @@
+import Foundation
+
+/// Staples for an Andhra, Telugu and South Indian non-vegetarian home kitchen.
+///
+/// Values are per 100 g in the stated state. They were transcribed from USDA FoodData Central
+/// (SR Legacy) where an `fdcId` is given, and from typical label values otherwise. None were
+/// fetched live, so every food is `verified: false` until the backend `fdc_sync` script refreshes
+/// them from FDC. Indian composition tables (IFCT 2017, INDB) are not used, see DECISIONS.md §5.
+public enum FoodCatalogData {
+    static let sr = "USDA FoodData Central, SR Legacy. Transcribed, not fetched live."
+    static let label = "Typical label values. Not a USDA record, check the pack."
+
+    // Yield factors. Energy ratios of the FDC raw and cooked records give the weight change.
+    static let riceLongYield = CookingYield(
+        cookedPerRaw: 2.8, method: "Boiled or absorption, no added fat",
+        source: "Ratio of FDC 169756 raw (365 kcal) to FDC long-grain white rice, cooked (130 kcal per 100 g)")
+    static let riceMediumYield = CookingYield(
+        cookedPerRaw: 2.75, method: "Boiled or absorption, no added fat",
+        source: "Ratio of SR Legacy medium-grain white rice raw (360 kcal) to cooked (130 kcal per 100 g)")
+    static let riceParboiledYield = CookingYield(
+        cookedPerRaw: 3.0, method: "Boiled",
+        source: "Ratio of SR Legacy parboiled long-grain rice dry (374 kcal) to cooked (123 kcal per 100 g)")
+    static let mungYield = CookingYield(
+        cookedPerRaw: 3.3, method: "Boiled, drained. Pourable dals hold more water",
+        source: "Ratio of FDC 174256 raw (347 kcal) to SR Legacy mung beans boiled (105 kcal per 100 g)")
+    static let lentilYield = CookingYield(
+        cookedPerRaw: 3.0, method: "Boiled, drained. Pourable dals hold more water",
+        source: "Ratio of FDC 172420 raw (352 kcal) to SR Legacy lentils boiled (116 kcal per 100 g)")
+    static let toorYield = CookingYield(
+        cookedPerRaw: 2.85, method: "Boiled, drained. Pourable dals hold more water",
+        source: "Ratio of SR Legacy pigeon peas raw (343 kcal) to boiled (121 kcal per 100 g)")
+    static let chickpeaYield = CookingYield(
+        cookedPerRaw: 2.3, method: "Soaked and boiled, drained",
+        source: "Ratio of FDC 173756 raw (378 kcal) to SR Legacy chickpeas boiled (164 kcal per 100 g)")
+    static let chickenBreastYield = CookingYield(
+        cookedPerRaw: 0.73, method: "Pan cooked or roasted, meat only",
+        source: "Ratio of FDC 171077 raw (120 kcal) to SR Legacy breast roasted (165 kcal). USDA Table of Cooking Yields for Meat and Poultry (2014) gives about 0.70 to 0.75")
+    static let chickenThighYield = CookingYield(
+        cookedPerRaw: 0.70, method: "Simmered in a curry, meat only",
+        source: "USDA Table of Cooking Yields for Meat and Poultry (2014), braised boneless thigh about 0.68 to 0.72")
+    static let fishYield = CookingYield(
+        cookedPerRaw: 0.75, method: "Simmered or pan cooked",
+        source: "Ratio of FDC 175176 raw (96 kcal) to SR Legacy tilapia cooked, dry heat (128 kcal per 100 g)")
+
+    public static let all: [Food] = proteins + grains + legumes + dairy + vegetables + fruit + fats + spices
+
+    static let proteins: [Food] = [
+        Food(id: "chicken-breast", name: "Chicken breast, raw", aliases: ["kodi", "boneless chicken", "murgh"],
+             category: .protein, kind: .meat,
+             per100g: Nutrients(kcal: 120, proteinG: 22.5, carbsG: 0, fatG: 2.62, sodiumMg: 45, saturatedFatG: 0.56),
+             fdcId: 171077, fdcDescription: "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",
+             source: sr, servingGrams: 150, servingLabel: "1 palm-size piece", cookedYield: chickenBreastYield),
+        Food(id: "chicken-thigh", name: "Chicken thigh, boneless, raw", aliases: ["kodi", "curry cut", "murgh"],
+             category: .protein, kind: .meat,
+             per100g: Nutrients(kcal: 121, proteinG: 19.7, carbsG: 0, fatG: 4.1, sodiumMg: 95, saturatedFatG: 1.0),
+             fdcDescription: "Chicken, broilers or fryers, thigh, meat only, raw (record not confirmed)",
+             source: "Values from the SR Legacy thigh, meat only, raw record. fdcId left blank until fdc_sync confirms it.",
+             servingGrams: 150, servingLabel: "1 portion", cookedYield: chickenThighYield),
+        Food(id: "egg", name: "Egg, whole, raw", aliases: ["guddu", "kodi guddu", "anda", "eggs"],
+             category: .protein, kind: .egg,
+             per100g: Nutrients(kcal: 143, proteinG: 12.56, carbsG: 0.72, fatG: 9.51, sugarsG: 0.37, sodiumMg: 142, saturatedFatG: 3.13),
+             fdcId: 171287, fdcDescription: "Egg, whole, raw, fresh",
+             source: sr, allergens: [.egg], servingGrams: 50, servingLabel: "1 large egg, shelled"),
+        Food(id: "fish-tilapia", name: "Fish, tilapia fillet, raw", aliases: ["chepa", "chepala", "machli", "fish"],
+             category: .protein, kind: .fish,
+             per100g: Nutrients(kcal: 96, proteinG: 20.08, carbsG: 0, fatG: 1.7, sodiumMg: 52, saturatedFatG: 0.59),
+             fdcId: 175176, fdcDescription: "Fish, tilapia, raw",
+             source: sr, allergens: [.fish], servingGrams: 150, servingLabel: "1 fillet", cookedYield: fishYield),
+    ]
+
+    static let grains: [Food] = [
+        Food(id: "rice-basmati", name: "Basmati rice, raw", aliases: ["biyyam", "long grain rice", "chawal"],
+             category: .grain, kind: .plant,
+             per100g: Nutrients(kcal: 365, proteinG: 7.13, carbsG: 79.95, fatG: 0.66, fiberG: 1.3, sugarsG: 0.12, sodiumMg: 5, saturatedFatG: 0.18),
+             fdcId: 169756, fdcDescription: "Rice, white, long-grain, regular, raw, enriched",
+             source: "\(sr) Long-grain white rice used for basmati.",
+             servingGrams: 75, servingLabel: "1 cup cooked, about 210 g", cookedYield: riceLongYield),
+        Food(id: "rice-sona-masoori", name: "Sona masoori rice, raw", aliases: ["biyyam", "rice", "chawal", "medium grain"],
+             category: .grain, kind: .plant,
+             per100g: Nutrients(kcal: 360, proteinG: 6.61, carbsG: 79.34, fatG: 0.58, fiberG: 1.4, sodiumMg: 1, saturatedFatG: 0.16),
+             fdcDescription: "Rice, white, medium-grain, raw, enriched (record not confirmed)",
+             source: "Values from the SR Legacy medium-grain white rice record. fdcId left blank until fdc_sync confirms it.",
+             servingGrams: 75, servingLabel: "1 cup cooked, about 205 g", cookedYield: riceMediumYield),
+        Food(id: "rice-idli", name: "Idli rice, parboiled, raw", aliases: ["idli biyyam", "parboiled rice", "ponni"],
+             category: .grain, kind: .plant,
+             per100g: Nutrients(kcal: 374, proteinG: 7.51, carbsG: 80.89, fatG: 1.03, fiberG: 1.8, sodiumMg: 5, saturatedFatG: 0.28),
+             fdcDescription: "Rice, white, long-grain, parboiled, enriched, dry (record not confirmed)",
+             source: "Values from the SR Legacy parboiled rice record. fdcId left blank until fdc_sync confirms it.",
+             cookedYield: riceParboiledYield),
+        Food(id: "atta", name: "Atta, whole wheat flour", aliases: ["godhuma pindi", "chapati flour", "wheat flour"],
+             category: .grain, kind: .plant,
+             per100g: Nutrients(kcal: 340, proteinG: 13.21, carbsG: 71.97, fatG: 2.5, fiberG: 10.7, sugarsG: 0.41, sodiumMg: 2, saturatedFatG: 0.43),
+             fdcId: 168944, fdcDescription: "Wheat flour, whole-grain",
+             source: sr, allergens: [.wheat], servingGrams: 30, servingLabel: "flour for 1 roti"),
+        Food(id: "oats", name: "Oats, rolled, dry", aliases: ["oatmeal", "porridge oats"],
+             category: .grain, kind: .plant,
+             per100g: Nutrients(kcal: 379, proteinG: 13.15, carbsG: 67.7, fatG: 6.52, fiberG: 10.1, sugarsG: 0.99, sodiumMg: 6, saturatedFatG: 1.11),
+             fdcId: 173904, fdcDescription: "Cereals, oats, regular and quick, not fortified, dry",
+             source: "\(sr) Oats are often processed with wheat; buy certified gluten-free if needed.",
+             servingGrams: 40, servingLabel: "1/2 cup dry"),
+        Food(id: "semolina", name: "Bombay rava, semolina", aliases: ["rava", "sooji", "upma rava"],
+             category: .grain, kind: .plant,
+             per100g: Nutrients(kcal: 360, proteinG: 12.68, carbsG: 72.83, fatG: 1.05, fiberG: 3.9, sodiumMg: 1, saturatedFatG: 0.15),
+             fdcDescription: "Semolina, enriched (record not confirmed)",
+             source: "Values from the SR Legacy semolina record. fdcId left blank until fdc_sync confirms it.",
+             allergens: [.wheat], servingGrams: 50),
+    ]
+
+    static let legumes: [Food] = [
+        Food(id: "moong-dal", name: "Moong dal, raw", aliases: ["pesara pappu", "pesalu", "green gram", "mung"],
+             category: .legume, kind: .plant,
+             per100g: Nutrients(kcal: 347, proteinG: 23.86, carbsG: 62.62, fatG: 1.15, fiberG: 16.3, sugarsG: 6.6, sodiumMg: 15, saturatedFatG: 0.35),
+             fdcId: 174256, fdcDescription: "Mung beans, mature seeds, raw",
+             source: "\(sr) Whole mung record used for split moong dal.", servingGrams: 40, cookedYield: mungYield),
+        Food(id: "toor-dal", name: "Toor dal, raw", aliases: ["kandi pappu", "arhar", "pigeon peas", "tuvar"],
+             category: .legume, kind: .plant,
+             per100g: Nutrients(kcal: 343, proteinG: 21.7, carbsG: 62.78, fatG: 1.49, fiberG: 15, sodiumMg: 17, saturatedFatG: 0.33),
+             fdcDescription: "Pigeon peas (red gram), mature seeds, raw (record not confirmed)",
+             source: "Values from the SR Legacy pigeon peas record. fdcId left blank until fdc_sync confirms it.",
+             servingGrams: 40, cookedYield: toorYield),
+        Food(id: "masoor-dal", name: "Masoor dal, raw", aliases: ["erra kandi pappu", "red lentil", "lentils"],
+             category: .legume, kind: .plant,
+             per100g: Nutrients(kcal: 352, proteinG: 24.63, carbsG: 63.35, fatG: 1.06, fiberG: 10.7, sugarsG: 2.03, sodiumMg: 6, saturatedFatG: 0.15),
+             fdcId: 172420, fdcDescription: "Lentils, raw",
+             source: "\(sr) General lentil record used for red lentils.", servingGrams: 40, cookedYield: lentilYield),
+        Food(id: "chana-dal", name: "Chana dal, raw", aliases: ["senaga pappu", "bengal gram", "split chickpea"],
+             category: .legume, kind: .plant,
+             per100g: Nutrients(kcal: 378, proteinG: 20.47, carbsG: 62.95, fatG: 6.04, fiberG: 12.2, sugarsG: 10.7, sodiumMg: 24, saturatedFatG: 0.6),
+             fdcId: 173756, fdcDescription: "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw",
+             source: "\(sr) Whole chickpea record used for split chana dal.", servingGrams: 40, cookedYield: chickpeaYield),
+        Food(id: "chickpeas", name: "Chickpeas, kabuli chana, dry", aliases: ["kabuli senagalu", "chole", "garbanzo"],
+             category: .legume, kind: .plant,
+             per100g: Nutrients(kcal: 378, proteinG: 20.47, carbsG: 62.95, fatG: 6.04, fiberG: 12.2, sugarsG: 10.7, sodiumMg: 24, saturatedFatG: 0.6),
+             fdcId: 173756, fdcDescription: "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw",
+             source: sr, servingGrams: 50, cookedYield: chickpeaYield),
+        Food(id: "roasted-chana", name: "Roasted chana", aliases: ["putnalu", "putnala pappu", "bhuna chana", "roasted gram"],
+             category: .legume, kind: .plant, state: .asSold,
+             per100g: Nutrients(kcal: 370, proteinG: 21.3, carbsG: 61, fatG: 5.5, fiberG: 16, sugarsG: 10, sodiumMg: 25, saturatedFatG: 0.6),
+             fdcDescription: "No SR Legacy record. Estimated from FDC 173756 dry chickpeas at low moisture",
+             source: "Estimate from dry chickpea composition. Check the pack label.",
+             servingGrams: 30, servingLabel: "1 small handful"),
+        Food(id: "urad-dal", name: "Urad dal, raw", aliases: ["minapa pappu", "black gram", "minumulu"],
+             category: .legume, kind: .plant,
+             per100g: Nutrients(kcal: 341, proteinG: 25.21, carbsG: 58.99, fatG: 1.64, fiberG: 18.3, sodiumMg: 38, saturatedFatG: 0.12),
+             fdcDescription: "Mungo beans, mature seeds, raw (record not confirmed)",
+             source: "Values from the SR Legacy mungo beans record. fdcId left blank until fdc_sync confirms it."),
+        Food(id: "peanuts", name: "Peanuts, raw", aliases: ["palli", "verusenaga", "groundnuts"],
+             category: .nutSeed, kind: .plant,
+             per100g: Nutrients(kcal: 567, proteinG: 25.8, carbsG: 16.13, fatG: 49.24, fiberG: 8.5, sugarsG: 4.72, sodiumMg: 18, saturatedFatG: 6.28),
+             fdcId: 172430, fdcDescription: "Peanuts, all types, raw",
+             source: sr, allergens: [.peanut], servingGrams: 20),
+    ]
+
+    static let dairy: [Food] = [
+        Food(id: "curd", name: "Curd, whole milk", aliases: ["perugu", "dahi", "yogurt", "plain yoghurt"],
+             category: .dairy, kind: .dairy,
+             per100g: Nutrients(kcal: 61, proteinG: 3.47, carbsG: 4.66, fatG: 3.25, sugarsG: 4.66, sodiumMg: 46, saturatedFatG: 2.1),
+             fdcId: 171284, fdcDescription: "Yogurt, plain, whole milk",
+             source: sr, allergens: [.milk], servingGrams: 150, servingLabel: "1 small bowl"),
+        Food(id: "milk", name: "Milk, whole", aliases: ["paalu", "doodh"],
+             category: .dairy, kind: .dairy,
+             per100g: Nutrients(kcal: 61, proteinG: 3.15, carbsG: 4.8, fatG: 3.25, sugarsG: 4.8, sodiumMg: 43, saturatedFatG: 1.87),
+             fdcId: 171265, fdcDescription: "Milk, whole, 3.25% milkfat, with added vitamin D",
+             source: sr, allergens: [.milk], servingGrams: 250, servingLabel: "1 glass"),
+        Food(id: "paneer", name: "Paneer", aliases: ["cottage cheese", "panneer"],
+             category: .dairy, kind: .dairy, state: .asSold,
+             per100g: Nutrients(kcal: 265, proteinG: 18.3, carbsG: 1.2, fatG: 20.8, sugarsG: 1.2, sodiumMg: 20, saturatedFatG: 13),
+             fdcDescription: "No SR Legacy record. Typical whole-milk paneer label",
+             source: label, allergens: [.milk], servingGrams: 100),
+        Food(id: "ghee", name: "Ghee", aliases: ["neyyi", "clarified butter"],
+             category: .fat, kind: .dairy,
+             per100g: Nutrients(kcal: 876, proteinG: 0.28, carbsG: 0, fatG: 99.48, sodiumMg: 2, saturatedFatG: 61.92),
+             fdcDescription: "Butter oil, anhydrous (record not confirmed)",
+             source: "Values from the SR Legacy butter oil record. fdcId left blank until fdc_sync confirms it.",
+             allergens: [.milk], servingGrams: 5, servingLabel: "1 teaspoon"),
+    ]
+
+    static let vegetables: [Food] = [
+        Food(id: "cabbage", name: "Cabbage", aliases: ["cabbage", "patta gobhi", "kosu"],
+             category: .vegetable, kind: .plant,
+             per100g: Nutrients(kcal: 25, proteinG: 1.28, carbsG: 5.8, fatG: 0.1, fiberG: 2.5, sugarsG: 3.2, sodiumMg: 18, saturatedFatG: 0.03),
+             fdcId: 169975, fdcDescription: "Cabbage, raw", source: sr),
+        Food(id: "carrot", name: "Carrot", aliases: ["gajar", "carrots"],
+             category: .vegetable, kind: .plant,
+             per100g: Nutrients(kcal: 41, proteinG: 0.93, carbsG: 9.58, fatG: 0.24, fiberG: 2.8, sugarsG: 4.74, sodiumMg: 69, saturatedFatG: 0.04),
+             fdcId: 170393, fdcDescription: "Carrots, raw", source: sr),
+        Food(id: "green-beans", name: "Green beans", aliases: ["beans", "chikkudu", "french beans"],
+             category: .vegetable, kind: .plant,
+             per100g: Nutrients(kcal: 31, proteinG: 1.83, carbsG: 6.97, fatG: 0.22, fiberG: 2.7, sugarsG: 3.26, sodiumMg: 6, saturatedFatG: 0.05),
+             fdcId: 169961, fdcDescription: "Beans, snap, green, raw", source: sr),
+        Food(id: "spinach", name: "Spinach", aliases: ["palakura", "palak", "greens"],
+             category: .vegetable, kind: .plant,
+             per100g: Nutrients(kcal: 23, proteinG: 2.86, carbsG: 3.63, fatG: 0.39, fiberG: 2.2, sugarsG: 0.42, sodiumMg: 79, saturatedFatG: 0.06),
+             fdcId: 168462, fdcDescription: "Spinach, raw", source: sr),
+        Food(id: "okra", name: "Okra", aliases: ["bendakaya", "bhindi", "ladies finger"],
+             category: .vegetable, kind: .plant,
+             per100g: Nutrients(kcal: 33, proteinG: 1.93, carbsG: 7.45, fatG: 0.19, fiberG: 3.2, sugarsG: 1.48, sodiumMg: 7, saturatedFatG: 0.03),
+             fdcDescription: "Okra, raw (record not confirmed)",
+             source: "Values from the SR Legacy okra record. fdcId left blank until fdc_sync confirms it."),
+        Food(id: "onion", name: "Onion", aliases: ["ullipaya", "ullipayalu", "pyaz"],
+             category: .vegetable, kind: .plant,
+             per100g: Nutrients(kcal: 40, proteinG: 1.1, carbsG: 9.34, fatG: 0.1, fiberG: 1.7, sugarsG: 4.24, sodiumMg: 4, saturatedFatG: 0.04),
+             fdcId: 170000, fdcDescription: "Onions, raw", source: sr),
+        Food(id: "tomato", name: "Tomato", aliases: ["tamata", "tamatar"],
+             category: .vegetable, kind: .plant,
+             per100g: Nutrients(kcal: 18, proteinG: 0.88, carbsG: 3.89, fatG: 0.2, fiberG: 1.2, sugarsG: 2.63, sodiumMg: 5, saturatedFatG: 0.03),
+             fdcId: 170457, fdcDescription: "Tomatoes, red, ripe, raw, year round average", source: sr),
+        Food(id: "potato", name: "Potato", aliases: ["bangala dumpa", "aloo"],
+             category: .vegetable, kind: .plant,
+             per100g: Nutrients(kcal: 77, proteinG: 2.05, carbsG: 17.49, fatG: 0.09, fiberG: 2.1, sugarsG: 0.82, sodiumMg: 6, saturatedFatG: 0.03),
+             fdcId: 170026, fdcDescription: "Potatoes, flesh and skin, raw", source: sr),
+        Food(id: "cucumber", name: "Cucumber", aliases: ["dosakaya", "kheera"],
+             category: .vegetable, kind: .plant,
+             per100g: Nutrients(kcal: 15, proteinG: 0.65, carbsG: 3.63, fatG: 0.11, fiberG: 0.5, sugarsG: 1.67, sodiumMg: 2, saturatedFatG: 0.04),
+             fdcId: 168409, fdcDescription: "Cucumber, with peel, raw", source: sr),
+        Food(id: "frozen-mixed-veg", name: "Frozen mixed vegetables", aliases: ["mixed veg", "peas carrots beans"],
+             category: .vegetable, kind: .plant, state: .asSold,
+             per100g: Nutrients(kcal: 65, proteinG: 3.33, carbsG: 13.1, fatG: 0.52, fiberG: 4, sugarsG: 3.12, sodiumMg: 47, saturatedFatG: 0.1),
+             fdcDescription: "Vegetables, mixed, frozen, unprepared (record not confirmed)",
+             source: "Values from the SR Legacy frozen mixed vegetables record. fdcId left blank until fdc_sync confirms it.",
+             servingGrams: 80),
+        Food(id: "coconut", name: "Coconut, fresh grated", aliases: ["kobbari", "nariyal", "frozen grated coconut"],
+             category: .nutSeed, kind: .plant,
+             per100g: Nutrients(kcal: 354, proteinG: 3.33, carbsG: 15.23, fatG: 33.49, fiberG: 9, sugarsG: 6.23, sodiumMg: 20, saturatedFatG: 29.7),
+             fdcId: 170169, fdcDescription: "Nuts, coconut meat, raw",
+             source: "\(sr) FDA's 2025 allergen guidance no longer lists coconut as a tree nut; ask your clinician if unsure.",
+             servingGrams: 15),
+    ]
+
+    static let fruit: [Food] = [
+        Food(id: "banana", name: "Banana", aliases: ["arati pandu", "kela"],
+             category: .fruit, kind: .plant,
+             per100g: Nutrients(kcal: 89, proteinG: 1.09, carbsG: 22.84, fatG: 0.33, fiberG: 2.6, sugarsG: 12.23, sodiumMg: 1, saturatedFatG: 0.11),
+             fdcId: 173944, fdcDescription: "Bananas, raw",
+             source: sr, servingGrams: 118, servingLabel: "1 medium, peeled"),
+        Food(id: "guava", name: "Guava", aliases: ["jama pandu", "amrood"],
+             category: .fruit, kind: .plant,
+             per100g: Nutrients(kcal: 68, proteinG: 2.55, carbsG: 14.32, fatG: 0.95, fiberG: 5.4, sugarsG: 8.92, sodiumMg: 2, saturatedFatG: 0.27),
+             fdcId: 173044, fdcDescription: "Guavas, common, raw",
+             source: sr, servingGrams: 150, servingLabel: "1 large"),
+        Food(id: "tamarind", name: "Tamarind pulp", aliases: ["chintapandu", "imli"],
+             category: .fruit, kind: .plant,
+             per100g: Nutrients(kcal: 239, proteinG: 2.8, carbsG: 62.5, fatG: 0.6, fiberG: 5.1, sugarsG: 57.4, sodiumMg: 28, saturatedFatG: 0.27),
+             fdcDescription: "Tamarinds, raw (record not confirmed)",
+             source: "Values from the SR Legacy tamarind record. fdcId left blank until fdc_sync confirms it.",
+             isSeasoning: true),
+    ]
+
+    static let fats: [Food] = [
+        Food(id: "peanut-oil", name: "Peanut oil", aliases: ["groundnut oil", "palli nune", "cooking oil"],
+             category: .fat, kind: .plant,
+             per100g: Nutrients(kcal: 884, proteinG: 0, carbsG: 0, fatG: 100, saturatedFatG: 16.9),
+             fdcDescription: "Oil, peanut, salad or cooking (record not confirmed)",
+             source: "Values from the SR Legacy peanut oil record. fdcId left blank until fdc_sync confirms it. Refined peanut oil is usually tolerated; ask your allergist.",
+             allergens: [.peanut], servingGrams: 5, servingLabel: "1 teaspoon"),
+        Food(id: "sunflower-oil", name: "Sunflower oil", aliases: ["vegetable oil", "refined oil", "cooking oil"],
+             category: .fat, kind: .plant,
+             per100g: Nutrients(kcal: 884, proteinG: 0, carbsG: 0, fatG: 100, saturatedFatG: 9.7),
+             fdcDescription: "Oil, sunflower, high oleic (record not confirmed)",
+             source: "Values from the SR Legacy sunflower oil record. fdcId left blank until fdc_sync confirms it.",
+             servingGrams: 5, servingLabel: "1 teaspoon"),
+    ]
+
+    static let spices: [Food] = [
+        Food(id: "garlic", name: "Garlic", aliases: ["vellulli", "lahsun"],
+             category: .spice, kind: .plant,
+             per100g: Nutrients(kcal: 149, proteinG: 6.36, carbsG: 33.06, fatG: 0.5, fiberG: 2.1, sugarsG: 1, sodiumMg: 17, saturatedFatG: 0.09),
+             fdcId: 169230, fdcDescription: "Garlic, raw", source: sr, isSeasoning: true),
+        Food(id: "ginger", name: "Ginger", aliases: ["allam", "adrak"],
+             category: .spice, kind: .plant,
+             per100g: Nutrients(kcal: 80, proteinG: 1.82, carbsG: 17.77, fatG: 0.75, fiberG: 2, sugarsG: 1.7, sodiumMg: 13, saturatedFatG: 0.2),
+             fdcId: 169231, fdcDescription: "Ginger root, raw", source: sr, isSeasoning: true),
+        Food(id: "green-chili", name: "Green chillies", aliases: ["pachi mirchi", "hari mirch"],
+             category: .spice, kind: .plant,
+             per100g: Nutrients(kcal: 40, proteinG: 2, carbsG: 9.46, fatG: 0.2, fiberG: 1.5, sugarsG: 5.1, sodiumMg: 7, saturatedFatG: 0.02),
+             fdcDescription: "Peppers, hot chili, green, raw (record not confirmed)",
+             source: "Values from the SR Legacy green chili record. fdcId left blank until fdc_sync confirms it.",
+             isSeasoning: true),
+        Food(id: "fresh-herbs", name: "Coriander and curry leaves", aliases: ["kothimeera", "karivepaku", "cilantro", "mint", "pudina"],
+             category: .spice, kind: .plant,
+             per100g: Nutrients(kcal: 23, proteinG: 2.13, carbsG: 3.67, fatG: 0.52, fiberG: 2.8, sugarsG: 0.87, sodiumMg: 46, saturatedFatG: 0.01),
+             fdcDescription: "Coriander (cilantro) leaves, raw (record not confirmed), used for mixed fresh herbs",
+             source: "Values from the SR Legacy coriander leaves record. Used for mixed fresh herbs.",
+             isSeasoning: true),
+        Food(id: "mustard-seeds", name: "Mustard and cumin seeds", aliases: ["avalu", "jeelakarra", "tadka", "popu"],
+             category: .spice, kind: .plant,
+             per100g: Nutrients(kcal: 508, proteinG: 26.08, carbsG: 28.09, fatG: 36.24, fiberG: 12.2, sugarsG: 6.79, sodiumMg: 13, saturatedFatG: 1.99),
+             fdcDescription: "Spices, mustard seed, ground (record not confirmed)",
+             source: "Values from the SR Legacy mustard seed record, used for tempering seeds.",
+             isSeasoning: true),
+        Food(id: "spice-powders", name: "Spice powders", aliases: ["masala", "turmeric", "chilli powder", "karam", "dhaniya", "garam masala", "sambar powder", "biryani masala"],
+             category: .spice, kind: .plant,
+             per100g: Nutrients(kcal: 340, proteinG: 12, carbsG: 58, fatG: 9, fiberG: 30, sugarsG: 5, sodiumMg: 60, saturatedFatG: 1.5),
+             fdcDescription: "No single record. Blend of turmeric, red chili and coriander powders",
+             source: "Estimate from SR Legacy turmeric, chili powder and coriander seed records.",
+             isSeasoning: true),
+        Food(id: "black-pepper", name: "Black pepper", aliases: ["miriyalu", "kali mirch", "pepper"],
+             category: .spice, kind: .plant,
+             per100g: Nutrients(kcal: 251, proteinG: 10.39, carbsG: 63.95, fatG: 3.26, fiberG: 25.3, sugarsG: 0.64, sodiumMg: 20, saturatedFatG: 1.39),
+             fdcId: 170931, fdcDescription: "Spices, pepper, black", source: sr, isSeasoning: true),
+        Food(id: "salt", name: "Salt", aliases: ["uppu", "namak"],
+             category: .spice, kind: .plant,
+             per100g: Nutrients(kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, sodiumMg: 38_758),
+             fdcId: 173468, fdcDescription: "Salt, table", source: sr, isSeasoning: true),
+    ]
+}

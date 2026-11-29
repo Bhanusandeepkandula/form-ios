@@ -7,18 +7,21 @@ planned · projection · missing) and safety-gated. Health beats deadlines.
 **No Mac needed.** Code is built, tested and screenshotted on GitHub's cloud Macs. You review
 screenshots in the browser and install on your iPhone through TestFlight.
 
-## What's in this slice (phase 1)
+## What's built
 
-| Area | Status |
-|---|---|
-| Design system v3: GO-style blue canvas and white panels, Apple text styles, native Liquid Glass (`DESIGN.md`, `ios/FORM/DesignSystem`) | done |
-| Deterministic engine, BMI, Mifflin–St Jeor, TDEE, safe calorie/protein ranges, macros, trends, plateaus, rapid-loss, projections (`ios/Packages/FormCore`) | done, tested |
-| Onboarding, 9 screens, value-moment-first, safety gates, plan reveal | done |
-| Today, energy & protein ruler gauges, meal log with eaten/skipped, steps capsules | done |
-| Journey, weight trend chart (7-day avg, milestone, projection cone), 30-day energy histogram, weigh-in logging | done |
-| HealthKit, authorization + steps/weight reads | done (device verification pending) |
-| Nutrition / Training / Coach tabs | honest first versions; recipes, AI coach and workout execution are later phases |
-| Backend (FastAPI + OpenAI proxy), widgets, Live Activities | phases 3–6, see `docs/ROADMAP.md` |
+| Phase | Area | Status |
+|---|---|---|
+| 1 | Design system v3, deterministic engine, onboarding, Today, Journey | written; engine tests pass on Linux |
+| 2 | Food logging, body measurements, sleep import and manual sleep | written |
+| 3 | FastAPI backend: Apple sign-in, OpenAI Responses proxy, coach tools, proposals, memory, spending caps | **79 tests pass** (SQLite and Postgres), runs in Docker |
+| 3 | iOS coach: streaming chat, proposal accept/reject, memory, offline fallback | written |
+| 4 | Recipes (25), weekly plan, groceries vs budget, pantry, meal prep, restaurant estimates, photo scan with review | engine tests pass; UI written |
+| 5 | Exercise library (40), program generator, progression, live workout, history, recovery and readiness | engine tests pass; UI written |
+| 6 | Reminders, widgets, lock screen, Live Activities, Siri shortcuts, progress photos, health journal, weekly review | engine tests pass; UI written |
+| 7 | Consent, export, account deletion, privacy manifest, security and test docs | written |
+| 8 | TestFlight workflow, App Store checklist | written; needs Apple account |
+
+"Written" means the iOS code has not been compiled yet: there is no Mac or Swift toolchain in the authoring environment. The first compile runs on GitHub's macOS runner (`.github/workflows/ios.yml`).
 
 ## Repository
 
@@ -28,6 +31,11 @@ ios/project.yml              XcodeGen spec (project is generated in CI, never co
 ios/FORM/                    SwiftUI app
 ios/FORMUITests/             UI tests that capture screenshots + accessibility audit
 ios/Packages/FormCore/       pure-Swift engine (builds on Linux and macOS)
+ios/FORMWidgets/             widget extension and Live Activities
+backend/                     FastAPI service, Alembic migrations, tests
+contracts/                   OpenAPI contract and USDA food seed
+prompts/                     versioned coach, scan and image prompts
+infra/                       Dockerfile and docker compose
 scripts/engine_reference.py  independent Python reference that generates golden fixtures
 .github/workflows/ios.yml    build + tests + screenshots on every push
 .github/workflows/testflight.yml  manual: ship a build to your iPhone

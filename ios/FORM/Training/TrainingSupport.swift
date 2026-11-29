@@ -1,0 +1,144 @@
+import SwiftUI
+import SwiftData
+import FormCore
+
+enum TrainingRoute: Hashable {
+    case preview(PlannedSession)
+    case history
+    case library
+    case recovery
+    case exercise(String)
+    case summary(UUID)
+}
+
+/// Completed sessions indexed by exercise, for previous performance, progression and PBs.
+struct WorkoutHistory {
+    let sessions: [WorkoutSessionRecord]
+
+    init(_ all: [WorkoutSessionRecord]) {
+        sessions = all.filter { $0.status == .completed }.sorted { $0.startedAt < $1.startedAt }
+    }
+
+    func performances(_ exerciseID: String, excluding id: UUID? = nil) -> [ExercisePerformance] {
+        sessions.compactMap { session -> ExercisePerformance? in
+            guard session.id != id else { return nil }
+            let sets = session.orderedSets.filter { $0.exerciseID == exerciseID }
+            guard !sets.isEmpty else { return nil }
+            return ExercisePerformance(exerciseID: exerciseID, date: session.startedAt, prescribedSets: sets.count, sets: sets.map(\.result))
+        }
+    }
+
+    /// Done sets from the most recent session that included this exercise.
+    func lastSets(_ exerciseID: String, excluding id: UUID? = nil) -> [WorkoutSetRecord] {
+        for session in sessions.reversed() where session.id != id {
+            let done = session.orderedSets.filter { $0.exerciseID == exerciseID && $0.status == .done }
+            if !done.isEmpty { return done }
+        }
+        return []
+    }
+
+    func setHistory(_ exerciseID: String, excluding id: UUID?) -> [[WorkoutSetResult]] {
+        performances(exerciseID, excluding: id).map(\.sets)
+    }
+
+    /// "60 kg × 12, 12" or "12, 10 reps" or "15 min".
+    static func describe(_ sets: [WorkoutSetRecord]) -> String? {
+        guard let first = sets.first else { return nil }
+        let reps = sets.compactMap(\.actualReps)
+        let loads = Set(sets.compactMap(\.actualLoadKg))
+        if let d = sets.compactMap(\.actualDurationSeconds).max(), reps.isEmpty {
+            return TrainingFormat.duration(d)
+        }
+        guard !reps.isEmpty else { return nil }
+        let repText = reps.map { String($0) }.joined(separator: ", ")
+        if loads.count == 1, let kg = loads.first, first.exercise?.isLoadTracked == true {
+            return "\(TrainingFormat.kg(kg)) × \(repText)"
+        }
+        if loads.count > 1 {
+            return sets.compactMap { s in s.actualReps.map { r in "\(s.actualLoadKg.map(TrainingFormat.kg) ?? "—") × \(r)" } }
+                .joined(separator: ", ")
+        }
+        return "\(repText) reps"
+    }
+}
+
+/// A line of text with a leading status symbol, used for readiness reasons and notes.
+struct ReasonRow: View {
+    @Environment(\.surfaceTone) private var tone
+    let reason: ReadinessReason
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+            Image(systemName: symbol)
+                .foregroundStyle(color)
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            Text(reason.text).textStyle(.body).foregroundStyle(tone.ink)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var symbol: String {
+        switch reason.effect {
+        case .strongNegative, .negative: "arrow.down"
+        case .positive: "arrow.up"
+        case .neutral: "minus"
+        }
+    }
+
+    private var color: Color {
+        switch reason.effect {
+        case .strongNegative, .negative: tone.attention
+        case .positive: tone.accent
+        case .neutral: tone.ink3
+        }
+    }
+
+    private var accessibilityText: String {
+        switch reason.effect {
+        case .strongNegative, .negative: "Lowers readiness. \(reason.text)"
+        case .positive: "Helps readiness. \(reason.text)"
+        case .neutral: reason.text
+        }
+    }
+}
+
+/// Small non-interactive capsule label (kind, difficulty, equipment).
+struct TagLabel: View {
+    @Environment(\.surfaceTone) private var tone
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .textStyle(.caption)
+            .foregroundStyle(tone.ink2)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(Capsule().fill(tone.track))
+    }
+}
+
+/// Divided rows inside a panel.
+struct RowDivider: View {
+    var body: some View { Divider().overlay(Palette.hairline) }
+}
+
+extension ReadinessLevel {
+    var sentence: String {
+        switch self {
+        case .low: "Readiness low"
+        case .normal: "Readiness normal"
+        case .good: "Readiness good"
+        }
+    }
+}
+
+extension PlannedExercise {
+    /// "2 × 10–12 reps", "15 min".
+    var setsText: String {
+        let target = prescription.targetText
+        if (exercise?.kind == .cardio) || sets == 1 && durationSeconds != nil { return target }
+        return "\(sets) × \(target)"
+    }
+}

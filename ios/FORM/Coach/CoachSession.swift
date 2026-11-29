@@ -1,0 +1,279 @@
+import Foundation
+import Observation
+
+/// Conversation state: messages, the live stream and proposals. Network mutations that may be
+/// queued offline (reject, memory edits) are orchestrated by `AIServices` in `CoachActions.swift`.
+@MainActor
+@Observable
+final class CoachSession {
+    private(set) var messages: [ChatMessage] = []
+    private(set) var records: [ProposalRecord] = []
+    private(set) var isStreaming = false
+    private(set) var conversationID: String?
+    private(set) var memoryEnabled: Bool
+
+    private let api: APIClient
+    private let cache: CoachCache
+    @ObservationIgnored private var streamTask: Task<Void, Never>?
+    @ObservationIgnored var onError: (@MainActor (APIError) -> Void)?
+
+    static let memoryEnabledKey = "form.coach.memoryEnabled"
+
+    init(api: APIClient, cache: CoachCache = CoachCache()) {
+        self.api = api
+        self.cache = cache
+        self.memoryEnabled = UserDefaults.standard.object(forKey: CoachSession.memoryEnabledKey) as? Bool ?? true
+        if let saved = cache.load() {
+            messages = saved.messages.map { message in
+                var m = message
+                if m.status == .streaming { m.status = .cancelled } // the app quit mid-reply
+                return m
+            }
+            records = saved.records
+            conversationID = saved.conversationID
+        }
+    }
+
+    var history: [ProposalRecord] { records.sorted { $0.receivedAt > $1.receivedAt } }
+
+    func record(for id: String) -> ProposalRecord? { records.first { $0.id == id } }
+
+    // MARK: Sending
+
+    func send(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !isStreaming else { return }
+        var user = ChatMessage(role: .user, text: String(trimmed.prefix(4000)))
+        user.safetyNotice = SafetyCheck.notice(for: trimmed)
+        messages.append(user)
+        startReply(to: user)
+    }
+
+    /// Re-sends the user message before a failed or stopped reply.
+    func retry(_ assistantID: UUID) {
+        guard !isStreaming, let index = messages.firstIndex(where: { $0.id == assistantID }),
+              let user = messages[..<index].last(where: { $0.role == .user }) else { return }
+        messages.remove(at: index)
+        startReply(to: user)
+    }
+
+    func cancel() {
+        streamTask?.cancel()
+        streamTask = nil
+        if let index = messages.lastIndex(where: { $0.status == .streaming }) {
+            messages[index].status = .cancelled
+            messages[index].toolStatus = nil
+        }
+        isStreaming = false
+        persist()
+    }
+
+    private func startReply(to user: ChatMessage) {
+        let assistant = ChatMessage(role: .assistant, text: "", status: .streaming)
+        messages.append(assistant)
+        isStreaming = true
+        let request = CoachMessageRequest(text: user.text, conversationID: conversationID)
+        let endpoint: Endpoint
+        do {
+            // A new key per attempt: a retry is a new reply, not a replay of the old one.
+            endpoint = try request.endpoint(idempotencyKey: UUID().uuidString)
+        } catch {
+            fail(assistant.id, .invalidResponse)
+            return
+        }
+        let id = assistant.id
+        streamTask = Task { await self.consume(endpoint, assistantID: id) }
+    }
+
+    private func consume(_ endpoint: Endpoint, assistantID: UUID) async {
+        do {
+            for try await message in api.events(endpoint) {
+                if Task.isCancelled { break }
+                apply(CoachStreamEvent.decode(message), to: assistantID)
+            }
+            if Task.isCancelled {
+                finish(assistantID, as: .cancelled)
+            } else {
+                finish(assistantID, as: .complete)
+            }
+        } catch {
+            let mapped = APIError.from(error)
+            if mapped == .cancelled || Task.isCancelled {
+                finish(assistantID, as: .cancelled)
+            } else {
+                fail(assistantID, mapped)
+                onError?(mapped)
+            }
+        }
+        if messages.last(where: { $0.status == .streaming }) == nil { isStreaming = false }
+        persist()
+    }
+
+    private func apply(_ event: CoachStreamEvent, to id: UUID) {
+        guard let index = messages.firstIndex(where: { $0.id == id }), messages[index].status == .streaming else { return }
+        switch event {
+        case .conversation(let conversation):
+            conversationID = conversation
+        case .delta(let text):
+            messages[index].text += text
+            messages[index].toolStatus = nil
+        case .tool(let name, let finished):
+            messages[index].toolStatus = finished ? nil : CoachStreamEvent.toolDescription(name)
+        case .proposal(let proposal):
+            upsert(proposal)
+            if !messages[index].proposalIDs.contains(proposal.id) { messages[index].proposalIDs.append(proposal.id) }
+        case .done(let messageID, let conversation, let text):
+            messages[index].serverID = messageID
+            if let conversation { conversationID = conversation }
+            // A replayed reply (same Idempotency-Key) or a dropped chunk: the final text wins.
+            if let text, !text.isEmpty, text != messages[index].text { messages[index].text = text }
+            messages[index].status = .complete
+            messages[index].toolStatus = nil
+        case .error(let code, let message, _):
+            messages[index].status = .failed
+            messages[index].toolStatus = nil
+            messages[index].errorMessage = message
+            messages[index].isConnectivityFailure = code == "ai_unavailable"
+        case .ignored:
+            break
+        }
+    }
+
+    private func finish(_ id: UUID, as status: ChatMessage.Status) {
+        guard let index = messages.firstIndex(where: { $0.id == id }), messages[index].status == .streaming else { return }
+        if status == .complete, messages[index].text.isEmpty, messages[index].proposalIDs.isEmpty {
+            messages[index].status = .failed
+            messages[index].errorMessage = "The coach didn't send a reply."
+        } else {
+            messages[index].status = status
+        }
+        messages[index].toolStatus = nil
+    }
+
+    private func fail(_ id: UUID, _ error: APIError) {
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        messages[index].status = .failed
+        messages[index].toolStatus = nil
+        messages[index].errorMessage = error.userMessage
+        messages[index].isConnectivityFailure = error.isConnectivity
+        isStreaming = false
+    }
+
+    // MARK: Proposals
+
+    private func upsert(_ proposal: Proposal) {
+        if let index = records.firstIndex(where: { $0.id == proposal.id }) {
+            records[index].proposal = proposal
+        } else {
+            records.append(ProposalRecord(proposal: proposal, status: Self.status(fromServer: proposal.serverStatus), receivedAt: .now))
+        }
+    }
+
+    /// Server history is authoritative for decisions; local notes are kept.
+    func merge(server proposals: [Proposal]) {
+        for proposal in proposals {
+            let status = Self.status(fromServer: proposal.serverStatus)
+            if let index = records.firstIndex(where: { $0.id == proposal.id }) {
+                records[index].proposal = proposal
+                if status != .pending || records[index].status == .working {
+                    records[index].status = status
+                    records[index].decidedAt = proposal.decidedAt ?? records[index].decidedAt
+                    records[index].isQueued = false
+                }
+            } else {
+                var record = ProposalRecord(proposal: proposal, status: status, receivedAt: proposal.createdAt ?? .now)
+                record.decidedAt = proposal.decidedAt
+                records.append(record)
+            }
+        }
+        persist()
+    }
+
+    static func status(fromServer raw: String?) -> ProposalRecord.Status {
+        switch raw {
+        case "accepted"?: .accepted
+        case "rejected"?: .rejected
+        case "expired"?, "stale"?: .expired
+        default: .pending
+        }
+    }
+
+    func setStatus(_ id: String, _ status: ProposalRecord.Status, note: String? = nil, queued: Bool = false) {
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        records[index].status = status
+        records[index].note = note
+        records[index].isQueued = queued
+        if status == .accepted || status == .rejected || status == .expired { records[index].decidedAt = .now }
+        persist()
+    }
+
+    // MARK: Memory flag
+
+    func setMemoryEnabled(_ on: Bool) {
+        memoryEnabled = on
+        UserDefaults.standard.set(on, forKey: Self.memoryEnabledKey)
+    }
+
+    // MARK: Lifecycle
+
+    /// Sign out or deletion: forget the conversation on this iPhone.
+    func clear() {
+        streamTask?.cancel()
+        streamTask = nil
+        messages = []
+        records = []
+        conversationID = nil
+        isStreaming = false
+        cache.delete()
+    }
+
+    func startNewConversation() {
+        guard !isStreaming else { return }
+        messages = []
+        conversationID = nil
+        persist()
+    }
+
+    private func persist() {
+        cache.save(CoachCache.Snapshot(messages: Array(messages.suffix(80)), records: Array(records.suffix(100)),
+                                       conversationID: conversationID))
+    }
+}
+
+/// The last messages and proposal history, stored with complete file protection and excluded
+/// from backup. Conversations can mention health, so they never go to iCloud.
+struct CoachCache: Sendable {
+    struct Snapshot: Codable, Sendable {
+        var messages: [ChatMessage]
+        var records: [ProposalRecord]
+        var conversationID: String?
+    }
+
+    let url: URL
+
+    init(url: URL = CoachCache.defaultURL) { self.url = url }
+
+    static var defaultURL: URL {
+        let dir = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
+            ?? FileManager.default.temporaryDirectory
+        return dir.appending(path: "coach-cache.json")
+    }
+
+    func load() -> Snapshot? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONCoding.decoder().decode(Snapshot.self, from: data)
+    }
+
+    func save(_ snapshot: Snapshot) {
+        guard let data = try? JSONCoding.encoder().encode(snapshot) else { return }
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            var mutable = url
+            try mutable.setResourceValues(values)
+        } catch {}
+    }
+
+    func delete() { try? FileManager.default.removeItem(at: url) }
+}

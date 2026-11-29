@@ -1,0 +1,95 @@
+import SwiftUI
+
+/// Privacy summary and controls. Push it inside an existing NavigationStack (the Profile sheet)
+/// or wrap it in one when presenting it as a sheet (the Coach tab does).
+struct PrivacyCenterView: View {
+    @Environment(AIServices.self) private var ai
+    let host: PrivacyHost
+
+    private var policyURL: URL? {
+        (Bundle.main.object(forInfoDictionaryKey: "FORMPrivacyPolicyURL") as? String)
+            .flatMap { $0.isEmpty ? nil : URL(string: $0) }
+            .flatMap { $0.scheme == "https" ? $0 : nil }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                SummaryRow(title: "On this iPhone",
+                           detail: "Your profile, meals, weigh-ins and Apple Health data. Not backed up to iCloud.")
+                SummaryRow(title: "FORM's server",
+                           detail: ai.auth.isSignedIn
+                               ? "Your account, coach memory and suggestions, plus anything you allow below."
+                               : "Nothing yet. You're not signed in.")
+                SummaryRow(title: "OpenAI",
+                           detail: ai.consent.allowsAI
+                               ? "Your coach messages, scanned photos and the summaries you allow."
+                               : "Nothing. AI sharing is off.")
+                SummaryRow(title: "Never", detail: "Ads, tracking, data brokers or selling your data.")
+            } header: {
+                Text("Where your data goes")
+            }
+
+            Section {
+                NavigationLink {
+                    ConsentSettingsView()
+                } label: {
+                    LabeledContent("AI sharing", value: ai.consent.allowsAI ? "On" : "Off")
+                }
+                .accessibilityIdentifier("privacy.aiSharing")
+
+                if ai.auth.isSignedIn {
+                    NavigationLink("Coach memory") { MemoryView() }
+                        .accessibilityIdentifier("privacy.memory")
+                    NavigationLink("Suggestion history") { ProposalHistoryView() }
+                }
+            } header: {
+                Text("Coach")
+            }
+
+            Section {
+                NavigationLink("Export your data") { DataExportView(host: host) }
+                    .accessibilityIdentifier("privacy.export")
+                NavigationLink {
+                    AccountDeletionView(host: host)
+                } label: {
+                    Text(ai.auth.isSignedIn ? "Delete account and data" : "Delete my data")
+                        .foregroundStyle(Palette.attention)
+                }
+                .accessibilityIdentifier("privacy.delete")
+            } header: {
+                Text("Your data")
+            }
+
+            Section {
+                Text("Change what FORM reads in Settings, Health, Data access and devices, FORM.")
+                    .font(.footnote)
+                if let policyURL {
+                    Link("Privacy policy", destination: policyURL)
+                }
+                if ai.auth.isSignedIn {
+                    Button("Sign out") { Task { await ai.auth.signOut() } }
+                        .accessibilityIdentifier("privacy.signOut")
+                }
+            } header: {
+                Text("Apple Health and account")
+            }
+        }
+        .navigationTitle("Privacy")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SummaryRow: View {
+    let title: String
+    let detail: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.headline)
+            Text(detail).font(.subheadline).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+}

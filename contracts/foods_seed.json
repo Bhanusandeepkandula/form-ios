@@ -1,0 +1,566 @@
+{
+  "schema_version": 1,
+  "generated_by": "backend/scripts/fdc_sync.py",
+  "generated_at": "2026-11-29T01:58:03+00:00",
+  "method": "imported saved /foods/search responses fetched 2026-11-29T01:55:43+00:00",
+  "license": "USDA FoodData Central data is public domain (CC0 1.0).",
+  "units": {
+    "energy_kcal": "kcal",
+    "sodium_mg": "mg",
+    "other": "g",
+    "per": "100 g of the food in the state given by basis"
+  },
+  "verified": false,
+  "note": "Per-food verified flags are authoritative. verified=false entries are reference values to refresh.",
+  "foods": [
+    {
+      "key": "chicken_breast_raw",
+      "fdc_id": 171077,
+      "description": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 120.0,
+        "protein_g": 22.5,
+        "fat_g": 2.62,
+        "carbs_g": 0.0,
+        "fiber_g": 0.0,
+        "sugars_g": 0.0,
+        "added_sugars_g": null,
+        "sodium_mg": 45.0,
+        "saturated_fat_g": 0.563
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "chicken_breast_roasted",
+      "fdc_id": 171477,
+      "description": "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+      "data_type": "SR Legacy",
+      "basis": "cooked",
+      "per_100g": {
+        "energy_kcal": 165.0,
+        "protein_g": 31.0,
+        "fat_g": 3.57,
+        "carbs_g": 0.0,
+        "fiber_g": 0.0,
+        "sugars_g": 0.0,
+        "added_sugars_g": null,
+        "sodium_mg": 74.0,
+        "saturated_fat_g": 1.01
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "egg_whole_raw",
+      "fdc_id": 171287,
+      "description": "Egg, whole, raw, fresh",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 143.0,
+        "protein_g": 12.6,
+        "fat_g": 9.51,
+        "carbs_g": 0.72,
+        "fiber_g": 0.0,
+        "sugars_g": 0.37,
+        "added_sugars_g": null,
+        "sodium_mg": 142.0,
+        "saturated_fat_g": 3.13
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "rice_white_raw",
+      "fdc_id": 168877,
+      "description": "Rice, white, long-grain, regular, raw, enriched",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 365.0,
+        "protein_g": 7.13,
+        "fat_g": 0.66,
+        "carbs_g": 80.0,
+        "fiber_g": 1.3,
+        "sugars_g": 0.12,
+        "added_sugars_g": null,
+        "sodium_mg": 5.0,
+        "saturated_fat_g": 0.18
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "rice_white_cooked",
+      "fdc_id": 168878,
+      "description": "Rice, white, long-grain, regular, enriched, cooked",
+      "data_type": "SR Legacy",
+      "basis": "cooked",
+      "per_100g": {
+        "energy_kcal": 130.0,
+        "protein_g": 2.69,
+        "fat_g": 0.28,
+        "carbs_g": 28.2,
+        "fiber_g": 0.4,
+        "sugars_g": 0.05,
+        "added_sugars_g": null,
+        "sodium_mg": 1.0,
+        "saturated_fat_g": 0.077
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "atta_whole_wheat_flour",
+      "fdc_id": 168893,
+      "description": "Wheat flour, whole-grain (Includes foods for USDA's Food Distribution Program)",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 340.0,
+        "protein_g": 13.2,
+        "fat_g": 2.5,
+        "carbs_g": 72.0,
+        "fiber_g": 10.7,
+        "sugars_g": 0.41,
+        "added_sugars_g": null,
+        "sodium_mg": 2.0,
+        "saturated_fat_g": 0.43
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": [
+        "Whole wheat flour used for atta."
+      ]
+    },
+    {
+      "key": "oats_dry",
+      "fdc_id": 173904,
+      "description": "Cereals, oats, regular and quick, not fortified, dry",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 379.0,
+        "protein_g": 13.2,
+        "fat_g": 6.52,
+        "carbs_g": 67.7,
+        "fiber_g": 10.1,
+        "sugars_g": 0.99,
+        "added_sugars_g": null,
+        "sodium_mg": 6.0,
+        "saturated_fat_g": 1.11
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "moong_dal_raw",
+      "fdc_id": 174256,
+      "description": "Mung beans, mature seeds, raw",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 347.0,
+        "protein_g": 23.9,
+        "fat_g": 1.15,
+        "carbs_g": 62.6,
+        "fiber_g": 16.3,
+        "sugars_g": 6.6,
+        "added_sugars_g": null,
+        "sodium_mg": 15.0,
+        "saturated_fat_g": 0.348
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": [
+        "Whole mung bean values; split dehulled moong dal differs slightly."
+      ]
+    },
+    {
+      "key": "moong_dal_cooked",
+      "fdc_id": 174257,
+      "description": "Mung beans, mature seeds, cooked, boiled, without salt",
+      "data_type": "SR Legacy",
+      "basis": "cooked",
+      "per_100g": {
+        "energy_kcal": 105.0,
+        "protein_g": 7.02,
+        "fat_g": 0.38,
+        "carbs_g": 19.2,
+        "fiber_g": 7.6,
+        "sugars_g": 2.0,
+        "added_sugars_g": null,
+        "sodium_mg": 2.0,
+        "saturated_fat_g": 0.116
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": [
+        "Whole mung bean values."
+      ]
+    },
+    {
+      "key": "toor_dal_raw",
+      "fdc_id": 172436,
+      "description": "Pigeon peas (red gram), mature seeds, raw",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 343.0,
+        "protein_g": 21.7,
+        "fat_g": 1.49,
+        "carbs_g": 62.8,
+        "fiber_g": 15.0,
+        "sugars_g": null,
+        "added_sugars_g": null,
+        "sodium_mg": 17.0,
+        "saturated_fat_g": 0.33
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": [
+        "Whole pigeon pea values; split toor dal differs slightly."
+      ]
+    },
+    {
+      "key": "toor_dal_cooked",
+      "fdc_id": 172437,
+      "description": "Pigeon peas (red gram), mature seeds, cooked, boiled, without salt",
+      "data_type": "SR Legacy",
+      "basis": "cooked",
+      "per_100g": {
+        "energy_kcal": 121.0,
+        "protein_g": 6.76,
+        "fat_g": 0.38,
+        "carbs_g": 23.2,
+        "fiber_g": 6.7,
+        "sugars_g": null,
+        "added_sugars_g": null,
+        "sodium_mg": 5.0,
+        "saturated_fat_g": 0.083
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": [
+        "Whole pigeon pea values."
+      ]
+    },
+    {
+      "key": "chana_raw",
+      "fdc_id": 173756,
+      "description": "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 378,
+        "protein_g": 20.47,
+        "fat_g": 6.04,
+        "carbs_g": 62.95,
+        "fiber_g": 12.2,
+        "sugars_g": 10.7,
+        "added_sugars_g": null,
+        "sodium_mg": 24,
+        "saturated_fat_g": 0.603
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central reference values, not fetched live",
+      "fetched_at": null,
+      "verified": false,
+      "notes": [
+        "Not fetched live. Refresh with scripts/fdc_sync.py and a real key."
+      ]
+    },
+    {
+      "key": "chana_cooked",
+      "fdc_id": 173757,
+      "description": "Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt",
+      "data_type": "SR Legacy",
+      "basis": "cooked",
+      "per_100g": {
+        "energy_kcal": 164,
+        "protein_g": 8.86,
+        "fat_g": 2.59,
+        "carbs_g": 27.42,
+        "fiber_g": 7.6,
+        "sugars_g": 4.8,
+        "added_sugars_g": null,
+        "sodium_mg": 7,
+        "saturated_fat_g": 0.269
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central reference values, not fetched live",
+      "fetched_at": null,
+      "verified": false,
+      "notes": [
+        "Not fetched live. Refresh with scripts/fdc_sync.py and a real key."
+      ]
+    },
+    {
+      "key": "curd_whole_milk",
+      "fdc_id": 171284,
+      "description": "Yogurt, plain, whole milk",
+      "data_type": "SR Legacy",
+      "basis": "as_sold",
+      "per_100g": {
+        "energy_kcal": 61.0,
+        "protein_g": 3.47,
+        "fat_g": 3.25,
+        "carbs_g": 4.66,
+        "fiber_g": 0.0,
+        "sugars_g": 4.66,
+        "added_sugars_g": null,
+        "sodium_mg": 46.0,
+        "saturated_fat_g": 2.1
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": [
+        "Plain whole milk yogurt used for curd."
+      ]
+    },
+    {
+      "key": "milk_whole",
+      "fdc_id": 171265,
+      "description": "Milk, whole, 3.25% milkfat, with added vitamin D",
+      "data_type": "SR Legacy",
+      "basis": "as_sold",
+      "per_100g": {
+        "energy_kcal": 61,
+        "protein_g": 3.15,
+        "fat_g": 3.27,
+        "carbs_g": 4.78,
+        "fiber_g": 0.0,
+        "sugars_g": 5.05,
+        "added_sugars_g": null,
+        "sodium_mg": 43,
+        "saturated_fat_g": 1.865
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central reference values, not fetched live",
+      "fetched_at": null,
+      "verified": false,
+      "notes": [
+        "Not fetched live. Refresh with scripts/fdc_sync.py and a real key."
+      ]
+    },
+    {
+      "key": "cabbage_raw",
+      "fdc_id": 169975,
+      "description": "Cabbage, raw",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 25.0,
+        "protein_g": 1.28,
+        "fat_g": 0.1,
+        "carbs_g": 5.8,
+        "fiber_g": 2.5,
+        "sugars_g": 3.2,
+        "added_sugars_g": null,
+        "sodium_mg": 18.0,
+        "saturated_fat_g": 0.034
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "carrots_raw",
+      "fdc_id": 170393,
+      "description": "Carrots, raw",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 41.0,
+        "protein_g": 0.93,
+        "fat_g": 0.24,
+        "carbs_g": 9.58,
+        "fiber_g": 2.8,
+        "sugars_g": 4.74,
+        "added_sugars_g": null,
+        "sodium_mg": 69.0,
+        "saturated_fat_g": 0.032
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "onion_raw",
+      "fdc_id": 170000,
+      "description": "Onions, raw",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 40.0,
+        "protein_g": 1.1,
+        "fat_g": 0.1,
+        "carbs_g": 9.34,
+        "fiber_g": 1.7,
+        "sugars_g": 4.24,
+        "added_sugars_g": null,
+        "sodium_mg": 4.0,
+        "saturated_fat_g": 0.042
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "tomato_raw",
+      "fdc_id": 170457,
+      "description": "Tomatoes, red, ripe, raw, year round average",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 18,
+        "protein_g": 0.88,
+        "fat_g": 0.2,
+        "carbs_g": 3.89,
+        "fiber_g": 1.2,
+        "sugars_g": 2.63,
+        "added_sugars_g": null,
+        "sodium_mg": 5,
+        "saturated_fat_g": 0.028
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central reference values, not fetched live",
+      "fetched_at": null,
+      "verified": false,
+      "notes": [
+        "Not fetched live. Refresh with scripts/fdc_sync.py and a real key."
+      ]
+    },
+    {
+      "key": "spinach_raw",
+      "fdc_id": 168462,
+      "description": "Spinach, raw",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 23.0,
+        "protein_g": 2.86,
+        "fat_g": 0.39,
+        "carbs_g": 3.63,
+        "fiber_g": 2.2,
+        "sugars_g": 0.42,
+        "added_sugars_g": null,
+        "sodium_mg": 79.0,
+        "saturated_fat_g": 0.063
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "banana_raw",
+      "fdc_id": 173944,
+      "description": "Bananas, raw",
+      "data_type": "SR Legacy",
+      "basis": "raw",
+      "per_100g": {
+        "energy_kcal": 89.0,
+        "protein_g": 1.09,
+        "fat_g": 0.33,
+        "carbs_g": 22.8,
+        "fiber_g": 2.6,
+        "sugars_g": 12.2,
+        "added_sugars_g": null,
+        "sodium_mg": 1.0,
+        "saturated_fat_g": 0.112
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "peanut_oil",
+      "fdc_id": 171410,
+      "description": "Oil, peanut, salad or cooking",
+      "data_type": "SR Legacy",
+      "basis": "as_sold",
+      "per_100g": {
+        "energy_kcal": 884.0,
+        "protein_g": 0.0,
+        "fat_g": 100.0,
+        "carbs_g": 0.0,
+        "fiber_g": 0.0,
+        "sugars_g": 0.0,
+        "added_sugars_g": null,
+        "sodium_mg": 0.0,
+        "saturated_fat_g": 16.9
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    },
+    {
+      "key": "ghee",
+      "fdc_id": 171314,
+      "description": "Butter, Clarified butter (ghee)",
+      "data_type": "SR Legacy",
+      "basis": "as_sold",
+      "per_100g": {
+        "energy_kcal": 900.0,
+        "protein_g": 0.0,
+        "fat_g": 100.0,
+        "carbs_g": 0.0,
+        "fiber_g": 0.0,
+        "sugars_g": 0.0,
+        "added_sugars_g": null,
+        "sodium_mg": 0.0,
+        "saturated_fat_g": 60.0
+      },
+      "energy_basis": "kcal_1008",
+      "source": "USDA FoodData Central",
+      "fetched_at": "2026-11-29T01:55:43+00:00",
+      "verified": true,
+      "notes": []
+    }
+  ]
+}

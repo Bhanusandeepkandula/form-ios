@@ -48,7 +48,12 @@ final class MealLog {
 }
 
 enum Store {
-    static var models: [any PersistentModel.Type] { [WeightLog.self, MealLog.self] }
+    static var models: [any PersistentModel.Type] {
+        [WeightLog.self, MealLog.self]
+            + NutritionModels.all
+            + [WorkoutSessionRecord.self, WorkoutSetRecord.self, SleepEntry.self, RecoveryCheckIn.self]
+            + BodyStore.models
+    }
 
     /// Local-only container. `cloudKitDatabase: .none` keeps personal health information out of iCloud.
     static func container(inMemory: Bool) -> ModelContainer {
@@ -81,6 +86,9 @@ enum Store {
         for (i, m) in meals.enumerated() {
             context.insert(MealLog(day: today, slot: i, name: m.0, status: m.1, kcal: m.2, proteinG: m.3, isEstimate: m.4, isDemo: true))
         }
+        NutritionDemoData.seedIfNeeded(in: context)
+        TrainingDemo.seedIfNeeded(in: context, now: now)
+        BodyStore.seedDemo(in: context, now: now)
         try? context.save()
     }
 
@@ -90,6 +98,26 @@ enum Store {
         let demoSource = WeightLog.Source.demo.rawValue
         try? context.delete(model: WeightLog.self, where: #Predicate { $0.sourceRaw == demoSource })
         try? context.delete(model: MealLog.self, where: #Predicate { $0.isDemo == true })
+        NutritionDemoData.clear(in: context)
+        TrainingDemo.clear(in: context)
+        BodyStore.clearDemo(in: context)
         try? context.save()
+    }
+
+    /// Removes every user record on this iPhone (all areas), plus shared widget data.
+    @MainActor
+    static func deleteAll(in context: ModelContext) {
+        try? context.delete(model: WeightLog.self)
+        try? context.delete(model: MealLog.self)
+        for model in NutritionModels.all { deleteAll(model, in: context) }
+        TrainingDemo.deleteAll(in: context)
+        BodyStore.deleteAll(in: context)
+        PlatformSync.eraseShared()
+        try? context.save()
+    }
+
+    @MainActor
+    private static func deleteAll<T: PersistentModel>(_ type: T.Type, in context: ModelContext) {
+        try? context.delete(model: type)
     }
 }

@@ -1,0 +1,18 @@
+{
+  "_note": "Synthetic fixture in the shape of GET /fdc/v1/food/{fdcId}?format=full for a Foundation food. Values are illustrative test data, not USDA values. It exercises the Atwater energy fallback (no 1008 row), a kJ row that must be ignored, and sugars reported as 1063.",
+  "fdcId": 9990001,
+  "dataType": "Foundation",
+  "description": "Test lentils, dry",
+  "foodNutrients": [
+    {"type": "FoodNutrient", "nutrient": {"id": 1062, "number": "268", "name": "Energy", "unitName": "kJ"}, "amount": 1480.0},
+    {"type": "FoodNutrient", "nutrient": {"id": 2047, "number": "957", "name": "Energy (Atwater General Factors)", "unitName": "kcal"}, "amount": 352.0},
+    {"type": "FoodNutrient", "nutrient": {"id": 2048, "number": "958", "name": "Energy (Atwater Specific Factors)", "unitName": "kcal"}, "amount": 341.0},
+    {"type": "FoodNutrient", "nutrient": {"id": 1003, "number": "203", "name": "Protein", "unitName": "g"}, "amount": 24.0},
+    {"type": "FoodNutrient", "nutrient": {"id": 1004, "number": "204", "name": "Total lipid (fat)", "unitName": "g"}, "amount": 1.5},
+    {"type": "FoodNutrient", "nutrient": {"id": 1005, "number": "205", "name": "Carbohydrate, by difference", "unitName": "g"}, "amount": 61.0},
+    {"type": "FoodNutrient", "nutrient": {"id": 1079, "number": "291", "name": "Fiber, total dietary", "unitName": "g"}, "amount": 11.0},
+    {"type": "FoodNutrient", "nutrient": {"id": 1063, "number": "269.3", "name": "Sugars, Total", "unitName": "g"}, "amount": 2.0},
+    {"type": "FoodNutrient", "nutrient": {"id": 1093, "number": "307", "name": "Sodium, Na", "unitName": "mg"}, "amount": 6.0},
+    {"type": "FoodNutrient", "nutrient": {"id": 1258, "number": "606", "name": "Fatty acids, total saturated", "unitName": "g"}, "amount": 0.2}
+  ]
+}

@@ -8,6 +8,9 @@ struct TodayView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \MealLog.slot) private var allMeals: [MealLog]
     @State private var showProfile = false
+    @State private var showScan = false
+    @State private var showLog = false
+    @State private var nutrition = NutritionStore()
 
     private var todaysMeals: [MealLog] {
         allMeals.filter { Calendar.current.isDateInToday($0.day) }
@@ -32,12 +35,25 @@ struct TodayView: View {
                         .accessibilityLabel("Profile and settings")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { addQuickMeal() } label: { Image(systemName: "plus") }
+                    Button { showScan = true } label: { Image(systemName: "camera") }
+                        .accessibilityLabel("Scan a meal")
+                        .accessibilityIdentifier("today.scan")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showLog = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Log a meal")
                         .accessibilityIdentifier("today.addMeal")
                 }
             }
             .sheet(isPresented: $showProfile) { ProfileSheet() }
+            .sheet(isPresented: $showLog) { FoodLogSheet().environment(nutrition) }
+            .sheet(isPresented: $showScan) { ScanFlowView(host: .live(model: model, context: context)) }
+            .onChange(of: PlatformRouter.shared.request, initial: true) { _, request in
+                if request == .notificationSettings {
+                    _ = PlatformRouter.shared.consumeRequest()
+                    showProfile = true
+                }
+            }
         }
     }
 
@@ -76,15 +92,6 @@ struct TodayView: View {
                     }
                 }
             }
-        }
-    }
-
-    private func addQuickMeal() {
-        let slot = (todaysMeals.map(\.slot).max() ?? -1) + 1
-        withAnimation(Motion.fill) {
-            context.insert(MealLog(day: .now, slot: slot, name: "Snack (estimate)", status: .eaten,
-                                   kcal: 200, proteinG: 8, isEstimate: true, isDemo: model.isDemo))
-            try? context.save()
         }
     }
 

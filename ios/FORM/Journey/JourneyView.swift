@@ -8,6 +8,7 @@ struct JourneyView: View {
     @Query(sort: \MealLog.day) private var meals: [MealLog]
     @State private var range: TimeRange = .month
     @State private var showAddWeight = false
+    @State private var showReview = false
 
     enum TimeRange: String, CaseIterable, Identifiable {
         case week = "7D", month = "30D", quarter = "3M", half = "6M", year = "1Y", all = "All"
@@ -46,6 +47,7 @@ struct JourneyView: View {
             } content: {
                 weightPanel
                 energyPanel
+                BodyJourneySection()
             }
             .navigationTitle("Journey")
             .toolbarColorScheme(.dark, for: .navigationBar)
@@ -55,6 +57,19 @@ struct JourneyView: View {
                     Button { showAddWeight = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add a weigh-in")
                         .accessibilityIdentifier("journey.addWeight")
+                }
+            }
+            .navigationDestination(isPresented: $showReview) { WeeklyReviewView() }
+            .onChange(of: PlatformRouter.shared.request, initial: true) { _, request in
+                switch request {
+                case .weighIn:
+                    _ = PlatformRouter.shared.consumeRequest()
+                    showAddWeight = true
+                case .weeklyReview:
+                    _ = PlatformRouter.shared.consumeRequest()
+                    showReview = true
+                default:
+                    break
                 }
             }
             .sheet(isPresented: $showAddWeight) {

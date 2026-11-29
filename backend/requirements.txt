@@ -1,0 +1,16 @@
+# Runtime dependencies, pinned to the versions verified in this repo (2026-11-29).
+fastapi==0.165.0
+starlette==1.10.0
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+SQLAlchemy==2.1.9
+alembic==1.20.1
+psycopg[binary]==3.3.9
+httpx==0.29.0
+PyJWT[crypto]==2.15.1
+cryptography==50.0.2
+openai==3.60.0
+redis==8.2.0
+python-multipart==0.0.34
+boto3==1.44.13

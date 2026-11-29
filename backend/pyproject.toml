@@ -1,0 +1,11 @@
+[project]
+name = "form-backend"
+version = "0.3.0"
+description = "FORM API: auth, AI coach proxy, proposals, food data and recipe images"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

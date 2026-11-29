@@ -1,0 +1,85 @@
+# Local stack: API, PostgreSQL, Redis, and optional MinIO for private S3 storage.
+#
+#   cd infra && docker compose up --build
+#       API + PostgreSQL + Redis. Images are stored privately on a volume and served with HMAC-signed,
+#       expiring URLs from the API itself.
+#   cd infra && STORAGE_ENDPOINT=http://minio:9000 docker compose --profile s3 up --build
+#       Adds MinIO. The API creates the private bucket at startup and returns S3 presigned URLs.
+#
+# Put secrets in ../.env (never commit it): OPENAI_API_KEY, JWT_SECRET, USDA_FDC_API_KEY.
+name: form
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      ENV: ${ENV:-development}
+      DATABASE_URL: postgresql://form:form@postgres:5432/form
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-http://localhost:9000}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-form-private}
+      STORAGE_ACCESS_KEY: ${MINIO_ROOT_USER:-form-minio}
+      STORAGE_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-form-minio-dev-password}
+      STORAGE_LOCAL_DIR: /app/backend/.data/media
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me-0123456789}
+      AI_MONTHLY_BUDGET_USD: ${AI_MONTHLY_BUDGET_USD:-10}
+    ports:
+      - "8000:8000"
+    volumes:
+      - media:/app/backend/.data/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: form
+      POSTGRES_PASSWORD: form
+      POSTGRES_DB: form
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U form -d form"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    profiles: ["s3"]
+    # Pin a release you can pull. Public minio/minio images were not pullable from this build machine on
+    # 2026-11-29; any S3-compatible server works (set STORAGE_ENDPOINT and the keys).
+    image: ${MINIO_IMAGE:-minio/minio:latest}
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-form-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-form-minio-dev-password}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+volumes:
+  pgdata:
+  miniodata:
+  media:

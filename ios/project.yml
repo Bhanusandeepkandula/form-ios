@@ -24,15 +24,22 @@ targets:
     platform: iOS
     sources:
       - path: FORM
+        excludes: ["Support/PrivacyInfo.xcprivacy"]
+      - path: FORM/Support/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: FormCore
       - sdk: HealthKit.framework
       - sdk: Charts.framework
+      - target: FORMWidgets
+        embed: true
     entitlements:
       path: FORM/Support/FORM.entitlements
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
+        com.apple.security.application-groups: [group.app.form.coach]
+        com.apple.developer.applesignin: [Default]
     info:
       path: FORM/Support/Info.plist
       properties:
@@ -50,12 +57,56 @@ targets:
         NSHealthShareUsageDescription: "FORM reads the measurements you choose, such as weight, steps, sleep and heart rate, to show your trends and keep your plan safe. Health data stays on this iPhone unless you turn on coach sharing."
         NSHealthUpdateUsageDescription: "FORM can save the meals and workouts you log to Apple Health, only if you allow it."
         ITSAppUsesNonExemptEncryption: false
+        NSSupportsLiveActivities: true
+        NSCameraUsageDescription: "FORM uses the camera when you scan a meal or take a progress photo. Progress photos stay on this iPhone; a meal photo is sent for an estimate only when you scan."
+        NSPhotoLibraryUsageDescription: "FORM opens your library only to import a photo you choose."
+        NSFaceIDUsageDescription: "FORM can use Face ID to lock your progress photos."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        CFBundleURLTypes:
+          - CFBundleURLName: app.form.coach
+            CFBundleURLSchemes: [formcoach]
+        FORMAPIBaseURL: $(FORM_API_BASE_URL)
+        FORMPrivacyPolicyURL: ""
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.form.coach
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        Debug:
+          FORM_API_BASE_URL: "http://localhost:8000"
+        Release:
+          FORM_API_BASE_URL: ""
+  FORMWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: FORMWidgets
+      - path: FORM/Platform/Shared
+    dependencies:
+      - package: FormCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+      - sdk: ActivityKit.framework
+      - sdk: AppIntents.framework
+      - sdk: Charts.framework
+    entitlements:
+      path: FORMWidgets/FORMWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.form.coach]
+    info:
+      path: FORMWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: FORM
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.form.coach.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
   FORMUITests:
     type: bundle.ui-testing
     platform: iOS
