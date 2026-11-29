@@ -10,7 +10,7 @@ import re
 from typing import Any
 
 _TAG = re.compile(r"<\s*/?\s*untrusted_data[^>]*>", re.IGNORECASE)
-_SOURCES = {"user_message", "meal_note", "image_text", "stored_memory", "stored_record", "document"}
+_SOURCES = {"user_message", "meal_note", "image_text", "stored_memory", "stored_record", "document", "recipe_request"}
 
 
 def neutralise(text: str) -> str:

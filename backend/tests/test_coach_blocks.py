@@ -37,7 +37,7 @@ def test_schema_file_matches_pydantic_models():
     assert tuple(types) == blocks.MODEL_BLOCK_TYPES
     models = {m.model_fields["type"].annotation.__args__[0]: m for m in
               (blocks.TextBlock, blocks.MetricBlock, blocks.ChartBlock, blocks.MealBlock, blocks.PlanBlock,
-               blocks.ChoicesBlock, blocks.ActionBlock, blocks.WarningBlock, blocks.FollowUpsBlock)}
+               blocks.ChoicesBlock, blocks.ActionBlock, blocks.WarningBlock, blocks.FollowUpsBlock, blocks.RecipeBlock)}
     for v in variants:
         t = v["properties"]["type"]["enum"][0]
         # strict function schemas: every property required, no extras, same field names as the server model

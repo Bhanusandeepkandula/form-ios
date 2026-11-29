@@ -13,7 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 
 TOOL_NAME = "show_blocks"
 SCHEMA_VERSION = 1
@@ -124,16 +124,52 @@ class FollowUpsBlock(_Block):
     items: list[Annotated[str, Field(min_length=1, max_length=120)]] = Field(min_length=1, max_length=3)
 
 
+class RecipeIngredient(_Block):
+    name: str = Field(min_length=1, max_length=80)
+    amount: float | None = Field(ge=0, le=10000, allow_inf_nan=False)
+    unit: str | None = Field(max_length=16)
+
+
+class RecipeDraft(_Block):
+    """A complete AI recipe (prompts/recipe_batch.schema.json). Nutrition is per serving and an estimate."""
+    name: str = Field(min_length=1, max_length=80)
+    cuisine: str = Field(max_length=40)
+    meal_type: Literal["breakfast", "lunch", "dinner", "snack"]
+    summary: str = Field(max_length=200)
+    servings: int = Field(ge=1, le=12)
+    ingredients: list[RecipeIngredient] = Field(min_length=1, max_length=20)
+    steps: list[Annotated[str, Field(min_length=1, max_length=400)]] = Field(min_length=1, max_length=12)
+    cook_minutes: int = Field(ge=1, le=600)
+    kcal: float = Field(ge=0, le=3000, allow_inf_nan=False)
+    protein_g: float = Field(ge=0, le=300, allow_inf_nan=False)
+    carbs_g: float = Field(ge=0, le=500, allow_inf_nan=False)
+    fat_g: float = Field(ge=0, le=300, allow_inf_nan=False)
+    food_key: str | None = Field(max_length=32)
+
+    @model_validator(mode="after")
+    def _energy(self) -> "RecipeDraft":
+        # Same rule as FormCore RecipeDrafting.isEnergyConsistent: kcal within 35 % of 4/4/9.
+        macro = 4 * self.protein_g + 4 * self.carbs_g + 9 * self.fat_g
+        larger = max(self.kcal, macro)
+        if larger >= 60 and abs(self.kcal - macro) / larger > 0.35:
+            raise ValueError("kcal does not match the macros")
+        return self
+
+
+class RecipeBlock(RecipeDraft):
+    type: Literal["recipe"]
+
+
 class ProposalBlock(_Block):
     type: Literal["proposal"]
     proposal_id: str = Field(min_length=1, max_length=64)
 
 
 ModelBlock = Annotated[Union[TextBlock, MetricBlock, ChartBlock, MealBlock, PlanBlock, ChoicesBlock, ActionBlock,
-                             WarningBlock, FollowUpsBlock], Field(discriminator="type")]
+                             WarningBlock, FollowUpsBlock, RecipeBlock], Field(discriminator="type")]
 Block = Annotated[Union[TextBlock, MetricBlock, ChartBlock, MealBlock, PlanBlock, ChoicesBlock, ActionBlock,
-                        WarningBlock, FollowUpsBlock, ProposalBlock], Field(discriminator="type")]
-MODEL_BLOCK_TYPES = ("text", "metric", "chart", "meal", "plan", "choices", "action", "warning", "follow_ups")
+                        WarningBlock, FollowUpsBlock, RecipeBlock, ProposalBlock], Field(discriminator="type")]
+MODEL_BLOCK_TYPES = ("text", "metric", "chart", "meal", "plan", "choices", "action", "warning", "follow_ups", "recipe")
 
 
 class CoachReply(BaseModel):
@@ -177,6 +213,12 @@ def parse_blocks(arguments_json: str) -> tuple[list[dict[str, Any]], int]:
     return out, dropped + max(0, len(items) - 8)
 
 
+def _num(v: Any) -> str:
+    if not isinstance(v, (int, float)):
+        return "-"
+    return str(int(v)) if float(v).is_integer() else f"{v:.1f}"
+
+
 def transcript(items: list[dict[str, Any]]) -> str:
     """A short plain echo of stored cards for the next turn's history (matches FormCore CoachBlock.transcript)."""
     lines = []
@@ -198,4 +240,6 @@ def transcript(items: list[dict[str, Any]]) -> str:
             lines.append("[proposal card]")
         elif t == "warning":
             lines.append(f"[warning] {b.get('text')}")
+        elif t == "recipe":
+            lines.append(f"[recipe] {b.get('name')}, {_num(b.get('kcal'))} kcal a serving, not saved yet")
     return "\n".join(lines)

@@ -53,6 +53,7 @@ enum Store {
             + NutritionModels.all
             + [WorkoutSessionRecord.self, WorkoutSetRecord.self, SleepEntry.self, RecoveryCheckIn.self]
             + BodyStore.models
+            + [UserRecipe.self]
     }
 
     /// Local-only container. `cloudKitDatabase: .none` keeps personal health information out of iCloud.
@@ -103,6 +104,10 @@ enum Store {
         NutritionDemoData.clear(in: context)
         TrainingDemo.clear(in: context)
         BodyStore.clearDemo(in: context)
+        for recipe in (try? context.fetch(FetchDescriptor<UserRecipe>(predicate: #Predicate { $0.isDemo == true }))) ?? [] {
+            RecipeImageStore.delete(recipe.imageFileName)
+            context.delete(recipe)
+        }
         try? context.save()
     }
 
@@ -115,6 +120,8 @@ enum Store {
         for model in NutritionModels.all { deleteAll(model, in: context) }
         TrainingDemo.deleteAll(in: context)
         BodyStore.deleteAll(in: context)
+        try? context.delete(model: UserRecipe.self)
+        RecipeImageStore.deleteAll()
         ProfilePhoto.delete()
         PlatformSync.eraseShared()
         try? context.save()

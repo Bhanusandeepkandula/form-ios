@@ -2,8 +2,9 @@ import Foundation
 import FormCore
 
 /// Talks to OpenAI straight from the iPhone with the person's own key (no FORM backend).
-/// Only three calls: `GET /v1/models` to check a key, a streamed `POST /v1/responses` for the
-/// coach (text plus the display-only `show_blocks` cards), and a non-streamed one for photo scans.
+/// Only four calls: `GET /v1/models` to check a key, a streamed `POST /v1/responses` for the
+/// coach (text plus the display-only `show_blocks` cards), a non-streamed one for photo scans and
+/// AI recipes, and `POST /v1/images/generations` for recipe photos.
 ///
 /// Never logs requests, bodies, headers or the key. OpenAI's error messages are never shown
 /// (an invalid-key message echoes part of the key); failures map to `DirectAIFailure`.
@@ -134,12 +135,13 @@ struct DirectOpenAIClient: Sendable {
 
     // MARK: One-shot response
 
-    /// Non-streamed Responses API call. Returns the output text.
-    func respond(body: Data, key: String) async throws -> String {
+    /// Non-streamed Responses API call. Returns the output text. `stub` is the canned answer
+    /// under `-stubOpenAI` (a photo scan when nil).
+    func respond(body: Data, key: String, stub: String? = nil) async throws -> String {
         #if DEBUG
         if isStubbed {
             try await Task.sleep(for: .milliseconds(600))
-            return Self.stubScanOutput
+            return stub ?? Self.stubScanOutput
         }
         #endif
         do {
@@ -151,6 +153,35 @@ struct DirectOpenAIClient: Sendable {
             guard OpenAIResponses.status(fromResponse: data).map({ $0 == "completed" }) ?? true,
                   let text = OpenAIResponses.outputText(fromResponse: data) else { throw DirectAIFailure.badResponse }
             return text
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let url as URLError where url.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw Self.failure(from: error)
+        }
+    }
+
+    // MARK: Image
+
+    /// `POST /v1/images/generations`. Returns the image bytes (WebP).
+    func generateImage(body: Data, key: String) async throws -> Data {
+        #if DEBUG
+        if isStubbed {
+            // No canned photo: the recipe keeps its illustration, as after a real failure.
+            try await Task.sleep(for: .milliseconds(600))
+            throw DirectAIFailure.badResponse
+        }
+        #endif
+        do {
+            let request = Self.request("images/generations", key: key, method: "POST", body: body, timeout: 120)
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw DirectAIFailure.badResponse }
+            guard (200..<300).contains(http.statusCode) else {
+                throw DirectAIFailure.classify(status: http.statusCode, body: data)
+            }
+            guard let image = RecipeDrafting.imageData(fromResponse: data) else { throw DirectAIFailure.badResponse }
+            return image
         } catch is CancellationError {
             throw CancellationError()
         } catch let url as URLError where url.code == .cancelled {

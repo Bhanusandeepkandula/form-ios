@@ -8,12 +8,15 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.deps import Services, ai_rate_limit, current_user, get_db, services
+from app.ai import recipes as ai_recipes
+from app.ai.client import AIClient
+from app.deps import Services, ai_rate_limit, current_user, get_db, require_ai, services
 from app.errors import NotFound, ValidationFailed
 from app.models import ImageJob, Recipe, User
 from app.routers.common import ERRORS, idempotent, rid
 from app.schemas.api import (
-    FoodOut, ImageJobIn, ImageJobOut, IngredientNutritionOut, Page, RecipeIn, RecipeNutritionIn, RecipeNutritionOut, RecipeOut,
+    FoodOut, ImageJobIn, ImageJobOut, IngredientNutritionOut, Page, RecipeGenerateIn, RecipeGenerateOut, RecipeImageIn,
+    RecipeImageOut, RecipeIn, RecipeNutritionIn, RecipeNutritionOut, RecipeOut,
 )
 from app.services import nutrition
 from app.services.audit import audit
@@ -51,6 +54,35 @@ def recipe_nutrition(body: RecipeNutritionIn, user: User = Depends(current_user)
                                             nutrients={k: None if v is None else round(v, 2) for k, v in r.nutrients.items()},
                                             assumptions=r.assumptions) for r in results],
         assumptions=[a for r in results for a in r.assumptions], **out)
+
+
+@router.post("/recipes/generate", response_model=RecipeGenerateOut, dependencies=[Depends(ai_rate_limit)],
+             responses={502: ERRORS[503]},
+             summary="Complete recipes from a short request, for the person to preview. Nothing is saved; nutrition is an estimate")
+def generate_recipes(body: RecipeGenerateIn, request: Request,
+                     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+                     user: User = Depends(current_user), svc: Services = Depends(services), ai: AIClient = Depends(require_ai),
+                     db: Session = Depends(get_db)):
+    require_consent(db, user.id, "ai_processing")
+
+    def compute():
+        return 200, ai_recipes.generate_recipes(db, svc.settings, ai, user.id, request=body.prompt, count=body.count,
+                                                diet=body.diet, allergies=list(body.allergies), lite=body.lite,
+                                                request_id=rid(request))
+
+    return idempotent(db, request, user, idempotency_key, fingerprint(body.model_dump(mode="json")), compute,
+                      svc.settings.idempotency_ttl_hours)
+
+
+@router.post("/recipes/generate-image", response_model=RecipeImageOut, dependencies=[Depends(ai_rate_limit)],
+             summary="One illustrative photo for a recipe kept on the phone. Returned inline, never stored by the server")
+def generate_recipe_image(body: RecipeImageIn, request: Request, user: User = Depends(current_user),
+                          svc: Services = Depends(services), ai: AIClient = Depends(require_ai),
+                          db: Session = Depends(get_db)) -> dict:
+    # No idempotency record: it would keep a copy of the image on the server.
+    require_consent(db, user.id, "ai_processing")
+    return ai_recipes.generate_image(db, svc.settings, ai, user.id, name=body.name, cuisine=body.cuisine,
+                                     ingredients=list(body.ingredients), request_id=rid(request))
 
 
 @router.get("/recipes", response_model=Page[RecipeOut])

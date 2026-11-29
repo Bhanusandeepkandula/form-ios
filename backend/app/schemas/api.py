@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.ai.blocks import RecipeDraft
 
 T = TypeVar("T")
 
@@ -401,6 +403,39 @@ class RecipeOut(BaseModel):
     instructions: list[str]
     created_at: datetime
     updated_at: datetime
+
+
+class RecipeGenerateIn(Strict):
+    prompt: str = Field(min_length=1, max_length=300, description="What the person wants, treated as data")
+    count: int = Field(default=3, ge=1, le=5)
+    diet: Literal["nonVegetarian", "eggetarian", "vegetarian", "vegan"] = "nonVegetarian"
+    allergies: list[Literal["milk", "egg", "fish", "shellfish", "treeNut", "peanut", "wheat", "soy", "sesame"]] = Field(
+        default_factory=list, max_length=9)
+    lite: bool = False
+
+
+class RecipeGenerateOut(BaseModel):
+    recipes: list[RecipeDraft]
+    note: str | None = Field(description="Set when the model changed or declined part of the request")
+    dropped: int = Field(description="Recipes left out because they failed validation")
+    provenance: Literal["estimated"] = "estimated"
+    saved: Literal[False] = Field(default=False, description="Nothing is saved. The app keeps the recipes the person adds.")
+    model: str
+    prompt_version: str
+
+
+class RecipeImageIn(Strict):
+    name: str = Field(min_length=1, max_length=120)
+    cuisine: str = Field(default="", max_length=60)
+    ingredients: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(default_factory=list, max_length=20)
+
+
+class RecipeImageOut(BaseModel):
+    image_base64: str = Field(description="One illustrative photo. Not stored by the server")
+    mime_type: str
+    label: Literal["AI image"] = "AI image"
+    model: str
+    prompt_version: str
 
 
 class ImageJobIn(Strict):
