@@ -177,9 +177,12 @@ private struct FormTabBar: View {
             withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.82)) { selection = tab }
         } label: {
             VStack(spacing: 2) {
-                Image(systemName: tab.symbol)
-                    .font(.system(size: 22, weight: .bold))
-                    .frame(height: 26)
+                // FORM's own chunky filled icons (design/tabicons), drawn as template vectors.
+                Image("TabIcons/\(tab.rawValue)")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 26, height: 26)
                 // The system tab bar's label size; scales with Dynamic Type through Large Content Viewer.
                 Text(tab.title)
                     .font(.system(size: 10, weight: .bold))
