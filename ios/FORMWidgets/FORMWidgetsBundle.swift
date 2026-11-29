@@ -14,11 +14,11 @@ struct FORMWidgetsBundle: WidgetBundle {
 struct HomeWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
-        TrackerWidget(tracker: .steps)
-        TrackerWidget(tracker: .water)
-        TrackerWidget(tracker: .food)
-        TrackerWidget(tracker: .exercise)
-        TrackerWidget(tracker: .sleep)
+        StepsWidget()
+        WaterWidget()
+        FoodWidget()
+        ExerciseWidget()
+        SleepWidget()
         WeekWidget()
         WeightTrendWidget()
         LockScreenWidget()

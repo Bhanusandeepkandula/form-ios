@@ -7,7 +7,14 @@ import FormCore
 // the large week chart. Lock Screen: circular gauges for steps, water and food (plus water's
 // rectangular line). Theme canvas, Space Grotesk numerals; missing values show a dash.
 
-struct TrackerWidget: Widget {
+// WidgetKit needs `init()` on every Widget, so each tracker gets a thin type over one shared configuration.
+struct StepsWidget: Widget { var body: some WidgetConfiguration { TrackerWidget(tracker: .steps).body } }
+struct WaterWidget: Widget { var body: some WidgetConfiguration { TrackerWidget(tracker: .water).body } }
+struct FoodWidget: Widget { var body: some WidgetConfiguration { TrackerWidget(tracker: .food).body } }
+struct ExerciseWidget: Widget { var body: some WidgetConfiguration { TrackerWidget(tracker: .exercise).body } }
+struct SleepWidget: Widget { var body: some WidgetConfiguration { TrackerWidget(tracker: .sleep).body } }
+
+struct TrackerWidget {
     let tracker: WidgetTracker
 
     var body: some WidgetConfiguration {
