@@ -9,6 +9,7 @@ struct AccountView: View {
     @Environment(AIServices.self) private var ai
     @Environment(\.modelContext) private var context
     @State private var sheet: AccountSheet?
+    @State private var confirmLeaveDemo = false
 
     enum AccountSheet: String, Identifiable {
         case editProfile, goals, signIn, openAIKey, export, delete
@@ -43,7 +44,7 @@ struct AccountView: View {
                         .accessibilityIdentifier("profile.deleteAll")
                     if model.isDemo {
                         YouLinkRow(symbol: "arrow.uturn.backward", title: "Leave sample data", showsChevron: false) {
-                            leaveSampleData()
+                            confirmLeaveDemo = true
                         }
                         .accessibilityIdentifier("profile.leaveDemo")
                     }
@@ -56,6 +57,16 @@ struct AccountView: View {
         .sheet(item: $sheet) { item in
             sheetContent(item)
                 .formSheetStyle(detents: [.large])
+        }
+        .confirmationDialog("Leave sample data?", isPresented: $confirmLeaveDemo, titleVisibility: .visible) {
+            Button("Leave sample data", role: .destructive) {
+                Haptics.warning()
+                leaveSampleData()
+            }
+            .accessibilityIdentifier("profile.leaveDemo.confirm")
+            Button("Not now", role: .cancel) { Haptics.tap() }
+        } message: {
+            Text("The sample logs are removed and you set up your own profile.")
         }
     }
 
@@ -174,6 +185,10 @@ struct EditProfileSheet: View {
 
     private var metric: Bool { draft.prefersMetric }
 
+    /// Typed but out of range: Save waits rather than quietly clearing the old value.
+    private var ageInvalid: Bool { !ageText.trimmingCharacters(in: .whitespaces).isEmpty && parsedAge == nil }
+    private var weightInvalid: Bool { !weightText.trimmingCharacters(in: .whitespaces).isEmpty && parsedWeightKg == nil }
+
     private var parsedAge: Int? {
         Int(ageText.filter(\.isNumber)).flatMap { (13...110).contains($0) ? $0 : nil }
     }
@@ -209,7 +224,7 @@ struct EditProfileSheet: View {
                 Text("Used in your greeting on Today.")
             }
 
-            Section("Body") {
+            Section {
                 LabeledContent("Age") {
                     TextField("Years", text: $ageText)
                         .keyboardType(.numberPad)
@@ -243,6 +258,14 @@ struct EditProfileSheet: View {
                 }
                 Picker("Activity", selection: Binding(get: { draft.activity ?? .sedentary }, set: { draft.activity = $0 })) {
                     ForEach(ActivityLevel.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+            } header: {
+                Text("Body")
+            } footer: {
+                if ageInvalid || weightInvalid {
+                    Text(bodyHint)
+                        .foregroundStyle(Palette.attention)
+                        .accessibilityIdentifier("profile.edit.invalid")
                 }
             }
 
@@ -297,8 +320,18 @@ struct EditProfileSheet: View {
                     Haptics.press()
                     save()
                 }
+                    .disabled(ageInvalid || weightInvalid)
                     .accessibilityIdentifier("profile.edit.save")
             }
+        }
+    }
+
+    private var bodyHint: String {
+        let weightRange = metric ? "20 to 400 kg" : "45 to 881 lb"
+        switch (ageInvalid, weightInvalid) {
+        case (true, true): return "Age is 13 to 110 and weight \(weightRange)."
+        case (true, false): return "Age is 13 to 110."
+        default: return "Weight is \(weightRange)."
         }
     }
 

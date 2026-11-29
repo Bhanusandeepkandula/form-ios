@@ -110,7 +110,12 @@ struct OpenAIKeyEntry: View {
                 Haptics.error()
                 state = .problem("OpenAI didn't accept this key.")
             case .unknown(let failure):
-                if saveIfUnchecked { saved() } else { state = .unchecked(failure.userMessage) }
+                if saveIfUnchecked {
+                    saved()
+                } else {
+                    Haptics.error()
+                    state = .unchecked(failure.userMessage)
+                }
             }
         }
     }
@@ -360,7 +365,13 @@ struct OpenAIKeySettingsView: View {
         Task {
             let result = await ai.recheckOpenAIKey()
             checking = false
-            if case .unknown(let failure)? = result { checkMessage = failure.userMessage }
+            switch result {
+            case .valid?: Haptics.success()
+            case .unknown(let failure)?:
+                Haptics.error()
+                checkMessage = failure.userMessage
+            case .rejected?, nil: Haptics.error()
+            }
         }
     }
 }

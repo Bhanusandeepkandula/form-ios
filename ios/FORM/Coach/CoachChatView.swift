@@ -183,6 +183,8 @@ struct CoachChatView: View {
             .onChange(of: session.messages.count) { scrollToBottom(proxy) }
             .onChange(of: session.messages.last?.text) { if atBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
             .onChange(of: session.messages.last?.cards.count) { if atBottom { scrollToBottom(proxy) } }
+            // A finished reply adds its actions and next-question chips under the text.
+            .onChange(of: session.messages.last?.status) { if atBottom { scrollToBottom(proxy) } }
             .onChange(of: composerFocused) { _, focused in if focused { scrollToBottom(proxy) } }
             .overlay(alignment: .bottom) {
                 if !atBottom && !session.messages.isEmpty {
@@ -245,13 +247,30 @@ struct CoachChatView: View {
                     MessageRow(message: row.message, host: host, isStreaming: session.isStreaming,
                                startsRun: row.layout.startsRun, isLatest: row.id == lastID,
                                onRetry: { retry(row.message.id) }, onReply: { send($0) },
-                               onReviewMeal: { reviewing = ReviewItem(meal: $0) })
+                               onReviewMeal: { reviewing = ReviewItem(meal: $0) },
+                               suggestions: row.id == lastID ? nextPrompts : [])
                 }
                 .id(row.id)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
             }
         }
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: session.messages.count)
+    }
+
+    /// Starter prompts not asked yet, offered as chips under the newest reply. Skipped when the
+    /// reply brings its own quick replies or a plan change to decide on.
+    private var nextPrompts: [CoachPrompt] {
+        guard let last = session.messages.last, last.role == .assistant, last.status == .complete,
+              last.proposalIDs.isEmpty else { return [] }
+        let hasOwnReplies = last.cards.contains { block in
+            switch block {
+            case .choices, .followUps: true
+            default: false
+            }
+        }
+        guard !hasOwnReplies else { return [] }
+        let asked = Set(session.messages.filter { $0.role == .user }.map(\.text))
+        return Array(CoachPrompt.all.filter { !asked.contains($0.text) }.prefix(3))
     }
 
     // MARK: Composer
@@ -475,6 +494,8 @@ private struct MessageRow: View {
     let onRetry: @MainActor () -> Void
     let onReply: @MainActor (String) -> Void
     let onReviewMeal: @MainActor (CoachBlock.Meal) -> Void
+    /// Chips for what to ask next, shown under the newest finished reply.
+    var suggestions: [CoachPrompt] = []
 
     var body: some View {
         switch message.role {
@@ -696,6 +717,26 @@ private struct TypingIndicator: View {
                     .opacity(active == nil || active == index ? 0.9 : 0.3)
             }
         }
+    }
+}
+
+/// What to ask next, as chips under the newest reply. A tap sends the prompt.
+private struct NextPrompts: View {
+    let prompts: [CoachPrompt]
+    let onPick: @MainActor (String) -> Void
+
+    var body: some View {
+        FlowLayout(spacing: Space.xs) {
+            ForEach(prompts) { prompt in
+                ChoiceChip(title: prompt.title, isSelected: false) { onPick(prompt.text) }
+                    .accessibilityHint("Sends this to the coach")
+                    .accessibilityIdentifier("coach.next.\(prompt.id)")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Ask next")
+        .accessibilityIdentifier("coach.next")
     }
 }
 
