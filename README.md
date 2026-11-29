@@ -11,7 +11,7 @@ screenshots in the browser and install on your iPhone through TestFlight.
 
 | Phase | Area | Status |
 |---|---|---|
-| 1 | Design system v3, deterministic engine, onboarding, Today, Journey | written; engine tests pass on Linux |
+| 1 | Design system v3, deterministic engine, onboarding, Today, Journey | 174 engine tests pass (Swift 6.2.1); app logic type-checks |
 | 2 | Food logging, body measurements, sleep import and manual sleep | written |
 | 3 | FastAPI backend: Apple sign-in, OpenAI Responses proxy, coach tools, proposals, memory, spending caps | **79 tests pass** (SQLite and Postgres), runs in Docker |
 | 3 | iOS coach: streaming chat, proposal accept/reject, memory, offline fallback | written |
@@ -21,7 +21,7 @@ screenshots in the browser and install on your iPhone through TestFlight.
 | 7 | Consent, export, account deletion, privacy manifest, security and test docs | written |
 | 8 | TestFlight workflow, App Store checklist | written; needs Apple account |
 
-"Written" means the iOS code has not been compiled yet: there is no Mac or Swift toolchain in the authoring environment. The first compile runs on GitHub's macOS runner (`.github/workflows/ios.yml`).
+"Written" means the SwiftUI screens have not been compiled yet: there is no Mac or Swift toolchain in the authoring environment. The first compile runs on GitHub's macOS runner (`.github/workflows/ios.yml`).
 
 ## Repository
 

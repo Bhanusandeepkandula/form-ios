@@ -11,7 +11,12 @@
 8. TestFlight → App Store readiness.
 
 ## Status
-All eight phases have code. What is verified so far: the FormCore engine (nutrition, training, recovery, reminders, review; tests pass on Linux Swift 6.x) and the backend (79 tests on SQLite and Postgres, Docker stack starts). Everything in the iOS app target is unverified until the first macOS CI run.
+All eight phases have code. Verified in the authoring environment (Linux, Swift 6.2.1):
+- FormCore engine: 174 Swift Testing tests in 23 suites pass (energy, nutrition, recipes, groceries, meal prep, training, recovery, reminders, review, widgets snapshot).
+- All 116 iOS app, widget and UI-test files parse.
+- The app's logic layer type-checks under Swift 6 strict concurrency (AppModel, onboarding, profile, coach session and sync, safety check, API config, errors, SSE parser, offline queue, consent, scan models, training model, router), with stand-ins only for Apple-only frameworks (HealthKit, Security, Network, AuthenticationServices, URLSession streaming).
+- Backend: 79 tests on SQLite and Postgres; Docker stack starts.
+Not yet verified: SwiftUI views, SwiftData models, HealthKit, WidgetKit, ActivityKit and App Intents code, which only compile with Apple's SDK on the macOS runner.
 
 ## Known limitations
 - iOS app, widget extension and UI tests have never been compiled. Expect a round of compile fixes on the first CI run.
