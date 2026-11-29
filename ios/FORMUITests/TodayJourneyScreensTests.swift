@@ -35,18 +35,48 @@ final class TodayJourneyScreensTests: XCTestCase {
         app.swipeDown(velocity: .fast)
     }
 
+    /// Swipes up until the element can be tapped.
+    @discardableResult
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 6) -> Bool {
+        _ = element.waitForExistence(timeout: 3)
+        var tries = 0
+        while !(element.exists && element.isHittable) && tries < swipes {
+            app.swipeUp()
+            tries += 1
+        }
+        return element.exists && element.isHittable
+    }
+
     func testTodayLanding() {
         let app = launch()
         XCTAssertTrue(element(app, "today.energy").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "today.greeting").exists)
+        XCTAssertTrue(element(app, "today.nextMeal").exists)
+        XCTAssertTrue(element(app, "today.date").exists)
         XCTAssertTrue(app.buttons["today.scan"].exists)
         XCTAssertTrue(app.buttons["today.addMeal"].exists)
-        XCTAssertTrue(element(app, "action.log").exists)
-        sleep(1) // rings fill
+        XCTAssertTrue(app.buttons["today.history"].exists)
+        sleep(1) // bars fill
         snap("today-landing", app)
 
+        // The paged hero: energy, day arc, water, training.
+        let pages = ["today.energy", "today.dayArc", "today.waterPage", "today.trainingPage"]
+        for (index, id) in pages.enumerated().dropFirst() {
+            let previous = element(app, pages[index - 1])
+            guard previous.waitForExistence(timeout: 3) else { break }
+            previous.swipeLeft()
+            if element(app, id).waitForExistence(timeout: 3) {
+                sleep(1)
+                snap("today-card-\(id.replacingOccurrences(of: "today.", with: ""))", app)
+            }
+        }
+
+        XCTAssertTrue(reveal(element(app, "today.goal"), in: app))
+        sleep(1)
+        snap("today-goal-week", app)
         app.swipeUp(); sleep(1)
         snap("today-sections", app)
-        app.swipeDown(); sleep(1)
+        app.swipeDown(); app.swipeDown(); app.swipeDown(); sleep(1)
 
         let next = element(app, "today.nextMeal")
         if next.waitForExistence(timeout: 3), next.isHittable {
@@ -59,7 +89,7 @@ final class TodayJourneyScreensTests: XCTestCase {
         }
 
         let weigh = element(app, "action.weigh")
-        XCTAssertTrue(weigh.waitForExistence(timeout: 3))
+        XCTAssertTrue(reveal(weigh, in: app))
         weigh.tap()
         XCTAssertTrue(app.buttons["weight.save"].waitForExistence(timeout: 5))
         sleep(1)

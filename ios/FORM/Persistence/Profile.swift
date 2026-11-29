@@ -6,6 +6,9 @@ struct Profile: Codable, Equatable, Sendable {
     static let schemaVersion = 1
     var schemaVersion = Profile.schemaVersion
 
+    /// What Today's greeting calls the person. Optional, so profiles saved before it existed
+    /// still decode (synthesised Codable uses decodeIfPresent for optionals).
+    var name: String?
     var ageYears: Int?
     var heightCm: Double?
     var weightKg: Double?

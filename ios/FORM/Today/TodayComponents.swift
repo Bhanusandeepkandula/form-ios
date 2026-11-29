@@ -1,87 +1,8 @@
 import SwiftUI
 import FormCore
 
-// Today landing pieces: the ring hero, the next-meal card and the meal action sheet.
-
-/// Energy, protein and steps as rings with a legend beside them. Falls back to a stacked
-/// layout when Dynamic Type makes the row too wide.
-struct TodayRingHero: View {
-    let ledger: DayLedger
-    let calorieTarget: ValueRange?
-    let proteinTarget: ValueRange?
-    let stepsToday: Double?
-    var stepGoal: Double = DailyInsights.defaultStepGoal
-    @ScaledMetric(relativeTo: .largeTitle) private var ringSize: CGFloat = 170
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var rings: [RingStack.Ring] {
-        [
-            .init(id: "energy", progress: fraction(ledger.eatenKcal, of: calorieTarget?.lower), color: Palette.seriesEnergy),
-            .init(id: "protein", progress: fraction(ledger.eatenProteinG, of: proteinTarget?.lower), color: Palette.seriesProtein),
-            .init(id: "steps", progress: fraction(stepsToday ?? 0, of: stepGoal), color: Palette.seriesMove),
-        ]
-    }
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.m) {
-                ring
-                legend
-            }
-            VStack(alignment: .leading, spacing: Space.m) {
-                ring
-                legend
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary)
-    }
-
-    private var ring: some View {
-        RingStack(rings: rings, lineWidth: 16, gap: 4)
-            .frame(width: min(ringSize, 220), height: min(ringSize, 220))
-            // A log made in the sheet fills the rings as soon as it closes.
-            .animation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion), value: ledger.eatenKcal)
-            .animation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion), value: ledger.eatenProteinG)
-    }
-
-    private var legend: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            RingLegendRow(color: Palette.seriesEnergy, label: "Energy, kcal", value: Format.number(ledger.eatenKcal),
-                          target: calorieTarget.map { compactRange($0) } ?? "—")
-            RingLegendRow(color: Palette.seriesProtein, label: "Protein, g", value: Format.number(ledger.eatenProteinG),
-                          target: proteinTarget.map { Format.range($0.lower, $0.upper) } ?? "—")
-            RingLegendRow(color: Palette.seriesMove, label: "Steps", value: stepsToday.map { Format.number($0) } ?? "—",
-                          target: Format.compact(stepGoal))
-            if ledger.estimatedKcal > 0 {
-                ProvenanceTag(provenance: .estimated)
-            }
-        }
-        .fixedSize(horizontal: true, vertical: false)
-        .animation(Motion.number, value: ledger.eatenKcal)
-    }
-
-    private func fraction(_ value: Double, of target: Double?) -> Double {
-        guard let target, target > 0 else { return 0 }
-        return value / target
-    }
-
-    private func compactRange(_ range: ValueRange) -> String {
-        "\(Format.compact(range.lower))–\(Format.compact(range.upper))"
-    }
-
-    private var summary: String {
-        var parts = ["Energy \(Format.number(ledger.eatenKcal)) kcal"]
-        if let calorieTarget { parts[0] += " of \(Format.number(calorieTarget.lower)) to \(Format.number(calorieTarget.upper))" }
-        var protein = "protein \(Format.number(ledger.eatenProteinG)) grams"
-        if let proteinTarget { protein += " of \(Format.number(proteinTarget.lower)) to \(Format.number(proteinTarget.upper))" }
-        parts.append(protein)
-        parts.append(stepsToday.map { "steps \(Format.number($0)) of \(Format.number(stepGoal))" } ?? "steps missing")
-        if ledger.estimatedKcal > 0 { parts.append("includes estimates") }
-        return parts.joined(separator: ", ")
-    }
-}
+// Today landing pieces shared by the header, carousel and sections: dashed dividers, the tick
+// progress bar, page dots, the goal card, the weekly columns and the meal action sheet.
 
 extension InsightCard {
     /// Draws a FormCore insight with the app's card.
@@ -145,5 +66,270 @@ struct MealActionSheet: View {
             withAnimation(Motion.fill) { meal.status = value }
         }
         .accessibilityIdentifier("meal.status.\(value.rawValue)")
+    }
+}
+
+// MARK: - Clock text
+
+/// Clock strings for the slot pills and timeline. Follows the person's 12- or 24-hour setting.
+enum ClockText {
+    /// "01:00" and "PM" in a 12-hour locale, "13:00" and nil in a 24-hour one.
+    static func parts(minutes: Int, locale: Locale = .current, calendar: Calendar = .current) -> (time: String, period: String?) {
+        let m = ((minutes % 1440) + 1440) % 1440
+        let hour = m / 60, minute = m % 60
+        let twelveHour = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale)?.contains("a") ?? false
+        guard twelveHour else { return (String(format: "%02d:%02d", hour, minute), nil) }
+        let h12 = hour % 12 == 0 ? 12 : hour % 12
+        return (String(format: "%02d:%02d", h12, minute), hour < 12 ? calendar.amSymbol : calendar.pmSymbol)
+    }
+
+    /// Minutes since midnight on `day` as a date. 1440 is the next midnight.
+    static func date(minutes: Int, on day: Date = .now, calendar: Calendar = .current) -> Date {
+        calendar.date(byAdding: .minute, value: minutes, to: calendar.startOfDay(for: day)) ?? day
+    }
+
+    /// "1:00 PM" or "13:00".
+    static func short(minutes: Int) -> String {
+        date(minutes: minutes).formatted(date: .omitted, time: .shortened)
+    }
+
+    /// "1 PM" or "13".
+    static func hour(_ hour: Int) -> String {
+        date(minutes: hour * 60).formatted(.dateTime.hour())
+    }
+}
+
+// MARK: - Lines and bars
+
+/// A dashed hairline between canvas sections.
+struct DashedDivider: View {
+    var color: Color = Palette.canvasTrack
+
+    var body: some View {
+        HorizontalLine()
+            .stroke(color, style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [4, 5]))
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct HorizontalLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
+    }
+}
+
+/// A thick capsule for the done part that carries on as fine vertical ticks for the rest.
+/// Animates its progress (it is `Animatable`), so callers wrap changes in a Motion spring.
+struct TickProgressBar: View, Animatable {
+    var progress: Double
+    var fill: Color = Palette.volt
+    var tick: Color = Palette.onCanvas
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let p = min(max(progress, 0), 1)
+            let height = size.height
+            let barWidth: CGFloat = p <= 0 ? 0 : max(height, size.width * p)
+            if barWidth > 0 {
+                let bar = CGRect(x: 0, y: 0, width: barWidth, height: height)
+                context.fill(Path(roundedRect: bar, cornerRadius: height / 2), with: .color(fill))
+            }
+            let spacing: CGFloat = 5
+            let first = barWidth > 0 ? barWidth + spacing : 1
+            let last = size.width - 1
+            guard last > first else { return }
+            var x = first
+            while x <= last {
+                // Ticks fade a little toward the end, like a scale running out.
+                let fade = 1 - 0.55 * Double((x - first) / (last - first))
+                var line = Path()
+                line.move(to: CGPoint(x: x, y: height * 0.1))
+                line.addLine(to: CGPoint(x: x, y: height * 0.9))
+                context.stroke(line, with: .color(tick.opacity(0.5 * fade)), lineWidth: 1.5)
+                x += spacing
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// "View plan"-style link on the canvas: a track-coloured capsule with a chevron.
+struct CapsuleLinkButton: View {
+    let title: String
+    var symbol: String = "chevron.right"
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Space.xxs) {
+                Text(title)
+                Image(systemName: symbol).font(.footnote.weight(.bold))
+            }
+            .textStyle(.callout).fontWeight(.semibold)
+            .foregroundStyle(Palette.onCanvas)
+            .lineLimit(1)
+            .padding(.horizontal, Space.m)
+            .frame(minHeight: 36)
+            .background(Capsule().fill(Palette.canvasTrack))
+            .frame(minHeight: Size.minTouch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+    }
+}
+
+/// Symbol, rounded number and a quiet unit, for the stats rows under a carousel headline.
+struct TodayStat: View {
+    let symbol: String
+    let value: String
+    let unit: String
+    var tint: Color = Palette.onCanvas
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(tint)
+            Text(value)
+                .textStyle(TextStyle(textStyle: .headline, weight: .semibold, design: .rounded, monospacedDigits: true))
+                .foregroundStyle(Palette.onCanvas)
+                .contentTransition(.numericText())
+            Text(unit)
+                .textStyle(.footnote)
+                .foregroundStyle(Palette.onCanvas.opacity(0.72))
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Goal card
+
+/// Today's one goal: symbol | divider | caption, headline and detail, with a check when done.
+struct TodayGoalCard: View {
+    let goal: DayGoal
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: Radius.well + 8, style: .continuous)
+    }
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            SymbolTile(symbol: goal.symbol, tint: Palette.volt, size: 44)
+            Rectangle()
+                .fill(Palette.onCanvas.opacity(0.2))
+                .frame(width: 1)
+                .frame(maxHeight: .infinity)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Today's goal")
+                    .textStyle(.caption)
+                    .foregroundStyle(Palette.onCanvas.opacity(0.8))
+                Text(goal.headline)
+                    .textStyle(.headline)
+                    .foregroundStyle(Palette.onCanvas)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(goal.detail)
+                    .textStyle(.footnote)
+                    .foregroundStyle(Palette.onCanvas.opacity(0.8))
+            }
+            Spacer(minLength: 0)
+            if goal.isDone {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.title2)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Palette.volt)
+                    .transition(.scale.combined(with: .opacity))
+                    .accessibilityLabel("Done")
+            }
+        }
+        .padding(Space.m)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(shape.fill(Palette.onCanvas.opacity(0.1)))
+        .overlay(shape.strokeBorder(Palette.onCanvas.opacity(0.2), lineWidth: 1))
+        .animation(Motion.tap, value: goal.isDone)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("today.goal")
+    }
+}
+
+// MARK: - Weekly progress
+
+/// One day in the weekly columns. `fraction` is goal completion 0...1; nil means nothing logged.
+struct WeekProgressDay: Identifiable, Equatable {
+    let date: Date
+    let fraction: Double?
+    let isToday: Bool
+    var id: Date { date }
+}
+
+/// Seven capsule columns filled with volt from the bottom, weekday letters below, today outlined.
+struct WeekProgressColumns: View {
+    let days: [WeekProgressDay]
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 112
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
+    var body: some View {
+        VStack(spacing: Space.xs) {
+            HStack(alignment: .bottom, spacing: Space.s) {
+                ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
+                    column(day, index: index)
+                }
+            }
+            .frame(height: min(height, 180))
+            HStack(spacing: Space.s) {
+                ForEach(days) { day in
+                    Text(day.date.formatted(.dateTime.weekday(.narrow)))
+                        .textStyle(.caption)
+                        .fontWeight(day.isToday ? .bold : .medium)
+                        .foregroundStyle(day.isToday ? Palette.onCanvas : Palette.onCanvas.opacity(0.72))
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .onAppear { appeared = true }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today.week")
+    }
+
+    private func column(_ day: WeekProgressDay, index: Int) -> some View {
+        GeometryReader { geo in
+            let fraction = min(max(day.fraction ?? 0, 0), 1)
+            let full = max(geo.size.width, geo.size.height * fraction)
+            ZStack(alignment: .bottom) {
+                Capsule().fill(Palette.canvasTrack)
+                if day.fraction != nil {
+                    Capsule()
+                        .fill(Palette.volt)
+                        .frame(height: appeared ? full : geo.size.width)
+                        .animation(reduceMotion ? nil : Motion.fill.delay(Double(index) * 0.04), value: appeared)
+                        .animation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion), value: fraction)
+                }
+            }
+            .overlay {
+                if day.isToday {
+                    Capsule().strokeBorder(Palette.onCanvas.opacity(0.7), lineWidth: 1.5)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement()
+        .accessibilityLabel(day.isToday ? "Today" : day.date.formatted(.dateTime.weekday(.wide)))
+        .accessibilityValue(day.fraction.map { "\(Int(($0 * 100).rounded())) percent of goals" } ?? "Nothing logged")
     }
 }

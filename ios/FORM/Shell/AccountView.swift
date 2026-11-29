@@ -196,6 +196,12 @@ private struct AccountHeader: View {
         return "Goal \(AccountFormat.weight(milestone.targetKg, metric: profile.prefersMetric)), \(energy)"
     }
 
+    /// The name from the profile, or "You" until one is set.
+    private var displayName: String {
+        let name = model.profile?.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? "You" : name
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.m) {
@@ -208,7 +214,9 @@ private struct AccountHeader: View {
                     .overlay(Circle().strokeBorder(Palette.volt.opacity(0.5), lineWidth: 2))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("You").textStyle(.title).foregroundStyle(Palette.onCanvas)
+                    Text(displayName).textStyle(.title).foregroundStyle(Palette.onCanvas)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .accessibilityAddTraits(.isHeader)
                     Text(summary).textStyle(.callout).foregroundStyle(Palette.onCanvas.opacity(0.8))
                         .fixedSize(horizontal: false, vertical: true)
@@ -346,9 +354,11 @@ struct EditProfileSheet: View {
     @State private var draft: Profile
     @State private var ageText: String
     @State private var weightText: String
+    @State private var nameText: String
 
     init(profile: Profile) {
         _draft = State(initialValue: profile)
+        _nameText = State(initialValue: profile.name ?? "")
         _ageText = State(initialValue: profile.ageYears.map { "\($0)" } ?? "")
         let weight = profile.weightKg.map { profile.prefersMetric ? $0 : Units.pounds(kilograms: $0) }
         _weightText = State(initialValue: weight.map { Format.number($0, decimals: 1) } ?? "")
@@ -378,6 +388,19 @@ struct EditProfileSheet: View {
 
     var body: some View {
         Form {
+            Section {
+                LabeledContent("Name") {
+                    TextField("Optional", text: $nameText)
+                        .textContentType(.givenName)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .multilineTextAlignment(.trailing)
+                        .accessibilityIdentifier("profile.edit.name")
+                }
+            } footer: {
+                Text("Used in your greeting on Today.")
+            }
+
             Section("Body") {
                 LabeledContent("Age") {
                     TextField("Years", text: $ageText)
@@ -453,6 +476,8 @@ struct EditProfileSheet: View {
 
     private func save() {
         var next = draft
+        let name = nameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        next.name = name.isEmpty ? nil : String(name.prefix(40))
         next.ageYears = parsedAge
         next.weightKg = parsedWeightKg
         if next.sex != .female { next.isPregnantOrBreastfeeding = false }
