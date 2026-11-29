@@ -212,7 +212,7 @@ struct PantryAddSheet: View {
                                     picked = food
                                     grams = store.prices(context: context, isDemo: model.isDemo).price(food.id)?.packageGrams ?? 500
                                 }
-                                .padding(.vertical, 2)
+                                .padding(.vertical, Space.xxs)
                             }
                         }
                     }

@@ -170,7 +170,7 @@ struct MealPrepView: View {
         Panel(title: "Containers", subtitle: "Label each one") {
             VStack(spacing: 0) {
                 ForEach(session.containers) { c in
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.xxs) {
                         HStack(alignment: .firstTextBaseline) {
                             Text(c.label).textStyle(.headline)
                             Spacer(minLength: Space.s)
@@ -181,7 +181,7 @@ struct MealPrepView: View {
                         Text(useByText(c)).textStyle(.footnote)
                             .foregroundStyle(c.storage == .freezer ? Palette.panelAccent : Palette.inkSecondary)
                     }
-                    .padding(.vertical, Space.xs)
+                    .padding(.vertical, Space.s)
                     .accessibilityElement(children: .combine)
                     if c.id != session.containers.last?.id { NutritionDivider() }
                 }
@@ -254,7 +254,7 @@ struct PrepStepRow: View {
             .accessibilityLabel(isDone ? "Done" : "Mark done")
             .accessibilityValue(step.text)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text("\(clock(step.startMinute)), \(step.recipeName)\(step.burner.map { ", burner \($0)" } ?? "")")
                     .textStyle(.footnote).foregroundStyle(tone.ink2)
                 Text(step.text).textStyle(.body).foregroundStyle(isDone ? tone.ink2 : tone.ink)

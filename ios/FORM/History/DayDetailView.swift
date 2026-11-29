@@ -67,11 +67,14 @@ struct DayDetailView: View {
                 rings
             }
         } content: {
-            mealsPanel
-            waterPanel
-            workoutPanel
-            bodyTiles
-            measurementsPanel
+            // Section rhythm matches History: 32 pt between titled sections.
+            VStack(alignment: .leading, spacing: Space.xl) {
+                mealsPanel
+                waterPanel
+                workoutPanel
+                bodyTiles
+                measurementsPanel
+            }
         }
         .task(id: day) { await load() }
         .accessibilityIdentifier("day.detail")
@@ -112,7 +115,7 @@ struct DayDetailView: View {
 
     private var rings: some View {
         let plan = model.plan
-        let goal = DailyInsights.defaultStepGoal
+        let goal = StepGoal.current
         let stack = [
             RingStack.Ring(id: "energy", progress: fraction(ledger?.eatenKcal, of: plan?.calories?.lower), color: Palette.seriesEnergy),
             RingStack.Ring(id: "protein", progress: fraction(ledger?.eatenProteinG, of: plan?.protein?.lower), color: Palette.seriesProtein),
@@ -188,13 +191,13 @@ struct DayDetailView: View {
             if !dayWater.isEmpty {
                 FlowLayout(spacing: Space.xs) {
                     ForEach(dayWater) { entry in
-                        HStack(spacing: 4) {
+                        HStack(spacing: Space.xxs) {
                             Image(systemName: "drop.fill").font(.caption2).foregroundStyle(Palette.panelAccent)
                             Text("\(Format.number(entry.ml)) ml").textStyle(.caption).foregroundStyle(Palette.ink)
                             Text(entry.date.formatted(date: .omitted, time: .shortened))
                                 .textStyle(.caption).foregroundStyle(Palette.inkTertiary)
                         }
-                        .padding(.horizontal, Space.xs).padding(.vertical, 5)
+                        .padding(.horizontal, Space.xs).padding(.vertical, Space.xxs)
                         .background(Capsule().fill(Palette.elevated))
                         .accessibilityElement(children: .combine)
                     }
@@ -213,6 +216,7 @@ struct DayDetailView: View {
                 Text("No workout").textStyle(.body).foregroundStyle(Palette.inkSecondary)
             } else {
                 ForEach(daySessions) { session in
+                    if session.id != daySessions.first?.id { Divider().overlay(Palette.hairline) }
                     HStack(spacing: Space.s) {
                         SymbolTile(symbol: "dumbbell.fill", size: 34)
                         VStack(alignment: .leading, spacing: 2) {

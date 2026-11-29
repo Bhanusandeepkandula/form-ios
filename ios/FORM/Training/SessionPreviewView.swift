@@ -51,18 +51,20 @@ struct SessionPreviewView: View {
                 }
             }
         } content: {
-            if let suggestion {
-                suggestionPanel(suggestion)
-            }
-            exercisesPanel
-            Panel(title: "Before you start") {
-                if chosen.exercises.contains(where: \.checkWeightLimit) {
-                    Label(TrainingNote.checkEquipmentRatings.message, systemImage: "scalemass")
-                        .textStyle(.callout)
+            VStack(alignment: .leading, spacing: Space.xl) {
+                if let suggestion {
+                    suggestionPanel(suggestion)
                 }
-                Label("Effort about 7 of 10, 2 or 3 reps left", systemImage: "gauge.with.dots.needle.50percent")
-                    .textStyle(.callout).foregroundStyle(Palette.inkSecondary)
-                Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
+                exercisesPanel
+                Panel(title: "Before you start") {
+                    if chosen.exercises.contains(where: \.checkWeightLimit) {
+                        Label(TrainingNote.checkEquipmentRatings.message, systemImage: "scalemass")
+                            .textStyle(.callout)
+                    }
+                    Label("Effort about 7 of 10, 2 or 3 reps left", systemImage: "gauge.with.dots.needle.50percent")
+                        .textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                    Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
+                }
             }
         }
         .navigationTitle(session.title)

@@ -45,9 +45,12 @@ struct ExerciseTrackerPage: View {
                 TrackerStatItem(value: "\(today.count)", label: today.count == 1 ? "Session today" : "Sessions today"),
             ])
         } extras: {
-            insights(all, now: now)
-            todayList(today)
-            links
+            // Sections 32 apart, insight cards 16 apart (HIERARCHY.md section 9).
+            VStack(alignment: .leading, spacing: Space.xl) {
+                VStack(alignment: .leading, spacing: Space.m) { insights(all, now: now) }
+                todayList(today)
+                links
+            }
         }
         .sheet(item: $sheet, onDismiss: { Task { await load() } }) { item in sheetContent(item) }
         .fullScreenCover(item: $activeSession) { session in
@@ -319,6 +322,7 @@ private struct WorkoutEntryRow: View {
             Spacer(minLength: Space.s)
             Numeral(value: Format.number(entry.minutes), unit: "min", style: .numeralMedium)
         }
+        .padding(.vertical, Space.s)
         .frame(minHeight: 52)
         .accessibilityElement(children: .combine)
     }

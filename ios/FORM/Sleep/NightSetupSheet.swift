@@ -18,6 +18,8 @@ struct NightSetupSheet: View {
     @State private var isStarting = false
 
     private static let lengths = [15, 30, 45]
+    /// Lines a footnote up with its GroupedPanel's title: the panel's inset plus the title's.
+    private static let footnoteInset = Space.xxs + 2 + Space.s
 
     private var wakeMinutes: Int { wakeBy >= 0 ? wakeBy : (profile?.wakeMinutes ?? 7 * 60) }
 
@@ -37,7 +39,7 @@ struct NightSetupSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
+                VStack(alignment: .leading, spacing: Space.xl) {
                     headline
                     alarmSection
                     soundSection
@@ -102,7 +104,7 @@ struct NightSetupSheet: View {
             Text(alarmOn ? Self.alarmNote : "No alarm tonight. FORM tracks until you hold to end.")
                 .textStyle(.footnote)
                 .foregroundStyle(tone.ink2)
-                .padding(.horizontal, Space.s)
+                .padding(.horizontal, Self.footnoteInset)
         }
         .onChange(of: alarmOn) { Haptics.selection() }
         .onChange(of: windowLength) { Haptics.selection() }
@@ -126,7 +128,7 @@ struct NightSetupSheet: View {
             Text(Self.soundNote(detection: soundDetection, clips: soundDetection && keepClips))
                 .textStyle(.footnote)
                 .foregroundStyle(tone.ink2)
-                .padding(.horizontal, Space.s)
+                .padding(.horizontal, Self.footnoteInset)
         }
         .onChange(of: soundDetection) { Haptics.selection() }
         .onChange(of: keepClips) { Haptics.selection() }

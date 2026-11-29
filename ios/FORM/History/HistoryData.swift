@@ -152,7 +152,7 @@ struct HistoryTargets {
     /// - Parameter waterGoalMl: the base (non-training) goal from `WaterGoal`, so History and the
     ///   water screen agree.
     init(plan: EnergyPlan?, waterGoalMl: Double) {
-        goals = HistoryGoals(energy: plan?.calories, proteinMinG: plan?.protein?.lower, waterMl: waterGoalMl)
+        goals = HistoryGoals(energy: plan?.calories, proteinMinG: plan?.protein?.lower, steps: StepGoal.current, waterMl: waterGoalMl)
     }
 
     /// The water goal the water screen uses on a rest day: a goal set by hand, or by body weight.

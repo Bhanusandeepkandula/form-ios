@@ -301,7 +301,7 @@ private struct CoachPlanCard: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.vertical, Space.xs)
+                .padding(.vertical, Space.s)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Step \(index + 1), \(step.title)\(step.detail.map { ", \($0)" } ?? "")")
             }
@@ -482,7 +482,7 @@ enum CoachActionRunner {
             return Outcome(note: nil)
         case .startWalk:
             let today = model.stepsWeek.first { Calendar.current.isDateInToday($0.date) }?.value ?? 0
-            let goal = Int(action.amount ?? DailyInsights.defaultStepGoal)
+            let goal = Int(action.amount ?? StepGoal.current)
             WalkSession.shared.start(todaySteps: Int(today), goal: max(500, min(goal, 50_000)))
             open(.steps)
             return Outcome(note: "Walk started")

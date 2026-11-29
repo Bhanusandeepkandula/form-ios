@@ -65,7 +65,7 @@ struct ChangeStat: View {
                 .frame(width: 24, height: 24)
                 .contentTransition(.symbolEffect(.replace))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(text).textStyle(.numeralMedium)
                     .foregroundStyle(tone.ink)
                     .contentTransition(.numericText())

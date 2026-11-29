@@ -42,9 +42,11 @@ struct ProgressPhotosView: View {
                 ScreenScroll {
                     summary
                 } content: {
-                    timelinePanel
-                    if posePhotos.count >= 2 { comparePanel }
-                    privacyPanel
+                    VStack(alignment: .leading, spacing: Space.xl) {
+                        timelinePanel
+                        if posePhotos.count >= 2 { comparePanel }
+                        privacyPanel
+                    }
                 }
             }
         }
@@ -192,7 +194,7 @@ struct ProgressPhotosView: View {
                              emptyTitle: "No \(pose.title.lowercased()) photos yet",
                              emptyMessage: "Same spot, same light and same time of day makes them easy to compare.") { items in
                 ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: Space.s) {
+                    LazyHStack(alignment: .top, spacing: Space.m) {
                         ForEach(items.reversed()) { photo in
                             Button {
                                 Haptics.tap()
@@ -631,7 +633,7 @@ struct PoseGuide: View {
                 Text(instruction)
                     .textStyle(.headline)
                     .foregroundStyle(Color.white)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .padding(.horizontal, Space.s).padding(.vertical, Space.xs)
                     .background(Capsule().fill(Color.black.opacity(0.55)))
                     .position(x: w / 2, y: h * 0.07)
             }

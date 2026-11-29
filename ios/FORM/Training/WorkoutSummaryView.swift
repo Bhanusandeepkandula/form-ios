@@ -49,26 +49,33 @@ struct WorkoutSummaryView: View {
                 }
             }
         } content: {
-            if !s.personalBests.isEmpty {
-                Panel(title: "Personal bests") {
-                    ForEach(Array(s.personalBests.enumerated()), id: \.offset) { i, best in
-                        if i > 0 { RowDivider() }
-                        PersonalBestRow(best: best)
+            VStack(alignment: .leading, spacing: Space.xl) {
+                if !s.personalBests.isEmpty {
+                    Panel(title: "Personal bests") {
+                        VStack(spacing: 0) {
+                            ForEach(Array(s.personalBests.enumerated()), id: \.offset) { i, best in
+                                if i > 0 { RowDivider() }
+                                PersonalBestRow(best: best)
+                            }
+                        }
                     }
                 }
-            }
-            Panel(title: "Planned and done") {
-                VStack(spacing: 0) {
-                    ForEach(Array(session.exerciseOrders.enumerated()), id: \.element) { i, order in
-                        if i > 0 { RowDivider() }
-                        ExerciseResultRow(sets: session.setRecords(forOrder: order),
-                                          volume: s.exercises.first { $0.exerciseID == session.setRecords(forOrder: order).first?.exerciseID })
+                // The volume note belongs to the panel it explains, so it sits close under it.
+                VStack(alignment: .leading, spacing: Space.s) {
+                    Panel(title: "Planned and done") {
+                        VStack(spacing: 0) {
+                            ForEach(Array(session.exerciseOrders.enumerated()), id: \.element) { i, order in
+                                if i > 0 { RowDivider() }
+                                ExerciseResultRow(sets: session.setRecords(forOrder: order),
+                                                  volume: s.exercises.first { $0.exerciseID == session.setRecords(forOrder: order).first?.exerciseID })
+                            }
+                        }
+                    }
+                    if s.totalLoadVolumeKg == nil, s.doneSets > 0 {
+                        Text("Volume counts weights and machines. Bodyweight and bands count reps.")
+                            .textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
                     }
                 }
-            }
-            if s.totalLoadVolumeKg == nil, s.doneSets > 0 {
-                Text("Volume counts weights and machines. Bodyweight and bands count reps.")
-                    .textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
             }
         }
         .navigationTitle(session.title)
@@ -106,6 +113,7 @@ private struct PersonalBestRow: View {
             Text(format(best.value)).textStyle(.headline)
                 .foregroundStyle(tone.accent)
         }
+        .padding(.vertical, Space.s)
         .frame(minHeight: Size.minTouch)
         .accessibilityElement(children: .combine)
     }

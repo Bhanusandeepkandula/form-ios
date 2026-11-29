@@ -41,10 +41,10 @@ struct ThemeIconPicker: View {
                             .resizable()
                             .scaledToFit()
                             .frame(width: 68, height: 68)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .padding(4)
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.well, style: .continuous))
+                            .padding(Space.xxs)
                             .overlay {
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
                                     .strokeBorder(isSelected ? tone.accent : .clear, lineWidth: 3)
                             }
                         Text(theme.displayName)
@@ -82,14 +82,14 @@ private struct LogoPicker: View {
                             .resizable()
                             .scaledToFit()
                             .frame(width: 40, height: 40)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
                         Text(logo.title)
                             .textStyle(.subheadline)
                             .foregroundStyle(isSelected ? tone.ink : tone.ink2)
                     }
                     .padding(Space.xs)
                     .frame(maxWidth: .infinity, minHeight: Size.minTouch)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
                         .strokeBorder(isSelected ? tone.accent : tone.hairline, lineWidth: isSelected ? 2.5 : 1))
                     .contentShape(Rectangle())
                 }

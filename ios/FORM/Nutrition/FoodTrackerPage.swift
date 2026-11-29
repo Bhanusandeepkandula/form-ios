@@ -344,7 +344,7 @@ struct FoodMealRow: View {
     private var row: some View {
         HStack(spacing: Space.s) {
             FoodArt(category: FoodArtCategory.category(name: meal.name), size: 48)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(meal.name).textStyle(.headline).foregroundStyle(tone.ink).lineLimit(2)
                 Text("\(slotTitle) · \(Format.number(meal.kcal)) kcal").textStyle(.footnote)
                     .foregroundStyle(tone.ink2).monospacedDigit()

@@ -107,7 +107,7 @@ struct AIImageTag: View {
             .labelStyle(.titleAndIcon)
             .textStyle(.caption)
             .foregroundStyle(.white)
-            .padding(.horizontal, 6).padding(.vertical, 3)
+            .padding(.horizontal, Space.xs).padding(.vertical, Space.xxs)
             .background(Capsule().fill(.black.opacity(0.55)))
             .accessibilityLabel("AI image, not a photo of your food")
     }

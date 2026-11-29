@@ -22,7 +22,7 @@ struct OverviewView: View {
     @State private var showPlan = false
     @State private var showStreak = false
     @State private var tip: OverviewTip?
-    @State private var summary: OverviewCard.StepCapsules?
+    @State private var showWeekSummary = false
     @State private var headerPage: OverviewMainProgressPage.Kind?
 
     private var store: OverviewPlanStore { model.isDemo ? .sample : .shared }
@@ -60,8 +60,8 @@ struct OverviewView: View {
             if let context { OverviewStreakPage(context: context) }
         }
         .sheet(item: $tip) { OverviewTipArticle(tip: $0).formSheetStyle() }
-        .sheet(item: $summary) { card in
-            NavigationStack { OverviewWeekSummary(card: card) }.formSheetStyle(detents: [.medium, .large])
+        .fullScreenCover(isPresented: $showWeekSummary) {
+            if let context { WeeklySummaryView(context: context) }
         }
         .task(id: "\(model.isDemo)-\(model.health.accessRevision)") { await load() }
         .onChange(of: scenePhase) { _, phase in
@@ -242,7 +242,7 @@ struct OverviewView: View {
                     .accessibilityHint("Opens Water")
             } else {
                 OverviewInsightCard(card: card) {
-                    if case .stepCapsules(let c) = card { summary = c }
+                    if case .stepCapsules = card { showWeekSummary = true }
                 }
             }
         }

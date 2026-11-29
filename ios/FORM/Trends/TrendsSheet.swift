@@ -328,14 +328,17 @@ private struct YearSection: View {
     var body: some View {
         let year = TrendsReport.year(metric.daily, now: now, calendar: calendar)
         VStack(alignment: .leading, spacing: Space.l) {
-            Text("Month by month")
-                .textStyle(.sectionTitle)
-                .foregroundStyle(tone.ink)
-                .accessibilityAddTraits(.isHeader)
-            CapsuleBarChart(values: year.months, labels: calendar.shortMonthSymbols,
-                            highlightIndex: year.currentMonth, unit: metric.chartUnit, format: metric.chartFormat)
-                .frame(height: 260)
-                .accessibilityIdentifier("trends.year.chart")
+            // Section title to its content: 12 pt, like every other titled section.
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text("Month by month")
+                    .textStyle(.sectionTitle)
+                    .foregroundStyle(tone.ink)
+                    .accessibilityAddTraits(.isHeader)
+                CapsuleBarChart(values: year.months, labels: calendar.shortMonthSymbols,
+                                highlightIndex: year.currentMonth, unit: metric.chartUnit, format: metric.chartFormat)
+                    .frame(height: 260)
+                    .accessibilityIdentifier("trends.year.chart")
+            }
             comparison(year)
             VStack(spacing: 0) {
                 DashedHairline()

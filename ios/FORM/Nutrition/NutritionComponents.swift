@@ -159,7 +159,7 @@ struct FoodStepScroll<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) { content }
+            VStack(alignment: .leading, spacing: Space.l) { content }
                 .padding(.horizontal, Space.gutter)
                 .padding(.top, Space.xs)
                 .padding(.bottom, Space.l)

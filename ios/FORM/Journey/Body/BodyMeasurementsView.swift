@@ -72,8 +72,10 @@ struct BodyMeasurementsView: View {
         ScreenScroll {
             summary
         } content: {
-            trendPanel
-            historyPanel
+            VStack(alignment: .leading, spacing: Space.xl) {
+                trendPanel
+                historyPanel
+            }
         }
         .navigationTitle("Measurements")
         .canvasNavigationBar()
@@ -104,7 +106,7 @@ struct BodyMeasurementsView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 320)
                 .accessibilityIdentifier("measurements.model")
-            HStack(alignment: .top) {
+            HStack(alignment: .top, spacing: Space.m) {
                 BigStat(label: "Waist", value: latestWaist.map { display($0, .waist) }, decimals: 1, unit: unit.symbol)
                 BigStat(label: "Waist to height", value: waistToHeight?.ratio, decimals: 2)
                 BigStat(label: "Since you started", value: waistChange.map { display($0.delta, .waist) }, decimals: 1, unit: unit.symbol)
@@ -207,7 +209,7 @@ struct MeasurementRow: View {
             }
             .accessibilityLabel("Options for \(session.date.formatted(date: .abbreviated, time: .omitted))")
         }
-        .padding(.vertical, Space.xs)
+        .padding(.vertical, Space.s)
         .confirmationDialog("Delete these measurements?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 Haptics.warning()
@@ -264,7 +266,7 @@ struct MeasurementChart: View {
                         Text("\(Format.number(s.value, decimals: 1)) \(unit)")
                             .textStyle(.caption)
                             .foregroundStyle(tone.onAccent)
-                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .padding(.horizontal, Space.xs).padding(.vertical, Space.xxs)
                             .background(Capsule().fill(tone.accent))
                     }
             }

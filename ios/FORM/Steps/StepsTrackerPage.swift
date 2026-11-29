@@ -1,10 +1,10 @@
 import SwiftUI
 import FormCore
 
-/// The Steps page: capsule bars for the period, goal and percent chips, today's steps with a
-/// Start walk action, then ONE content block: distance, active energy and floors, or while a walk
-/// runs a live card with its timer, steps, distance and goal ring (a summary once it ends). The
-/// insight cards, and the day's stats while a walk card shows, sit below the fold.
+/// The Steps page: capsule bars for the period, goal (tap to change) and percent chips, today's
+/// steps with a Start walk action, then ONE content block: distance, active energy and floors, or
+/// while a walk runs a live card with its timer, steps, distance and goal ring (a summary once it
+/// ends). The insight cards, and the day's stats while a walk card shows, sit below the fold.
 struct StepsTrackerPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -12,10 +12,12 @@ struct StepsTrackerPage: View {
     @State private var period: TrackerPeriod = .day
     @State private var history: ActivityHistory?
     @State private var showsTrends = false
+    @State private var showsGoal = false
+    @AppStorage(StepGoal.storageKey) private var storedGoal: Double = DailyInsights.defaultStepGoal
 
     private var walk: WalkSession { .shared }
     private var calendar: Calendar { .current }
-    private var goal: Double { DailyInsights.defaultStepGoal }
+    private var goal: Double { storedGoal > 0 ? storedGoal : DailyInsights.defaultStepGoal }
 
     var body: some View {
         let now = Date.now
@@ -53,12 +55,16 @@ struct StepsTrackerPage: View {
         .onChange(of: walk.isRunning) { _, running in
             if !running { Task { await load() } }
         }
+        .onChange(of: goal) { _, goal in
+            PlatformSync.updateTrackers { $0.stepGoal = goal }
+        }
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: walk.isRunning)
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: walk.summary)
         .sensoryFeedback(.success, trigger: walk.summary) { _, new in new != nil }
         .goalCelebration(reached: walk.isRunning && Double(walk.baseSteps) < goal && (live ?? 0) >= goal,
                          title: "Step goal reached on this walk. Lovely.")
         .sheet(isPresented: $showsTrends) { TrendsSheet(tracker: .steps, period: TrendPeriod(rawValue: period.rawValue) ?? .week) }
+        .fullScreenCover(isPresented: $showsGoal) { StepGoalSetter() }
         .accessibilityIdentifier("steps.page")
     }
 
@@ -72,7 +78,8 @@ struct StepsTrackerPage: View {
                         unit: period == .day ? "steps" : "steps a day", format: { Format.compact($0) })
             .accessibilityIdentifier("steps.chart")
         HeroChips([
-            HeroChip(symbol: "flag.fill", value: Format.number(goal), label: "Daily goal"),
+            HeroChip(symbol: "flag.fill", value: Format.number(goal), label: "Daily goal",
+                     accessibilityID: "steps.goal.open") { showsGoal = true },
             HeroChip(symbol: "percent", value: "\(Int(((today ?? 0) / goal * 100).rounded(.down)))%", label: "Completed"),
         ])
     }

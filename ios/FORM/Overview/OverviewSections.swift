@@ -105,68 +105,12 @@ struct OverviewTipCard: View {
         }
         .padding(20)
         .frame(width: 256, height: height, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color(hex: 0xE8ECF6)))
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(tip.pastel))
         .environment(\.colorScheme, .light)
         .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tip.title)
-        .accessibilityHint("Opens a short read with its sources")
+        .accessibilityHint("Opens the article with its sources")
         .accessibilityAddTraits(.isButton)
-    }
-}
-
-/// A short read with its sources, in a white sheet.
-struct OverviewTipArticle: View {
-    let tip: OverviewTip
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    Image(tip.image)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: .infinity, maxHeight: 200)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        Text(tip.title).textStyle(.title).accessibilityAddTraits(.isHeader)
-                        Text(tip.summary).textStyle(.headline).foregroundStyle(Palette.inkSecondary)
-                    }
-                    ForEach(tip.paragraphs, id: \.self) { p in
-                        Text(p).textStyle(.body).fixedSize(horizontal: false, vertical: true)
-                    }
-                    GroupedPanel("Sources") {
-                        ForEach(tip.sources) { source in
-                            if let url = URL(string: source.url) {
-                                Link(destination: url) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(source.title).textStyle(.body).foregroundStyle(Palette.ink)
-                                            .multilineTextAlignment(.leading)
-                                        Text("\(source.publisher), \(String(source.year))").textStyle(.footnote)
-                                            .foregroundStyle(Palette.inkSecondary)
-                                    }
-                                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                                    .padding(.vertical, Space.xs)
-                                }
-                                .accessibilityHint("Opens the source in Safari")
-                            }
-                        }
-                    }
-                    Text("General information, not medical advice.")
-                        .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
-                }
-                .padding(Space.gutter)
-                .readableWidth()
-            }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        Haptics.press()
-                        dismiss()
-                    }
-                }
-            }
-        }
     }
 }

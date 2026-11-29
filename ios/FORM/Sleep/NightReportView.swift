@@ -240,6 +240,7 @@ struct NightReportView: View {
                 .accessibilityLabel("Delete clip")
             }
         }
+        .padding(.vertical, Space.s)
         .frame(minHeight: 52)
     }
 
@@ -252,7 +253,9 @@ struct NightReportView: View {
                         .textStyle(.body)
                         .foregroundStyle(tone.ink2)
                 } else {
-                    SecondaryButton(title: "Save to Apple Health", systemImage: "heart.fill") {
+                    // The title says the save is under way; Apple Health can take a moment.
+                    SecondaryButton(title: isSavingToHealth ? "Saving to Apple Health" : "Save to Apple Health",
+                                    systemImage: "heart.fill") {
                         Task { await saveToHealth(night) }
                     }
                     .disabled(isSavingToHealth)

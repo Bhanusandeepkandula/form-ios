@@ -516,8 +516,8 @@ private struct MessageRow: View {
             .foregroundStyle(Palette.onPanelAccent)
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s - 2)
-            .background(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).fill(Palette.panelAccent))
-            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Palette.panelAccent))
+            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
             .contextMenu { MessageMenu(text: message.text) }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .containerRelativeFrame(.horizontal, alignment: .trailing) { length, _ in length * 0.8 }
@@ -695,14 +695,14 @@ private struct TypingIndicator: View {
                 Text(status).textStyle(.footnote).foregroundStyle(.secondary)
             }
         }
-        .frame(minHeight: 44, alignment: .leading)
+        .frame(minHeight: Size.minTouch, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(status ?? "Coach is typing")
         .accessibilityIdentifier("coach.typing")
     }
 
     private func dots(active: Int?) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: Space.xxs) {
             ForEach(0..<3, id: \.self) { index in
                 Circle()
                     .fill(Palette.panelAccent)

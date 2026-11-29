@@ -64,32 +64,34 @@ struct ActiveWorkoutView: View {
         ScreenScroll(funFact: .exercise) {
             header
         } content: {
-            if let emergency {
-                emergencyPanel(emergency)
-            } else if session.isPaused {
-                pausedPanel
-            }
-            if let end = restEndsAt {
-                RestPanel(startedAt: min(restStartedAt ?? end.addingTimeInterval(-60), end), endsAt: end,
-                          addTime: { restEndsAt = end.addingTimeInterval(15); pushUpdate() },
-                          skip: { restEndsAt = nil; pushUpdate() })
-            }
-            if emergency == nil, let set = currentSet, let exercise = set.exercise {
-                SetCard(record: set, exercise: exercise,
-                        setNumber: set.setIndex + 1, setCount: session.setRecords(forOrder: set.exerciseOrder).count,
-                        previous: WorkoutHistory.describe(history.lastSets(set.exerciseID, excluding: session.id)),
-                        isPaused: session.isPaused, draft: $draft,
-                        log: { log(set) }, skip: { skip(set) },
-                        swap: { substitute = SubstituteTarget(order: set.exerciseOrder) })
-            } else if emergency == nil, currentSet == nil {
-                Panel(title: "All sets done") {
-                    PrimaryButton(title: "Finish workout") { finish() }
-                        .accessibilityIdentifier("workout.finishAll")
+            VStack(alignment: .leading, spacing: Space.xl) {
+                if let emergency {
+                    emergencyPanel(emergency)
+                } else if session.isPaused {
+                    pausedPanel
                 }
-                .transition(.scale(scale: 0.96).combined(with: .opacity))
+                if let end = restEndsAt {
+                    RestPanel(startedAt: min(restStartedAt ?? end.addingTimeInterval(-60), end), endsAt: end,
+                              addTime: { restEndsAt = end.addingTimeInterval(15); pushUpdate() },
+                              skip: { restEndsAt = nil; pushUpdate() })
+                }
+                if emergency == nil, let set = currentSet, let exercise = set.exercise {
+                    SetCard(record: set, exercise: exercise,
+                            setNumber: set.setIndex + 1, setCount: session.setRecords(forOrder: set.exerciseOrder).count,
+                            previous: WorkoutHistory.describe(history.lastSets(set.exerciseID, excluding: session.id)),
+                            isPaused: session.isPaused, draft: $draft,
+                            log: { log(set) }, skip: { skip(set) },
+                            swap: { substitute = SubstituteTarget(order: set.exerciseOrder) })
+                } else if emergency == nil, currentSet == nil {
+                    Panel(title: "All sets done") {
+                        PrimaryButton(title: "Finish workout") { finish() }
+                            .accessibilityIdentifier("workout.finishAll")
+                    }
+                    .transition(.scale(scale: 0.96).combined(with: .opacity))
+                }
+                exercisesPanel
+                Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
             }
-            exercisesPanel
-            Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
         }
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -561,7 +563,7 @@ private struct RestRing: View {
                         .animation(reduceMotion ? nil : .linear(duration: 1), value: left)
                 }
             }
-            VStack(spacing: 2) {
+            VStack(spacing: Space.xxs) {
                 Image(systemName: "timer")
                     .font(.headline)
                     .foregroundStyle(tone.accent)
@@ -614,7 +616,7 @@ private struct SetDots: View {
     let total: Int
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.xs) {
             ForEach(1...max(total, 1), id: \.self) { n in
                 Capsule()
                     .fill(n <= current ? tone.accent : tone.track)
@@ -664,6 +666,7 @@ private struct ExerciseProgressRow: View {
                     }
                     Spacer(minLength: 0)
                 }
+                .padding(.vertical, Space.s)
                 .frame(minHeight: 52)
                 .contentShape(Rectangle())
             }

@@ -231,13 +231,13 @@ struct UserRecipeDetailView: View {
                 .fixedSize()
                 .accessibilityIdentifier("userRecipe.servings")
             }
-            .padding(.vertical, Space.xs)
+            .padding(.vertical, Space.s)
             .frame(minHeight: Size.minTouch)
             ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { _, item in
                 Text(item.line)
                     .textStyle(.body)
                     .foregroundStyle(Palette.ink)
-                    .padding(.vertical, Space.xs)
+                    .padding(.vertical, Space.s)
                     .frame(maxWidth: .infinity, minHeight: Size.minTouch, alignment: .leading)
                     .contentTransition(.numericText())
             }

@@ -135,7 +135,7 @@ struct RecoveryView: View {
                 PastelCard(change > 0 ? .mint : .peach) {
                     Text(change > 0 ? "Sleep is up, keep going" : "Aim for an earlier night").textStyle(.headline)
                     Text("\(SleepAnalysis.durationText(abs(change))) \(change > 0 ? "more" : "less") a night than last week")
-                        .textStyle(.footnote).foregroundStyle(.secondary)
+                        .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                 }
             }
         }
@@ -168,12 +168,12 @@ struct RecoveryView: View {
                     .accessibilityIdentifier("recovery.sleepChart")
                 if let c = r.week.consistency, let spread = r.week.bedtimeSpreadMinutes {
                     Label("\(c.title), ±\(Format.number(spread)) min bedtime", systemImage: "clock")
-                        .textStyle(.subheadline).foregroundStyle(.secondary)
+                        .textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                 }
             }
             if let last = r.lastNight {
                 Label(last.source.name, systemImage: "applewatch")
-                    .textStyle(.footnote).foregroundStyle(.secondary)
+                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                     .accessibilityLabel("Last night from \(last.source.name)")
                     .accessibilityIdentifier("recovery.source")
             }
@@ -197,7 +197,7 @@ struct RecoveryView: View {
             ContentStateView(state: hr.isEmpty && hrv.isEmpty ? .empty : .loaded((hr, hrv)),
                              emptyTitle: "No heart data",
                              emptyMessage: "An Apple Watch adds this.") { values in
-                HStack(alignment: .top) {
+                HStack(alignment: .top, spacing: Space.m) {
                     HeartStat(label: "Resting heart rate", series: values.0, unit: "bpm")
                     HeartStat(label: "Heart rate variability", series: values.1, unit: "ms")
                 }
@@ -303,9 +303,9 @@ private struct HeartStat: View {
         VStack(alignment: .leading, spacing: Space.xxs) {
             BigStat(label: label, value: series.last?.value, unit: unit, provenance: .measured)
             if let base = Readiness.baseline(series) {
-                Text("Usually \(Format.number(base)) \(unit)").textStyle(.footnote).foregroundStyle(.secondary)
+                Text("Usually \(Format.number(base)) \(unit)").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             } else {
-                Text("Needs a week of data to compare").textStyle(.footnote).foregroundStyle(.secondary)
+                Text("Needs a week of data to compare").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -338,6 +338,7 @@ private struct ManualNightRow: View {
             }
             .accessibilityLabel("Change this night")
         }
+        .padding(.vertical, Space.s)
         .frame(minHeight: 52)
     }
 }

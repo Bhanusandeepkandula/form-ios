@@ -126,7 +126,7 @@ struct HealthSourcesView: View {
                 .foregroundStyle(Palette.onCanvas)
                 .fixedSize(horizontal: false, vertical: true)
         } content: {
-            VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xl) {
                 GroupedPanel("Connection") {
                     YouLinkRow(symbol: "heart", title: connecting ? "Connecting…" : (model.profile?.healthKitRequested == true ? "Ask again" : "Connect Apple Health"),
                                showsChevron: false) { connect() }

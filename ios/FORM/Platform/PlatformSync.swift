@@ -156,7 +156,7 @@ enum PlatformSync {
         }
         let steps = model.stepsWeek.filter { $0.date >= since }
         if t.steps == nil { t.steps = steps.last { calendar.isDate($0.date, inSameDayAs: now) }?.value }
-        if t.stepGoal == nil { t.stepGoal = DailyInsights.defaultStepGoal }
+        if t.stepGoal == nil { t.stepGoal = StepGoal.current }
         t.week = SnapshotTrackers.week(endingAt: now, calendar: calendar, steps: steps,
                                        waterMl: water.map { DatedValue(date: $0.date, value: $0.ml) }, kcal: kcal,
                                        exerciseMinutes: t.series(\.exerciseMinutes), sleepMinutes: t.series(\.sleepMinutes))

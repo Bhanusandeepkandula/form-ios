@@ -81,7 +81,7 @@ struct ProposalCardView: View {
                 ProposalStatusLine(status: status, note: record.note)
             }
         }
-        .padding(Space.m)
+        .padding(Space.l - Space.xxs)
         .frame(maxWidth: .infinity, alignment: .leading)
         // A lilac card on the chat's white sheet: ink text in light and dark, like every pastel.
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Pastel.lilac.color))

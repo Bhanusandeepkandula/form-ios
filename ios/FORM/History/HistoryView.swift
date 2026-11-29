@@ -142,7 +142,7 @@ struct HistoryView: View {
                     Text(item.shortTitle)
                         .textStyle(.subheadline)
                         .foregroundStyle(isSelected ? canvas.onAccent : canvas.ink)
-                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .frame(maxWidth: .infinity, minHeight: Size.minTouch - Space.xs)
                         .background {
                             if isSelected {
                                 Capsule().fill(canvas.accent).matchedGeometryEffect(id: "range", in: rangeSelection)
@@ -187,7 +187,7 @@ struct HistoryView: View {
 
     private func changePill(_ change: Double, range: HistoryRange) -> some View {
         let symbol = abs(change) < 0.05 ? "arrow.right" : (change > 0 ? "arrow.up.right" : "arrow.down.right")
-        return HStack(spacing: 3) {
+        return HStack(spacing: Space.xxs) {
             Image(systemName: symbol).font(.caption.weight(.bold))
             Text("\(metric.format(abs(change))) \(metric.unit)").textStyle(.caption).monospacedDigit()
             Text(Self.previousName(range)).textStyle(.caption).foregroundStyle(canvas.ink3)

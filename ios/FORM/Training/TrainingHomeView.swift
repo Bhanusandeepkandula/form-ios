@@ -59,10 +59,14 @@ struct TrainingHomeView: View {
             ScreenScroll(funFact: .exercise) {
                 summary(week)
             } content: {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    ForEach(cards.prefix(3)) { insight in
-                        InsightPastel(insight: insight, actionTitle: actionTitle(insight.action)) {
-                            if let action = insight.action { perform(action, week: week) }
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    if !cards.isEmpty {
+                        VStack(alignment: .leading, spacing: Space.m) {
+                            ForEach(cards.prefix(3)) { insight in
+                                InsightPastel(insight: insight, actionTitle: actionTitle(insight.action)) {
+                                    if let action = insight.action { perform(action, week: week) }
+                                }
+                            }
                         }
                     }
                     weekPanel(result)
@@ -254,7 +258,7 @@ struct TrainingHomeView: View {
                           open: { sheet = .preview($0) },
                           markMissed: { pendingMiss = $0 },
                           undo: { s in withAnimation(Motion.step) { training.undoMissed(sessionID: s.id, weekIndex: week.weekIndex) } })
-                    .padding(.vertical, Space.xs)
+                    .padding(.vertical, Space.s)
             }
             if !changes.isEmpty {
                 Notice(text: changes.joined(separator: " "))

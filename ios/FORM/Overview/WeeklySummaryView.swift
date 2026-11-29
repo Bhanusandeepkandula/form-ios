@@ -13,7 +13,7 @@ struct WeeklySummaryView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var displayScale
     @AppStorage(WaterUnit.storageKey) private var unit: WaterUnit = .ml
-    @State private var shareImage: Image?
+    @State private var shareImage: Image? = nil
 
     var body: some View {
         let week = WeeklySummary(context, calendar: .current)

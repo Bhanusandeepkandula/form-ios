@@ -79,7 +79,7 @@ struct TodayView: View {
                     _ = PlatformRouter.shared.consumeRequest()
                     selection.current = .steps
                     let today = model.stepsWeek.last { Calendar.current.isDateInToday($0.date) }?.value ?? 0
-                    WalkSession.shared.start(todaySteps: Int(today), goal: Int(DailyInsights.defaultStepGoal))
+                    WalkSession.shared.start(todaySteps: Int(today), goal: Int(StepGoal.current))
                 default:
                     break
                 }

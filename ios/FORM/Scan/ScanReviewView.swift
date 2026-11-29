@@ -62,6 +62,8 @@ struct ScanReviewView: View {
     @State private var answers: [String: String] = [:]
     @State private var loaded = false
     @State private var confirmRetake = false
+    /// The grams field grows with Dynamic Type so the typed portion never clips.
+    @ScaledMetric(relativeTo: .body) private var gramsFieldWidth: CGFloat = 64
 
     /// True once the person has changed anything, so Retake asks before throwing it away.
     private var edited: Bool {
@@ -111,7 +113,7 @@ struct ScanReviewView: View {
                         TextField("Grams", value: $item.grams, format: .number.precision(.fractionLength(0)))
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
-                            .frame(width: 64)
+                            .frame(width: gramsFieldWidth)
                             .accessibilityLabel("Portion in grams")
                         Text("g").foregroundStyle(Palette.inkSecondary)
                         Stepper("Portion", value: $item.grams, in: 5...2000, step: 10)
@@ -188,11 +190,6 @@ struct ScanReviewView: View {
             }
 
             Section {
-                PrimaryButton(title: "Save estimate", isEnabled: canSave) { save() }
-                    .tone(.panel)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                    .accessibilityIdentifier("scan.save")
                 Button("Retake photo") {
                     Haptics.tap()
                     if edited { confirmRetake = true } else { onRetake() }
@@ -207,6 +204,12 @@ struct ScanReviewView: View {
         .background(Palette.elevated)
         .scrollDismissesKeyboard(.interactively)
         .keyboardDoneButton()
+        // Save stays in reach however many foods the photo found, like the other logging steps.
+        .bottomBar {
+            PrimaryButton(title: "Save estimate", isEnabled: canSave) { save() }
+                .tone(.panel)
+                .accessibilityIdentifier("scan.save")
+        }
         .accessibilityIdentifier("scan.review")
         .confirmationDialog("Retake the photo?", isPresented: $confirmRetake, titleVisibility: .visible) {
             Button("Retake", role: .destructive) {

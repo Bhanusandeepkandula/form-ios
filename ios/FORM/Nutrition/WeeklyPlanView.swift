@@ -94,7 +94,10 @@ struct WeeklyPlanView: View {
                             .accessibilityLabel(day.date.formatted(.dateTime.weekday(.wide).day().month()))
                         }
                     }
+                    // Day chips scroll to the screen edges instead of clipping at the gutter.
+                    .padding(.horizontal, Space.gutter)
                 }
+                .padding(.horizontal, -Space.gutter)
                 .scrollIndicators(.hidden)
                 if let day = plan.days.first(where: { $0.index == selectedDay }) {
                     HStack(alignment: .top) {
@@ -131,7 +134,10 @@ struct WeeklyPlanView: View {
                         .textStyle(.subheadline)
                 }
                 SecondaryButton(title: "Undo swaps") {
-                    Task { await store.clearSwaps(context: context, model: model) }
+                    Task {
+                        await store.clearSwaps(context: context, model: model)
+                        if store.planState == .ready { Haptics.success() } else if store.planState == .failed { Haptics.error() }
+                    }
                 }
             }
         }
@@ -156,7 +162,7 @@ struct PlannedMealRow: View {
     var body: some View {
         HStack(spacing: Space.s) {
             FoodArt(category: art, size: 52)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(meal.slot.title).textStyle(.footnote).foregroundStyle(tone.ink2)
                 Text(meal.title).textStyle(.headline).foregroundStyle(tone.ink)
                 HStack(spacing: Space.s) {
@@ -188,7 +194,7 @@ struct PlannedMealRow: View {
                 .accessibilityIdentifier("plan.swap.\(meal.slot.rawValue)")
             }
         }
-        .padding(.vertical, Space.xs)
+        .padding(.vertical, Space.s)
     }
 
     private var art: FoodArtCategory? {

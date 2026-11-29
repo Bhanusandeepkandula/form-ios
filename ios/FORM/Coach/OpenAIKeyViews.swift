@@ -216,7 +216,7 @@ struct CoachKeySetupView: View {
                 OpenAIKeyEntry()
             }
             .tone(.panel)
-            .padding(Space.m)
+            .padding(Space.l - Space.xxs)
             .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
 
             KeyStorageNote()

@@ -47,11 +47,13 @@ struct WeeklyReviewView: View {
         ScreenScroll {
             summary(r)
         } content: {
-            winsPanel(r)
-            adherencePanel(r)
-            trendPanel(r)
-            if !r.uncertainties.isEmpty { uncertaintyPanel(r) }
-            suggestionsPanel(r)
+            VStack(alignment: .leading, spacing: Space.xl) {
+                winsPanel(r)
+                adherencePanel(r)
+                trendPanel(r)
+                if !r.uncertainties.isEmpty { uncertaintyPanel(r) }
+                suggestionsPanel(r)
+            }
         }
         .navigationTitle("Weekly review")
         .canvasNavigationBar()
@@ -61,7 +63,7 @@ struct WeeklyReviewView: View {
     private func summary(_ r: WeeklyReview) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
             DemoBanner()
-            HStack(alignment: .top) {
+            HStack(alignment: .top, spacing: Space.m) {
                 BigStat(label: "Days logged", value: Double(r.adherence.daysLogged), unit: "of 7")
                 BigStat(label: "In energy range", value: model.plan?.calories == nil ? nil : Double(r.adherence.energyDaysInRange),
                         unit: "days", provenance: .estimated)
@@ -168,7 +170,7 @@ struct ReviewRow: View {
             Text(value).textStyle(.headline).foregroundStyle(tone.ink)
                 .contentTransition(.numericText())
         }
-        .padding(.vertical, Space.xs)
+        .padding(.vertical, Space.s)
         .accessibilityElement(children: .combine)
     }
 }
@@ -201,7 +203,7 @@ struct SuggestionCard: View {
                 Text("Suggestion")
                     .textStyle(.footnote)
                     .foregroundStyle(tone.ink2)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .padding(.horizontal, Space.xs).padding(.vertical, Space.xxs)
                     .background(Capsule().fill(tone.track))
                     .fixedSize()
             }

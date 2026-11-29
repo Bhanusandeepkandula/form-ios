@@ -120,7 +120,7 @@ private struct SummaryRow: View {
             Text(title).textStyle(.headline).foregroundStyle(Palette.ink)
             Text(detail).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Space.xxs)
         .accessibilityElement(children: .combine)
     }
 }

@@ -213,7 +213,7 @@ struct DishRow: View {
     var body: some View {
         HStack(spacing: Space.s) {
             FoodArt(category: FoodArtCategory.category(name: name), size: 44)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(name).textStyle(.headline).foregroundStyle(tone.ink)
                 Label(detail, systemImage: "flame.fill").labelStyle(CompactLabelStyle())
                     .textStyle(.footnote).foregroundStyle(tone.ink2)

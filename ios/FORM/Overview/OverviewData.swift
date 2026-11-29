@@ -44,7 +44,8 @@ enum OverviewContextBuilder {
         let recent = calendar.date(byAdding: .day, value: -35, to: today) ?? today
         let mode = model.isDemo
 
-        var context = OverviewContext(now: now, person: person(model: model, weighIns: weighIns), isSampleData: mode)
+        var context = OverviewContext(now: now, person: person(model: model, weighIns: weighIns), stepGoal: StepGoal.current,
+                                      isSampleData: mode)
 
         if mode {
             let activity = HistoryDemo.activity(from: yearStart, through: now, calendar: calendar)

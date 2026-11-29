@@ -69,40 +69,42 @@ struct WorkoutHistoryView: View {
                 ])
             }
         } content: {
-            Panel(title: "By week") {
-                Picker("Show", selection: $metric.animation(Motion.step)) {
-                    ForEach(Metric.allCases) { Text($0.rawValue).tag($0) }
+            VStack(alignment: .leading, spacing: Space.xl) {
+                Panel(title: "By week") {
+                    Picker("Show", selection: $metric.animation(Motion.step)) {
+                        ForEach(Metric.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: metric) { _, _ in Haptics.selection() }
+                    ContentStateView(state: sessions.isEmpty ? .empty : .loaded(weeks),
+                                     emptyTitle: "No workouts yet",
+                                     emptyMessage: "Finished sessions show up here.") { points in
+                        WeeklyBarChart(points: points, unit: metric.unit)
+                            .accessibilityIdentifier("history.chart")
+                    }
                 }
-                .pickerStyle(.segmented)
-                .onChange(of: metric) { _, _ in Haptics.selection() }
-                ContentStateView(state: sessions.isEmpty ? .empty : .loaded(weeks),
-                                 emptyTitle: "No workouts yet",
-                                 emptyMessage: "Finished sessions show up here.") { points in
-                    WeeklyBarChart(points: points, unit: metric.unit)
-                        .accessibilityIdentifier("history.chart")
-                }
-            }
-            Panel(title: "Sessions") {
-                ContentStateView(state: sessions.isEmpty ? .empty : .loaded(sessions),
-                                 emptyTitle: "Nothing logged yet",
-                                 emptyMessage: "Log a workout or start one from Exercise.") { list in
-                    VStack(spacing: 0) {
-                        ForEach(Array(list.enumerated()), id: \.element.id) { i, session in
-                            if i > 0 { RowDivider() }
-                            Button {
-                                Haptics.tap()
-                                opened = SheetID(value: session.id)
-                            } label: {
-                                HistoryRow(session: session, detail: detail(session))
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button("Open", systemImage: "arrow.up.forward.app") {
+                Panel(title: "Sessions") {
+                    ContentStateView(state: sessions.isEmpty ? .empty : .loaded(sessions),
+                                     emptyTitle: "Nothing logged yet",
+                                     emptyMessage: "Log a workout or start one from Exercise.") { list in
+                        VStack(spacing: 0) {
+                            ForEach(Array(list.enumerated()), id: \.element.id) { i, session in
+                                if i > 0 { RowDivider() }
+                                Button {
                                     Haptics.tap()
                                     opened = SheetID(value: session.id)
+                                } label: {
+                                    HistoryRow(session: session, detail: detail(session))
                                 }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button("Open", systemImage: "arrow.up.forward.app") {
+                                        Haptics.tap()
+                                        opened = SheetID(value: session.id)
+                                    }
+                                }
+                                .accessibilityIdentifier("history.row.\(i)")
                             }
-                            .accessibilityIdentifier("history.row.\(i)")
                         }
                     }
                 }
@@ -140,6 +142,7 @@ private struct HistoryRow: View {
                        tint: session.hadPain ? tone.attention : nil, size: 36)
             LinkRow(title: session.title, detail: detail)
         }
+        .padding(.vertical, Space.s)
         .accessibilityElement(children: .combine)
     }
 }

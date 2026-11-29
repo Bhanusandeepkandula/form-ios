@@ -364,7 +364,7 @@ struct FoodLogSheet: View {
         PastelCard(.lemon) {
             HStack(spacing: Space.s) {
                 FoodArt(category: FoodArtCategory.category(name: meal.name), size: 64, backdrop: false)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
                     Text("Planned for \(slot.title.lowercased())").textStyle(.footnote).foregroundStyle(.secondary)
                     Text(meal.name).textStyle(.headline).lineLimit(2)
                     Text("\(Format.number(meal.kcal)) kcal").textStyle(.footnote).monospacedDigit().foregroundStyle(.secondary)
@@ -375,6 +375,7 @@ struct FoodLogSheet: View {
                 HStack(spacing: Space.xs) { plannedActions(meal) }
                 VStack(spacing: Space.xs) { plannedActions(meal) }
             }
+            .padding(.top, Space.xs)
         }
         .transition(.opacity.combined(with: .move(edge: .top)))
     }
@@ -703,7 +704,7 @@ struct FoodReviewView: View {
             FoodStepHeader(step: 2, title: "Look right?")
             HStack(spacing: Space.m) {
                 FoodArt(category: art, size: 88)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
                     Text(draft.name).textStyle(.headline).foregroundStyle(Palette.ink).lineLimit(3)
                     Text(portion).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                 }
@@ -823,7 +824,7 @@ struct PlannedPortionView: View {
                 let adjusted = MealLogging.adjusted(meal.entry, portion: portion)
                 HStack(spacing: Space.s) {
                     FoodArt(category: art, size: 56)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.xxs) {
                         Text(meal.name).textStyle(.headline).foregroundStyle(Palette.ink).lineLimit(2)
                         Text("Plan is \(Format.number(meal.kcal)) kcal").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                     }

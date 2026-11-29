@@ -24,16 +24,18 @@ struct HealthJournalView: View {
         ScreenScroll {
             summary
         } content: {
-            if labKinds.isEmpty && symptoms.isEmpty {
-                Panel(title: "Your journal") {
-                    ContentStateView<Never, EmptyView>(state: .empty, emptyTitle: "Nothing logged yet",
-                                                       emptyMessage: "Tap plus to add a lab result, a reading or how you feel.") { _ in EmptyView() }
+            VStack(alignment: .leading, spacing: Space.xl) {
+                if labKinds.isEmpty && symptoms.isEmpty {
+                    Panel(title: "Your journal") {
+                        ContentStateView<Never, EmptyView>(state: .empty, emptyTitle: "Nothing logged yet",
+                                                           emptyMessage: "Tap plus to add a lab result, a reading or how you feel.") { _ in EmptyView() }
+                    }
                 }
+                ForEach(labKinds) { kind in
+                    LabPanel(kind: kind, entries: labs.filter { $0.lab == kind }) { delete($0) }
+                }
+                if !symptoms.isEmpty { symptomsPanel }
             }
-            ForEach(labKinds) { kind in
-                LabPanel(kind: kind, entries: labs.filter { $0.lab == kind }) { delete($0) }
-            }
-            if !symptoms.isEmpty { symptomsPanel }
         }
         .navigationTitle("Health journal")
         .canvasNavigationBar()
@@ -219,7 +221,7 @@ struct JournalRow: View {
             }
             .accessibilityLabel("Options for \(entry.title)")
         }
-        .padding(.vertical, Space.xs)
+        .padding(.vertical, Space.s)
         .confirmationDialog("Delete this entry?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 Haptics.warning()

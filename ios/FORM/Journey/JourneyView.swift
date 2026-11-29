@@ -53,7 +53,7 @@ struct JourneyView: View {
         ScreenScroll(funFact: .you) {
             summary(trend)
         } content: {
-            VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xl) {
                 insight(trend)
                 weightPanel(trend)
             }

@@ -39,8 +39,8 @@ struct StreakCalendar: View {
     var body: some View {
         let byDay = self.byDay
         let streak = HistoryStats.dayStreak(steps, now: .now, calendar: calendar) { $0 >= goal }
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .center, spacing: Space.xs) {
                 Image("Objects/flame").resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
                 Text("Streak").textStyle(.sectionTitle).foregroundStyle(tone.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -81,14 +81,14 @@ struct StreakCalendar: View {
                 count(streak.longest, "Longest")
             }
         }
-        .padding(Space.m)
+        .padding(Space.l - Space.xxs)
         .background(GlowBackground(.streak).clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous)))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("you.streak")
     }
 
     private func count(_ days: Int, _ label: String) -> some View {
-        VStack(alignment: .trailing, spacing: 0) {
+        VStack(alignment: .trailing, spacing: Space.xxs) {
             Text("\(days)d").textStyle(.numeralMedium).foregroundStyle(tone.ink).contentTransition(.numericText())
             Text(label).textStyle(.caption).foregroundStyle(tone.ink2)
         }

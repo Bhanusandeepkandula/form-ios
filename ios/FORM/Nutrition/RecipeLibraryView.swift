@@ -207,28 +207,31 @@ struct RecipeLibraryView: View {
 
     private func header(count: Int) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .center) {
-                Text("Recipes").textStyle(.display).foregroundStyle(Palette.onCanvas)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: Space.s)
-                GlassIconButton(systemImage: filter.extraCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease",
-                                accessibilityLabel: LocalizedStringKey(filter.extraCount > 0 ? "Filters, \(filter.extraCount) on" : "Filters")) {
-                    showFilters = true
+            // Title and its count read as one block, the controls follow.
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                HStack(alignment: .center) {
+                    Text("Recipes").textStyle(.display).foregroundStyle(Palette.onCanvas)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: Space.s)
+                    GlassIconButton(systemImage: filter.extraCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease",
+                                    accessibilityLabel: LocalizedStringKey(filter.extraCount > 0 ? "Filters, \(filter.extraCount) on" : "Filters")) {
+                        showFilters = true
+                    }
+                    .contentTransition(.symbolEffect(.replace))
+                    .accessibilityIdentifier("recipes.filters")
                 }
-                .contentTransition(.symbolEffect(.replace))
-                .accessibilityIdentifier("recipes.filters")
-            }
-            HStack(spacing: Space.xs) {
-                Text(count == 1 ? "1 recipe" : "\(count) recipes")
-                    .contentTransition(.numericText())
-                if hiddenCount > 0 {
-                    Text("·").accessibilityHidden(true)
-                    Label("\(hiddenCount) hidden", systemImage: "eye.slash")
-                        .accessibilityLabel("\(hiddenCount) hidden for your diet or allergies")
+                HStack(spacing: Space.xs) {
+                    Text(count == 1 ? "1 recipe" : "\(count) recipes")
+                        .contentTransition(.numericText())
+                    if hiddenCount > 0 {
+                        Text("·").accessibilityHidden(true)
+                        Label("\(hiddenCount) hidden", systemImage: "eye.slash")
+                            .accessibilityLabel("\(hiddenCount) hidden for your diet or allergies")
+                    }
                 }
+                .textStyle(.subheadline)
+                .foregroundStyle(Palette.onCanvasSecondary)
             }
-            .textStyle(.subheadline)
-            .foregroundStyle(Palette.onCanvasSecondary)
             RecipeSearchField(text: $query)
             PrimaryButton(title: "Create with AI", systemImage: "sparkles") { showCreate = true }
                 .accessibilityHint("Describe a meal and get complete recipes to add")
@@ -486,7 +489,7 @@ struct RecipeDetailView: View {
     private func ingredientsPanel(_ scaled: Recipe) -> some View {
         GroupedPanel("Ingredients") {
             HStack(spacing: Space.s) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
                     Text("Servings").textStyle(.body).foregroundStyle(Palette.ink)
                     Text(scaled.servingLabel).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                 }
@@ -494,7 +497,7 @@ struct RecipeDetailView: View {
                 ServingsCounter(servings: $servings)
                     .accessibilityIdentifier("recipe.servings")
             }
-            .padding(.vertical, Space.xs)
+            .padding(.vertical, Space.s)
             .frame(minHeight: Size.minTouch)
             ForEach(Array(scaled.ingredients.enumerated()), id: \.offset) { _, item in
                 let food = store.catalog.food(item.foodID)
@@ -513,7 +516,7 @@ struct RecipeDetailView: View {
                         .foregroundStyle(Palette.ink)
                         .contentTransition(.numericText())
                 }
-                .padding(.vertical, Space.xs)
+                .padding(.vertical, Space.s)
                 .frame(minHeight: Size.minTouch)
                 .accessibilityElement(children: .combine)
             }

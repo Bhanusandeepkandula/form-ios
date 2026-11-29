@@ -29,7 +29,7 @@ extension CoachContext {
             context.calories = plan?.calories
             context.protein = plan?.protein
             context.milestoneKg = (plan?.milestones.first { $0.percent == profile.milestonePercent } ?? plan?.milestones.first)?.targetKg
-            context.stepGoal = DailyInsights.defaultStepGoal
+            context.stepGoal = StepGoal.current
             context.waterGoalMl = WaterGoal.goal(weightKg: weighIns.last { $0.supersededBy == nil }?.kg ?? profile.weightKg,
                                                  isTrainingDay: false)
             if let next = PlatformRouter.shared.nextWorkout, let date = next.date, calendar.isDate(date, inSameDayAs: now) {

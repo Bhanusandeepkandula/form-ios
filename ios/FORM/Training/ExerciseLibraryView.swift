@@ -106,6 +106,7 @@ private struct ExerciseRow: View {
                 .foregroundStyle(tone.ink3)
                 .accessibilityHidden(true)
         }
+        .padding(.vertical, Space.s)
         .frame(minHeight: 52)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -148,56 +149,65 @@ struct ExerciseDetailView: View {
                 }
             }
         } content: {
-            Panel(title: "How to do it", subtitle: exercise.tempo.map { "Tempo \($0.lowercased())" }) {
-                ForEach(Array(exercise.cues.enumerated()), id: \.offset) { i, cue in
-                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                        Text("\(i + 1)").textStyle(.headline).foregroundStyle(Palette.panelAccent).frame(width: 20, alignment: .leading)
-                        Text(cue).textStyle(.body)
+            VStack(alignment: .leading, spacing: Space.xl) {
+                Panel(title: "How to do it", subtitle: exercise.tempo.map { "Tempo \($0.lowercased())" }) {
+                    ForEach(Array(exercise.cues.enumerated()), id: \.offset) { i, cue in
+                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                            Text("\(i + 1)").textStyle(.headline).foregroundStyle(Palette.panelAccent).frame(width: 20, alignment: .leading)
+                            Text(cue).textStyle(.body)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
                 }
-            }
-            Panel(title: "Joints and safety") {
-                Text(exercise.jointNotes).textStyle(.body)
-                ForEach(exercise.safety, id: \.self) { line in
-                    Text(line).textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                Panel(title: "Joints and safety") {
+                    Text(exercise.jointNotes).textStyle(.body)
+                    ForEach(exercise.safety, id: \.self) { line in
+                        Text(line).textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                    }
+                    if exercise.needsFloor {
+                        Label("Floor work, use a chair to help", systemImage: "chair.fill")
+                            .textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                    }
+                    if !exercise.avoidWith.isEmpty {
+                        Text("Left out of plans if your \(exercise.avoidWith.map { $0.title.lowercased() }.joined(separator: " or ")) hurt.")
+                            .textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                    }
                 }
-                if exercise.needsFloor {
-                    Label("Floor work, use a chair to help", systemImage: "chair.fill")
-                        .textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                Panel(title: "Muscles") {
+                    Text(exercise.primaryMuscles.map(\.title).joined(separator: ", ")).textStyle(.headline)
+                    if !exercise.secondaryMuscles.isEmpty {
+                        Text("Also \(exercise.secondaryMuscles.map { $0.title.lowercased() }.joined(separator: ", "))")
+                            .textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
+                    }
                 }
-                if !exercise.avoidWith.isEmpty {
-                    Text("Left out of plans if your \(exercise.avoidWith.map { $0.title.lowercased() }.joined(separator: " or ")) hurt.")
-                        .textStyle(.body).foregroundStyle(Palette.inkSecondary)
-                }
-            }
-            Panel(title: "Muscles") {
-                Text(exercise.primaryMuscles.map(\.title).joined(separator: ", ")).textStyle(.headline)
-                if !exercise.secondaryMuscles.isEmpty {
-                    Text("Also \(exercise.secondaryMuscles.map { $0.title.lowercased() }.joined(separator: ", "))")
-                        .textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
-                }
-            }
-            if !easier.isEmpty || !harder.isEmpty || !alternatives.isEmpty {
-                Panel(title: "Easier, harder, other options") {
-                    VStack(spacing: 0) {
-                        ForEach(easier) { e in link(e, detail: "Easier") }
-                        ForEach(harder) { e in link(e, detail: "Next step") }
-                        ForEach(alternatives.filter { a in !easier.contains(a) && !harder.contains(a) }) { e in
-                            link(e, detail: "Low-impact option")
+                if !options.isEmpty {
+                    Panel(title: "Easier, harder, other options") {
+                        VStack(spacing: 0) {
+                            ForEach(Array(options.enumerated()), id: \.offset) { i, option in
+                                if i > 0 { RowDivider() }
+                                link(option.exercise, detail: option.detail)
+                            }
                         }
                     }
                 }
+                Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
             }
-            Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
         }
         .navigationTitle(exercise.name)
         .canvasNavigationBar()
     }
 
+    /// Easier first, then the next step, then other low-impact options, each once.
+    private var options: [(exercise: Exercise, detail: String)] {
+        let others = alternatives.filter { a in !easier.contains(a) && !harder.contains(a) }
+        return easier.map { (exercise: $0, detail: "Easier") } + harder.map { (exercise: $0, detail: "Next step") }
+            + others.map { (exercise: $0, detail: "Low-impact option") }
+    }
+
     private func link(_ e: Exercise, detail: String) -> some View {
         NavigationLink(value: TrainingRoute.exercise(e.id)) {
             LinkRow(title: e.name, detail: detail)
+                .padding(.vertical, Space.s)
         }
         .buttonStyle(.plain)
         .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })

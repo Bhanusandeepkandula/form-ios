@@ -33,6 +33,9 @@ struct RecipeTile<Art: View>: View {
     var fillsArt = false
     @ViewBuilder let art: Art
 
+    /// Card padding from the spacing table (20 all round).
+    private let inset = Space.l - Space.xxs
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xxs) {
             HStack(alignment: .top, spacing: Space.xxs) {
@@ -56,10 +59,11 @@ struct RecipeTile<Art: View>: View {
             Spacer(minLength: Space.xs)
             art
                 .frame(maxWidth: .infinity, maxHeight: fillsArt ? 120 : nil, alignment: .bottom)
-                .padding(.horizontal, fillsArt ? -Space.m : 0)
-                .padding(.bottom, fillsArt ? -Space.m : -Space.l)
+                .padding(.horizontal, fillsArt ? -inset : 0)
+                // Unfilled art runs 8 pt past the bottom edge.
+                .padding(.bottom, fillsArt ? -inset : -(inset + Space.xs))
         }
-        .padding(Space.m)
+        .padding(inset)
         .frame(maxWidth: .infinity, minHeight: 252, maxHeight: 252, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(pastel.color))
         .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
@@ -124,10 +128,10 @@ struct RecipePageFrame<Hero: View, Content: View>: View {
                 }
                 .tone(.panel)
                 .environment(\.colorScheme, .light)
-                VStack(alignment: .leading, spacing: Space.l) { content }
+                VStack(alignment: .leading, spacing: Space.xl) { content }
                     .padding(.horizontal, Space.gutter)
                     .padding(.top, Space.l)
-                    .padding(.bottom, Space.xl)
+                    .padding(.bottom, Space.l)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .readableWidth()
                     .background(UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet,
@@ -215,7 +219,7 @@ struct ActionTileLabel: View {
 
 struct CompactLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 2) {
+        HStack(spacing: Space.xxs) {
             configuration.icon.symbolRenderingMode(.hierarchical).foregroundStyle(Palette.panelAccent)
             configuration.title.monospacedDigit()
         }
@@ -368,7 +372,7 @@ struct PlanPickerSheet: View {
     private func row(_ slot: RecipePlanSlot) -> some View {
         HStack(spacing: Space.s) {
             SymbolTile(symbol: "calendar", size: 34)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text("\(slot.date.formatted(.dateTime.weekday(.wide))) \(slot.slot.title.lowercased())")
                     .textStyle(.headline).foregroundStyle(Palette.ink)
                 if let current = slot.currentTitle {
@@ -435,7 +439,7 @@ struct RecipeListRow: View {
         let n = RecipeEngine.nutrition(recipe, catalog: store.catalog)
         HStack(spacing: Space.s) {
             FoodArt(recipe: recipe, size: 48)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(recipe.name).textStyle(.headline).foregroundStyle(tone.ink).lineLimit(1)
                 HStack(spacing: Space.s) {
                     if let n {

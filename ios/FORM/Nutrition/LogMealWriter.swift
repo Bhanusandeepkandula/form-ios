@@ -246,7 +246,7 @@ struct LogToast: View {
         .padding(.leading, Space.s)
         .padding(.trailing, Space.xs)
         .padding(.vertical, Space.xxs)
-        .background(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).fill(Palette.surface)
+        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Palette.surface)
             .shadow(color: Palette.onVolt.opacity(0.18), radius: 16, y: 6))
         .tone(.panel)
         .accessibilityElement(children: .combine)

@@ -62,7 +62,7 @@ struct MealSlotPicker: View {
             Haptics.selection()
             withAnimation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion)) { selection = slot }
         } label: {
-            VStack(spacing: compact ? 2 : Space.xxs) {
+            VStack(spacing: Space.xxs) {
                 Image(systemName: slot.symbol)
                     .font(compact ? .body.weight(.semibold) : .title2.weight(.semibold))
                     .symbolRenderingMode(.hierarchical)
@@ -102,7 +102,7 @@ struct LogItemRow: View {
             } else {
                 FoodArt(category: art, size: 48)
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 HStack(spacing: Space.xxs) {
                     Text(title).textStyle(.headline).foregroundStyle(tone.ink).lineLimit(2)
                     if isFavourite {
@@ -148,7 +148,10 @@ struct UnitChips: View {
                     chip(measure)
                 }
             }
+            // Chips scroll to the screen edges instead of clipping at the gutter.
+            .padding(.horizontal, Space.gutter)
         }
+        .padding(.horizontal, -Space.gutter)
         .scrollIndicators(.hidden)
         .accessibilityIdentifier("portion.unit")
     }
@@ -159,7 +162,7 @@ struct UnitChips: View {
             Haptics.selection()
             withAnimation(Motion.tap) { selection = m.kind }
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: Space.xs) {
                 Image(systemName: m.kind.symbol).symbolRenderingMode(.hierarchical)
                 Text(m.title).textStyle(.subheadline)
             }

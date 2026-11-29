@@ -19,7 +19,7 @@ struct YouView: View {
         case health, reminders, openAIKey, aiSharing, privacy, account
     }
 
-    private var stepGoal: Double { DailyInsights.defaultStepGoal }
+    @AppStorage(StepGoal.storageKey) private var stepGoal: Double = DailyInsights.defaultStepGoal
     private var latestKg: Double? { logs.last(where: { $0.supersededBy == nil })?.kg ?? model.profile?.weightKg }
 
     private var currentLogs: [WeightLog] { logs.filter { $0.supersededBy == nil } }
@@ -37,19 +37,21 @@ struct YouView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
+            // One stack so every section sits the same `Space.xl` apart.
             ScreenScroll(funFact: .you) {
-                VStack(alignment: .leading, spacing: Space.l) {
+                VStack(alignment: .leading, spacing: Space.xl) {
                     DemoBanner()
                     YouHeader(steps: steps, figureStart: figureStart, figureNow: figureNow)
-                    StreakCalendar(steps: steps, goal: stepGoal)
+                    VStack(alignment: .leading, spacing: Space.m) {
+                        StreakCalendar(steps: steps, goal: stepGoal)
+                        streakCard
+                    }
                     goals
-                }
-            } content: {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    streakCard
                     journey
                     settings
                 }
+            } content: {
+                EmptyView()
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: YouRoute.self) { destination($0) }
@@ -85,7 +87,7 @@ struct YouView: View {
         return VStack(alignment: .leading, spacing: Space.s) {
             Text("Goals").textStyle(.sectionTitle).foregroundStyle(Palette.onCanvas)
                 .accessibilityAddTraits(.isHeader)
-            HStack(spacing: Space.s) {
+            HStack(spacing: Space.m) {
                 GoalTile(value: Format.number(stepGoal), label: "Daily steps") { path.append(.history) }
                     .accessibilityIdentifier("you.goal.steps")
                 GoalTile(value: milestone.map { AccountFormat.weight($0.targetKg, metric: metric) } ?? "–",
@@ -141,7 +143,7 @@ struct YouView: View {
     // MARK: Settings
 
     private var settings: some View {
-        VStack(alignment: .leading, spacing: Space.l) {
+        VStack(alignment: .leading, spacing: Space.xl) {
             GroupedPanel("Appearance") {
                 ThemeIconPicker(selection: Binding(get: { ThemeStore.shared.theme },
                                                    set: { theme in Task { await ThemeStore.shared.select(theme) } }))
@@ -380,7 +382,7 @@ private struct YouHeader: View {
     }
 
     private func stat(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.xxs) {
             Text(label).textStyle(.caption).foregroundStyle(tone.ink2)
             Text(value).textStyle(.numeralMedium).foregroundStyle(tone.ink)
                 .lineLimit(1).minimumScaleFactor(0.6)

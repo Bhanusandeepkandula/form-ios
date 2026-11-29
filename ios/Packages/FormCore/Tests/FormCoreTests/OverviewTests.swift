@@ -368,9 +368,13 @@ struct OverviewTipTests {
         for tip in OverviewTips.all {
             #expect(!tip.sources.isEmpty)
             #expect(tip.image.hasPrefix("Articles/"))
-            let text = ([tip.title, tip.summary] + tip.paragraphs).joined()
+            let text = tip.allText.joined()
             #expect(!text.contains("\u{2014}"))
             #expect(tip.sources.allSatisfy { $0.url.hasPrefix("https://") })
+            #expect(!tip.intro.isEmpty)
+            #expect((3...6).contains(tip.points.count))
+            #expect(Set(tip.points.map(\.id)).count == tip.points.count)
         }
+        #expect(Set(OverviewTips.all.map(\.id)).count == OverviewTips.all.count)
     }
 }

@@ -182,7 +182,7 @@ struct CoachTodayStrip: View {
         .background {
             if size == .large {
                 // Outline, not a fill: a tint under the labels drops ink2 below 4.5:1 on every theme.
-                RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).strokeBorder(Palette.canvasTrack)
+                RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).strokeBorder(Palette.canvasTrack)
             }
         }
         .accessibilityElement(children: .contain)

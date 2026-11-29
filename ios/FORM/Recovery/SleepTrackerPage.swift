@@ -55,10 +55,13 @@ struct SleepTrackerPage: View {
                 TrackerStatItem(value: r.week.consistency?.shortTitle ?? "–", label: "Consistency"),
             ])
         } extras: {
-            trackedSection
-            windDown
-            insights(r)
-            links(r)
+            // Sections 32 apart, insight cards 16 apart (HIERARCHY.md section 9).
+            VStack(alignment: .leading, spacing: Space.xl) {
+                trackedSection
+                windDown
+                VStack(alignment: .leading, spacing: Space.m) { insights(r) }
+                links(r)
+            }
         }
         .sheet(item: $sheet, onDismiss: sheetDismissed) { item in
             switch item {
@@ -323,10 +326,7 @@ struct SleepTrackerPage: View {
                 SettingsRow(symbol: "heart.fill", title: "Recovery and readiness") {
                     HStack(spacing: Space.xs) {
                         Text(r.assessment.level.title).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Palette.inkTertiary)
-                            .accessibilityHidden(true)
+                        chevron
                     }
                 }
             }

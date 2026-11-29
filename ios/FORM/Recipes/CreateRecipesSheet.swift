@@ -39,7 +39,8 @@ struct CreateRecipesSheet: View {
                     }
                 }
                 .padding(.horizontal, Space.gutter)
-                .padding(.bottom, Space.xxl)
+                .padding(.top, Space.xs)
+                .padding(.bottom, Space.l)
                 .readableWidth()
                 .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: phase)
             }
@@ -74,7 +75,7 @@ struct CreateRecipesSheet: View {
 
     @ViewBuilder
     private var form: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Text("What would you like to cook?").textStyle(.sectionTitle).foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
             HStack(alignment: .bottom, spacing: 0) {

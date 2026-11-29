@@ -46,6 +46,7 @@ struct PlanRevealView: View {
             }
             .padding(.horizontal, Space.gutter)
             .padding(.vertical, Space.xs)
+            .background(Palette.canvas)
         }
         .bottomBar {
             PrimaryButton(title: "Start my plan", isEnabled: stage >= 3, action: onFinish)
@@ -192,7 +193,7 @@ struct PlanRevealView: View {
     }
 
     private var firstWeek: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Text("Week one").textStyle(.sectionTitle).foregroundStyle(tone.ink)
             VStack(spacing: 0) {
                 ForEach(Array(WeekOne.plan(cleared: store.draft.clearance == .cleared).enumerated()), id: \.offset) { i, item in

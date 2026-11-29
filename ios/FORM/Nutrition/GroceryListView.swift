@@ -174,7 +174,7 @@ struct GroceryRow: View {
                         .font(.title3)
                         .foregroundStyle(item.isChecked ? tone.accent : tone.ink3)
                         .contentTransition(.symbolEffect(.replace))
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.xxs) {
                         Text(item.name).textStyle(.headline).foregroundStyle(tone.ink)
                             .strikethrough(item.isChecked, color: tone.ink3)
                         HStack(spacing: Space.xs) {
@@ -199,7 +199,7 @@ struct GroceryRow: View {
                 Haptics.tap()
                 onEditPrice()
             } label: {
-                VStack(alignment: .trailing, spacing: 2) {
+                VStack(alignment: .trailing, spacing: Space.xxs) {
                     Text(NutritionText.usd(item.checkoutUSD))
                         .textStyle(.headline)
                         .monospacedDigit()

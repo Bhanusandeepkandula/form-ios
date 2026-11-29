@@ -23,24 +23,28 @@ struct AIConsentView: View {
                     .foregroundStyle(Palette.onCanvasSecondary)
             }
         } content: {
-            Panel(title: "Always sent while it's on") {
-                Text("What you type to the coach and the food photos you scan.")
-                    .textStyle(.subheadline)
-                    .foregroundStyle(Palette.ink)
-            }
-            Panel(title: "Choose what else to share", subtitle: "Each one stays off unless you turn it on.") {
-                VStack(spacing: 0) {
-                    ForEach(Array(AIConsent.Category.allCases.enumerated()), id: \.element) { index, category in
-                        if index > 0 { Divider().overlay(Palette.hairline) }
-                        ConsentToggleRow(category: category, identifierPrefix: "consent")
+            VStack(alignment: .leading, spacing: Space.xl) {
+                Panel(title: "Always sent while it's on") {
+                    Text("What you type to the coach and the food photos you scan.")
+                        .textStyle(.subheadline)
+                        .foregroundStyle(Palette.ink)
+                }
+                Panel(title: "Choose what else to share", subtitle: "Each one stays off unless you turn it on.") {
+                    VStack(spacing: 0) {
+                        ForEach(Array(AIConsent.Category.allCases.enumerated()), id: \.element) { index, category in
+                            if index > 0 { Divider().overlay(Palette.hairline) }
+                            ConsentToggleRow(category: category, identifierPrefix: "consent")
+                        }
                     }
                 }
+                VStack(alignment: .leading, spacing: Space.m) {
+                    Notice(text: "Never used for ads or sold. Turn it off any time in Privacy.")
+                    PrimaryButton(title: purpose == .coach ? "Turn on the coach" : "Turn on photo estimates") {
+                        ai.consent.setCoachSharing(true)
+                    }
+                    .accessibilityIdentifier("consent.enable")
+                }
             }
-            Notice(text: "Never used for ads or sold. Turn it off any time in Privacy.")
-            PrimaryButton(title: purpose == .coach ? "Turn on the coach" : "Turn on photo estimates") {
-                ai.consent.setCoachSharing(true)
-            }
-            .accessibilityIdentifier("consent.enable")
         }
     }
 }
