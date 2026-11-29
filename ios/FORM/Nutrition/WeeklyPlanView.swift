@@ -12,7 +12,7 @@ struct WeeklyPlanView: View {
     @State private var swapping: NutritionPlannedMeal?
 
     var body: some View {
-        ScreenScroll {
+        ScreenScroll(funFact: .food) {
             summary
         } content: {
             switch store.planState {
@@ -196,7 +196,7 @@ struct MealSwapSheet: View {
 
     var body: some View {
         SheetStack {
-            ScreenScroll {
+            ScreenScroll(funFact: .food) {
                 EmptyView()
             } content: {
                 Panel(title: meal.title) {

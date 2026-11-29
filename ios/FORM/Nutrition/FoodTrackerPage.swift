@@ -47,7 +47,6 @@ struct FoodTrackerPage: View {
             mealsList(today)
             links(today)
         }
-        .logToastHost()
         .sheet(item: $sheet, onDismiss: { Task { await refreshWeek() } }) { which in
             sheetContent(which).environment(store)
         }
@@ -82,9 +81,9 @@ struct FoodTrackerPage: View {
             return
         }
         let recipes = store.recipes
-        let calendar = calendar
+        let cal = calendar
         let sessions = await Task.detached(priority: .utility) {
-            MealPrepPlanner.sessions(for: plan, recipes: recipes, calendar: calendar)
+            MealPrepPlanner.sessions(for: plan, recipes: recipes, calendar: cal)
         }.value
         prepDays = sessions.map { NutritionPrepDay(date: $0.date, minutes: $0.totalMinutes) }
     }

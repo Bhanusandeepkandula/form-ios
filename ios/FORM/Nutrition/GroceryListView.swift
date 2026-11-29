@@ -20,7 +20,7 @@ struct GroceryListView: View {
     private var checkedToStore: [GroceryItem] { items.filter { $0.isChecked && !$0.addedToPantry } }
 
     var body: some View {
-        ScreenScroll {
+        ScreenScroll(funFact: .food) {
             summary
         } content: {
             listPanel

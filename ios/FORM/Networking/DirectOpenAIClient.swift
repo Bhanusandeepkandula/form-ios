@@ -3,7 +3,7 @@ import FormCore
 
 /// Talks to OpenAI straight from the iPhone with the person's own key (no FORM backend).
 /// Only three calls: `GET /v1/models` to check a key, a streamed `POST /v1/responses` for the
-/// coach, and a non-streamed one for photo scans.
+/// coach (text plus the display-only `show_blocks` cards), and a non-streamed one for photo scans.
 ///
 /// Never logs requests, bodies, headers or the key. OpenAI's error messages are never shown
 /// (an invalid-key message echoes part of the key); failures map to `DirectAIFailure`.
@@ -172,6 +172,11 @@ struct DirectOpenAIClient: Sendable {
             sent += chunk
             continuation.yield(.delta(chunk))
         }
+        continuation.yield(.blocks([
+            .metric(.init(title: "Eaten today", value: 1240, unit: "kcal", goal: 2200, provenance: .measured, pastel: "lemon")),
+            .choices(.init(prompt: "Veg or eggs tonight?", options: [.init(label: "Veg", reply: "Veg tonight"),
+                                                                    .init(label: "Eggs", reply: "Eggs tonight")])),
+        ]))
         continuation.yield(.completed(text: reply))
         continuation.finish()
     }

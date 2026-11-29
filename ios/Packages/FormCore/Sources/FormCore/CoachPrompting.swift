@@ -294,7 +294,7 @@ public struct CoachContext: Sendable, Equatable {
         if sharing.health {
             lines += series("Steps (Apple Health, measured)", steps, calendar: calendar, aggregate: .average)
             lines += series("Exercise minutes (completed workouts logged in FORM)", exerciseMinutes, calendar: calendar, aggregate: .total)
-            lines += series("Sleep hours (Apple Health, measured, by wake day)", sleepHours, calendar: calendar, aggregate: .average, decimals: 1)
+            lines += series("Sleep hours (Apple Health or logged in FORM, by wake day)", sleepHours, calendar: calendar, aggregate: .average, decimals: 1)
             let w = Self.lastDays(weightsKg, days: 7, today: today, calendar: calendar).map { "\(Self.isoDay($0.date, calendar)) \(Self.num($0.value, 1))" }
             lines.append("Weigh-ins, last 7 days (kg, measured): " + (w.isEmpty ? "none" : w.joined(separator: "; ")))
             let trend = Trends.weightTrend(Self.lastDays(weightsKg, days: 28, today: today, calendar: calendar), asOf: today, calendar: calendar)

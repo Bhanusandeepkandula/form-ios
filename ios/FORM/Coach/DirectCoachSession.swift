@@ -9,6 +9,7 @@ protocol CoachConversation: AnyObject {
     var isStreaming: Bool { get }
     func cancel()
     func startNewConversation()
+    func scanPhoto(_ photo: Data, scanner: @escaping @MainActor (Data) async throws -> CoachBlock.Meal)
 }
 
 extension CoachSession: CoachConversation {}
@@ -16,7 +17,8 @@ extension CoachSession: CoachConversation {}
 /// The coach without FORM's server: streams replies from OpenAI's Responses API with the
 /// person's own key. Stateless on OpenAI's side (`store: false`); the conversation is kept
 /// only on this iPhone, in its own cache file with complete file protection, no backup.
-/// Advice only: there are no tools, so nothing in the plan can change from here.
+/// Advice only: the one tool (`show_blocks`) only draws cards, so nothing in the plan can
+/// change from here; card actions always ask the person to confirm first.
 @MainActor
 @Observable
 final class DirectCoachSession: CoachConversation {
@@ -55,7 +57,7 @@ final class DirectCoachSession: CoachConversation {
 
     func retry(_ assistantID: UUID, context: CoachContext) {
         guard !isStreaming, let index = messages.firstIndex(where: { $0.id == assistantID }),
-              messages[..<index].contains(where: { $0.role == .user }) else { return }
+              let user = messages[..<index].last(where: { $0.role == .user }), user.isPhoto != true else { return }
         messages.remove(at: index)
         startReply(context: context)
     }
@@ -70,12 +72,28 @@ final class DirectCoachSession: CoachConversation {
         persist()
     }
 
+    func scanPhoto(_ photo: Data, scanner: @escaping @MainActor (Data) async throws -> CoachBlock.Meal) {
+        guard !isStreaming else { return }
+        let id = CoachPhotoScan.begin(&messages)
+        isStreaming = true
+        streamTask = Task {
+            let result = await CoachPhotoScan.run(photo, scanner: scanner)
+            CoachPhotoScan.finish(&self.messages, id, with: result)
+            if !self.messages.contains(where: { $0.status == .streaming }) { self.isStreaming = false }
+            self.persist()
+        }
+    }
+
     private func startReply(context: CoachContext) {
-        // History: every user turn and every finished reply, before the new placeholder.
+        // History: every user turn and every finished reply (its cards echoed in plain words, so
+        // the model remembers its question or the meal it estimated), before the new placeholder.
         let history = messages.compactMap { m -> OpenAIResponses.Turn? in
             switch m.role {
             case .user: return .init(role: .user, text: m.text)
-            case .assistant: return m.status == .complete ? .init(role: .assistant, text: m.text) : nil
+            case .assistant:
+                guard m.status == .complete else { return nil }
+                let echo = CoachBlock.transcript(m.cards)
+                return .init(role: .assistant, text: [m.text, echo].filter { !$0.isEmpty }.joined(separator: "\n\n"))
             }
         }
         let assistant = ChatMessage(role: .assistant, text: "", status: .streaming)
@@ -122,13 +140,16 @@ final class DirectCoachSession: CoachConversation {
         switch event {
         case .delta(let text):
             messages[index].text += text
+        case .blocks(let blocks):
+            messages[index].blocks = Array((messages[index].cards + blocks).prefix(12))
         case .completed(let text):
             if let text, !text.isEmpty, text != messages[index].text { messages[index].text = text }
-            messages[index].status = messages[index].text.isEmpty ? .failed : .complete
-            if messages[index].text.isEmpty { messages[index].errorMessage = "The coach didn't send a reply." }
+            let empty = !messages[index].hasContent
+            messages[index].status = empty ? .failed : .complete
+            if empty { messages[index].errorMessage = "The coach didn't send a reply." }
         case .failed(let code):
             // Hitting the length limit still leaves a useful reply.
-            if code == "max_output_tokens", !messages[index].text.isEmpty {
+            if code == "max_output_tokens", messages[index].hasContent {
                 messages[index].status = .complete
             } else {
                 fail(id, DirectAIFailure.fromStream(code: code))
@@ -140,7 +161,7 @@ final class DirectCoachSession: CoachConversation {
 
     private func finish(_ id: UUID, as status: ChatMessage.Status) {
         guard let index = messages.firstIndex(where: { $0.id == id }), messages[index].status == .streaming else { return }
-        if status == .complete, messages[index].text.isEmpty {
+        if status == .complete, !messages[index].hasContent {
             messages[index].status = .failed
             messages[index].errorMessage = "The coach didn't send a reply."
         } else {

@@ -25,7 +25,7 @@ struct PantryView: View {
     }
 
     var body: some View {
-        ScreenScroll {
+        ScreenScroll(funFact: .food) {
             VStack(alignment: .leading, spacing: Space.s) {
                 DemoBanner()
                 Numeral(value: "\(items.count)", unit: items.count == 1 ? "item at home" : "items at home", style: .numeralLarge)
@@ -158,7 +158,7 @@ struct PantryAddSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScreenScroll {
+            ScreenScroll(funFact: .food) {
                 if let picked {
                     VStack(alignment: .leading, spacing: Space.s) {
                         Text(picked.name).textStyle(.title)

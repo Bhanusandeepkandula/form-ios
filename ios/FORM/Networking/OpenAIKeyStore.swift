@@ -95,6 +95,8 @@ final class OpenAIKeyStore {
         reload()
     }
 
+    var isLite: Bool { OpenAIModelChoice.isLite(modelID) }
+
     func setModel(_ id: String) {
         modelID = OpenAIModelChoice.resolve(id)
         defaults.set(modelID, forKey: Self.modelKey)

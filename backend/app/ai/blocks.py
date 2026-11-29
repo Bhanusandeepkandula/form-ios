@@ -66,6 +66,8 @@ class MealItem(_Block):
     food_key: str | None = Field(max_length=32)
     grams_low: float = Field(ge=0, le=3000)
     grams_high: float = Field(ge=0, le=3000)
+    kcal_low: float | None = Field(ge=0, le=10000)
+    kcal_high: float | None = Field(ge=0, le=10000)
 
 
 class MealBlock(_Block):

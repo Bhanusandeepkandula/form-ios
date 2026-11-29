@@ -275,22 +275,17 @@ struct OpenAIKeySettingsView: View {
             }
 
             Section {
-                Picker("Model", selection: Binding(get: { keys.modelID }, set: { keys.setModel($0) })) {
+                Picker("Coach model", selection: Binding(get: { keys.modelID }, set: { keys.setModel($0) })) {
                     ForEach(OpenAIModelChoice.options) { option in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(option.title)
-                            Text(option.detail).font(.footnote).foregroundStyle(.secondary)
-                        }
-                        .tag(option.id)
+                        Text(option.title).tag(option.id)
                     }
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
+                .pickerStyle(.segmented)
                 .accessibilityIdentifier("openai.model")
             } header: {
-                Text("Model")
+                Text("Coach model")
             } footer: {
-                Text("Usage is billed to your OpenAI account. Photo scans use \(OpenAIModelChoice.visionID).")
+                Text(modelFooter)
             }
 
             if ai.isConfigured {
@@ -319,6 +314,14 @@ struct OpenAIKeySettingsView: View {
         } message: {
             Text("The coach stops until you add a key again.")
         }
+    }
+
+    private var modelFooter: String {
+        let standard = OpenAIModelChoice.options.first { $0.id == OpenAIModelChoice.standardID }?.detail ?? ""
+        let lite = OpenAIModelChoice.options.first { $0.id == OpenAIModelChoice.liteID }?.detail ?? ""
+        var text = "Standard: \(standard.lowercased()). Lite: \(lite.lowercased()). Usage with your key is billed to your OpenAI account. Photo scans use \(OpenAIModelChoice.visionID)."
+        if ai.isConfigured { text += " FORM's server uses the same choice." }
+        return text
     }
 
     private func recheck() {

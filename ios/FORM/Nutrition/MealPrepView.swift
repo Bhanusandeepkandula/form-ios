@@ -22,7 +22,7 @@ struct MealPrepView: View {
     }
 
     var body: some View {
-        ScreenScroll {
+        ScreenScroll(funFact: .food) {
             summary
         } content: {
             if isLoading || store.planState == .loading {

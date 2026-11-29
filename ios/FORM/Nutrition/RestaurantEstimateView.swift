@@ -11,7 +11,7 @@ struct RestaurantEstimateView: View {
 
     var body: some View {
         NavigationStack {
-            ScreenScroll {
+            ScreenScroll(funFact: .food) {
                 EmptyView()
             } content: {
                 Panel(title: "Dishes") {
@@ -77,7 +77,7 @@ struct RestaurantQuestionsView: View {
     }
 
     var body: some View {
-        ScreenScroll {
+        ScreenScroll(funFact: .food) {
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(alignment: .firstTextBaseline) {
                     Numeral(value: Format.range(estimate.kcal.lower, estimate.kcal.upper), unit: "kcal", style: .numeralHero)

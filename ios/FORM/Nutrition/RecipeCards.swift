@@ -159,7 +159,7 @@ struct PlanPickerSheet: View {
 
     var body: some View {
         SheetStack {
-            ScreenScroll {
+            ScreenScroll(funFact: .food) {
                 HStack(spacing: Space.s) {
                     FoodArt(recipe: recipe, size: 56)
                     Text(recipe.name).textStyle(.headline)
@@ -225,7 +225,7 @@ struct SimilarRecipesSheet: View {
     var body: some View {
         let options = RecipeActions.similar(to: recipe, in: store.library(model), catalog: store.catalog)
         SheetStack {
-            ScreenScroll {
+            ScreenScroll(funFact: .food) {
                 EmptyView()
             } content: {
                 Panel(title: "Swap for") {

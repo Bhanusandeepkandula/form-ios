@@ -269,13 +269,27 @@
                       },
                       "grams_high": {
                         "type": "number"
+                      },
+                      "kcal_low": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "kcal_high": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
                       "name",
                       "food_key",
                       "grams_low",
-                      "grams_high"
+                      "grams_high",
+                      "kcal_low",
+                      "kcal_high"
                     ],
                     "additionalProperties": false
                   },

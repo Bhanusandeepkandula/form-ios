@@ -127,7 +127,7 @@ struct CoachPromptingTests {
         #expect(text.contains("Water ml (logged in FORM, measured): today 750"))
         #expect(text.contains("Exercise minutes (completed workouts logged in FORM): today -"))
         #expect(text.contains("total 35 over 1 days with data"))
-        #expect(text.contains("Sleep hours (Apple Health, measured, by wake day): today 6.8"))
+        #expect(text.contains("Sleep hours (Apple Health or logged in FORM, by wake day): today 6.8"))
         #expect(text.contains("2026-11-27 68.4"))
         #expect(text.contains("Weight trend: not enough weigh-ins yet"))
     }

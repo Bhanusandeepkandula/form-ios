@@ -46,7 +46,7 @@ def test_schema_file_matches_pydantic_models():
 
 
 def test_parse_blocks_validates_and_drops_bad_ones():
-    meal = {"type": "meal", "title": "Dal rice", "items": [{"name": "Dal", "food_key": "dal", "grams_low": 150, "grams_high": 200}],
+    meal = {"type": "meal", "title": "Dal rice", "items": [{"name": "Dal", "food_key": "dal", "grams_low": 150, "grams_high": 200, "kcal_low": None, "kcal_high": None}],
             "kcal_low": 520, "kcal_high": 410, "protein_g": 18, "carbs_g": None, "fat_g": None, "confidence": 0.6, "questions": []}
     raw = json.dumps({"blocks": [METRIC, meal, {"type": "proposal", "proposal_id": "made-up"}, {"type": "metric", "title": "x"},
                                  {"type": "hologram"}, {**METRIC, "value": float("inf")}]})

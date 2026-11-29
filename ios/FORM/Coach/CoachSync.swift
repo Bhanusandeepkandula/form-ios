@@ -113,15 +113,20 @@ struct DailySummarySync: Encodable, Sendable, Equatable {
     var proteinG: Double?
     var steps: Int?
     var weightKg: Double?
+    var waterMl: Double?
+    var exerciseMinutes: Int?
+    var sleepMinutes: Int?
     var provenance: [String: String]
 
     enum CodingKeys: String, CodingKey {
-        case intakeKcal = "intake_kcal", proteinG = "protein_g", steps, weightKg = "weight_kg", provenance
+        case intakeKcal = "intake_kcal", proteinG = "protein_g", steps, weightKg = "weight_kg", waterMl = "water_ml"
+        case exerciseMinutes = "exercise_minutes", sleepMinutes = "sleep_minutes", provenance
     }
 
     /// nil when neither summary switch is on (the server then holds no summaries at all, since
     /// `health_sync` is withdrawn). Otherwise the full day, so a switched-off field is cleared.
     static func make(meals: [MealEntry], stepsToday: Double?, weightToday: (kg: Double, fromHealth: Bool)?,
+                     waterMl: Double? = nil, exerciseMinutes: Double? = nil, sleepMinutes: Double? = nil,
                      consent: AIConsent) -> DailySummarySync? {
         guard consent.allows(.nutrition) || consent.allows(.health) else { return nil }
         var s = DailySummarySync(provenance: [:])
@@ -134,6 +139,10 @@ struct DailySummarySync: Encodable, Sendable, Equatable {
                 s.provenance["intake_kcal"] = kind
                 s.provenance["protein_g"] = kind
             }
+            if let waterMl, waterMl > 0 {
+                s.waterMl = min(20_000, waterMl.rounded())
+                s.provenance["water_ml"] = "manual"
+            }
         }
         if consent.allows(.health) {
             if let steps = stepsToday, steps >= 0 {
@@ -143,6 +152,14 @@ struct DailySummarySync: Encodable, Sendable, Equatable {
             if let w = weightToday, (25...400).contains(w.kg) {
                 s.weightKg = (w.kg * 10).rounded() / 10
                 s.provenance["weight_kg"] = w.fromHealth ? "healthkit" : "manual"
+            }
+            if let exerciseMinutes, exerciseMinutes > 0 {
+                s.exerciseMinutes = min(1_440, Int(exerciseMinutes.rounded()))
+                s.provenance["exercise_minutes"] = "manual"
+            }
+            if let sleepMinutes, sleepMinutes > 0 {
+                s.sleepMinutes = min(1_440, Int(sleepMinutes.rounded()))
+                s.provenance["sleep_minutes"] = "measured"
             }
         }
         return s
@@ -160,7 +177,8 @@ extension AIServices {
     /// Sends the consented profile and today's summary when they changed. Skipped for sample
     /// data, when signed out, and when AI sharing is off. Offline changes queue.
     func syncCoachData(profile: Profile?, mealsToday: [MealEntry], stepsToday: Double?,
-                       weightToday: (kg: Double, fromHealth: Bool)?, isDemo: Bool) async {
+                       weightToday: (kg: Double, fromHealth: Bool)?, waterMl: Double? = nil, exerciseMinutes: Double? = nil,
+                       sleepMinutes: Double? = nil, isDemo: Bool) async {
         guard isConfigured, auth.isSignedIn, consent.allowsAI, !isDemo else { return }
         await ensureConsentSynced()
 
@@ -171,6 +189,7 @@ extension AIServices {
         }
 
         if let summary = DailySummarySync.make(meals: mealsToday, stepsToday: stepsToday, weightToday: weightToday,
+                                               waterMl: waterMl, exerciseMinutes: exerciseMinutes, sleepMinutes: sleepMinutes,
                                                consent: consent.consent),
            let endpoint = try? Endpoint.json(.put, SyncPaths.daily(.now), body: summary, idempotencyKey: nil),
            endpoint.body != lastDailySync {

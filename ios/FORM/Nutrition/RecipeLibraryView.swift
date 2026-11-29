@@ -55,7 +55,7 @@ struct RecipeLibraryView: View {
     private var hiddenCount: Int { store.recipes.count - all.count }
 
     var body: some View {
-        ScreenScroll {
+        ScreenScroll(funFact: .food) {
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(alignment: .firstTextBaseline) {
                     Numeral(value: "\(shown.count)", unit: shown.count == 1 ? "recipe" : "recipes", style: .numeralLarge)
@@ -124,7 +124,7 @@ struct RecipeFilterSheet: View {
 
     var body: some View {
         SheetStack {
-            ScreenScroll {
+            ScreenScroll(funFact: .food) {
                 Picker("Sort", selection: $filter.sort) {
                     ForEach(RecipeFilter.Sort.allCases) { Text($0.rawValue).tag($0) }
                 }

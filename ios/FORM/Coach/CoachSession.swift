@@ -63,13 +63,13 @@ final class CoachSession {
     /// as a meal card to review and log. Nothing goes to the coach conversation on the server.
     func scanPhoto(_ photo: Data, scanner: @escaping @MainActor (Data) async throws -> CoachBlock.Meal) {
         guard !isStreaming else { return }
-        let ids = CoachPhotoScan.begin(&messages)
+        let id = CoachPhotoScan.begin(&messages)
         isStreaming = true
         streamTask = Task {
             let result = await CoachPhotoScan.run(photo, scanner: scanner)
-            CoachPhotoScan.finish(&messages, ids.reply, with: result)
-            isStreaming = false
-            persist()
+            CoachPhotoScan.finish(&self.messages, id, with: result)
+            if !self.messages.contains(where: { $0.status == .streaming }) { self.isStreaming = false }
+            self.persist()
         }
     }
 
