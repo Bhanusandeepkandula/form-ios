@@ -147,3 +147,23 @@ colour and draw black labels on Cobalt. Add `.readableSystemControls()` to every
 a canvas or night surface. Never put `Palette.ink` / `.primary` / `.secondary` text directly on a
 canvas: use `tone.ink` / `tone.ink2` (or `Palette.onCanvas` / `onCanvasSecondary`). Every text and
 icon must reach 4.5:1 against what is actually behind it (3:1 for large text and icons).
+
+## 9. Layout and spacing (one rhythm everywhere)
+
+All spacing comes from `Space` (4, 8, 12, 16, 24, 32, 48, gutter 20) and radii from `Radius`.
+
+| Where | Value |
+|---|---|
+| Screen side margin | `Space.gutter` (20) on every screen, sheet and card row |
+| Between sections (title + its content) | `Space.xl` (32) |
+| Section title to its content | `Space.s` (12) |
+| Between cards in a list or grid | `Space.m` (16) |
+| Inside a card or panel | `Space.l - Space.xxs` (20) all round |
+| Between rows inside a card | `Space.s` (12) vertical padding per row, hairline between |
+| Label under a number | `Space.xxs` (4) |
+| Icon to its text | `Space.xs` (8) |
+| Bottom of a scroll view | clears the tab bar or bottom bar plus `Space.l` (24) |
+| Card radius | `Radius.card` (28); small tiles `Radius.tile` (20); wells `Radius.well` (16); sheets `Radius.sheet` (40) |
+| Touch targets | at least 44 x 44 pt |
+
+Same element, same spacing, on every screen. No one-off magic numbers.
