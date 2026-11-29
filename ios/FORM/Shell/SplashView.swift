@@ -161,15 +161,16 @@ private struct SplashObjects: View {
         let tilt: Double
     }
 
+    // Eight evenly spaced angles (45 degrees apart), so no two stickers ever overlap.
     private static let items: [Item] = [
-        Item(name: "Objects/sneaker", angle: -150, radius: 175, size: 74, tilt: -12),
-        Item(name: "Objects/water-bottle", angle: -95, radius: 205, size: 66, tilt: 8),
-        Item(name: "Objects/flame", angle: -40, radius: 180, size: 60, tilt: 10),
-        Item(name: "Objects/moon-pillow", angle: 10, radius: 160, size: 70, tilt: -6),
-        Item(name: "Objects/trophy", angle: 60, radius: 190, size: 62, tilt: 12),
-        Item(name: "Objects/map-pin", angle: 110, radius: 200, size: 58, tilt: -10),
-        Item(name: "Objects/paper-plane", angle: 160, radius: 170, size: 64, tilt: 14),
-        Item(name: "Objects/sparkle-chat", angle: 210, radius: 190, size: 60, tilt: -8),
+        Item(name: "Objects/sneaker", angle: -158, radius: 170, size: 96, tilt: -12),
+        Item(name: "Objects/water-bottle", angle: -113, radius: 210, size: 84, tilt: 8),
+        Item(name: "Objects/flame", angle: -68, radius: 205, size: 80, tilt: 10),
+        Item(name: "Objects/moon-pillow", angle: -23, radius: 170, size: 92, tilt: -6),
+        Item(name: "Objects/trophy", angle: 22, radius: 175, size: 82, tilt: 12),
+        Item(name: "Objects/map-pin", angle: 67, radius: 210, size: 80, tilt: -10),
+        Item(name: "Objects/paper-plane", angle: 112, radius: 210, size: 86, tilt: 14),
+        Item(name: "Objects/sparkle-chat", angle: 157, radius: 175, size: 84, tilt: -8),
     ]
 
     var body: some View {
@@ -182,13 +183,10 @@ private struct SplashObjects: View {
                     let rad = item.angle * .pi / 180
                     let push: CGFloat = leaving ? 1.6 : (started ? 1 : 0.55)
                     let bob = CGFloat(sin(t * 1.6 + Double(i))) * 6
-                    Image(item.name)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: item.size, height: item.size)
+                    StickerImage(name: item.name, size: item.size)
                         .rotationEffect(.degrees(item.tilt + sin(t + Double(i)) * 4))
                         .scaleEffect(started ? 1 : 0.2)
-                        .opacity(started && !leaving ? 0.9 : 0)
+                        .opacity(started && !leaving ? 1 : 0)
                         .position(x: center.x + cos(rad) * item.radius * push,
                                   y: center.y + sin(rad) * item.radius * push + bob)
                         .animation(.spring(duration: 0.6, bounce: 0.35).delay(Double(i) * 0.05), value: started)
@@ -196,5 +194,33 @@ private struct SplashObjects: View {
                 }
             }
         }
+    }
+}
+
+/// An illustration as a die-cut sticker: a white outline traced around its shape (eight white
+/// silhouettes nudged outwards), a soft drop shadow, then the art on top.
+private struct StickerImage: View {
+    let name: String
+    let size: CGFloat
+
+    var body: some View {
+        let stroke = size * 0.06
+        ZStack {
+            ForEach(0..<8, id: \.self) { i in
+                let angle = Double(i) * .pi / 4
+                Image(name)
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(.white)
+                    .offset(x: cos(angle) * stroke, y: sin(angle) * stroke)
+            }
+            Image(name)
+                .resizable()
+                .scaledToFit()
+        }
+        .frame(width: size, height: size)
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.28), radius: 10, y: 6)
     }
 }
