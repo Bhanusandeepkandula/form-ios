@@ -393,13 +393,13 @@ private struct SetCard: View {
             }
             if exercise.isLoadTracked {
                 StepperRow(symbol: "scalemass.fill", label: "Load", value: TrainingFormat.kgNumber(draft.loadKg), unit: "kg") {
-                    Stepper("Load", value: stepped(\.loadKg), in: 0...400, step: exercise.loadIncrementKg ?? 2.5)
+                    Stepper("Load", value: withHaptic(\.loadKg), in: 0...400, step: exercise.loadIncrementKg ?? 2.5)
                 }
                 .accessibilityIdentifier("workout.load")
             }
             if hasReps {
                 StepperRow(symbol: "repeat", label: "Reps", value: "\(draft.reps)", unit: "reps") {
-                    Stepper("Reps", value: stepped(\.reps), in: 0...50)
+                    Stepper("Reps", value: withHaptic(\.reps), in: 0...50)
                 }
                 .accessibilityIdentifier("workout.reps")
             }
@@ -407,20 +407,19 @@ private struct SetCard: View {
                 let long = (record.prescribedDurationSeconds ?? 60) >= 120
                 StepperRow(symbol: "timer", label: "Time", value: long ? "\(draft.durationSeconds / 60)" : "\(draft.durationSeconds)",
                            unit: long ? "min" : "s") {
-                    Stepper("Time", value: stepped(\.durationSeconds), in: 0...7200, step: long ? 60 : 5)
+                    Stepper("Time", value: withHaptic(\.durationSeconds), in: 0...7200, step: long ? 60 : 5)
                 }
                 .accessibilityIdentifier("workout.time")
             }
             if exercise.kind == .strength {
                 EffortPicker(value: $draft.rpe)
             }
-            Toggle(isOn: $draft.pain.animation(Motion.step)) {
+            Toggle(isOn: withHaptic(\.pain).animation(Motion.step)) {
                 Label("Pain this set", systemImage: "bandage.fill")
             }
             .textStyle(.body)
             .tint(tone.accent)
             .frame(minHeight: Size.minTouch)
-            .onChange(of: draft.pain) { _, _ in Haptics.selection() }
             .accessibilityIdentifier("workout.pain")
             if draft.pain {
                 FlowLayout {
@@ -449,9 +448,10 @@ private struct SetCard: View {
         }
     }
 
-    /// A stepper binding that plays one selection haptic per step the person takes. Not
-    /// `.stepperFeedback`, which would also fire when the next set loads its starting values.
-    private func stepped<Value>(_ keyPath: WritableKeyPath<SetDraft, Value>) -> Binding<Value> {
+    /// A binding that plays one selection haptic per change the person makes (stepper step,
+    /// toggle). Not `.stepperFeedback` or `onChange`, which also fire when the next set loads
+    /// its starting values.
+    private func withHaptic<Value>(_ keyPath: WritableKeyPath<SetDraft, Value>) -> Binding<Value> {
         Binding(get: { draft[keyPath: keyPath] },
                 set: { value in
                     Haptics.selection()
