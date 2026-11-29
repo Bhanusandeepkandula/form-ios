@@ -19,12 +19,14 @@ vec3 studio(vec3 R, float rough) {
   float s = 0.025 + rough;
   float tall = win(el, -0.7, 0.95, 0.08 + s);
   float L = 0.01 + 0.03 * max(R.y, 0.0);
-  L += 10.0 * win(az, -1.95, -1.42, s) * tall;               // key softbox, front-left
-  L += 5.5 * win(az, 1.38, 1.62, s) * tall;                  // narrow fill strip, front-right
-  L += 7.0 * win(az, 2.62, 2.9, s) * win(el, -0.5, 0.7, s);  // rim strip, back-right
-  L += 5.0 * win(az, -2.92, -2.7, s) * win(el, -0.5, 0.7, s);// rim strip, back-left
-  L += 3.0 * smoothstep(0.9, 1.3, el);                       // overhead
-  L += 0.15 * (1.0 - smoothstep(-1.0, -0.2, el));           // floor bounce
+  L += 16.0 * win(az, -2.05, -1.32, s + 0.09) * tall;         // key softbox, front-left
+  L += 3.0 * win(az, -0.62, -0.28, s + 0.2) * tall;           // soft broad sheen, left of centre
+  L += 9.0 * win(az, 1.36, 1.64, s + 0.03) * tall;            // narrow fill strip, front-right
+  L += 4.0 * win(az, 2.66, 2.86, s) * win(el, -0.5, 0.7, s);  // rim strip, back-right
+  L += 3.0 * win(az, -2.88, -2.72, s) * win(el, -0.5, 0.7, s);// rim strip, back-left
+  L += 3.0 * smoothstep(0.9, 1.3, el);                        // overhead
+  L += 2.2 * win(el, 0.0, 0.32, 0.05) * smoothstep(2.3, 2.7, abs(az)); // horizon behind: lights the floor
+  L += 0.15 * (1.0 - smoothstep(-1.0, -0.2, el));             // floor bounce
   return vec3(L) * vec3(0.97, 0.99, 1.03);
 }
 `;
@@ -51,9 +53,10 @@ void main() {
   vec3 R = reflect(-uV, N);
   vec3 E = studio(R, 0.02) * uSpec;
   float path = uSigma / max(c, 0.07);
-  if (vP.y < uBaseY) path += uBaseSigma * smoothstep(uBaseY, uBaseY - 1.5, vP.y);
+  float inBase = vP.y < uBaseY ? smoothstep(uBaseY, uBaseY - 1.5, vP.y) : 0.0;
+  path += uBaseSigma * inBase;
   float aAbs = 1.0 - exp(-path);
-  vec3 rgb = uAbs * aAbs * (1.0 - F) + E * F;
+  vec3 rgb = uAbs * aAbs * (1.0 - F) + E * F + vec3(0.06 * inBase); // solid base glows a little
   float a = 1.0 - (1.0 - aAbs) * (1.0 - F);
   a = max(a, max(rgb.r, max(rgb.g, rgb.b)));
   gl_FragColor = vec4(min(rgb, vec3(a)), a);
@@ -86,10 +89,10 @@ function glassMaterial(side, o = {}) {
     uniforms: {
       uV: { value: viewDir },
       uFlip: { value: side === THREE.BackSide ? -1 : 1 },
-      uF0: { value: o.f0 ?? 0.03 },
-      uSigma: { value: o.sigma ?? 0.018 },
+      uF0: { value: o.f0 ?? 0.015 },
+      uSigma: { value: o.sigma ?? 0.007 },
       uBaseY: { value: o.baseY ?? -1 },
-      uBaseSigma: { value: o.baseSigma ?? 0.22 },
+      uBaseSigma: { value: o.baseSigma ?? 0.06 },
       uAbs: { value: new THREE.Color(o.tint ?? 0x1b2228) },
       uSpec: { value: o.spec ?? 1 },
     },
@@ -227,7 +230,7 @@ const B = {
     outer: [[0, 0], [28, 0], [30.4, 0.8], [31, 3], [37.8, 146], [38.3, 149.2], [37.6, 150.5], [36.4, 150.2]],
     inner: [[36.4, 150.2], [36.0, 147], [29.7, 18], [28.6, 14.8], [25, 14.2], [0, 14.2]],
     base: 14.2,
-    baseSigma: 0.3,
+    baseSigma: 0.08,
     fill: 141,
     parts: [],
   }),
@@ -251,14 +254,12 @@ const B = {
       { geo: cap({ y0: 213.5, y1: 218, r: 9.5, round: 1.5 }), x: 14 },
       { geo: cap({ y0: 217, y1: 262, r: 4.3, round: 1.2, segments: 64 }), x: 14 },
       ...tube([[49.2, 176], [62, 179], [75, 172], [79, 154], [79, 124], [74, 108], [60, 102], [48.5, 104]], 6.2).map((geo) => ({ geo })),
-      { geo: cap({ y0: 98, y1: 109, r: 50.4, round: 1.2 }) },
-      { geo: cap({ y0: 170, y1: 181, r: 50.5, round: 1.2 }) },
     ],
   }),
 
   sport: () => ({
-    outer: [[0, 0], [35, 0], [39, 1.2], [40, 6], [40, 66], [38.2, 100], [40, 134], [40, 176], [39, 186], [35, 192.5], [30, 195.8], [29, 197.5], [29, 214], [26, 214]],
-    inner: [[26, 214], [26, 197], [27, 194.6], [33.4, 190], [36.8, 183], [37.2, 176], [37.2, 134], [35.4, 100], [37.2, 66], [37.2, 10], [36, 8], [32, 7.5], [0, 7.5]],
+    outer: [[0, 0], [35, 0], [39, 1.2], [40, 6], [40, 66], [39.0, 100], [40, 134], [40, 176], [39, 186], [35, 192.5], [30, 195.8], [29, 197.5], [29, 214], [26, 214]],
+    inner: [[26, 214], [26, 197], [27, 194.6], [33.4, 190], [36.8, 183], [37.2, 176], [37.2, 134], [36.2, 100], [37.2, 66], [37.2, 10], [36, 8], [32, 7.5], [0, 7.5]],
     base: 7.5,
     fill: 188,
     parts: [
@@ -331,7 +332,7 @@ export function buildScene(style) {
   const prof = { rzOf: d.rzOf, nOf: d.nOf };
   const outer = sweep(curve(d.outer, 260), prof);
   const inner = sweep(curve(d.inner, 260), prof);
-  const gOpts = { baseY: d.base, baseSigma: d.baseSigma ?? 0.22 };
+  const gOpts = { baseY: d.base, baseSigma: d.baseSigma ?? 0.06 };
   const scene = new THREE.Scene();
   // far to near: outer back faces, inner front faces (far inner wall), inner back faces, outer front faces
   const layers = [
