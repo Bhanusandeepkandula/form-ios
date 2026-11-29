@@ -63,7 +63,7 @@ struct OverviewView: View {
         .sheet(item: $summary) { card in
             NavigationStack { OverviewWeekSummary(card: card) }.formSheetStyle(detents: [.medium, .large])
         }
-        .task(id: model.isDemo) { await load() }
+        .task(id: "\(model.isDemo)-\(model.health.accessRevision)") { await load() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await load() } }
         }

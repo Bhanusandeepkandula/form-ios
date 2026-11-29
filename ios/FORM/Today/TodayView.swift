@@ -23,13 +23,13 @@ struct TodayView: View {
                     ForEach(Tracker.allCases, id: \.self) { tracker in
                         pageView(tracker)
                             .containerRelativeFrame(.horizontal)
-                            // Smart animate: the page holds almost still while the next one
-                            // fades in over it, so the frame stays and only its content changes.
+                            // Carousel: pages slide with the finger; the one leaving shrinks a
+                            // little and dims, the one arriving grows into place. Scale and
+                            // opacity only, so each page's taps stay where the page really is.
                             .scrollTransition(.interactive, axis: .horizontal) { content, phase in
                                 content
-                                    .opacity(1 - min(abs(phase.value), 1))
-                                    .scaleEffect(reduceMotion ? 1 : 1 - 0.03 * min(abs(phase.value), 1))
-                                    .offset(x: -phase.value * pageWidth * 0.92)
+                                    .scaleEffect(reduceMotion ? 1 : 1 - 0.08 * min(abs(phase.value), 1))
+                                    .opacity(1 - 0.35 * min(abs(phase.value), 1))
                             }
                     }
                 }

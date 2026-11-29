@@ -55,7 +55,7 @@ struct ExerciseTrackerPage: View {
                               environment: training.settings.environment) { activeSession = nil }
         }
         .modifier(bridge)
-        .task(id: model.isDemo) {
+        .task(id: "\(model.isDemo)-\(model.health.accessRevision)") {
             training.load(isDemo: model.isDemo)
             if model.isDemo { TrainingDemo.seedIfNeeded(in: context) }
             await load()

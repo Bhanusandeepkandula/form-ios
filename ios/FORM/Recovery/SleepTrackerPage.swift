@@ -95,7 +95,7 @@ struct SleepTrackerPage: View {
             presentPendingReport()
         }
         .onChange(of: selection?.settled) { presentPendingReport() }
-        .task(id: model.isDemo) {
+        .task(id: "\(model.isDemo)-\(model.health.accessRevision)") {
             if model.isDemo { TrainingDemo.seedIfNeeded(in: context) }
             await recovery.refresh(context: context, isDemo: model.isDemo)
         }

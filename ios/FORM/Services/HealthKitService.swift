@@ -1,15 +1,17 @@
 import Foundation
+import Observation
 import HealthKit
 import FormCore
 
 /// Reads only what the user allows. Read denial is indistinguishable from "no data" (Apple
 /// privacy design), so every result is optional and the UI shows a neutral empty state.
 @MainActor
+@Observable
 final class HealthKitService {
     /// One store for the app; `AppModel.health` and `MealLogWriter` share it.
     static let shared = HealthKitService()
 
-    private let store = HKHealthStore()
+    @ObservationIgnored private let store = HKHealthStore()
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
@@ -40,6 +42,23 @@ final class HealthKitService {
         try await store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes)
     }
 
+    /// Bumped after every permission request, so pages reading Health reload at once.
+    private(set) var accessRevision = 0
+
+    /// Asks for access from a "Connect Apple Health" button. Returns a readable reason when the
+    /// request itself fails (for example the install is missing the HealthKit entitlement),
+    /// nil when the system sheet ran. A denied read is invisible by Apple's design.
+    func connect() async -> String? {
+        guard isAvailable else { return "Apple Health isn't available on this device." }
+        do {
+            try await store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes)
+            accessRevision += 1
+            return nil
+        } catch {
+            return "Apple Health said: \(error.localizedDescription)"
+        }
+    }
+
     /// Shows the system sheet only when Health has something new to ask (first launch after
     /// onboarding was skipped, or types added in an update). Returns true when the sheet was shown.
     @discardableResult
@@ -48,6 +67,7 @@ final class HealthKitService {
         let status = try? await store.statusForAuthorizationRequest(toShare: Self.shareTypes, read: Self.readTypes)
         guard status == .shouldRequest else { return false }
         try? await requestAuthorization()
+        accessRevision += 1
         return true
     }
 

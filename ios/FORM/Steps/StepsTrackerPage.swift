@@ -34,6 +34,8 @@ struct StepsTrackerPage: View {
             } else if let summary = walk.summary {
                 WalkSummaryCard(summary: summary, distance: distance(summary.meters)) { walk.summary = nil }
                     .transition(.opacity)
+            } else if !model.isDemo, history != nil, daily.isEmpty {
+                HealthConnectCard(what: "steps") { await load() }
             } else {
                 TrackerStats(stats(now: now))
             }
@@ -44,7 +46,7 @@ struct StepsTrackerPage: View {
             }
             insights(daily, now: now)
         }
-        .task(id: model.isDemo) { await load() }
+        .task(id: "\(model.isDemo)-\(model.health.accessRevision)") { await load() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await load() } }
         }
