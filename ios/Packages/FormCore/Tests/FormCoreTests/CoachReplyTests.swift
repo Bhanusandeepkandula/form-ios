@@ -36,7 +36,7 @@ struct CoachReplyTests {
         let blocks = ((root["parameters"] as? [String: Any])?["properties"] as? [String: Any])?["blocks"] as? [String: Any]
         let variants = try #require((blocks?["items"] as? [String: Any])?["anyOf"] as? [[String: Any]])
         let types = variants.compactMap { (($0["properties"] as? [String: Any])?["type"] as? [String: Any])?["enum"] as? [String] }.flatMap { $0 }
-        #expect(types == ["text", "metric", "chart", "meal", "plan", "choices", "action", "warning", "follow_ups"])
+        #expect(types == ["text", "metric", "chart", "meal", "plan", "choices", "action", "warning", "follow_ups", "recipe"])
         let meal = try #require(variants.first { ((($0["properties"] as? [String: Any])?["type"] as? [String: Any])?["enum"] as? [String]) == ["meal"] })
         let item = (((meal["properties"] as? [String: Any])?["items"] as? [String: Any])?["items"] as? [String: Any])?["properties"] as? [String: Any]
         let keys = ((item?["food_key"] as? [String: Any])?["enum"] as? [Any])?.compactMap { $0 as? String }

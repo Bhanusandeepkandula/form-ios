@@ -29,6 +29,7 @@ struct TrainingSettingsSheet: View {
                                 .contentTransition(.numericText())
                         }
                     }
+                    .stepperFeedback(training.settings.minutesPerSession)
                 }
 
                 Section {

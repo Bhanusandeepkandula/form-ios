@@ -287,10 +287,15 @@ public enum RecipeDrafting {
     public static func imagePrompt(name: String, cuisine: String, ingredients: [String]) -> String {
         let names = Set(ingredients.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }).sorted()
         let list = String(names.joined(separator: ", ").prefix(400))
-        return imageTemplate
-            .replacingOccurrences(of: "{name}", with: String(name.prefix(120)))
-            .replacingOccurrences(of: "{cuisine}", with: cuisine.isEmpty ? "Indian" : String(cuisine.prefix(60)))
-            .replacingOccurrences(of: "{ingredients}", with: list.isEmpty ? "as named" : list)
+        return fill(imageTemplate, [("{name}", String(name.prefix(120))),
+                                    ("{cuisine}", cuisine.isEmpty ? "Indian" : String(cuisine.prefix(60))),
+                                    ("{ingredients}", list.isEmpty ? "as named" : list)])
+    }
+
+    /// Fills placeholders in one pass, so a value that contains `{cuisine}` stays literal.
+    static func fill(_ template: String, _ pairs: [(String, String)]) -> String {
+        guard let (key, value) = pairs.first else { return template }
+        return template.components(separatedBy: key).map { fill($0, Array(pairs.dropFirst())) }.joined(separator: value)
     }
 
     /// `POST /v1/images/generations` body: one square, low-quality WebP (the cheapest size).
