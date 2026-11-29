@@ -262,7 +262,7 @@ struct PrepStepRow: View {
             Button(action: onTimer) {
                 Image(systemName: isActive ? "stop.fill" : "timer")
                     .frame(width: Size.minTouch, height: Size.minTouch)
-                    .foregroundStyle(tone.accent)
+                    .foregroundStyle(isActive ? tone.attention : tone.accent)
             }
             .buttonStyle(.plain)
             .disabled(isDone)

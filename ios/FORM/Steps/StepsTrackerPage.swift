@@ -2,10 +2,12 @@ import SwiftUI
 import FormCore
 
 /// The Steps page: capsule bars for the period, goal and percent chips, today's steps with a
-/// Start walk action, distance, active energy and floors, and up to three insight cards.
+/// Start walk action, distance, active energy and floors, and up to three insight cards. While a
+/// walk runs, a live card shows its timer, steps, distance and goal ring; ending shows a summary.
 struct StepsTrackerPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var period: TrackerPeriod = .day
     @State private var history: ActivityHistory?
 
@@ -23,6 +25,14 @@ struct StepsTrackerPage: View {
         } sheet: {
             TrackerHeadline(value: live.map { Format.number($0) } ?? "–", label: "Steps · Today",
                             provenance: live == nil ? nil : .measured, action: walkAction(today: live))
+            if walk.isRunning, let startedAt = walk.startedAt {
+                WalkLiveCard(startedAt: startedAt, steps: walk.steps, distance: distance(walk.meters),
+                             fraction: (live ?? 0) / goal)
+                    .transition(.opacity)
+            } else if let summary = walk.summary {
+                WalkSummaryCard(summary: summary, distance: distance(summary.meters)) { walk.summary = nil }
+                    .transition(.opacity)
+            }
             TrackerStats(stats(now: now))
             insights(daily, now: now)
         }
@@ -33,6 +43,11 @@ struct StepsTrackerPage: View {
         .onChange(of: walk.isRunning) { _, running in
             if !running { Task { await load() } }
         }
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: walk.isRunning)
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: walk.summary)
+        .sensoryFeedback(.success, trigger: walk.summary) { _, new in new != nil }
+        .goalCelebration(reached: walk.isRunning && Double(walk.baseSteps) < goal && (live ?? 0) >= goal,
+                         title: "Step goal reached on this walk. Lovely.")
         .accessibilityIdentifier("steps.page")
     }
 
@@ -63,7 +78,8 @@ struct StepsTrackerPage: View {
 
     private func walkAction(today: Double?) -> TrackerAction {
         if walk.isRunning {
-            return TrackerAction(title: "End walk", systemImage: "stop.fill", accessibilityID: "steps.walk") { walk.end() }
+            return TrackerAction(title: "End walk", systemImage: "stop.fill", accessibilityID: "steps.walk",
+                                 emphasis: .stop) { walk.end() }
         }
         return TrackerAction(title: "Start walk", systemImage: "figure.walk", accessibilityID: "steps.walk") {
             walk.start(todaySteps: Int(today ?? 0), goal: Int(goal))
@@ -74,13 +90,18 @@ struct StepsTrackerPage: View {
         let metres = history.flatMap { StepsHistory.value($0.distanceMeters, on: now, calendar: calendar) }
         let kcal = history.flatMap { StepsHistory.value($0.activeKcal, on: now, calendar: calendar) }
         let floors = history.flatMap { StepsHistory.value($0.flights, on: now, calendar: calendar) }
-        let metric = model.profile?.prefersMetric ?? true
-        let distance = metres.map { metric ? $0 / 1_000 : $0 / 1_609.344 }
+        let shown = metres.map(distance)
         return [
-            TrackerStatItem(value: distance.map { Format.number($0, decimals: 2) } ?? "–", unit: metric ? "km" : "mi", label: "Distance"),
+            TrackerStatItem(value: shown?.value ?? "–", unit: distance(0).unit, label: "Distance"),
             TrackerStatItem(value: kcal.map { Format.number($0) } ?? "–", unit: "kcal", label: "Active energy"),
             TrackerStatItem(value: floors.map { Format.number($0) } ?? "–", label: "Floors"),
         ]
+    }
+
+    /// Metres in the person's unit, two decimals.
+    private func distance(_ metres: Double) -> (value: String, unit: String) {
+        let metric = model.profile?.prefersMetric ?? true
+        return (Format.number(metric ? metres / 1_000 : metres / 1_609.344, decimals: 2), metric ? "km" : "mi")
     }
 
     @ViewBuilder
@@ -139,6 +160,112 @@ struct StepsTrackerPage: View {
             $0.distanceMeters = metres
             $0.stepGoal = goal
         }
+    }
+}
+
+// MARK: - Walk cards
+
+/// While walking: a soft pulsing dot, the ticking time, steps and distance this walk, and a
+/// ring toward today's goal.
+private struct WalkLiveCard: View {
+    let startedAt: Date
+    let steps: Int
+    let distance: (value: String, unit: String)
+    let fraction: Double
+
+    @Environment(\.surfaceTone) private var tone
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(spacing: Space.xs) {
+                Image(systemName: "circle.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Palette.success)
+                    .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                    .accessibilityHidden(true)
+                Text("Walking").textStyle(.headline).foregroundStyle(tone.ink)
+                Spacer(minLength: Space.xs)
+                Text(timerInterval: startedAt...Date.distantFuture, countsDown: false)
+                    .textStyle(.numeralMedium)
+                    .monospacedDigit()
+                    .foregroundStyle(tone.ink)
+                    .accessibilityLabel("Elapsed")
+                    .accessibilityIdentifier("steps.walk.elapsed")
+            }
+            HStack(spacing: Space.l) {
+                ring
+                VStack(alignment: .leading, spacing: Space.s) {
+                    stat(Format.number(Double(steps)), unit: "steps", label: "This walk")
+                    stat(distance.value, unit: distance.unit, label: "Distance")
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(Space.m + Space.xxs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.elevated))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("steps.walk.live")
+    }
+
+    private var ring: some View {
+        let clamped = min(max(fraction, 0), 1)
+        let percent = Int((clamped * 100).rounded(.down))
+        return ZStack {
+            Circle().stroke(Palette.inkTertiary.opacity(0.25), lineWidth: 8)
+            Circle()
+                .trim(from: 0, to: clamped)
+                .stroke(tone.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text("\(percent)%").textStyle(.headline).monospacedDigit().foregroundStyle(tone.ink)
+        }
+        .frame(width: 84, height: 84)
+        .animation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion), value: clamped)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Daily goal")
+        .accessibilityValue("\(percent) percent")
+    }
+
+    private func stat(_ value: String, unit: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Numeral(value: value, unit: unit, style: .numeralMedium)
+            Text(label).textStyle(.callout).foregroundStyle(tone.ink2)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// After a walk: time, steps and distance, until it is dismissed or the next walk starts.
+private struct WalkSummaryCard: View {
+    let summary: WalkSummary
+    let distance: (value: String, unit: String)
+    let dismiss: @MainActor () -> Void
+
+    var body: some View {
+        PastelCard(.pistachio) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Walk done. Nice one.").textStyle(.headline).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: Space.xs)
+                Button(action: dismiss) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .frame(width: Size.minTouch, height: Size.minTouch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, -Space.s)
+                .padding(.vertical, -Space.s)
+                .accessibilityLabel("Dismiss")
+                .accessibilityIdentifier("steps.walk.summary.dismiss")
+            }
+            TrackerStats([
+                TrackerStatItem(value: WorkoutClock.text(summary.duration), label: "Time"),
+                TrackerStatItem(value: Format.number(Double(summary.steps)), label: "Steps"),
+                TrackerStatItem(value: distance.value, unit: distance.unit, label: "Distance"),
+            ])
+        }
+        .accessibilityIdentifier("steps.walk.summary")
     }
 }
 

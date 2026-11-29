@@ -70,6 +70,15 @@ struct ChoiceChip: View {
     }
 }
 
+extension View {
+    /// Stepper haptics: `.increase` when `value` goes up, `.decrease` when it goes down.
+    func stepperFeedback<V: Comparable>(_ value: V) -> some View {
+        sensoryFeedback(trigger: value) { old, new in
+            new > old ? .increase : (new < old ? .decrease : nil)
+        }
+    }
+}
+
 /// Wrapping layout for chips.
 struct FlowLayout: Layout {
     var spacing: CGFloat = Space.xs

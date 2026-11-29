@@ -256,6 +256,7 @@ struct LogToast: View {
 private struct LogToastHost: ViewModifier {
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var undoTick = 0
     private var center: LogToastCenter { .shared }
 
     func body(content: Content) -> some View {
@@ -264,6 +265,7 @@ private struct LogToastHost: ViewModifier {
                 if let receipt = center.receipt {
                     LogToast(receipt: receipt) {
                         MealLogWriter.undo(receipt, context: context)
+                        undoTick += 1
                         center.dismiss()
                     }
                     .padding(.horizontal, Space.gutter)
@@ -273,6 +275,7 @@ private struct LogToastHost: ViewModifier {
             }
             .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: center.receipt)
             .sensoryFeedback(.success, trigger: center.receipt?.id) { _, new in new != nil }
+            .sensoryFeedback(.impact(weight: .light), trigger: undoTick)
     }
 }
 

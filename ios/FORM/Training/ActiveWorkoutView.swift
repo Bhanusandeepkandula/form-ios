@@ -9,6 +9,7 @@ struct ActiveWorkoutView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.workoutActivityDriver) private var activityDriver
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.self) private var environmentValues
     @Query(sort: \WorkoutSessionRecord.startedAt) private var allSessions: [WorkoutSessionRecord]
 
     let session: WorkoutSessionRecord
@@ -59,6 +60,7 @@ struct ActiveWorkoutView: View {
                 }
             }
         }
+        .sensoryFeedback(.success, trigger: finished) { _, new in new }
     }
 
     private var workout: some View {
@@ -103,11 +105,16 @@ struct ActiveWorkoutView: View {
                     .accessibilityIdentifier("workout.pause")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Finish") {
+                // Stop colour, like End walk: attention-tinted glass with readable text.
+                Button {
                     if pendingCount > 0 { showFinish = true } else { finish() }
+                } label: {
+                    Text("Finish").fontWeight(.semibold)
+                        .foregroundStyle(ActionEmphasis.stop.text(.canvas, in: environmentValues))
                 }
-                    .canvasBarButton()
-                    .accessibilityIdentifier("workout.finish")
+                .prominentGlassButtonStyle()
+                .tint(ActionEmphasis.stop.fill(.canvas))
+                .accessibilityIdentifier("workout.finish")
             }
         }
         .confirmationDialog("Finish workout?", isPresented: $showFinish, titleVisibility: .visible) {
@@ -170,7 +177,7 @@ struct ActiveWorkoutView: View {
     private func emergencyPanel(_ kind: PainKind) -> some View {
         Panel(title: "Stop now", subtitle: kind.title) {
             Notice(text: TrainingSafety.response(to: kind).message, isAttention: true)
-            PrimaryButton(title: "End workout") { finish() }
+            PrimaryButton(title: "End workout", emphasis: .stop) { finish() }
                 .accessibilityIdentifier("workout.endEmergency")
         }
     }
@@ -315,7 +322,7 @@ struct ActiveWorkoutView: View {
         restEndsAt = nil
         try? context.save()
         activityDriver.end(session.activitySnapshot(restEndsAt: nil))
-        withAnimation(Motion.step) { finished = true }
+        withAnimation(Motion.resolve(Motion.step, reduceMotion: reduceMotion)) { finished = true }
     }
 
     private func discard() {
@@ -383,12 +390,14 @@ private struct SetCard: View {
             if exercise.isLoadTracked {
                 StepperRow(symbol: "scalemass.fill", label: "Load", value: TrainingFormat.kgNumber(draft.loadKg), unit: "kg") {
                     Stepper("Load", value: $draft.loadKg, in: 0...400, step: exercise.loadIncrementKg ?? 2.5)
+                        .stepperFeedback(draft.loadKg)
                 }
                 .accessibilityIdentifier("workout.load")
             }
             if hasReps {
                 StepperRow(symbol: "repeat", label: "Reps", value: "\(draft.reps)", unit: "reps") {
                     Stepper("Reps", value: $draft.reps, in: 0...50)
+                        .stepperFeedback(draft.reps)
                 }
                 .accessibilityIdentifier("workout.reps")
             }
@@ -397,6 +406,7 @@ private struct SetCard: View {
                 StepperRow(symbol: "timer", label: "Time", value: long ? "\(draft.durationSeconds / 60)" : "\(draft.durationSeconds)",
                            unit: long ? "min" : "s") {
                     Stepper("Time", value: $draft.durationSeconds, in: 0...7200, step: long ? 60 : 5)
+                        .stepperFeedback(draft.durationSeconds)
                 }
                 .accessibilityIdentifier("workout.time")
             }
@@ -425,7 +435,8 @@ private struct SetCard: View {
                 .lineLimit(1...3)
                 .frame(minHeight: Size.minTouch)
                 .accessibilityIdentifier("workout.notes")
-            PrimaryButton(title: draft.pain ? "Log and stop" : "Set done", isEnabled: !isPaused, action: log)
+            PrimaryButton(title: draft.pain ? "Log and stop" : "Set done", emphasis: draft.pain ? .stop : .accent,
+                          isEnabled: !isPaused, action: log)
                 .accessibilityIdentifier("workout.logSet")
             HStack(spacing: Space.s) {
                 SecondaryButton(title: "Skip", systemImage: "forward.fill", action: skip)

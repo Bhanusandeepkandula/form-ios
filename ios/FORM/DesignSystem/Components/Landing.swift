@@ -205,7 +205,7 @@ struct InsightCard: View {
                         .foregroundStyle(Palette.onPanelAccent)
                         .frame(maxWidth: .infinity, minHeight: 36)
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentGlassButtonStyle()
                 .buttonBorderShape(.capsule)
                 .tint(Palette.panelAccent)
             }

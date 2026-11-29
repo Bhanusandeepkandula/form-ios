@@ -211,7 +211,7 @@ struct QuantityStepper: View {
             button("plus", label: "More", id: "portion.more", delta: step)
                 .disabled(value >= range.upperBound)
         }
-        .sensoryFeedback(.selection, trigger: value)
+        .stepperFeedback(value)
     }
 
     private func button(_ symbol: String, label: String, id: String, delta: Double) -> some View {

@@ -1,0 +1,184 @@
+{
+  "name": "recipe_batch",
+  "version": 1,
+  "description": "Complete home recipes for the person to preview and save. Nutrition is per serving and an estimate.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "recipes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Dish name in sentence case"
+            },
+            "cuisine": {
+              "type": "string",
+              "description": "For example South Indian, Punjabi, Mediterranean"
+            },
+            "meal_type": {
+              "type": "string",
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner",
+                "snack"
+              ]
+            },
+            "summary": {
+              "type": "string",
+              "description": "One short line about the dish"
+            },
+            "servings": {
+              "type": "integer",
+              "description": "1 to 8"
+            },
+            "ingredients": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "For all servings, null for to taste"
+                  },
+                  "unit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "g, ml, tsp, tbsp, cup or piece"
+                  }
+                },
+                "required": [
+                  "name",
+                  "amount",
+                  "unit"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 20
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 12
+            },
+            "cook_minutes": {
+              "type": "integer",
+              "description": "Total minutes, prep included"
+            },
+            "kcal": {
+              "type": "number",
+              "description": "Per serving, an estimate"
+            },
+            "protein_g": {
+              "type": "number",
+              "description": "Per serving"
+            },
+            "carbs_g": {
+              "type": "number",
+              "description": "Per serving"
+            },
+            "fat_g": {
+              "type": "number",
+              "description": "Per serving"
+            },
+            "food_key": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "roti",
+                "chicken",
+                "egg",
+                "dosa",
+                "dal",
+                "fish",
+                "rice",
+                "curry",
+                "oats",
+                "idli",
+                "snack",
+                "greens",
+                "curd",
+                "sambar",
+                "upma",
+                "poha",
+                "paratha",
+                "biryani",
+                "paneer",
+                "chole",
+                "rajma",
+                "khichdi",
+                "pongal",
+                "vada",
+                "chapati-curry",
+                "salad",
+                "fruit",
+                "banana",
+                "apple",
+                "milk",
+                "chai",
+                "coffee",
+                "smoothie",
+                "yogurt-bowl",
+                "sandwich",
+                "pasta",
+                "pizza",
+                "burger",
+                "noodles",
+                "soup",
+                "sweets",
+                "nuts",
+                "protein-shake",
+                null
+              ],
+              "description": "Closest illustration key, or null"
+            }
+          },
+          "required": [
+            "name",
+            "cuisine",
+            "meal_type",
+            "summary",
+            "servings",
+            "ingredients",
+            "steps",
+            "cook_minutes",
+            "kcal",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "food_key"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 5
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "One short line when you changed or declined part of the request, else null"
+      }
+    },
+    "required": [
+      "recipes",
+      "note"
+    ],
+    "additionalProperties": false
+  }
+}

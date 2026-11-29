@@ -73,6 +73,7 @@ struct ExerciseLogSheet: View {
                 Spacer()
                 Stepper("Duration", value: $minutes, in: 5...600, step: 5)
                     .labelsHidden()
+                    .stepperFeedback(minutes)
                     .accessibilityValue("\(minutes) minutes")
                     .accessibilityIdentifier("exerciseLog.duration")
             }
