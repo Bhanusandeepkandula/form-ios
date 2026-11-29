@@ -198,6 +198,7 @@ struct InsightCard: View {
             if let actionTitle, let action {
                 Button(action: action) {
                     Text(actionTitle).textStyle(.callout).fontWeight(.semibold)
+                        .foregroundStyle(Palette.onPanelAccent)
                         .frame(maxWidth: .infinity, minHeight: 36)
                 }
                 .buttonStyle(.borderedProminent)
