@@ -356,9 +356,10 @@ enum NightEstimator {
         if summary.asleepSeconds >= goal {
             return "Seven hours or more. Your body noticed, even if you didn't."
         }
-        let short = Int(((goal - summary.asleepSeconds) / 60).rounded())
         if summary.asleepSeconds <= 0 { return "Not much sleep to show. Tonight is a fresh start." }
-        return "\(short) minutes short of 7 hours. Lights out a little earlier would close the gap."
+        let short = Int(((goal - summary.asleepSeconds) / 60).rounded())
+        let gap = short < 60 ? "\(short) minutes" : "\(short / 60)h \(short % 60)m"
+        return "\(gap) short of 7 hours. Lights out a little earlier would close the gap."
     }
 
     static func merge(_ intervals: [DateInterval]) -> [DateInterval] {
