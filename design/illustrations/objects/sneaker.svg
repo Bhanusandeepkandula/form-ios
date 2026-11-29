@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+<filter id="b4" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+<filter id="b10" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+<linearGradient id="u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6F66FF"/><stop offset=".55" stop-color="#3124F6"/><stop offset="1" stop-color="#1D13B5"/></linearGradient>
+<linearGradient id="so" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D9D6EC"/></linearGradient>
+<linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A94FF"/><stop offset="1" stop-color="#4A3FFF"/></linearGradient>
+</defs>
+<ellipse cx="270" cy="436" rx="190" ry="18" fill="#0B0A1F" opacity=".22" filter="url(#b10)"/>
+<path d="M88 352 H452 C458 380 446 414 418 418 H120 C96 418 84 390 88 352 Z" fill="#B9B5D6"/>
+<path d="M88 344 H452 C458 372 446 402 418 406 H120 C96 406 84 380 88 344 Z" fill="url(#so)"/>
+<path d="M94 386 H446" stroke="#FF6A2B" stroke-width="10" stroke-linecap="round"/>
+<path d="M100 348 C96 286 128 222 176 204 L246 186 C276 222 312 246 356 260 C414 278 446 304 448 350 Z" fill="url(#u)" stroke="#9C94FF" stroke-width="4" stroke-opacity=".7" stroke-linejoin="round"/>
+<path d="M176 204 L246 186 C262 206 278 222 296 234 L230 262 C210 244 192 224 176 204 Z" fill="url(#tg)"/>
+<path d="M210 220 L262 204 M226 240 L280 222 M244 258 L298 240" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+<path d="M101 304 C100 272 110 248 126 232 L150 304 Z" fill="#FF6A2B"/>
+<path d="M172 330 C240 302 330 298 420 318" stroke="#EEFF3A" stroke-width="14" stroke-linecap="round" fill="none"/>
+<path d="M356 262 C406 276 438 298 446 338 C420 316 392 300 356 292 Z" fill="#1A119E" opacity=".45"/>
+<path d="M132 250 C152 222 182 208 214 200" stroke="#fff" stroke-width="10" stroke-linecap="round" fill="none" opacity=".5" filter="url(#b4)"/>
+<rect x="130" y="352" width="200" height="8" rx="4" fill="#fff" opacity=".8"/>
+</svg>
