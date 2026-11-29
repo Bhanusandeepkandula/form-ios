@@ -153,7 +153,9 @@ private struct FunFactFooter: ViewModifier {
                     index += 1
                 }
             }
-            .overlay(alignment: .bottom) {
+            .overlay {
+                // Sits just above whatever covers the bottom (tab bar, home indicator).
+                GeometryReader { geo in
                 Text(fact)
                     .textStyle(.headline)
                     .multilineTextAlignment(.center)
@@ -167,6 +169,8 @@ private struct FunFactFooter: ViewModifier {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .accessibilityIdentifier("funfact.\(topic.rawValue)")
+                    .position(x: geo.size.width / 2, y: geo.size.height - Self.footerHeight / 2)
+                }
             }
     }
 }

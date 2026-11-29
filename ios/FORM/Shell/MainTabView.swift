@@ -20,21 +20,24 @@ struct MainTabView: View {
     var body: some View {
         TabView(selection: $selection) {
             Tab("Today", systemImage: TabID.today.symbol, value: TabID.today) {
-                TodayView().toolbar(.hidden, for: .tabBar)
+                TodayView().toolbar(.hidden, for: .tabBar).tabBarSpace(!keyboardShown)
             }
             Tab("Overview", systemImage: TabID.overview.symbol, value: TabID.overview) {
                 NavigationStack { OverviewView(onAskCoach: { openCoach() }) }
                     .toolbar(.hidden, for: .tabBar)
+                    .tabBarSpace(!keyboardShown)
             }
             Tab("Recipes", systemImage: TabID.recipes.symbol, value: TabID.recipes) {
-                RecipesTab().toolbar(.hidden, for: .tabBar)
+                RecipesTab().toolbar(.hidden, for: .tabBar).tabBarSpace(!keyboardShown)
             }
             Tab("You", systemImage: TabID.you.symbol, value: TabID.you) {
-                YouView().toolbar(.hidden, for: .tabBar)
+                YouView().toolbar(.hidden, for: .tabBar).tabBarSpace(!keyboardShown)
             }
         }
         .tint(Palette.panelAccent)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // The bar floats over the tabs; each tab reserves its height with `tabBarSpace`, because a
+        // safe-area inset on the TabView itself does not reach the tabs' scroll views.
+        .overlay(alignment: .bottom) {
             if !keyboardShown {
                 FormTabBar(selection: tabSelection, onCoach: { Haptics.press(); openCoach() })
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -219,6 +222,16 @@ private struct BarGlass: ViewModifier {
                     .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
                     .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
             }
+        }
+    }
+}
+
+private extension View {
+    /// Room at the bottom of a tab for the floating bar (62 pt plus its 4 pt gap), so every
+    /// scroll view in the tab can scroll its last content clear of the bar. Gone with the keyboard.
+    func tabBarSpace(_ shown: Bool) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: shown ? 70 : 0).allowsHitTesting(false)
         }
     }
 }
