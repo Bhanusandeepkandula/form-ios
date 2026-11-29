@@ -36,7 +36,7 @@ struct Mannequin3DView: View {
             .onAppear { isVisible = true }
             .onDisappear { isVisible = false }
             .overlay(alignment: .bottomLeading) {
-                if was != nil {
+                if let was, was.reaches(beyond: now) {
                     Text("Faint shape is where you started")
                         .textStyle(.caption)
                         .foregroundStyle(tone.ink2)
@@ -77,6 +77,13 @@ struct MannequinShape: Equatable, Sendable {
         let a: [Float] = [shoulder, chest, waist, hips, arm]
         let b: [Float] = [other.shoulder, other.chest, other.waist, other.hips, other.arm]
         return zip(a, b).allSatisfy { abs($0 - $1) < 0.002 }
+    }
+
+    /// True when this body is wider than `other` somewhere, so its ghost shows around it.
+    func reaches(beyond other: MannequinShape) -> Bool {
+        let a: [Float] = [shoulder, chest, waist, hips, arm]
+        let b: [Float] = [other.shoulder, other.chest, other.waist, other.hips, other.arm]
+        return zip(a, b).contains { $0 - $1 >= 0.002 }
     }
 
     // Derived landmarks, in the 2D figure's terms.
