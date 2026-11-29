@@ -29,6 +29,9 @@ final class DirectCoachSession: CoachConversation {
     private let client: DirectOpenAIClient
     private let cache: CoachCache
     @ObservationIgnored private var streamTask: Task<Void, Never>?
+    /// The context of the reply in flight, and whether it has already been retried once quietly.
+    @ObservationIgnored private var lastContext: CoachContext?
+    @ObservationIgnored private var quietRetryUsed = false
 
     init(keys: OpenAIKeyStore, client: DirectOpenAIClient, cache: CoachCache = CoachCache(url: CoachCache.directURL)) {
         self.keys = keys
@@ -52,6 +55,7 @@ final class DirectCoachSession: CoachConversation {
         var user = ChatMessage(role: .user, text: String(trimmed.prefix(OpenAIResponses.maxTurnCharacters)))
         user.safetyNotice = SafetyCheck.notice(for: trimmed)
         messages.append(user)
+        quietRetryUsed = false
         startReply(context: context)
     }
 
@@ -59,6 +63,7 @@ final class DirectCoachSession: CoachConversation {
         guard !isStreaming, let index = messages.firstIndex(where: { $0.id == assistantID }),
               let user = messages[..<index].last(where: { $0.role == .user }), user.isPhoto != true else { return }
         messages.remove(at: index)
+        quietRetryUsed = false
         startReply(context: context)
     }
 
@@ -85,6 +90,7 @@ final class DirectCoachSession: CoachConversation {
     }
 
     private func startReply(context: CoachContext) {
+        lastContext = context
         // History: every user turn and every finished reply (its cards echoed in plain words, so
         // the model remembers its question or the meal it estimated), before the new placeholder.
         let history = messages.compactMap { m -> OpenAIResponses.Turn? in
@@ -151,6 +157,13 @@ final class DirectCoachSession: CoachConversation {
             // Hitting the length limit still leaves a useful reply.
             if code == "max_output_tokens", messages[index].hasContent {
                 messages[index].status = .complete
+            } else if !messages[index].hasContent, !quietRetryUsed, let context = lastContext,
+                      DirectAIFailure.fromStream(code: code) == .badResponse || code == "server_error" {
+                // A reply that ended before any text (the model spent its budget thinking, or a
+                // transient stream error) is retried once without showing an error.
+                quietRetryUsed = true
+                messages.remove(at: index)
+                startReply(context: context)
             } else {
                 fail(id, DirectAIFailure.fromStream(code: code))
             }

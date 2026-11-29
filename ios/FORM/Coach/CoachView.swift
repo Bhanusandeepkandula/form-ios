@@ -280,6 +280,8 @@ private struct CoachModePill: View {
         } label: {
             Text(title)
                 .textStyle(.caption)
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(Palette.onCanvas)
                 .padding(.horizontal, Space.xs)
                 .padding(.vertical, 3)

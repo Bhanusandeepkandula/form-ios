@@ -372,7 +372,7 @@ public enum OpenAIResponses {
     /// A streamed chat reply with the display-only `show_blocks` tool. Keeps the last
     /// `maxHistory` non-empty turns.
     public static func chatBody(model: String, instructions: String, history: [Turn],
-                                maxOutputTokens: Int = 1600) throws -> Data {
+                                maxOutputTokens: Int = 6000) throws -> Data {
         let turns = history.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.suffix(maxHistory)
         let input: [[String: Any]] = turns.map { ["role": $0.role.rawValue, "content": String($0.text.prefix(maxTurnCharacters))] }
         let body: [String: Any] = [

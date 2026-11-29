@@ -62,7 +62,17 @@ struct CoachChatView: View {
             sheet
         }
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: session.messages.isEmpty)
-        .background(Palette.canvas.ignoresSafeArea())
+        // Canvas above, white below: the composer and the tab bar sit on the same white as the
+        // chat sheet instead of a band of canvas colour.
+        .background {
+            GeometryReader { geo in
+                VStack(spacing: 0) {
+                    Palette.canvas.frame(height: geo.size.height * 0.5)
+                    Palette.surface
+                }
+            }
+            .ignoresSafeArea()
+        }
         .tone(.canvas)
         .bottomBar { composer }
         // The bar sits on the white sheet (pre-iOS 26 `bottomBar` paints this tone behind it).
@@ -532,12 +542,19 @@ private struct MessageRow: View {
 
                 switch message.status {
                 case .failed:
-                    VStack(alignment: .leading, spacing: 0) {
-                        Label(message.errorMessage ?? "The coach couldn't reply.", systemImage: "exclamationmark.triangle.fill")
-                            .textStyle(.callout)
+                    HStack(alignment: .center, spacing: Space.s) {
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .font(.subheadline)
                             .foregroundStyle(Palette.attention)
+                        Text(message.errorMessage ?? "The coach couldn't reply.")
+                            .textStyle(.subheadline)
+                            .foregroundStyle(Palette.inkSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         if message.isPhoto != true { retryButton }
                     }
+                    .padding(.leading, Space.s)
+                    .padding(.vertical, Space.xxs)
+                    .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.elevated))
                 case .cancelled:
                     HStack(spacing: Space.s) {
                         Text("Stopped").textStyle(.footnote).foregroundStyle(.secondary)
@@ -562,9 +579,10 @@ private struct MessageRow: View {
             Haptics.tap()
             onRetry()
         } label: {
-            Label("Try again", systemImage: "arrow.clockwise")
-                .textStyle(.callout)
-                .foregroundStyle(Palette.panelAccent)
+            Label("Retry", systemImage: "arrow.clockwise")
+                .textStyle(.subheadline)
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, Space.s)
                 .frame(minHeight: Size.minTouch)
                 .contentShape(Rectangle())
         }
