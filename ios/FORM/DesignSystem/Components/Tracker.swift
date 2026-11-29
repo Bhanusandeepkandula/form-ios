@@ -336,7 +336,10 @@ private struct TrackerPageDots: View {
                         .fill(tone.hairline)
                         .overlay(Capsule().fill(tone.ink).opacity(nearness))
                         .frame(width: dot + dot * 1.6 * nearness, height: dot)
-                        .frame(width: dot * 2.6 + Space.xxs, height: Size.minTouch)
+                        // Tight like iOS page dots: each dot takes its own width plus a 6 pt gap.
+                        // VoiceOver uses the adjustable control instead of these small targets.
+                        .padding(.horizontal, 3)
+                        .frame(height: Size.minTouch)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
