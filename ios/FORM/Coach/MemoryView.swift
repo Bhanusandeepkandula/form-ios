@@ -145,9 +145,13 @@ private struct MemoryEditSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("What the coach should remember", text: $value, axis: .vertical)
-                        .lineLimit(2...6)
-                        .accessibilityIdentifier("memory.edit.field")
+                    HStack(alignment: .bottom, spacing: Space.xs) {
+                        TextField("What the coach should remember", text: $value, axis: .vertical)
+                            .lineLimit(2...6)
+                            .accessibilityIdentifier("memory.edit.field")
+                        VoiceInputButton(text: $value)
+                            .accessibilityIdentifier("memory.edit.mic")
+                    }
                 } header: {
                     Text(item.categoryTitle)
                 } footer: {

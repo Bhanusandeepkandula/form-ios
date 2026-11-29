@@ -135,7 +135,7 @@ struct SettingsRow<Accessory: View>: View {
     var body: some View {
         HStack(spacing: Space.s) {
             Image(systemName: symbol)
-                .font(.body.weight(.semibold))
+                .font(.body)
                 .foregroundStyle(tone.ink)
                 .frame(width: 28)
                 .accessibilityHidden(true)
@@ -288,14 +288,16 @@ private struct GlassBackground<S: Shape>: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             if reduceTransparency { solid(content) } else {
-                content.glassEffect(.regular.tint(tone.ink.opacity(0.08)).interactive(), in: shape)
+                content.glassEffect(.regular.tint(tone == .canvas ? Palette.canvasWell : tone.ink.opacity(0.08)).interactive(), in: shape)
             }
         } else {
             solid(content)
         }
     }
 
+    /// On the canvas a lift in the text colour took white text under 4.5:1 (Jade in dark mode,
+    /// Ember and Berry with Reduce Transparency), so the canvas uses its well.
     private func solid(_ content: Content) -> some View {
-        content.background(shape.fill(tone.ink.opacity(reduceTransparency ? 0.24 : 0.16)))
+        content.background(shape.fill(tone == .canvas ? Palette.canvasWell : tone.ink.opacity(reduceTransparency ? 0.24 : 0.16)))
     }
 }

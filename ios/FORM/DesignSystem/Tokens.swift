@@ -19,6 +19,22 @@ enum Palette {
     static var volt: Color { theme.accent }
     static var onVolt: Color { theme.onAccent }
     static var attentionOnCanvas: Color { theme.attentionOnCanvas }
+    /// Fill behind text on the canvas (tags, notices, unselected choices, the glass fallback).
+    /// Saturated canvases are shaded away from their text, so the text gains contrast instead of
+    /// losing it (a white lift took white text under 4.5:1 on Jade, Ember and Berry). Near-white
+    /// and near-black canvases (Daylight, Midnight) take a light tint in their text colour so the
+    /// shape still shows. Put `tone.ink` text on it, never `ink2`.
+    static var canvasWell: Color {
+        let id = ThemeStore.shared.theme
+        let black: UInt32 = 0x000000, white: UInt32 = 0xFFFFFF, ink: UInt32 = 0x0B0A1F
+        let light: (UInt32, CGFloat) = switch id {
+        case .daylight: (ink, 0.08)
+        case .midnight: (white, 0.16)
+        default: theme.canvasUsesLightText ? (black, 0.18) : (white, 0.30)
+        }
+        let dark: (UInt32, CGFloat) = id == .daylight || id == .midnight ? (white, 0.16) : (black, 0.18)
+        return Color(light: light.0, lightAlpha: light.1, dark: dark.0, darkAlpha: dark.1)
+    }
 
     // Night canvas (Sleep).
     static var canvasNight: Color { theme.night }
@@ -140,6 +156,16 @@ enum SurfaceTone: Sendable {
 
     /// Unselected choices, tags and notices.
     var unselected: Color { self == .panel ? Palette.elevated : ink.opacity(0.14) }
+
+    /// Fill behind small `ink` text (tags, notices, unselected choices, glass fallback) that keeps
+    /// it at 4.5:1 on every theme. On the canvas it is `Palette.canvasWell`.
+    var well: Color {
+        switch self {
+        case .canvas: Palette.canvasWell
+        case .panel: Palette.elevated
+        case .night: ink.opacity(0.14)
+        }
+    }
 
     /// Past values in a series (today uses `ink` on a canvas, `accent` in a panel).
     var muted: Color { self == .panel ? Palette.inkSecondary : track }

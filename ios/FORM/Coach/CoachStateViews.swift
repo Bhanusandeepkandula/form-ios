@@ -181,7 +181,8 @@ struct CoachTodayStrip: View {
         .padding(.vertical, size == .large ? Space.m : Space.xs)
         .background {
             if size == .large {
-                RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).fill(Palette.canvasTrack.opacity(0.55))
+                // Outline, not a fill: a tint under the labels drops ink2 below 4.5:1 on every theme.
+                RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).strokeBorder(Palette.canvasTrack)
             }
         }
         .accessibilityElement(children: .contain)

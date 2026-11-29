@@ -63,6 +63,8 @@ struct LaunchOptions: Sendable {
     var showOnboarding = false
     var resetOnboarding = false
     var startTab: String?
+    /// Any argument a UI test or screenshot run passes: those launches skip the splash.
+    var skipsSplash = false
 
     static var current: LaunchOptions {
         let args = ProcessInfo.processInfo.arguments
@@ -70,7 +72,14 @@ struct LaunchOptions: Sendable {
         o.demo = args.contains("-demo")
         o.showOnboarding = args.contains("-showOnboarding")
         o.resetOnboarding = args.contains("-resetOnboarding")
+        o.skipsSplash = args.contains { testArguments.contains($0) }
         if let i = args.firstIndex(of: "-tab"), args.indices.contains(i + 1) { o.startTab = args[i + 1] }
         return o
     }
+
+    // Every UI test also passes -AppleLanguages, so this catches the plain launches too.
+    private static let testArguments: Set<String> = [
+        "-demo", "-showOnboarding", "-resetOnboarding", "-tab", "-resetAIConsent",
+        "-resetCoachSession", "-seedOpenAIKey", "-stubOpenAI", "-AppleLanguages",
+    ]
 }

@@ -5,6 +5,8 @@ import SwiftData
 struct FORMApp: App {
     @State private var model = AppModel()
     @State private var ai = AIServices()
+    /// App-level state lives for the process, so the splash shows on cold launch only.
+    @State private var showSplash = !LaunchOptions.current.skipsSplash
     private let container: ModelContainer
 
     init() {
@@ -36,6 +38,9 @@ struct FORMApp: App {
                 .environment(ai)
                 .modelContainer(container)
                 .task { await ai.start() }
+                .overlay {
+                    if showSplash { SplashView { showSplash = false } }
+                }
         }
     }
 }
