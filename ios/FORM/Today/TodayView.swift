@@ -41,7 +41,7 @@ struct TodayView: View {
             .scrollTargetBehavior(.paging)
             // Pages fill the whole screen (status bar included) over a dark backdrop that only
             // shows around a page while it slides.
-            .ignoresSafeArea(edges: .top)
+            .ignoresSafeArea(edges: [.top, .bottom])
             .background(Color.black.ignoresSafeArea())
             .scrollPosition(id: $page)
             .scrollIndicators(.hidden)
