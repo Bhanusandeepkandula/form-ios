@@ -27,7 +27,7 @@ struct NotificationPreferencesView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xl) {
                 if let binding = Binding($settings) {
                     permissionSection
                     remindersSection(binding)
@@ -37,7 +37,9 @@ struct NotificationPreferencesView: View {
                     ProgressView().frame(maxWidth: .infinity)
                 }
             }
-            .padding(Space.gutter)
+            .padding(.horizontal, Space.gutter)
+            .padding(.top, Space.xs)
+            .padding(.bottom, Space.xxl)
             .readableWidth()
         }
         .funFactFooter(.general)
