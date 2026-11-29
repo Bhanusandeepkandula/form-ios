@@ -79,6 +79,17 @@ Case: sentence case everywhere, buttons and menus included. No em dashes; end th
 9. **ProvenanceTag.** Caption, sentence case ("Estimate"), on `elevated`.
 10. **ContentStateView.** Loading, empty, offline and error states for every async section.
 
+11. **SymbolTile.** The only icon container: an SF Symbol (hierarchical) in a rounded square tinted at 12 % (panel) or 18 % (canvas).
+12. **StatTile / TileGrid.** Symbol, one rounded numeral, a two-word label, optional thin progress bar. Two columns.
+13. **QuickActionRow.** Three or four actions, one word each, symbol above label, on Liquid Glass (iOS 26) or a canvas track.
+14. **InsightCard.** A decision computed from data: headline says what to do (six words or fewer), evidence gives the number behind it, optional sparkline. Kinds: good (success), watch (attention), info (accent). At most three per screen, ranked by impact. Not enough data shows a short "log 3 days" state, never filler.
+15. **RingStack.** Concentric data rings (energy, protein, movement) using the series colours, with a legend of value / target. Rings always carry data.
+16. **HeroCard.** Volt card with a large symbol and one call to action (next meal, today's session).
+17. **FoodArt.** Flat vector dish illustrations (SVG, vector-preserved) by category, always labelled "Illustration" on recipe pages.
+
+### Tab landing pattern
+Every tab opens with the same rhythm on the blue canvas: hero (rings or one big number) → quick actions → up to three insight cards → one chart → lists. Words are labels, not sentences.
+
 Spacing: 4 · 8 · 12 · 16 · 24 · 32 · 48, gutter 20. Radii by role: panel 24, well 16, chip 12, capsule. Touch targets ≥ 44pt.
 
 ## 6. Motion (springs; Reduce Motion respected)
@@ -95,5 +106,5 @@ Reduce Motion: pushes become fades, count-ups and staggers are skipped, haptics 
 - Eyebrow/kicker labels, letter-spaced uppercase labels, lowercase-everything voice.
 - Imitation glass (blur + border + shadow), glass on scrolling content, pre-enclosed symbols in glass buttons.
 - GO Club's logo, mascot, sticker art, illustrations or copy.
-- Nested panels, gradients, emoji as icons, decorative rings.
+- Nested panels, gradients (one soft fill inside a food illustration is the only exception), emoji as icons, rings that don't carry data.
 - An estimate shown as measured, or a projection shown as a promise.

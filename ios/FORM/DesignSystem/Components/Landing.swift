@@ -131,7 +131,6 @@ struct QuickActionRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("action.\(action.id.lowercased())")
-                .sensoryFeedback(.selection, trigger: false)
             }
         }
     }
