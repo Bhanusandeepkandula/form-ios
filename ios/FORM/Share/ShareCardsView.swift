@@ -245,7 +245,7 @@ private struct ShareCardsContent: View {
     // MARK: Dots and Share
 
     private var dots: some View {
-        HStack(spacing: Space.xs - 2) {
+        HStack(spacing: Space.xs) {
             ForEach(designs.indices, id: \.self) { index in
                 Capsule()
                     .fill(index == settled ? tone.ink : tone.hairline)

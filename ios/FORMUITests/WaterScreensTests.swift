@@ -119,7 +119,9 @@ final class WaterScreensTests: XCTestCase {
         XCTAssertTrue(app.buttons["water.goal.save"].waitForExistence(timeout: 5))
         sleep(1)
         snap("water-goal", app)
-        closeSheet(app)
+        // The goal setter is full screen: Done saves and closes it.
+        app.buttons["water.goal.save"].firstMatch.tap()
+        sleep(1)
 
         openSummary(app)
         XCTAssertTrue(app.buttons["water.reminders"].firstMatch.exists)
