@@ -1,0 +1,61 @@
+name: Sideload IPA (free Apple ID)
+
+# Builds FORM.ipa for installing from Windows with Sideloadly (free Apple ID, 7-day signing).
+# The app is ad-hoc signed with its entitlements embedded so the re-signer can carry them over.
+# Sign in with Apple is left out: free Apple IDs can't use that capability.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/sideload-ipa.yml"]
+
+jobs:
+  ipa:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest installed Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)"
+
+      - name: Generate project
+        working-directory: ios
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Build for device (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project FORM.xcodeproj -scheme FORM -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | xcbeautify
+
+      - name: Embed entitlements (ad-hoc) and package IPA
+        working-directory: ios
+        run: |
+          APP=build/dd/Build/Products/Release-iphoneos/FORM.app
+          WIDGET="$APP/PlugIns/FORMWidgets.appex"
+          cat > build/widget.entitlements <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>com.apple.security.application-groups</key><array><string>group.app.form.coach</string></array>
+          </dict></plist>
+          PLIST
+          if [ -d "$WIDGET" ]; then codesign -f -s - --entitlements build/widget.entitlements "$WIDGET"; fi
+          codesign -f -s - --entitlements FORM/Support/FORM-Sideload.entitlements "$APP"
+          codesign -d --entitlements - "$APP" | head -40
+          mkdir -p build/ipa/Payload && cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../FORM.ipa Payload)
+          ls -lh build/FORM.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: FORM-ipa
+          path: ios/build/FORM.ipa
