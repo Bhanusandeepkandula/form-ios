@@ -8,6 +8,7 @@ import FormCore
 struct ActiveWorkoutView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.workoutActivityDriver) private var activityDriver
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \WorkoutSessionRecord.startedAt) private var allSessions: [WorkoutSessionRecord]
 
     let session: WorkoutSessionRecord
@@ -228,8 +229,10 @@ struct ActiveWorkoutView: View {
             restEndsAt = nil
             if response.endSession { emergency = draft.painKind }
         } else if set.restSeconds > 0, pendingCount > 0 {
-            restStartedAt = .now
-            restEndsAt = Date.now.addingTimeInterval(Double(set.restSeconds))
+            withAnimation(Motion.resolve(Motion.step, reduceMotion: reduceMotion)) {
+                restStartedAt = .now
+                restEndsAt = Date.now.addingTimeInterval(Double(set.restSeconds))
+            }
         }
         try? context.save()
         pushUpdate()
@@ -401,10 +404,10 @@ private struct SetCard: View {
             Toggle(isOn: $draft.pain.animation(Motion.step)) {
                 Label("Pain this set", systemImage: "bandage.fill")
             }
-                .textStyle(.body)
-                .tint(tone.accent)
-                .frame(minHeight: Size.minTouch)
-                .accessibilityIdentifier("workout.pain")
+            .textStyle(.body)
+            .tint(tone.accent)
+            .frame(minHeight: Size.minTouch)
+            .accessibilityIdentifier("workout.pain")
             if draft.pain {
                 FlowLayout {
                     ForEach(PainKind.allCases, id: \.self) { kind in
