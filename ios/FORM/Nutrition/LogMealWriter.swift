@@ -103,6 +103,7 @@ enum MealLogWriter {
         meal.proteinG = adjusted.proteinG
         meal.status = adjusted.status
         try? context.save()
+        if !meal.isDemo, adjusted.status != .skipped { saveToHealth(meal, at: meal.day) }
         let slot = MealLogging.slot(order: meal.slot)
         return LogReceipt(title: "\(slot?.title ?? "Meal") logged", value: "\(Format.number(adjusted.kcal)) kcal",
                           change: .meal(inserted: nil, entry: nil, restore: snapshot))
