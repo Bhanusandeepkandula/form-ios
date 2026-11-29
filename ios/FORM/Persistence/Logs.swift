@@ -49,7 +49,7 @@ final class MealLog {
 
 enum Store {
     static var models: [any PersistentModel.Type] {
-        [WeightLog.self, MealLog.self]
+        [WeightLog.self, MealLog.self, WaterLog.self]
             + NutritionModels.all
             + [WorkoutSessionRecord.self, WorkoutSetRecord.self, SleepEntry.self, RecoveryCheckIn.self]
             + BodyStore.models
@@ -86,6 +86,7 @@ enum Store {
         for (i, m) in meals.enumerated() {
             context.insert(MealLog(day: today, slot: i, name: m.0, status: m.1, kcal: m.2, proteinG: m.3, isEstimate: m.4, isDemo: true))
         }
+        HistoryDemo.seed(in: context, now: now)
         NutritionDemoData.seedIfNeeded(in: context)
         TrainingDemo.seedIfNeeded(in: context, now: now)
         BodyStore.seedDemo(in: context, now: now)
@@ -98,6 +99,7 @@ enum Store {
         let demoSource = WeightLog.Source.demo.rawValue
         try? context.delete(model: WeightLog.self, where: #Predicate { $0.sourceRaw == demoSource })
         try? context.delete(model: MealLog.self, where: #Predicate { $0.isDemo == true })
+        try? context.delete(model: WaterLog.self, where: #Predicate { $0.isDemo == true })
         NutritionDemoData.clear(in: context)
         TrainingDemo.clear(in: context)
         BodyStore.clearDemo(in: context)
@@ -109,6 +111,7 @@ enum Store {
     static func deleteAll(in context: ModelContext) {
         try? context.delete(model: WeightLog.self)
         try? context.delete(model: MealLog.self)
+        try? context.delete(model: WaterLog.self)
         for model in NutritionModels.all { deleteAll(model, in: context) }
         TrainingDemo.deleteAll(in: context)
         BodyStore.deleteAll(in: context)
