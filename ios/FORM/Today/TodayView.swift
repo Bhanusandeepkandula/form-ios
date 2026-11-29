@@ -13,6 +13,7 @@ struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page: Tracker?
+    @State private var pageWidth: CGFloat = 390
 
     var body: some View {
         NavigationStack {
@@ -22,6 +23,14 @@ struct TodayView: View {
                     ForEach(Tracker.allCases, id: \.self) { tracker in
                         pageView(tracker)
                             .containerRelativeFrame(.horizontal)
+                            // Smart animate: the page holds almost still while the next one
+                            // fades in over it, so the frame stays and only its content changes.
+                            .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                                content
+                                    .opacity(1 - min(abs(phase.value), 1))
+                                    .scaleEffect(reduceMotion ? 1 : 1 - 0.03 * min(abs(phase.value), 1))
+                                    .offset(x: -phase.value * pageWidth * 0.92)
+                            }
                     }
                 }
                 .scrollTargetLayout()
@@ -29,6 +38,12 @@ struct TodayView: View {
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $page)
             .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: CGSize.self) { geo in
+                CGSize(width: geo.contentOffset.x, height: geo.containerSize.width)
+            } action: { _, value in
+                pageWidth = max(value.height, 1)
+                selection.progress = value.width / pageWidth
+            }
             .onScrollPhaseChange { _, phase in
                 if phase == .idle { settle() }
             }

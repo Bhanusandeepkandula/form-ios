@@ -68,6 +68,9 @@ final class TrackerSelection {
     /// The page the pager last came to rest on. Every other page scrolls back to its top then,
     /// while it is off screen, so each page opens at the top.
     var settled: Tracker = .steps
+    /// Live pager position in pages (0 is Steps, 1.5 is halfway from Water to Food), so the page
+    /// dots follow the finger during a swipe.
+    var progress: Double = 0
     init() {}
 }
 
@@ -303,20 +306,25 @@ private struct TrackerPageDots: View {
     let tracker: Tracker
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
     @Environment(\.surfaceTone) private var tone
-    @ScaledMetric(relativeTo: .caption) private var dot: CGFloat = 7
+    @ScaledMetric(relativeTo: .caption) private var dot: CGFloat = 6
 
     var body: some View {
+        // Every page draws the same dots from the shared live position, so while two pages
+        // cross-fade the dots stay put and only the active capsule glides between them.
+        let position = selection?.progress ?? Double(Tracker.allCases.firstIndex(of: tracker) ?? 0)
         HStack(spacing: 0) {
-            ForEach(Tracker.allCases) { item in
+            ForEach(Array(Tracker.allCases.enumerated()), id: \.element) { index, item in
+                let nearness = max(0, 1 - abs(position - Double(index)))
                 Button {
                     guard item != tracker else { return }
                     Haptics.selection()
                     select(item)
                 } label: {
                     Capsule()
-                        .fill(item == tracker ? tone.ink : tone.hairline)
-                        .frame(width: item == tracker ? dot * 2.4 : dot, height: dot)
-                        .frame(width: dot * 2.4 + Space.xs, height: Size.minTouch)
+                        .fill(tone.hairline)
+                        .overlay(Capsule().fill(tone.ink).opacity(nearness))
+                        .frame(width: dot + dot * 1.6 * nearness, height: dot)
+                        .frame(width: dot * 2.6 + Space.xxs, height: Size.minTouch)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
