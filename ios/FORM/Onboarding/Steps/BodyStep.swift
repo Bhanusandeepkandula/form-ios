@@ -19,8 +19,8 @@ struct BodyStep: View {
                            subtitle: "Used only for your energy estimate.") {
             VStack(alignment: .leading, spacing: Space.l) {
                 Picker("Units", selection: unitsBinding) {
-                    Text("ft · lb").tag(false)
                     Text("cm · kg").tag(true)
+                    Text("ft · lb").tag(false)
                 }
                 .pickerStyle(.segmented)
                 .readableSystemControls()

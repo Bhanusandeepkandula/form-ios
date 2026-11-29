@@ -17,9 +17,12 @@ struct CoachView: View {
     @Query private var sleep: [SleepEntry]
 
     let host: CoachHost
+    /// Set when Coach is shown as its own full-screen chat (from the round Coach button).
+    var onClose: (@MainActor () -> Void)? = nil
 
-    init(host: CoachHost) {
+    init(host: CoachHost, onClose: (@MainActor () -> Void)? = nil) {
         self.host = host
+        self.onClose = onClose
         let since = Calendar.current.date(byAdding: .day, value: -29, to: .now) ?? .distantPast
         _water = Query(filter: #Predicate<WaterLog> { $0.date >= since })
         _workouts = Query(filter: #Predicate<WorkoutSessionRecord> { $0.startedAt >= since })
@@ -127,6 +130,18 @@ struct CoachView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        if let onClose {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    Haptics.tap()
+                    onClose()
+                } label: {
+                    Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundStyle(Palette.onCanvas)
+                }
+                .accessibilityLabel("Close coach")
+                .accessibilityIdentifier("coach.close")
+            }
+        }
         ToolbarItem(placement: .principal) {
             HStack(spacing: Space.xs) {
                 Text("Coach")

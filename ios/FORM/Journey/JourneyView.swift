@@ -25,6 +25,7 @@ struct JourneyView: View {
     }
 
     private var calendar: Calendar { .current }
+    private var metric: Bool { model.profile?.prefersMetric ?? true }
 
     private var weights: [DatedValue] {
         logs.filter { $0.supersededBy == nil }.map { DatedValue(date: $0.date, value: $0.kg) }
@@ -71,7 +72,7 @@ struct JourneyView: View {
             }
         }
         .sheet(isPresented: $showAddWeight) {
-            AddWeightSheet(lastKg: weights.last?.value ?? model.profile?.weightKg, isDemo: model.isDemo)
+            AddWeightSheet(lastKg: weights.last?.value ?? model.profile?.weightKg, isDemo: model.isDemo, metric: metric)
                 .formSheetStyle(detents: [.medium, .large])
         }
     }
@@ -89,9 +90,10 @@ struct JourneyView: View {
                 progress: BodyMath.milestoneProgress(startKg: start, currentKg: current, targetKg: milestone?.targetKg),
                 weeksToGoal: current.flatMap { c in
                     milestone.flatMap { Trends.weeksToTarget(currentKg: c, targetKg: $0.targetKg, weeklyChangeKg: trend.weeklyChangeKg) }
-                })
+                },
+                metric: metric)
                 .accessibilityIdentifier("journey.hero")
-            JourneyBodyCard(start: startSize, current: currentSize(trend))
+            JourneyBodyCard(start: startSize, current: currentSize(trend), metric: metric)
         }
     }
 
@@ -172,20 +174,31 @@ struct JourneyView: View {
 
 struct AddWeightSheet: View {
     @Environment(\.surfaceTone) private var tone
-    let lastKg: Double?
     let isDemo: Bool
+    let metric: Bool
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @State private var kg: Double = 150
+    /// The weight in the unit shown (kg or lb). Set in init so the stepper haptic does not play on appear.
+    @State private var value: Double
     @State private var date = Date.now
+
+    init(lastKg: Double?, isDemo: Bool, metric: Bool = true) {
+        self.isDemo = isDemo
+        self.metric = metric
+        let kg = lastKg ?? 70
+        _value = State(initialValue: metric ? kg : Units.pounds(kilograms: kg))
+    }
+
+    private var kg: Double { metric ? value : Units.kilograms(pounds: value) }
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: Space.l) {
-                Numeral(value: Format.number(kg, decimals: 1), unit: "kg", style: .numeralHero)
-                    .animation(Motion.number, value: kg)
-                Stepper("Weight", value: $kg, in: 30...350, step: 0.1).labelsHidden()
-                    .stepperFeedback(kg)
+                Numeral(value: Format.number(value, decimals: 1), unit: metric ? "kg" : "lb", style: .numeralHero)
+                    .animation(Motion.number, value: value)
+                Stepper("Weight", value: $value, in: metric ? 30...350 : 66...772, step: 0.1).labelsHidden()
+                    .stepperFeedback(value)
+                    .accessibilityValue("\(Format.number(value, decimals: 1)) \(metric ? "kilograms" : "pounds")")
                 DatePicker("When", selection: $date, in: ...Date.now)
                     .onChange(of: date) { Haptics.selection() }
                 Label("Your plan follows the 7-day average", systemImage: "waveform.path.ecg")
@@ -215,6 +228,5 @@ struct AddWeightSheet: View {
                 }
             }
         }
-        .onAppear { kg = lastKg ?? 150 }
     }
 }

@@ -11,6 +11,11 @@ struct WeeklyReviewView: View {
     @Query(sort: \BodyMeasurement.date) private var measurements: [BodyMeasurement]
 
     private var calendar: Calendar { .current }
+    private var metric: Bool { model.profile?.prefersMetric ?? true }
+
+    /// A weight (or weight change) in the user's unit.
+    private func weight(_ kg: Double) -> Double { metric ? kg : Units.pounds(kilograms: kg) }
+    private var weightUnit: String { metric ? "kg" : "lb" }
     private var weekStart: Date {
         calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: .now)) ?? calendar.startOfDay(for: .now)
     }
@@ -60,7 +65,7 @@ struct WeeklyReviewView: View {
                 BigStat(label: "Days logged", value: Double(r.adherence.daysLogged), unit: "of 7")
                 BigStat(label: "In energy range", value: model.plan?.calories == nil ? nil : Double(r.adherence.energyDaysInRange),
                         unit: "days", provenance: .estimated)
-                BigStat(label: "Per week", value: r.trend.weeklyChangeKg, decimals: 2, unit: "kg", provenance: .estimated)
+                BigStat(label: "Per week", value: r.trend.weeklyChangeKg.map(weight), decimals: 2, unit: weightUnit, provenance: .estimated)
             }
             if r.trend.isRapidLoss {
                 Notice(text: "Losing faster than 1% a week. Let's add food back.", isAttention: true)
@@ -105,9 +110,9 @@ struct WeeklyReviewView: View {
         let t = r.trend
         return Panel(title: "Trend", subtitle: confidenceText(t.confidence)) {
             VStack(spacing: 0) {
-                ReviewRow(title: "7-day average", value: t.latestAverageKg.map { "\(Format.number($0, decimals: 1)) kg" } ?? Format.missing)
+                ReviewRow(title: "7-day average", value: t.latestAverageKg.map { "\(Format.number(weight($0), decimals: 1)) \(weightUnit)" } ?? Format.missing)
                 Divider().overlay(Palette.hairline)
-                ReviewRow(title: "Change per week", value: t.weeklyChangeKg.map { "\(Format.number($0, decimals: 2)) kg" } ?? "Not enough data")
+                ReviewRow(title: "Change per week", value: t.weeklyChangeKg.map { "\(Format.number(weight($0), decimals: 2)) \(weightUnit)" } ?? "Not enough data")
                 Divider().overlay(Palette.hairline)
                 ReviewRow(title: "Weigh-ins this week", value: "\(t.weighInsThisWeek)")
             }

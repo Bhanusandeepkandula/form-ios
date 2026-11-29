@@ -72,7 +72,7 @@ struct YouView: View {
             }
         }
         .sheet(isPresented: $showAddWeight) {
-            AddWeightSheet(lastKg: latestKg, isDemo: model.isDemo)
+            AddWeightSheet(lastKg: latestKg, isDemo: model.isDemo, metric: model.profile?.prefersMetric ?? true)
                 .formSheetStyle(detents: [.medium, .large])
         }
     }

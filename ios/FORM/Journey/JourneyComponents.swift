@@ -12,21 +12,22 @@ struct JourneyHero: View {
     let milestone: Milestone?
     let progress: Double?
     let weeksToGoal: ValueRange?
+    var metric = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Numeral(value: currentKg.map { Format.number($0, decimals: 1) } ?? Format.missing,
-                        unit: currentKg == nil ? nil : "kg", style: .numeralHero)
+                Numeral(value: currentKg.map { Format.number(metric ? $0 : Units.pounds(kilograms: $0), decimals: 1) } ?? Format.missing,
+                        unit: currentKg == nil ? nil : (metric ? "kg" : "lb"), style: .numeralHero)
                 Text("7-day average").textStyle(.subheadline).foregroundStyle(tone.ink2)
             }
             .accessibilityElement(children: .combine)
             HStack(alignment: .top, spacing: Space.l) {
-                ChangeStat(deltaKg: sinceStartKg, decimals: 1, label: "Since start")
-                ChangeStat(deltaKg: weeklyKg, decimals: 2, label: "Per week", provenance: .estimated)
+                ChangeStat(deltaKg: sinceStartKg, decimals: 1, label: "Since start", metric: metric)
+                ChangeStat(deltaKg: weeklyKg, decimals: 2, label: "Per week", provenance: .estimated, metric: metric)
             }
             if let milestone {
-                GoalProgress(targetKg: milestone.targetKg, progress: progress, weeks: weeksToGoal)
+                GoalProgress(targetKg: milestone.targetKg, progress: progress, weeks: weeksToGoal, metric: metric)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -40,6 +41,7 @@ struct ChangeStat: View {
     var decimals = 1
     let label: String
     var provenance: Provenance = .measured
+    var metric = true
 
     private var symbol: String {
         guard let deltaKg else { return "minus" }
@@ -50,7 +52,8 @@ struct ChangeStat: View {
 
     private var text: String {
         guard let deltaKg else { return Format.missing }
-        return (deltaKg < 0 ? "−" : "+") + Format.number(abs(deltaKg), decimals: decimals) + " kg"
+        let delta = metric ? abs(deltaKg) : Units.pounds(kilograms: abs(deltaKg))
+        return (deltaKg < 0 ? "−" : "+") + Format.number(delta, decimals: decimals) + (metric ? " kg" : " lb")
     }
 
     var body: some View {
@@ -86,6 +89,9 @@ struct GoalProgress: View {
     let targetKg: Double
     let progress: Double?
     let weeks: ValueRange?
+    var metric = true
+
+    private var target: String { AccountFormat.weight(targetKg, metric: metric) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
@@ -94,7 +100,7 @@ struct GoalProgress: View {
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(tone.accent)
                     .accessibilityHidden(true)
-                Text("\(Format.number(targetKg, decimals: 1)) kg").textStyle(.subheadline).foregroundStyle(tone.ink)
+                Text(target).textStyle(.subheadline).foregroundStyle(tone.ink)
                 Spacer(minLength: Space.xs)
                 if let weeks {
                     Text("\(Format.range(weeks.lower.rounded(), weeks.upper.rounded())) wk")
@@ -122,7 +128,7 @@ struct GoalProgress: View {
     }
 
     private var accessibilitySummary: String {
-        var text = "Milestone \(Format.number(targetKg, decimals: 1)) kilograms"
+        var text = "Milestone \(target)"
         if let progress { text += ", \(progress.formatted(.percent.precision(.fractionLength(0)))) of the way" }
         if let weeks { text += ", projected \(Format.number(weeks.lower.rounded())) to \(Format.number(weeks.upper.rounded())) weeks" }
         return text
@@ -136,11 +142,12 @@ struct JourneyBodyCard: View {
     @Environment(\.surfaceTone) private var tone
     let start: BodySize?
     let current: BodySize?
+    var metric = true
     @State private var settled = false
 
     var body: some View {
         HStack(alignment: .center, spacing: Space.l) {
-            BodyFigure(start: start, current: settled ? current : (start ?? current))
+            BodyFigure(start: start, current: settled ? current : (start ?? current), metric: metric)
                 .frame(height: 200)
                 .accessibilityIdentifier("journey.bodyFigure")
             VStack(alignment: .leading, spacing: Space.m) {
@@ -163,8 +170,10 @@ struct JourneyBodyCard: View {
 
     /// Weight when there is one, else the waist. Never a made-up number.
     private func value(_ size: BodySize?) -> String? {
-        if let kg = size?.weightKg { return "\(Format.number(kg, decimals: 1)) kg" }
-        if let cm = size?.waistCm { return "\(Format.number(cm, decimals: 1)) cm waist" }
+        if let kg = size?.weightKg { return AccountFormat.weight(kg, metric: metric) }
+        if let cm = size?.waistCm {
+            return metric ? "\(Format.number(cm, decimals: 1)) cm waist" : "\(Format.number(cm / Units.cmPerInch, decimals: 1)) in waist"
+        }
         return nil
     }
 }

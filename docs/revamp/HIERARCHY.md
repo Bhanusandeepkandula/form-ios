@@ -91,11 +91,12 @@ per step, bottle choice = selection.
 
 ## 4. Navigation
 
-Native `TabView` only (no custom pill): Today, Overview, Recipes, You, with FILLED SF Symbols.
-Coach is a separate round button detached to the side of the tab bar (iOS 26
-`Tab(role: .search)`), and a normal tab before iOS 26. The system tab bar sets the bottom safe
-area, so screens never add their own bottom padding for it. The Coach composer (attach, text
-field, send) sits above the keyboard and is never covered by the tab bar.
+A Liquid Glass bar (Apple's `glassEffect`, ultra thin material before iOS 26) with four tabs,
+Today, Overview, Recipes, You, in filled SF Symbols, and Coach as a separate round glass button
+beside it, like Search in Apple's apps. iOS 27 no longer detaches a `.search` role tab, so the bar
+is drawn by the app while the system `TabView` keeps selection and state. Coach opens as a
+full-screen chat with a close button, so its composer never shares the bottom edge with the bar.
+The bar hides while the keyboard is up.
 
 ## 5. Haptics (`ios/FORM/DesignSystem/Haptics.swift`)
 

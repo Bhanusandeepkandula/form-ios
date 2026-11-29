@@ -182,7 +182,8 @@ struct PlanRevealView: View {
             HStack(alignment: .firstTextBaseline) {
                 Numeral(value: plan.bmi.map { Format.number($0, decimals: 1) } ?? Format.missing, unit: "BMI", style: .numeralMedium)
                 Spacer()
-                Text(plan.bmiBand?.title ?? "").textStyle(.headline).foregroundStyle(tone.attention)
+                Text(plan.bmiBand?.title ?? "").textStyle(.headline)
+                    .foregroundStyle(plan.bmiBand == .healthy ? tone.ink : tone.attention)
             }
             Text("A screening number, not the goal.")
                 .textStyle(.footnote)

@@ -249,7 +249,7 @@ public struct NightSummary: Sendable, Hashable {
 ///    - still: none of that. Snoring alone does not make an epoch restless.
 /// 3. Falling asleep: everything before the first 2 still epochs in a row (10 quiet minutes)
 ///    counts as awake. After that, awake signals are awake, restless epochs are light, and still
-///    epochs are light until the phone has been still for 20 minutes (4 still epochs in a row),
+///    epochs are light until the phone has been still for 15 minutes (3 still epochs in a row),
 ///    then deep. Without motion data deep sleep cannot be told apart, so still epochs stay light.
 /// 4. Smart alarm: inside the wake window, the first time the last 5 minutes read restless or
 ///    awake (movement or sound rising). Otherwise the end of the window.
@@ -444,7 +444,7 @@ public struct NightScore: Sendable, Hashable {
             Part(title: "Settled", points: Int((settled * 20).rounded()), maximum: 20,
                  detail: "\(Int((s.awakeSeconds / 60).rounded())) min awake after falling asleep"),
             Part(title: "Time in bed asleep", points: Int((share * 15).rounded()), maximum: 15,
-                 detail: "\(Int((efficiency * 100).rounded())) %"),
+                 detail: "\(Int((efficiency * 100).rounded()))% of your time in bed"),
         ]
         return NightScore(value: parts.map(\.points).reduce(0, +), parts: parts)
     }

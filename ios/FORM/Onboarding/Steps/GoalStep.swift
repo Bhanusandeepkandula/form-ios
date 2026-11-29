@@ -16,7 +16,7 @@ struct GoalStep: View {
                     VStack(alignment: .leading, spacing: Space.xs) {
                         FieldLabel(text: "First milestone")
                         ForEach(plan.milestones) { m in
-                            ChoiceRow(title: "Lose \(Format.number(m.percent, decimals: m.percent == m.percent.rounded() ? 0 : 1)) %",
+                            ChoiceRow(title: "Lose \(Format.number(m.percent, decimals: m.percent == m.percent.rounded() ? 0 : 1))%",
                                       detail: AccountFormat.weight(m.targetKg, metric: store.draft.prefersMetric),
                                       isSelected: m.percent == store.draft.milestonePercent) {
                                 store.draft.milestonePercent = m.percent

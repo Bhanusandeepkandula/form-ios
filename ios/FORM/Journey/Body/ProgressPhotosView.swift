@@ -32,6 +32,7 @@ struct ProgressPhotosView: View {
     private var isLocked: Bool { lockEnabled && !isUnlocked }
     private var posePhotos: [ProgressPhoto] { photos.filter { $0.pose == pose } }
     private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+    private var metric: Bool { model.profile?.prefersMetric ?? true }
 
     var body: some View {
         Group {
@@ -94,11 +95,12 @@ struct ProgressPhotosView: View {
             .ignoresSafeArea()
         }
         .sheet(item: $pending) { photo in
-            AddPhotoSheet(photo: photo, weightOn: weightNear, isDemo: model.isDemo)
+            AddPhotoSheet(photo: photo, weightOn: weightNear, isDemo: model.isDemo, metric: metric)
                 .formSheet()
         }
         .sheet(item: $selected) { photo in
-            PhotoDetailSheet(photo: photo)
+            PhotoDetailSheet(photo: photo, metric: metric)
+                .formSheetStyle()
         }
         .alert("Couldn't open that photo", isPresented: $loadFailed) {
             Button("OK", role: .cancel) { Haptics.tap() }
@@ -153,7 +155,7 @@ struct ProgressPhotosView: View {
         VStack(alignment: .leading, spacing: Space.m) {
             DemoBanner()
             Numeral(value: "\(photos.count)", unit: photos.count == 1 ? "photo" : "photos", style: .numeralLarge)
-            Text("Stored only on this iPhone, never edited.").textStyle(.footnote).foregroundStyle(.secondary)
+            Text("Stored only on this iPhone, never edited.").textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
             Picker("Pose", selection: $pose) {
                 ForEach(ProgressPhoto.Pose.allCases) { Text($0.title).tag($0) }
             }
@@ -196,7 +198,7 @@ struct ProgressPhotosView: View {
                                 Haptics.tap()
                                 selected = photo
                             } label: {
-                                PhotoTile(photo: photo)
+                                PhotoTile(photo: photo, metric: metric)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(pose.title) photo, \(photo.takenAt.formatted(date: .abbreviated, time: .omitted))")
@@ -213,7 +215,7 @@ struct ProgressPhotosView: View {
         let after = posePhotos.first { $0.id == afterID } ?? posePhotos.last
         return Panel(title: "Compare", subtitle: "Drag to compare") {
             if let before, let after {
-                PhotoComparison(before: before, after: after)
+                PhotoComparison(before: before, after: after, metric: metric)
                 HStack {
                     photoPicker("Before", selection: $beforeID)
                     Spacer()
@@ -303,6 +305,7 @@ struct AddPhotoSheet: View {
     let photo: PendingPhoto
     let weightOn: @MainActor (Date) -> Double?
     let isDemo: Bool
+    var metric = true
 
     @State private var pose: ProgressPhoto.Pose = .front
     @State private var date = Date.now
@@ -328,7 +331,7 @@ struct AddPhotoSheet: View {
                     DatePicker("Taken", selection: Binding(get: { date }, set: { Haptics.selection(); date = $0 }),
                                in: ...Date.now, displayedComponents: .date)
                     LabeledContent("Weight that day",
-                                   value: weightOn(date).map { "\(Format.number($0, decimals: 1)) kg" } ?? "No weigh-in nearby")
+                                   value: weightOn(date).map { AccountFormat.weight($0, metric: metric) } ?? "No weigh-in nearby")
                 } footer: {
                     Text("Saved exactly as taken, without location data.")
                 }
@@ -383,6 +386,7 @@ struct AddPhotoSheet: View {
 struct PhotoTile: View {
     @Environment(\.surfaceTone) private var tone
     let photo: ProgressPhoto
+    var metric = true
     @State private var image: UIImage?
 
     var body: some View {
@@ -397,7 +401,7 @@ struct PhotoTile: View {
             .clipShape(RoundedRectangle(cornerRadius: Radius.well, style: .continuous))
             Text(photo.takenAt.formatted(.dateTime.day().month(.abbreviated).year()))
                 .textStyle(.footnote).foregroundStyle(tone.ink)
-            Text(photo.weightKg.map { "\(Format.number($0, decimals: 1)) kg" } ?? "No weigh-in")
+            Text(photo.weightKg.map { AccountFormat.weight($0, metric: metric) } ?? "No weigh-in")
                 .textStyle(.footnote).foregroundStyle(tone.ink2)
         }
         .frame(width: 120)
@@ -412,6 +416,7 @@ struct PhotoComparison: View {
     @Environment(\.surfaceTone) private var tone
     let before: ProgressPhoto
     let after: ProgressPhoto
+    var metric = true
     @State private var beforeImage: UIImage?
     @State private var afterImage: UIImage?
     @State private var split: CGFloat = 0.5
@@ -473,7 +478,7 @@ struct PhotoComparison: View {
         VStack(alignment: photo.id == before.id ? .leading : .trailing, spacing: 0) {
             Text(label).textStyle(.headline).foregroundStyle(tone.ink)
             Text(photo.takenAt.formatted(date: .abbreviated, time: .omitted)).textStyle(.footnote).foregroundStyle(tone.ink2)
-            Text(photo.weightKg.map { "\(Format.number($0, decimals: 1)) kg" } ?? "No weigh-in")
+            Text(photo.weightKg.map { AccountFormat.weight($0, metric: metric) } ?? "No weigh-in")
                 .textStyle(.footnote).foregroundStyle(tone.ink2)
         }
     }
@@ -484,6 +489,7 @@ struct PhotoDetailSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     let photo: ProgressPhoto
+    var metric = true
     @State private var image: UIImage?
     @State private var confirmDelete = false
 
@@ -503,8 +509,8 @@ struct PhotoDetailSheet: View {
                 .clipShape(RoundedRectangle(cornerRadius: Radius.well, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(photo.takenAt.formatted(date: .long, time: .omitted)).textStyle(.headline)
-                    Text(photo.weightKg.map { "\(Format.number($0, decimals: 1)) kg that day" } ?? "No weigh-in near this date")
-                        .textStyle(.subheadline).foregroundStyle(.secondary)
+                    Text(photo.weightKg.map { "\(AccountFormat.weight($0, metric: metric)) that day" } ?? "No weigh-in near this date")
+                        .textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                 }
             }
             .padding(Space.gutter)
@@ -513,18 +519,19 @@ struct PhotoDetailSheet: View {
             .navigationTitle(photo.pose.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         Haptics.press()
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .destructiveAction) {
-                    Button("Delete", role: .destructive) {
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
                         Haptics.tap()
                         confirmDelete = true
                     }
-                        .accessibilityIdentifier("photos.delete")
+                    .tint(Palette.attention)
+                    .accessibilityIdentifier("photos.delete")
                 }
             }
             .confirmationDialog("Delete this photo?", isPresented: $confirmDelete, titleVisibility: .visible) {

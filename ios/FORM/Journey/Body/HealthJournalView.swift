@@ -55,7 +55,7 @@ struct HealthJournalView: View {
         VStack(alignment: .leading, spacing: Space.m) {
             DemoBanner()
             Numeral(value: "\(entries.count)", unit: entries.count == 1 ? "entry" : "entries", style: .numeralLarge)
-            Text(BodyJournalCopy.notADiagnosis).textStyle(.footnote).foregroundStyle(.secondary)
+            Text(BodyJournalCopy.notADiagnosis).textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
             if hasRecentUrgent {
                 Notice(text: BodyJournalCopy.urgentCare, isAttention: true)
                     .accessibilityIdentifier("journal.urgent")
@@ -195,6 +195,7 @@ struct JournalRow: View {
     @Environment(\.surfaceTone) private var tone
     let entry: JournalEntry
     let onDelete: @MainActor () -> Void
+    @State private var confirmDelete = false
 
     var body: some View {
         HStack(spacing: Space.s) {
@@ -208,8 +209,8 @@ struct JournalRow: View {
             Spacer()
             Menu {
                 Button("Delete", systemImage: "trash", role: .destructive) {
-                    Haptics.warning()
-                    onDelete()
+                    Haptics.tap()
+                    confirmDelete = true
                 }
             } label: {
                 Image(systemName: "ellipsis")
@@ -219,6 +220,14 @@ struct JournalRow: View {
             .accessibilityLabel("Options for \(entry.title)")
         }
         .padding(.vertical, Space.xs)
+        .confirmationDialog("Delete this entry?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Haptics.warning()
+                onDelete()
+            }
+        } message: {
+            Text("It's removed from this iPhone for good.")
+        }
     }
 
     private var primary: String {

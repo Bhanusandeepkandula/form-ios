@@ -1,39 +1,60 @@
 import SwiftUI
+import UIKit
 
-/// The native tab bar: Today, Overview, Recipes and You, with filled symbols. Coach is the round
-/// button detached at the trailing side of the bar on iOS 26 (a `.search` role tab with its own
-/// title and symbol; nothing is searchable, so selecting it just shows the Coach screen). Before
-/// iOS 26 Coach is a normal fifth tab. The system bar sets the bottom safe area, so screens add no
-/// padding for it and the Coach composer sits above it (or above the keyboard).
+/// Four tabs (Today, Overview, Recipes, You) in a Liquid Glass bar, and Coach as its own round
+/// glass button detached beside it, like Search in Apple's apps. iOS 27 no longer splits a
+/// `.search` role tab out of the system bar, so the bar is drawn here with Apple's own glass
+/// material (`glassEffect`, ultra thin material before iOS 26); the system `TabView` still owns
+/// selection, state restoration and each tab's navigation. Coach opens as a full-screen chat, so
+/// its composer never shares the bottom edge with the bar.
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @SceneStorage("form.tab") private var selection: TabID = .today
     @State private var trackers = TrackerSelection()
+    @State private var showsCoach = false
+    @State private var keyboardShown = false
 
     enum TabID: String, CaseIterable { case today, overview, recipes, coach, you }
 
     var body: some View {
-        TabView(selection: tabSelection) {
+        TabView(selection: $selection) {
             Tab("Today", systemImage: TabID.today.symbol, value: TabID.today) {
-                TodayView()
+                TodayView().toolbar(.hidden, for: .tabBar)
             }
             Tab("Overview", systemImage: TabID.overview.symbol, value: TabID.overview) {
-                NavigationStack { OverviewView(onAskCoach: { selection = .coach }) }
+                NavigationStack { OverviewView(onAskCoach: { openCoach() }) }
+                    .toolbar(.hidden, for: .tabBar)
             }
             Tab("Recipes", systemImage: TabID.recipes.symbol, value: TabID.recipes) {
-                RecipesTab()
+                RecipesTab().toolbar(.hidden, for: .tabBar)
             }
             Tab("You", systemImage: TabID.you.symbol, value: TabID.you) {
-                YouView()
-            }
-            Tab("Coach", systemImage: TabID.coach.symbol, value: TabID.coach, role: Self.coachRole) {
-                CoachView(host: .live(model: model, context: context))
+                YouView().toolbar(.hidden, for: .tabBar)
             }
         }
         .tint(Palette.panelAccent)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !keyboardShown {
+                FormTabBar(selection: tabSelection, onCoach: { Haptics.press(); openCoach() })
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: keyboardShown)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardShown = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardShown = false
+        }
+        .fullScreenCover(isPresented: $showsCoach) {
+            CoachView(host: .live(model: model, context: context), onClose: { showsCoach = false })
+                .environment(trackers)
+        }
         .environment(trackers)
         .onAppear {
+            // Coach used to be a tab; a restored selection of it lands on Today.
+            if selection == .coach { selection = .today }
             if let start = model.launch.startTab { route(start) }
         }
         .task { await model.refreshActivity() }
@@ -41,6 +62,8 @@ struct MainTabView: View {
             if let destination = PlatformRouter.shared.consumeDestination() { route(destination.rawValue) }
         }
     }
+
+    private func openCoach() { showsCoach = true }
 
     /// The person's tab taps: one selection haptic per change. Programmatic routing sets
     /// `selection` directly and plays nothing.
@@ -53,13 +76,6 @@ struct MainTabView: View {
                 selection = tab
             }
         )
-    }
-
-    /// iOS 26 detaches a `.search` tab into a round button beside the bar. Earlier systems get a
-    /// plain tab.
-    private static var coachRole: TabRole? {
-        if #available(iOS 26.0, *) { return .search }
-        return nil
     }
 
     /// Deep links and `-tab` launch arguments. v3 tab names map onto their v4 homes.
@@ -80,22 +96,131 @@ struct MainTabView: View {
         case "overview": selection = .overview
         case "recipes": selection = .recipes
         case "journey", "you": selection = .you
-        case "coach": selection = .coach
+        case "coach": showsCoach = true
         default: break
         }
     }
 }
 
 extension MainTabView.TabID {
-    /// Filled symbols (SF Symbols 6).
+    var title: String {
+        switch self {
+        case .today: "Today"
+        case .overview: "Overview"
+        case .recipes: "Recipes"
+        case .coach: "Coach"
+        case .you: "You"
+        }
+    }
+
+    /// Filled symbols (SF Symbols 6). One family: solid glyphs of similar weight.
     var symbol: String {
         switch self {
-        // One family: solid glyphs of similar weight, each saying what the tab is for.
         case .today: "figure.walk"
         case .overview: "chart.pie.fill"
         case .recipes: "fork.knife"
         case .coach: "sparkles"
         case .you: "person.fill"
+        }
+    }
+}
+
+/// The bar: a glass capsule with the four tabs (icon over a small label, the selected one on a
+/// lighter capsule that slides) and, 12 pt to its right, the round glass Coach button.
+private struct FormTabBar: View {
+    @Binding var selection: MainTabView.TabID
+    let onCoach: () -> Void
+    @Namespace private var highlight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let tabs: [MainTabView.TabID] = [.today, .overview, .recipes, .you]
+    private let height: CGFloat = 62
+
+    var body: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 0) {
+                ForEach(Array(tabs.enumerated()), id: \.element) { index, tab in
+                    item(tab, index: index)
+                }
+            }
+            .padding(4)
+            .frame(height: height)
+            .modifier(BarGlass(circle: false))
+
+            Button(action: onCoach) {
+                Image(systemName: MainTabView.TabID.coach.symbol)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(Palette.panelAccent)
+                    .frame(width: height, height: height)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .modifier(BarGlass(circle: true))
+            .accessibilityLabel("Coach")
+            .accessibilityHint("Opens the coach chat")
+            .accessibilityIdentifier("tab.coach")
+        }
+        .padding(.horizontal, Space.gutter)
+        .padding(.bottom, Space.xxs)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func item(_ tab: MainTabView.TabID, index: Int) -> some View {
+        let selected = tab == selection
+        return Button {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.82)) { selection = tab }
+        } label: {
+            VStack(spacing: 2) {
+                Image(systemName: tab.symbol)
+                    .font(.system(size: 20, weight: .semibold))
+                    .frame(height: 24)
+                // The system tab bar's label size; scales with Dynamic Type through Large Content Viewer.
+                Text(tab.title)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(selected ? Palette.panelAccent : Color.primary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                if selected {
+                    Capsule()
+                        .fill(Color.primary.opacity(0.1))
+                        .matchedGeometryEffect(id: "selected", in: highlight)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityValue("Tab \(index + 1) of \(tabs.count)")
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .accessibilityShowsLargeContentViewer { Label(tab.title, systemImage: tab.symbol) }
+    }
+}
+
+/// Liquid Glass on iOS 26+, ultra thin material before; both go solid with Reduce Transparency.
+private struct BarGlass: ViewModifier {
+    let circle: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            if circle {
+                content.glassEffect(.regular.interactive(), in: Circle())
+            } else {
+                content.glassEffect(.regular.interactive(), in: Capsule())
+            }
+        } else {
+            if circle {
+                content
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+            } else {
+                content
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+            }
         }
     }
 }

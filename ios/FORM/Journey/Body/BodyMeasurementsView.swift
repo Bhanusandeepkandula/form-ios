@@ -64,9 +64,9 @@ struct BodyMeasurementsView: View {
                 BigStat(label: "Since you started", value: waistChange.map { display($0.delta, .waist) }, decimals: 1, unit: unit.symbol)
             }
             if waistToHeight != nil {
-                Text("Under 0.5 is the healthy range in NICE guidance.").textStyle(.footnote).foregroundStyle(.secondary)
+                Text("Under 0.5 is the healthy range (NICE guidance).").textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
             } else if model.profile?.heightCm == nil {
-                Text("Add your height to see waist to height.").textStyle(.footnote).foregroundStyle(.secondary)
+                Text("Add your height in Account to see waist to height.").textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
             }
         }
     }
@@ -136,6 +136,7 @@ struct MeasurementRow: View {
     let session: BodyMeasurement
     let unit: BodyLengthUnit
     let onDelete: @MainActor () -> Void
+    @State private var confirmDelete = false
 
     var body: some View {
         HStack(spacing: Space.s) {
@@ -150,8 +151,8 @@ struct MeasurementRow: View {
             ProvenanceTag(provenance: session.provenance)
             Menu {
                 Button("Delete", systemImage: "trash", role: .destructive) {
-                    Haptics.warning()
-                    onDelete()
+                    Haptics.tap()
+                    confirmDelete = true
                 }
             } label: {
                 Image(systemName: "ellipsis")
@@ -161,6 +162,14 @@ struct MeasurementRow: View {
             .accessibilityLabel("Options for \(session.date.formatted(date: .abbreviated, time: .omitted))")
         }
         .padding(.vertical, Space.xs)
+        .confirmationDialog("Delete these measurements?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Haptics.warning()
+                onDelete()
+            }
+        } message: {
+            Text("They're removed from this iPhone for good.")
+        }
     }
 
     private var summary: String {
