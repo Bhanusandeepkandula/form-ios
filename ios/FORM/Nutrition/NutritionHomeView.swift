@@ -55,6 +55,7 @@ struct NutritionHomeView: View {
                 todayPanel
                 kitchenPanel
             }
+            .logToastHost()
             .navigationTitle("Nutrition")
             .toolbarColorScheme(.dark, for: .navigationBar)
             .formNavigationSubtitle(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))

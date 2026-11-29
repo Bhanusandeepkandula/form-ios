@@ -12,14 +12,7 @@ struct ScanHost {
     /// kcal number, so the midpoint of the reviewed range is stored and `isEstimate` is set.
     @MainActor
     static func live(model: AppModel, context: ModelContext) -> ScanHost {
-        ScanHost { meal in
-            let all = (try? context.fetch(FetchDescriptor<MealLog>())) ?? []
-            let slot = (all.filter { Calendar.current.isDateInToday($0.day) }.map(\.slot).max() ?? -1) + 1
-            context.insert(MealLog(day: .now, slot: slot, name: meal.name, status: .eaten,
-                                   kcal: meal.kcalMidpoint, proteinG: (meal.proteinG ?? 0).rounded(),
-                                   isEstimate: true, isDemo: model.isDemo))
-            try? context.save()
-        }
+        .mealLog(model: model, context: context)
     }
 }
 
