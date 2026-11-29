@@ -1,0 +1,136 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "bmi": 44.84962673629051,
+        "bmiBand": "obesity3",
+        "bmrLower": 2518.0,
+        "bmrUpper": 2518.0,
+        "caloriesLower": 2200.0,
+        "caloriesUpper": 2400.0,
+        "milestones": [
+          142.5,
+          138.8,
+          135.0
+        ],
+        "proteinLower": 120.0,
+        "proteinUpper": 140.0,
+        "tdeeLower": 3021.6,
+        "tdeeUpper": 3021.6
+      },
+      "input": {
+        "activity": "sedentary",
+        "ageYears": 26,
+        "heightCm": 182.88,
+        "name": "owner-fixture",
+        "population": "asian",
+        "sex": "male",
+        "weightKg": 150
+      }
+    },
+    {
+      "expected": {
+        "bmi": 30.863035868869737,
+        "bmiBand": "obesity1",
+        "bmrLower": 1507.75,
+        "bmrUpper": 1507.75,
+        "caloriesLower": 1700.0,
+        "caloriesUpper": 1850.0,
+        "milestones": [
+          77.9,
+          75.9,
+          73.8
+        ],
+        "proteinLower": 100.0,
+        "proteinUpper": 110.0,
+        "tdeeLower": 2337.0125000000003,
+        "tdeeUpper": 2337.0125000000003
+      },
+      "input": {
+        "activity": "moderate",
+        "ageYears": 34,
+        "heightCm": 163,
+        "name": "female-moderate",
+        "sex": "female",
+        "weightKg": 82
+      }
+    },
+    {
+      "expected": {
+        "bmi": 32.871972318339104,
+        "bmiBand": "obesity1",
+        "bmrLower": 1626.5,
+        "bmrUpper": 1792.5,
+        "caloriesLower": 1600.0,
+        "caloriesUpper": 2000.0,
+        "milestones": [
+          90.3,
+          87.9,
+          85.5
+        ],
+        "proteinLower": 100.0,
+        "proteinUpper": 120.0,
+        "tdeeLower": 2236.4375,
+        "tdeeUpper": 2464.6875
+      },
+      "input": {
+        "activity": "light",
+        "ageYears": 45,
+        "heightCm": 170,
+        "name": "unspecified-light",
+        "sex": "unspecified",
+        "weightKg": 95
+      }
+    },
+    {
+      "expected": {
+        "bmi": 23.355636914530994,
+        "bmiBand": "healthy",
+        "bmrLower": 1707.5,
+        "bmrUpper": 1707.5,
+        "caloriesLower": 1900.0,
+        "caloriesUpper": 2050.0,
+        "proteinLower": 110.0,
+        "proteinUpper": 120.0,
+        "tdeeLower": 2347.8125,
+        "tdeeUpper": 2347.8125
+      },
+      "input": {
+        "activity": "light",
+        "ageYears": 30,
+        "heightCm": 178,
+        "name": "healthy-male",
+        "sex": "male",
+        "weightKg": 74
+      }
+    },
+    {
+      "expected": {
+        "bmi": 27.555555555555557,
+        "bmiBand": "overweight",
+        "bmrLower": 1096.5,
+        "bmrUpper": 1096.5,
+        "caloriesLower": 1200,
+        "caloriesUpper": 1200,
+        "milestones": [
+          58.9,
+          57.4,
+          55.8
+        ],
+        "proteinLower": 80.0,
+        "proteinUpper": 90.0,
+        "tdeeLower": 1315.8,
+        "tdeeUpper": 1315.8
+      },
+      "input": {
+        "activity": "sedentary",
+        "ageYears": 60,
+        "heightCm": 150,
+        "name": "small-female-floor",
+        "sex": "female",
+        "weightKg": 62
+      }
+    }
+  ],
+  "generatedBy": "scripts/engine_reference.py"
+}

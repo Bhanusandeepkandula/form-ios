@@ -1,0 +1,119 @@
+name: iOS build, tests & screenshots
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner label"
+        default: "xcode-27"
+        type: choice
+        options: [xcode-27, macos-26, macos-15]
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine-linux:
+    name: Engine tests (Linux, Swift + Python reference)
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reference fixtures are current
+        run: |
+          apt-get update -qq && apt-get install -y -qq python3 >/dev/null
+          python3 scripts/engine_reference.py --check
+      - name: swift test (FormCore)
+        working-directory: ios/Packages/FormCore
+        run: swift test --parallel
+
+  ios:
+    name: App build, UI tests & screenshots (simulator)
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest installed Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Engine tests on macOS
+        working-directory: ios/Packages/FormCore
+        run: swift test
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Pick newest iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys, re
+          d = json.load(sys.stdin)["devices"]
+          best = None
+          for runtime, devs in d.items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if not m: continue
+              ver = (int(m.group(1)), int(m.group(2)))
+              for dev in devs:
+                  name = dev["name"]
+                  if not name.startswith("iPhone") or "Duo" in name or "e" == name.split()[-1][-1:]: continue
+                  score = (ver, "Pro" in name and "Max" not in name, name)
+                  if best is None or score > best[0]: best = (score, dev["udid"], name, runtime)
+          print(best[1]); print(best[2], best[3], file=sys.stderr)
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+
+      - name: Build & run UI tests
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project FORM.xcodeproj -scheme FORM \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath build/Tests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcbeautify --renderer github-actions
+
+      - name: Export screenshots & summary
+        if: always()
+        working-directory: ios
+        run: |
+          mkdir -p build/screenshots
+          if [ -d build/Tests.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/screenshots || true
+            xcrun xcresulttool get test-results summary --path build/Tests.xcresult --compact > build/summary.json || true
+            python3 ../scripts/ci_screenshot_names.py build/screenshots >> "$GITHUB_STEP_SUMMARY" || true
+          fi
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            ios/build/screenshots
+            ios/build/summary.json
+          if-no-files-found: warn
+
+      - name: Upload result bundle on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcresult
+          path: ios/build/Tests.xcresult

@@ -1,0 +1,84 @@
+name: TestFlight (manual)
+
+# Ships a signed build to TestFlight from GitHub's cloud Mac — no Mac needed on your side.
+# One-time setup (all in a browser, works from Windows) is in docs/INSTALL_ON_IPHONE.md.
+# Required repository secrets:
+#   APPLE_TEAM_ID            10-character team ID (developer.apple.com › Membership)
+#   ASC_KEY_ID               App Store Connect API key ID (Users and Access › Integrations › Keys, Admin role)
+#   ASC_ISSUER_ID            Issuer ID shown on the same page
+#   ASC_KEY_P8_BASE64        base64 of the downloaded AuthKey_XXXX.p8
+
+on:
+  workflow_dispatch:
+
+jobs:
+  testflight:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets are present
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          missing=0
+          for v in TEAM KEY ISSUER P8; do [ -z "${!v}" ] && echo "::error::secret for $v is missing" && missing=1; done
+          exit $missing
+
+      - name: Select newest installed Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)"
+
+      - name: Generate project
+        working-directory: ios
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Write API key
+        run: |
+          mkdir -p ~/private_keys
+          echo "${{ secrets.ASC_KEY_P8_BASE64 }}" | base64 --decode > ~/private_keys/AuthKey.p8
+
+      - name: Archive (cloud-managed signing)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project FORM.xcodeproj -scheme FORM -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/FORM.xcarchive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey.p8 \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            | xcbeautify
+
+      - name: Upload to App Store Connect
+        working-directory: ios
+        run: |
+          cat > build/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath build/FORM.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey.p8 \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+
+      - name: Remove key
+        if: always()
+        run: rm -rf ~/private_keys

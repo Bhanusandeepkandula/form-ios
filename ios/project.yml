@@ -1,0 +1,80 @@
+name: FORM
+options:
+  bundleIdPrefix: app.form
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+packages:
+  FormCore:
+    path: Packages/FormCore
+targets:
+  FORM:
+    type: application
+    platform: iOS
+    sources:
+      - path: FORM
+    dependencies:
+      - package: FormCore
+      - sdk: HealthKit.framework
+      - sdk: Charts.framework
+    entitlements:
+      path: FORM/Support/FORM.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    info:
+      path: FORM/Support/Info.plist
+      properties:
+        CFBundleDisplayName: FORM
+        UILaunchScreen:
+          UIColorName: HeroCanvas
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSHealthShareUsageDescription: "FORM reads the measurements you choose — like weight, steps, sleep and heart rate — to show your trends and keep your plan safe. Health data stays on this iPhone unless you turn on coach sharing."
+        NSHealthUpdateUsageDescription: "FORM can save the meals and workouts you log to Apple Health, only if you allow it."
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.form.coach
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+  FORMUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: FORMUITests
+    dependencies:
+      - target: FORM
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.form.coach.uitests
+        TEST_TARGET_NAME: FORM
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  FORM:
+    build:
+      targets:
+        FORM: all
+        FORMUITests: [test]
+    test:
+      targets:
+        - FORMUITests
+      gatherCoverageData: false
