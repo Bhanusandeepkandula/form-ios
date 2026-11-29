@@ -183,6 +183,10 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
                     .frame(minHeight: max(viewport - heroHeight + Self.bottomGap, 0), alignment: .top)
                     .background(RoundedRectangle(cornerRadius: Radius.sheet, style: .continuous).fill(Palette.surface))
                     .padding(.horizontal, Self.cardInset)
+                // The fun fact waits on the canvas below the card, out of the way of content.
+                FunFactLine(topic: tracker.funFactTopic)
+                    .tone(tracker.tone)
+                    .padding(.bottom, Self.barRoom)
             }
         }
         .contentMargins(.bottom, Self.cardInset, for: .scrollContent)
@@ -190,7 +194,6 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         .scrollPosition($scroll)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .funFactFooter(tracker.funFactTopic, lift: Self.barRoom)
         .tone(.panel)
     }
 

@@ -177,3 +177,30 @@ private struct FunFactFooter: ViewModifier {
             }
     }
 }
+
+/// The fun fact as ordinary content, for pages that end in a floating card: it sits on the
+/// canvas after the card, so it can never be drawn over the page. A new fact each visit.
+struct FunFactLine: View {
+    let topic: FunFactTopic
+    @AppStorage private var index: Int
+    @Environment(\.surfaceTone) private var tone
+
+    init(topic: FunFactTopic) {
+        self.topic = topic
+        _index = AppStorage(wrappedValue: 0, "form.funFact.\(topic.rawValue)")
+    }
+
+    var body: some View {
+        let facts = topic.facts
+        Text(facts[((index % facts.count) + facts.count) % facts.count])
+            .textStyle(.headline)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(tone.ink)
+            .frame(maxWidth: 560)
+            .padding(.horizontal, Space.xl)
+            .padding(.vertical, Space.l)
+            .frame(maxWidth: .infinity)
+            .onDisappear { index += 1 }
+            .accessibilityIdentifier("funfact.\(topic.rawValue)")
+    }
+}
