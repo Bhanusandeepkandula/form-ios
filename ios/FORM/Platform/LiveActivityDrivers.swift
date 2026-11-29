@@ -62,13 +62,15 @@ final class LiveWorkoutActivityDriver: WorkoutActivityDriver {
         }
     }
 
-    private static func activity(for sessionID: UUID) -> Activity<WorkoutActivityAttributes>? {
+    /// Nonisolated so the returned activity isn't tied to the main actor; it is handed straight to
+    /// ActivityKit's async calls without crossing an isolation boundary (Swift 6 region checks).
+    nonisolated private static func activity(for sessionID: UUID) -> Activity<WorkoutActivityAttributes>? {
         Activity<WorkoutActivityAttributes>.activities.first { $0.attributes.sessionID == sessionID.uuidString }
     }
 
     /// Maps Training's snapshot. The rest start is kept from the previous state while the rest end
     /// is unchanged, so the progress bar doesn't restart on every update.
-    static func state(_ s: WorkoutActivitySnapshot, previous: WorkoutActivityAttributes.ContentState?) -> WorkoutActivityAttributes.ContentState {
+    nonisolated static func state(_ s: WorkoutActivitySnapshot, previous: WorkoutActivityAttributes.ContentState?) -> WorkoutActivityAttributes.ContentState {
         var restStart: Date?
         if let end = s.restEndsAt {
             restStart = (previous?.restEndsAt == end ? previous?.restStartedAt : nil) ?? .now
@@ -87,7 +89,7 @@ final class LiveWorkoutActivityDriver: WorkoutActivityDriver {
         }
     }
 
-    private static func content(_ state: WorkoutActivityAttributes.ContentState) -> ActivityContent<WorkoutActivityAttributes.ContentState> {
+    nonisolated private static func content(_ state: WorkoutActivityAttributes.ContentState) -> ActivityContent<WorkoutActivityAttributes.ContentState> {
         // Stale shortly after the rest ends, or after an hour without updates.
         let stale = (state.restEndsAt ?? .now.addingTimeInterval(3600)).addingTimeInterval(10 * 60)
         return ActivityContent(state: state, staleDate: stale, relevanceScore: 80)
@@ -98,13 +100,15 @@ final class LiveWorkoutActivityDriver: WorkoutActivityDriver {
 final class LiveMealPrepActivityDriver {
     static let shared = LiveMealPrepActivityDriver()
 
-    private var activity: Activity<MealPrepActivityAttributes>?
+    /// The running activity is looked up from ActivityKit each time rather than stored, so it
+    /// never lives in main-actor state (Swift 6 region checks).
+    private var running = false
     private var lastTask: Task<Void, Never>?
 
     init() {}
 
     var isAvailable: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
-    var isRunning: Bool { activity != nil }
+    var isRunning: Bool { running }
 
     func start(sessionName: String, stepTitle: String, stepNumber: Int, stepCount: Int, timerEndsAt: Date? = nil) {
         let state = MealPrepActivityAttributes.ContentState(stepTitle: stepTitle, stepNumber: stepNumber, stepCount: stepCount,
@@ -113,28 +117,28 @@ final class LiveMealPrepActivityDriver {
             await driver.endAllNow()
             guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
             let attributes = MealPrepActivityAttributes(sessionName: sessionName, startedAt: .now)
-            driver.activity = try? Activity.request(attributes: attributes, content: Self.content(state), pushType: nil)
+            driver.running = (try? Activity.request(attributes: attributes, content: Self.content(state), pushType: nil)) != nil
         }
     }
 
     func update(stepTitle: String, stepNumber: Int, stepCount: Int, timerEndsAt: Date? = nil) {
         let state = MealPrepActivityAttributes.ContentState(stepTitle: stepTitle, stepNumber: stepNumber, stepCount: stepCount,
                                                             timerStartedAt: timerEndsAt == nil ? nil : .now, timerEndsAt: timerEndsAt)
-        enqueue { driver in
-            guard let activity = driver.activity else { return }
+        enqueue { _ in
+            guard let activity = Self.current() else { return }
             await activity.update(Self.content(state))
         }
     }
 
     func end() {
         enqueue { driver in
-            guard let activity = driver.activity else { return }
+            driver.running = false
+            guard let activity = Self.current() else { return }
             var final = activity.content.state
             final.isFinished = true
             final.timerStartedAt = nil
             final.timerEndsAt = nil
             await activity.end(ActivityContent(state: final, staleDate: nil), dismissalPolicy: .after(.now.addingTimeInterval(5 * 60)))
-            driver.activity = nil
         }
     }
 
@@ -144,10 +148,14 @@ final class LiveMealPrepActivityDriver {
     }
 
     private func endAllNow() async {
-        for running in Activity<MealPrepActivityAttributes>.activities {
-            await running.end(nil, dismissalPolicy: .immediate)
+        for live in Activity<MealPrepActivityAttributes>.activities {
+            await live.end(nil, dismissalPolicy: .immediate)
         }
-        activity = nil
+        running = false
+    }
+
+    nonisolated private static func current() -> Activity<MealPrepActivityAttributes>? {
+        Activity<MealPrepActivityAttributes>.activities.first
     }
 
     private func enqueue(_ work: @escaping @MainActor (LiveMealPrepActivityDriver) async -> Void) {
@@ -159,7 +167,7 @@ final class LiveMealPrepActivityDriver {
         }
     }
 
-    private static func content(_ state: MealPrepActivityAttributes.ContentState) -> ActivityContent<MealPrepActivityAttributes.ContentState> {
+    nonisolated private static func content(_ state: MealPrepActivityAttributes.ContentState) -> ActivityContent<MealPrepActivityAttributes.ContentState> {
         let stale = (state.timerEndsAt ?? .now.addingTimeInterval(2 * 3600)).addingTimeInterval(10 * 60)
         return ActivityContent(state: state, staleDate: stale, relevanceScore: 70)
     }
