@@ -431,11 +431,15 @@ private struct SetCard: View {
                 Text(TrainingSafety.response(to: draft.painKind).message)
                     .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             }
-            TextField("Notes", text: $draft.notes, axis: .vertical)
-                .textStyle(.body)
-                .lineLimit(1...3)
-                .frame(minHeight: Size.minTouch)
-                .accessibilityIdentifier("workout.notes")
+            HStack(alignment: .bottom, spacing: Space.xs) {
+                TextField("Notes", text: $draft.notes, axis: .vertical)
+                    .textStyle(.body)
+                    .lineLimit(1...3)
+                    .frame(minHeight: Size.minTouch)
+                    .accessibilityIdentifier("workout.notes")
+                VoiceInputButton(text: $draft.notes)
+                    .accessibilityIdentifier("workout.notes.mic")
+            }
             PrimaryButton(title: draft.pain ? "Log and stop" : "Set done", emphasis: draft.pain ? .stop : .accent,
                           isEnabled: !isPaused, action: log)
                 .accessibilityIdentifier("workout.logSet")

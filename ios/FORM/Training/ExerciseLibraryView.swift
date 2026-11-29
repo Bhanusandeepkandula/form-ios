@@ -23,6 +23,7 @@ struct ExerciseLibraryView: View {
     var body: some View {
         ScreenScroll(funFact: .exercise) {
             VStack(alignment: .leading, spacing: Space.m) {
+                RecipeSearchField(text: $query, prompt: "Exercise or muscle")
                 Numeral(value: "\(results.count)", unit: results.count == 1 ? "exercise" : "exercises", style: .numeralLarge)
                     .animation(Motion.number, value: results.count)
                 FlowLayout {
@@ -73,7 +74,6 @@ struct ExerciseLibraryView: View {
         }
         .navigationTitle("Exercises")
         .canvasNavigationBar()
-        .searchable(text: $query, prompt: "Exercise or muscle")
         .onAppear {
             guard !seeded else { return }
             seeded = true

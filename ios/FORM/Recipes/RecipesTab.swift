@@ -16,6 +16,7 @@ struct RecipesTab: View {
 struct RecipeSearchField: View {
     @Environment(\.surfaceTone) private var tone
     @Binding var text: String
+    var prompt = "Search recipes"
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -24,7 +25,7 @@ struct RecipeSearchField: View {
                 .font(.body.weight(.semibold))
                 .foregroundStyle(tone.ink2)
                 .accessibilityHidden(true)
-            TextField("Search recipes", text: $text, prompt: Text("Search recipes").foregroundStyle(tone.ink2))
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(tone.ink2))
                 .textStyle(.body)
                 .foregroundStyle(tone.ink)
                 .tint(tone.ink)
