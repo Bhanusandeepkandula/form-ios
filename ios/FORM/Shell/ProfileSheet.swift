@@ -38,7 +38,7 @@ struct ProfileSheet: View {
                             LabeledContent("BMR (Mifflin–St Jeor)", value: plan.bmr.map { "\(Format.range($0.lower, $0.upper)) kcal" } ?? "—")
                             LabeledContent("Daily energy (× activity)", value: plan.tdee.map { "\(Format.range($0.lower, $0.upper)) kcal" } ?? "—")
                             LabeledContent("Target range", value: plan.calories.map { "\(Format.range($0.lower, $0.upper)) kcal" } ?? "—")
-                            Text("Estimates, not measurements. FORM calibrates them against 2–4 weeks of your real intake and weight, and never changes them by more than a small step at a time.")
+                            Text("Estimates, tuned with 2–4 weeks of your data.")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
@@ -49,7 +49,7 @@ struct ProfileSheet: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Privacy") {
-                    Text("Your profile and logs live on this iPhone, excluded from iCloud backup. nothing is sent to an AI service unless you turn on coach sharing.")
+                    Text("Stored only on this iPhone. Never sent to AI unless you turn it on.")
                         .font(.footnote)
                 }
                 Section {
@@ -68,7 +68,7 @@ struct ProfileSheet: View {
             .confirmationDialog("Delete everything?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete All Data", role: .destructive) { reset(all: true) }
             } message: {
-                Text("This removes your profile, meals and weigh-ins from this iPhone. Apple Health data isn't touched.")
+                Text("Removes your profile, meals and weigh-ins. Apple Health is untouched.")
             }
         }
     }

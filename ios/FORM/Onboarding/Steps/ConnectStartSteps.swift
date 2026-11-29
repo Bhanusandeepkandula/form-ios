@@ -10,8 +10,8 @@ struct ConnectStep: View {
     private let reads: [(String, String)] = [
         ("scalemass", "Weight, height, body fat"),
         ("figure.walk", "Steps, distance, workouts"),
-        ("bed.double", "Sleep — including ShutEye, if it shares to Health"),
-        ("heart", "Heart rate, resting heart rate, HRV"),
+        ("bed.double", "Sleep, including ShutEye"),
+        ("heart", "Heart rate and HRV"),
     ]
 
     private var secondaryAction: (title: LocalizedStringKey, action: @MainActor () -> Void)? {
@@ -21,7 +21,7 @@ struct ConnectStep: View {
 
     var body: some View {
         OnboardingScaffold(store: store, title: "Connect Apple Health",
-                           subtitle: "Optional. You choose each type on the next screen and can change it any time in Settings.",
+                           subtitle: "Optional. Choose each type next.",
                            cta: isDemo ? "Continue" : "Connect",
                            secondary: secondaryAction,
                            onContinue: connect) {
@@ -39,7 +39,7 @@ struct ConnectStep: View {
             .padding(.horizontal, Space.m)
             .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.surface))
 
-            Notice(text: "Health data stays on this iPhone. Nothing is shared with the AI coach unless you turn that on separately.",
+            Notice(text: "Stays on this iPhone.",
                    systemImage: "lock")
             if requesting { ProgressView() }
         }
@@ -73,20 +73,19 @@ struct StartStep: View {
 
     var body: some View {
         OnboardingScaffold(store: store, title: "When do we start?",
-                           subtitle: "Starting is the habit. Everything else is adjustments.",
-                           cta: choice == .today ? "Start Today" : "Remind Me That Morning",
+                                                      cta: choice == .today ? "Start Today" : "Remind Me That Morning",
                            onContinue: finish) {
             VStack(spacing: Space.xs) {
-                ChoiceRow(title: "Today", detail: "Log what you've eaten so far, or begin tomorrow morning",
+                ChoiceRow(title: "Today", detail: nil,
                           isSelected: choice == .today) { choice = .today }
                     .accessibilityIdentifier("onboarding.start.today")
                 if let plannedDate {
                     ChoiceRow(title: plannedDate.formatted(.dateTime.weekday(.wide).month(.wide).day()),
-                              detail: "Your planned start — we'll remind you at 9:30 AM",
+                              detail: "Reminder at 9:30 AM",
                               isSelected: choice == .planned) { choice = .planned }
                 }
                 if remindError {
-                    Notice(text: "Notifications are off, so there's no reminder. Your plan is still saved.")
+                    Notice(text: "Notifications are off. Your plan is saved.")
                 }
             }
         }

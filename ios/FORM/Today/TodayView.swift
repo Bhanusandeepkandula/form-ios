@@ -66,7 +66,7 @@ struct TodayView: View {
               ? "\(Format.number(ledger.plannedRemainingKcal)) kcal still planned" : nil) {
             ContentStateView(state: todaysMeals.isEmpty ? .empty : .loaded(todaysMeals),
                              emptyTitle: "No meals logged yet",
-                             emptyMessage: "Log what you eat. Estimates are fine — you can correct them later.") { meals in
+                             emptyMessage: "Estimates are fine.") { meals in
                 VStack(spacing: 0) {
                     ForEach(meals) { meal in
                         MealRow(meal: meal)
@@ -92,16 +92,13 @@ struct TodayView: View {
         Panel(title: "Movement", subtitle: model.stepsWeek.isEmpty ? nil : "Steps, last 7 days") {
             ContentStateView(state: model.stepsWeek.isEmpty ? .empty : .loaded(model.stepsWeek),
                              emptyTitle: "No step data",
-                             emptyMessage: "Connect Apple Health in your profile. FORM never guesses steps.") { days in
+                             emptyMessage: "Connect Apple Health in your profile.") { days in
                 HStack(alignment: .firstTextBaseline) {
                     Numeral(value: Format.number(days.last?.value ?? 0), unit: "steps today")
                     Spacer()
                     ProvenanceTag(provenance: .measured)
                 }
                 CapsuleColumns(days: days, goal: 6000)
-                Text("Goal 6,000 — building slowly toward 150 active minutes a week.")
-                    .textStyle(.footnote)
-                    .foregroundStyle(Palette.inkSecondary)
             }
         }
     }

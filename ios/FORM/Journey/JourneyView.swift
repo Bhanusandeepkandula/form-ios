@@ -77,10 +77,10 @@ struct JourneyView: View {
                 BigStat(label: "To milestone", value: toMilestone, decimals: 1, unit: "kg", provenance: .projected)
             }
             if trend.isRapidLoss {
-                Notice(text: "You're losing faster than 1% a week. Let's add food back — fast loss isn't the goal.",
+                Notice(text: "Losing faster than 1% a week. Let's add food back.",
                        systemImage: "exclamationmark.circle", isAttention: true)
             } else if trend.isPlateau {
-                Notice(text: "Steady for 3 weeks. Plateaus are normal; we'll review together at your weekly check-in.")
+                Notice(text: "Steady for 3 weeks. That's normal.")
             }
         }
     }
@@ -107,7 +107,7 @@ struct JourneyView: View {
             .pickerStyle(.segmented)
             ContentStateView(state: visible.count < 2 ? .empty : .loaded(visible),
                              emptyTitle: "Two weigh-ins start a line",
-                             emptyMessage: "Weigh in at the same time of day, a few times a week. One day never decides anything.") { points in
+                             emptyMessage: "Same time of day, a few times a week.") { points in
                 WeightTrendChart(points: points,
                                  movingAverage: trend.movingAverage.filter { $0.date >= (points.first?.date ?? .distantPast) },
                                  milestoneKg: milestone?.targetKg,
@@ -151,7 +151,7 @@ struct JourneyView: View {
         Panel(title: "Energy", subtitle: "Last 30 days against your range") {
             ContentStateView(state: dailyEnergy.count < 3 || model.plan?.calories == nil ? .empty : .loaded(dailyEnergy),
                              emptyTitle: "A few days of logs first",
-                             emptyMessage: "After 3 days of logging, this shows how your days sit against your range.") { series in
+                             emptyMessage: "Appears after 3 days of logging.") { series in
                 if let target = model.plan?.calories {
                     let inRange = series.filter { target.contains($0.value) }.count
                     Numeral(value: "\(inRange)", unit: "of \(series.count) days in range")
@@ -177,7 +177,7 @@ struct AddWeightSheet: View {
                     .animation(Motion.number, value: kg)
                 Stepper("Weight", value: $kg, in: 30...350, step: 0.1).labelsHidden()
                 DatePicker("When", selection: $date, in: ...Date.now)
-                Text("One weigh-in never changes your plan. The 7-day average does, gently.")
+                Text("Your plan follows the 7-day average, not one day.")
                     .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                 Spacer()
             }

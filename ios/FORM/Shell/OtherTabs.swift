@@ -18,7 +18,7 @@ struct NutritionView: View {
                     }
                 }
             } content: {
-                Panel(title: "Daily ranges", subtitle: "Midpoints above. Anywhere inside the range is on plan.") {
+                Panel(title: "Daily ranges") {
                     if let p = model.plan {
                         VStack(spacing: 0) {
                             rangeRow("Energy", p.calories, "kcal")
@@ -47,7 +47,7 @@ struct NutritionView: View {
                     ContentStateView<Never, EmptyView>(
                         state: .empty,
                         emptyTitle: "Verified recipes come next",
-                        emptyMessage: "Every recipe will be checked against USDA FoodData Central before it reaches your plan. FORM won't show AI-guessed nutrition as fact.") { _ in EmptyView() }
+                        emptyMessage: "Checked against USDA data before they reach your plan.") { _ in EmptyView() }
                 }
             }
             .navigationTitle("Nutrition")
@@ -86,7 +86,7 @@ struct TrainingView: View {
                     }
                 }
             } content: {
-                Panel(title: "This week", subtitle: "Missed a day? It moves. It never doubles up.") {
+                Panel(title: "This week") {
                     VStack(spacing: 0) {
                         ForEach(Array(week.enumerated()), id: \.element.id) { i, item in
                             if i > 0 { Divider().overlay(Palette.hairline) }
@@ -108,7 +108,7 @@ struct TrainingView: View {
                         }
                     }
                 }
-                Notice(text: "Stop for chest pain, fainting or severe breathlessness, and get urgent care.",
+                Notice(text: "Chest pain, fainting or severe breathlessness: stop and get urgent care.",
                        systemImage: "cross.case", isAttention: true)
             }
             .navigationTitle("Training")
@@ -127,14 +127,14 @@ struct CoachView: View {
     var body: some View {
         NavigationStack {
             ScreenScroll {
-                Text("The coach runs on FORM's own server, so no AI key ever lives on your phone. It isn't connected yet.")
+                Text("Not connected yet.")
                     .textStyle(.body).foregroundStyle(Palette.inkSecondary)
             } content: {
-                Panel(title: "What it will and won't do") {
-                    bullet("Uses your logged data and FORM's calculations — never invents numbers")
-                    bullet("Proposes changes; nothing changes until you accept")
-                    bullet("Reads health data only if you turn on sharing, and only summaries")
-                    bullet("Won't diagnose, prescribe, or push starvation or extreme loss")
+                Panel(title: "How it works") {
+                    bullet("Uses your real data, never invented numbers")
+                    bullet("Proposes changes you approve")
+                    bullet("Reads health data only if you allow it")
+                    bullet("Never diagnoses or pushes extreme loss")
                 }
             }
             .navigationTitle("Coach")

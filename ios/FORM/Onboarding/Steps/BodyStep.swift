@@ -9,7 +9,7 @@ struct BodyStep: View {
 
     var body: some View {
         OnboardingScaffold(store: store, title: "About you",
-                           subtitle: "Used only to estimate your energy needs. You can change any of this later.") {
+                           subtitle: "Used only for your energy estimate.") {
             VStack(alignment: .leading, spacing: Space.l) {
                 Picker("Units", selection: unitsBinding) {
                     Text("ft · lb").tag(false)
@@ -60,7 +60,7 @@ struct BodyStep: View {
                 }
 
                 if let bmi = store.plan.bmi {
-                    Notice(text: "BMI \(Format.number(bmi, decimals: 1)). A screening number, not a verdict — waist and trends matter too.")
+                    Notice(text: "BMI \(Format.number(bmi, decimals: 1)) — a screening number only.")
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
@@ -94,7 +94,7 @@ struct BodyStep: View {
     }
 
     private func detail(_ sex: EquationSex) -> String? {
-        sex == .unspecified ? "Uses both equations and widens the estimate" : nil
+        sex == .unspecified ? "Shows a wider estimate" : nil
     }
 }
 

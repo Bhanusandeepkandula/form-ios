@@ -8,7 +8,7 @@ struct FoodStep: View {
 
     var body: some View {
         OnboardingScaffold(store: store, title: "Your kitchen",
-                           subtitle: "Plans are built from food you already like and can afford.") {
+                           subtitle: "Food you like, at a price you can afford.") {
             VStack(alignment: .leading, spacing: Space.l) {
                 chips("Cuisines", cuisines, in: \.cuisines)
                 VStack(alignment: .leading, spacing: Space.xs) {
@@ -19,14 +19,14 @@ struct FoodStep: View {
                         }
                     }
                 }
-                chips("Allergies — recipes with these are blocked", allergens, in: \.allergies)
+                chips("Allergies", allergens, in: \.allergies)
                 VStack(alignment: .leading, spacing: Space.xs) {
                     FieldLabel(text: "Weekly groceries")
                     Numeral(value: "$\(Format.number(store.draft.weeklyBudgetUSD))", unit: "per week")
                     Slider(value: $store.draft.weeklyBudgetUSD, in: 25...200, step: 5)
                         .tint(Palette.accent)
                         .accessibilityValue("\(Format.number(store.draft.weeklyBudgetUSD)) dollars per week")
-                    Text("Prices are estimates until you edit them. If a plan can't meet your nutrition on this budget, FORM will tell you.")
+                    Text("Prices are estimates.")
                         .textStyle(.footnote)
                         .foregroundStyle(Palette.inkSecondary)
                 }
@@ -51,7 +51,7 @@ struct SleepStep: View {
 
     var body: some View {
         OnboardingScaffold(store: store, title: "Your nights",
-                           subtitle: "We noted 2:00 AM to 9:00 AM. Change it if that's not right.") {
+                           subtitle: "We noted 2:00–9:00 AM. Change it if needed.") {
             VStack(alignment: .leading, spacing: Space.l) {
                 HStack(spacing: Space.m) {
                     timeBlock("Asleep", minutes: $store.draft.bedtimeMinutes)
@@ -60,7 +60,7 @@ struct SleepStep: View {
                 let hours = Double((store.draft.wakeMinutes - store.draft.bedtimeMinutes + 1440) % 1440) / 60
                 Numeral(value: Format.number(hours, decimals: 1), unit: "hours in bed")
                     .animation(Motion.number, value: hours)
-                Text("Already use a sleep tracker like ShutEye? If it saves to Apple Health, FORM can read it on the next step. Otherwise you can log sleep yourself.")
+                Text("ShutEye data can come in through Apple Health.")
                     .textStyle(.callout)
                     .foregroundStyle(Palette.inkSecondary)
             }

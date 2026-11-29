@@ -31,7 +31,7 @@ struct WelcomeStep: View {
                     .textStyle(TextStyle(textStyle: .largeTitle, weight: .heavy, displaySize: 46))
                     .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("A plan built from what you actually eat, move and sleep — kept safe, and adjusted as you go.")
+                Text("A safe plan built from how you actually live.")
                     .textStyle(.body)
                     .foregroundStyle(Palette.inkSecondary)
             }

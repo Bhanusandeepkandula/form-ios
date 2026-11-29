@@ -263,31 +263,31 @@ const steps = [
       <div style="display:flex;gap:9px;align-items:flex-end;height:110px">${[.42,.66,1].map((h,i)=>`<i class="wcap" style="display:block;width:30px;border-radius:99px;background:${i==2?'var(--accent)':'var(--ink)'};height:12px;transition:height .7s cubic-bezier(.3,1.3,.5,1) ${.15+i*.12}s" data-h="${110*h}"></i>`).join('')}</div>
       <div style="display:grid;gap:8px"><div style="font-size:19px;font-weight:700">FORM</div>
       <h3 style="font-size:33px;font-weight:800;letter-spacing:-.025em;line-height:1.02;margin:0">Small steps.<br><span style="color:var(--accent)">Real change.</span></h3>
-      <p class="body ink2" style="margin:0">A plan built from what you actually eat, move and sleep — kept safe, and adjusted as you go.</p></div></div>
+      <p class="body ink2" style="margin:0">A safe plan built from how you actually live.</p></div></div>
       ${bar('Build My Plan', 'Explore with Sample Data')}` },
-  { cap: 'About you: big numerals, unit toggle, live BMI', step: 0, html: () => q('About you', 'Used only to estimate your energy needs.', `
+  { cap: 'About you: big numerals, unit toggle, live BMI', step: 0, html: () => q('About you', 'Used only for your energy estimate.', `
       <div class="segp"><span class="on">ft · lb</span><span>cm · kg</span></div>
       <div class="field"><span class="callout ink2">Age</span><span class="num" style="font-size:30px">26<span class="unit" style="font-size:16px">years</span></span></div>
       <div class="field"><span class="callout ink2">Height</span><span class="num" style="font-size:30px">6<span class="unit" style="font-size:16px">ft</span> 0<span class="unit" style="font-size:16px">in</span></span></div>
       <div class="field"><span class="callout ink2">Weight</span><span class="num" style="font-size:30px">331<span class="unit" style="font-size:16px">lb</span></span></div>
-      <div class="notice">ⓘ <span>BMI ${fmt(bmi,1)}. A screening number, not a verdict.</span></div>`) },
-  { cap: 'A normal day', step: 1, html: () => q('A normal day', 'Not your best day — your usual one.',
+      <div class="notice">ⓘ <span>BMI ${fmt(bmi,1)} — a screening number only.</span></div>`) },
+  { cap: 'A normal day', step: 1, html: () => q('A normal day', 'Your usual day, not your best.',
       rows([['Mostly sitting','Desk job, few walks',1],['On my feet sometimes','Some walking, light chores'],['Active most days','Exercise 3–5 days a week'],['Hard training or physical job','Hard exercise most days']])) },
-  { cap: 'Keep it safe: clinical gates decide what FORM may suggest', step: 2, html: () => q('Keep it safe', 'Health comes before deadlines.', `
-      <span class="callout ink2">Cleared for exercise by a clinician?</span>${rows([['Yes, cleared'],['Not yet','Walking and gentle mobility until then',1]])}
+  { cap: 'Keep it safe: clinical gates decide what FORM may suggest', step: 2, html: () => q('Keep it safe', 'This decides what FORM will suggest.', `
+      <span class="callout ink2">Cleared for exercise by a clinician?</span>${rows([['Yes, cleared'],['Not yet','Walking and mobility for now',1]])}
       <div class="panel" style="padding:2px 12px;gap:0"><div class="toggle">Use South Asian BMI thresholds<i class="on"></i></div><div class="toggle" style="border-top:1px solid var(--hair)">History of disordered eating<i></i></div></div>
-      <div class="notice attn"><b>✚</b><span>Chest pain, fainting or severe breathlessness during activity means stop and get urgent care.</span></div>`) },
-  { cap: 'Your kitchen: cuisines, diet, allergies, budget', step: 3, html: () => q('Your kitchen', 'Plans use food you already like and can afford.', `
+      <div class="notice attn"><b>✚</b><span>Chest pain, fainting or severe breathlessness: stop and get urgent care.</span></div>`) },
+  { cap: 'Your kitchen: cuisines, diet, allergies, budget', step: 3, html: () => q('Your kitchen', 'Food you like, at a price you can afford.', `
       <span class="callout ink2">Cuisines</span><div class="chips">${['Andhra','Telugu','South Indian','North Indian','Hyderabadi','Kerala'].map((c,i)=>`<span class="chip ${i<3?'sel':''}">${c}</span>`).join('')}</div>
       <span class="callout ink2">Weekly groceries</span><span class="num" style="font-size:30px">$50<span class="unit" style="font-size:16px">per week</span></span>
       <div style="height:4px;border-radius:9px;background:var(--elevated);position:relative"><i style="position:absolute;left:0;top:0;bottom:0;width:14%;background:var(--accent);border-radius:9px"></i><i style="position:absolute;left:14%;top:-10px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3)"></i></div>`) },
-  { cap: 'Your nights: confirms the 2:00–9:00 AM window', step: 4, html: () => q('Your nights', "We noted 2:00 AM to 9:00 AM. Change it if that's not right.", `
+  { cap: 'Your nights: confirms the 2:00–9:00 AM window', step: 4, html: () => q('Your nights', 'We noted 2:00–9:00 AM. Change it if needed.', `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${[['Asleep','2:00 AM'],['Awake','9:00 AM']].map(([l,t])=>`<div class="panel" style="gap:6px"><span class="callout ink2">${l}</span><span class="headline" style="background:var(--elevated);border-radius:8px;padding:5px 8px;justify-self:start">${t}</span></div>`).join('')}</div>
       <span class="num" style="font-size:30px">7.0<span class="unit" style="font-size:16px">hours in bed</span></span>
-      <p class="callout ink2" style="margin:0">Already use ShutEye? If it saves to Apple Health, FORM can read it next.</p>`) },
-  { cap: 'Connect Apple Health: optional, explained before the system sheet', step: 5, html: () => q('Connect Apple Health', 'Optional. You choose each type on the next screen.', `
+      <p class="callout ink2" style="margin:0">ShutEye data can come in through Apple Health.</p>`) },
+  { cap: 'Connect Apple Health: optional, explained before the system sheet', step: 5, html: () => q('Connect Apple Health', 'Optional. Choose each type next.', `
       <div class="panel" style="padding:2px 12px;gap:0">${['Weight, height, body fat','Steps, distance, workouts','Sleep, including ShutEye','Heart rate, resting HR, HRV'].map((t,i)=>`<div class="body" style="display:flex;gap:10px;align-items:center;min-height:42px;${i?'border-top:1px solid var(--hair)':''}"><span style="color:var(--accent)">●</span>${t}</div>`).join('')}</div>
-      <div class="notice">🔒︎ <span>Health data stays on this iPhone. Nothing goes to the AI coach unless you turn that on.</span></div>`, 'Connect', 'Not Now') },
+      <div class="notice">🔒︎ <span>Stays on this iPhone.</span></div>`, 'Connect', 'Not Now') },
 ];
 function bar(cta, link) { return `<div class="bottombar"><button class="cta">${cta}</button>${link ? `<button class="link">${link}</button>` : ''}</div>`; }
 function rows(list) { return `<div style="display:grid;gap:6px">${list.map(([t,d,s])=>`<div class="row ${s?'sel':''}"><div><div class="headline">${t}</div>${d?`<div class="d">${d}</div>`:''}</div><i class="radio"></i></div>`).join('')}</div>`; }
@@ -322,19 +322,18 @@ function reveal() {
   const r = $('#reveal');
   r.innerHTML = `<h3 class="largeTitle" id="rv-title" style="margin-top:12px">Building your plan</h3>
     <div id="rv-num" style="margin-top:12px;opacity:0;transition:opacity .5s"><div class="num" style="font-size:36px;white-space:nowrap">${fmt(kcal[0])}–<span style="color:var(--accent)" id="rv-c">0</span><span class="unit" style="font-size:18px">kcal</span></div>
-      <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="callout ink2">A day, to start</span>${tag('Estimate')}</div></div>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="callout ink2">per day</span>${tag('Estimate')}</div></div>
     <div id="rv-g" class="panel" style="gap:16px;margin-top:16px;opacity:0;transform:translateY(24px);transition:all .6s cubic-bezier(.3,1.2,.5,1)"></div>
     <div id="rv-d" style="display:grid;gap:10px;margin-top:18px;opacity:0;transform:translateY(24px);transition:all .6s cubic-bezier(.3,1.2,.5,1)">
-      <h4 class="secTitle">Where you are</h4>
       <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="num" style="font-size:28px">${fmt(bmi,1)}<span class="unit" style="font-size:15px">BMI</span></span><span class="headline" style="color:var(--attn)">Very high risk</span></div>
-      <p class="callout ink2" style="margin:0">South Asian action points (23 and 27.5). BMI screens for risk; it isn't the goal.</p>
+      <p class="foot" style="margin:0">A screening number, not the goal.</p>
       <h4 class="secTitle" style="margin-top:6px">First milestone</h4>
       ${[[5,142.5,1],[7.5,138.8],[10,135]].map(([p,k,s])=>`<div style="display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 14px;border-radius:99px;background:${s?'var(--accent)':'var(--surface)'};color:${s?'var(--on-accent)':'var(--ink)'}"><span class="headline">−${p}%</span><span class="num" style="font-size:19px">${fmt(k,1)} kg</span></div>`).join('')}
     </div>`;
   const g = $('#rv-g', r);
   g.append(gauge({ title: 'Energy', value: 0, target: kcal, unit: 'kcal' }), gauge({ title: 'Protein', value: 0, target: protein, unit: 'g' }));
   const T = reduce ? [0, 0, 0] : [900, 1800, 2500];
-  revealTimers.push(setTimeout(() => { $('#rv-title').textContent = 'Your plan is ready'; $('#rv-num').style.opacity = 1; countUp($('#rv-c'), kcal[1], reduce ? 0 : 1100); }, T[0]));
+  revealTimers.push(setTimeout(() => { $('#rv-title').textContent = 'Your plan'; $('#rv-num').style.opacity = 1; countUp($('#rv-c'), kcal[1], reduce ? 0 : 1100); }, T[0]));
   revealTimers.push(setTimeout(() => { g.style.opacity = 1; g.style.transform = 'none'; fillAll(g); }, T[1]));
   revealTimers.push(setTimeout(() => { const d = $('#rv-d'); d.style.opacity = 1; d.style.transform = 'none'; }, T[2]));
   if (!reduce) revealTimers.push(setTimeout(reveal, 9000));
@@ -419,8 +418,8 @@ function renderEnergy() {
     ${energy.map((p, i) => `<rect class="hb" x="${X(i) - 1.5}" width="3" rx="1.5" y="${Y(0)}" height="0" data-y="${Y(p.v)}" data-h="${Y(0) - Y(p.v)}" fill="${p.v > kcal[1] ? 'var(--attn)' : 'var(--ink)'}"/>`).join('')}
     ${[0, 7, 14, 21, 28].map(i => `<text x="${X(i)}" y="${h - 5}" font-size="9" fill="var(--ink-3)" text-anchor="${i ? 'middle' : 'start'}">${energy[i].d.toLocaleDateString('en-US',{day:'numeric',month:'short'})}</text>`).join('')}</svg>`;
   e.innerHTML = navHead('Journey', 'Energy, last 30 days') + `<div style="margin-top:14px"><span class="num" style="font-size:44px">${inRange}<span class="unit" style="font-size:16px">of 30 days in range</span></span></div>
-    <p class="callout ink2" style="margin:6px 0 16px">Inside ${fmt(kcal[0])}–${fmt(kcal[1])} kcal. Days over the range show in amber, never as alarms.</p>
-    <div class="sec"><h4 class="secTitle">Energy</h4><div class="panel">${svg}<p class="foot" style="margin:0">Tap any day to see its total. A single day never changes your plan.</p></div></div>`;
+    <p class="callout ink2" style="margin:6px 0 16px">Target ${fmt(kcal[0])}–${fmt(kcal[1])} kcal.</p>
+    <div class="sec"><h4 class="secTitle">Energy</h4><div class="panel">${svg}</div></div>`;
   e.querySelectorAll('.hb').forEach(b => b.style.transition = 'y .6s cubic-bezier(.3,1.25,.5,1), height .6s cubic-bezier(.3,1.25,.5,1)');
   setTimeout(() => e.querySelectorAll('.hb').forEach((b, i) => setTimeout(() => { b.setAttribute('y', b.dataset.y); b.setAttribute('height', b.dataset.h); }, reduce ? 0 : i * 18)), 300);
 }

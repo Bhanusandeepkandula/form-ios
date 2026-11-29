@@ -5,7 +5,7 @@ struct ActivityStep: View {
     @Bindable var store: OnboardingStore
 
     var body: some View {
-        OnboardingScaffold(store: store, title: "A normal day", subtitle: "Not your best day — your usual one.") {
+        OnboardingScaffold(store: store, title: "A normal day", subtitle: "Your usual day, not your best.") {
             VStack(spacing: Space.xs) {
                 ForEach(ActivityLevel.allCases, id: \.self) { level in
                     ChoiceRow(title: title(level), detail: detail(level), isSelected: store.draft.activity == level) {
@@ -43,16 +43,16 @@ struct HealthStep: View {
 
     var body: some View {
         OnboardingScaffold(store: store, title: "Keep it safe",
-                           subtitle: "This decides what FORM will and won't suggest. Health comes before deadlines.") {
+                           subtitle: "This decides what FORM will suggest.") {
             VStack(alignment: .leading, spacing: Space.l) {
                 group("Cleared for exercise by a clinician?") {
                     row("Yes, cleared", selected: store.draft.clearance == .cleared) { store.draft.clearance = .cleared }
-                    row("Not yet", detail: "Walking and gentle mobility until then", selected: store.draft.clearance == .notYet) { store.draft.clearance = .notYet }
-                    row("Yes, with limits", detail: "FORM won't progress strength on its own", selected: store.draft.clearance == .restricted) { store.draft.clearance = .restricted }
+                    row("Not yet", detail: "Walking and mobility for now", selected: store.draft.clearance == .notYet) { store.draft.clearance = .notYet }
+                    row("Yes, with limits", detail: "FORM follows your limits", selected: store.draft.clearance == .restricted) { store.draft.clearance = .restricted }
                 }
                 group("Kidney function") {
                     row("Checked and normal", selected: store.draft.kidney == .normal) { store.draft.kidney = .normal }
-                    row("Not sure", detail: "Protein stays provisional until confirmed", selected: store.draft.kidney == .unknown) { store.draft.kidney = .unknown }
+                    row("Not sure", detail: "Protein stays provisional", selected: store.draft.kidney == .unknown) { store.draft.kidney = .unknown }
                     row("I have kidney disease", detail: "Your clinician sets protein", selected: store.draft.kidney == .impaired) { store.draft.kidney = .impaired }
                 }
                 VStack(spacing: 0) {
@@ -67,7 +67,7 @@ struct HealthStep: View {
                 .padding(.horizontal, Space.m)
                 .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.surface))
 
-                Notice(text: "Chest pain, fainting or severe breathlessness during activity means stop and get urgent care.",
+                Notice(text: "Chest pain, fainting or severe breathlessness: stop and get urgent care.",
                        systemImage: "cross.case", isAttention: true)
             }
         }

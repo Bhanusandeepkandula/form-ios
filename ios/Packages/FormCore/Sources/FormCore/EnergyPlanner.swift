@@ -76,11 +76,11 @@ public enum PlanNote: String, Codable, Sendable, Equatable {
 
     public var message: String {
         switch self {
-        case .confirmKidneyForProtein: "Protein is provisional until kidney function is confirmed normal."
-        case .sexUnspecifiedRange: "Energy shown as a wider range because the equation choice was skipped."
-        case .exerciseLimitedUntilCleared: "Walking and gentle mobility only until a clinician clears you for strength training."
-        case .clinicianOverrideApplied: "Your clinician's targets are being used."
-        case .estimatesNotMeasurements: "These are estimates from equations, not measurements. They'll be calibrated with 2–4 weeks of your real data."
+        case .confirmKidneyForProtein: "Protein is provisional until kidney function is confirmed."
+        case .sexUnspecifiedRange: "Shown as a wider range."
+        case .exerciseLimitedUntilCleared: "Walking and mobility only until you're cleared."
+        case .clinicianOverrideApplied: "Using your clinician's targets."
+        case .estimatesNotMeasurements: "Estimates, tuned with 2–4 weeks of your data."
         }
     }
 }

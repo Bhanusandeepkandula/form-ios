@@ -60,7 +60,7 @@ struct PlanRevealView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(stage == 0 ? "Building your plan" : "Your plan is ready")
+            Text(stage == 0 ? "Building your plan" : "Your plan")
                 .textStyle(.largeTitle)
                 .foregroundStyle(Palette.ink)
                 .contentTransition(.opacity)
@@ -92,7 +92,7 @@ struct PlanRevealView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Daily energy \(Format.range(c.lower, c.upper)) kilocalories")
                     HStack(spacing: Space.xs) {
-                        Text("A day, to start").textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                        Text("per day").textStyle(.callout).foregroundStyle(Palette.inkSecondary)
                         ProvenanceTag(provenance: .estimated)
                     }
                 }
@@ -107,14 +107,6 @@ struct PlanRevealView: View {
         VStack(alignment: .leading, spacing: Space.l) {
             if let c = plan.calories { RulerGauge(title: "Energy", value: 0, target: c, unit: "kcal") }
             if let p = plan.protein { RulerGauge(title: "Protein", value: 0, target: p, unit: "g") }
-            if let f = plan.fat, let carbs = plan.carbs {
-                HStack(alignment: .top) {
-                    BigStat(label: "Carbs", value: carbs.midpoint, unit: "g", provenance: .estimated)
-                    BigStat(label: "Fat", value: f.midpoint, unit: "g", provenance: .estimated)
-                    BigStat(label: "Weekly change", value: plan.expectedWeeklyLossKg.map { -$0.midpoint }, decimals: 1,
-                            unit: "kg", provenance: .projected)
-                }
-            }
         }
         .padding(Space.m)
         .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
@@ -122,16 +114,13 @@ struct PlanRevealView: View {
 
     private var whereYouAre: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text("Where you are").textStyle(.sectionTitle).foregroundStyle(Palette.ink)
             HStack(alignment: .firstTextBaseline) {
                 Numeral(value: plan.bmi.map { Format.number($0, decimals: 1) } ?? "—", unit: "BMI")
                 Spacer()
                 Text(plan.bmiBand?.title ?? "").textStyle(.headline).foregroundStyle(Palette.attention)
             }
-            Text(store.draft.useAsianThresholds
-                 ? "Using South Asian action points (23 and 27.5). BMI screens for risk; it isn't the goal. Waist-to-height and how you feel matter more."
-                 : "BMI screens for risk; it isn't the goal. Waist-to-height and how you feel matter more.")
-                .textStyle(.callout)
+            Text("A screening number, not the goal.")
+                .textStyle(.footnote)
                 .foregroundStyle(Palette.inkSecondary)
         }
     }
@@ -160,9 +149,6 @@ struct PlanRevealView: View {
                 .sensoryFeedback(.selection, trigger: selected)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
-            Text("Losing 5–10% is a meaningful first step for health. Later goals are optional, never a promise.")
-                .textStyle(.footnote)
-                .foregroundStyle(Palette.inkSecondary)
         }
     }
 
