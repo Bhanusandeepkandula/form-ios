@@ -444,7 +444,6 @@ struct TodayView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("See history")
                 .accessibilityIdentifier("today.seeHistory")
             }
             WeekProgressColumns(days: week)

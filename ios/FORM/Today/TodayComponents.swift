@@ -123,42 +123,60 @@ private struct HorizontalLine: Shape {
 }
 
 /// A thick capsule for the done part that carries on as fine vertical ticks for the rest.
-/// Animates its progress (it is `Animatable`), so callers wrap changes in a Motion spring.
-struct TickProgressBar: View, Animatable {
+/// Both parts are animatable shapes, so callers wrap progress changes in a Motion spring.
+struct TickProgressBar: View {
     var progress: Double
     var fill: Color = Palette.volt
     var tick: Color = Palette.onCanvas
+
+    var body: some View {
+        ZStack {
+            TickRun(progress: progress).stroke(tick.opacity(0.45), lineWidth: 1.5)
+            DoneRun(progress: progress).fill(fill)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The capsule for the done part: from the leading edge to `progress`, at least a circle.
+private struct DoneRun: Shape {
+    var progress: Double
 
     var animatableData: Double {
         get { progress }
         set { progress = newValue }
     }
 
-    var body: some View {
-        Canvas { context, size in
-            let p = min(max(progress, 0), 1)
-            let height = size.height
-            let barWidth: CGFloat = p <= 0 ? 0 : max(height, size.width * p)
-            if barWidth > 0 {
-                let bar = CGRect(x: 0, y: 0, width: barWidth, height: height)
-                context.fill(Path(roundedRect: bar, cornerRadius: height / 2), with: .color(fill))
-            }
-            let spacing: CGFloat = 5
-            let first = barWidth > 0 ? barWidth + spacing : 1
-            let last = size.width - 1
-            guard last > first else { return }
-            var x = first
-            while x <= last {
-                // Ticks fade a little toward the end, like a scale running out.
-                let fade = 1 - 0.55 * Double((x - first) / (last - first))
-                var line = Path()
-                line.move(to: CGPoint(x: x, y: height * 0.1))
-                line.addLine(to: CGPoint(x: x, y: height * 0.9))
-                context.stroke(line, with: .color(tick.opacity(0.5 * fade)), lineWidth: 1.5)
-                x += spacing
-            }
+    func path(in rect: CGRect) -> Path {
+        let p = min(max(progress, 0), 1)
+        guard p > 0 else { return Path() }
+        let width = max(rect.height, rect.width * p)
+        return Path(roundedRect: CGRect(x: rect.minX, y: rect.minY, width: width, height: rect.height),
+                    cornerRadius: rect.height / 2)
+    }
+}
+
+/// Fine vertical ticks for what is left after the capsule.
+private struct TickRun: Shape {
+    var progress: Double
+    var spacing: CGFloat = 5
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let p = min(max(progress, 0), 1)
+        let barEnd = p > 0 ? rect.minX + max(rect.height, rect.width * p) + spacing : rect.minX + 1
+        var path = Path()
+        var x = barEnd
+        while x <= rect.maxX - 1 {
+            path.move(to: CGPoint(x: x, y: rect.minY + rect.height * 0.1))
+            path.addLine(to: CGPoint(x: x, y: rect.maxY - rect.height * 0.1))
+            x += spacing
         }
-        .accessibilityHidden(true)
+        return path
     }
 }
 

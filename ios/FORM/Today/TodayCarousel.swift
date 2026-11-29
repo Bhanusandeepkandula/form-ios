@@ -183,7 +183,7 @@ struct TodayDayArcPage: View {
     }
 
     private var markers: [DayArcGauge.Marker] {
-        slots.compactMap { slot in
+        slots.compactMap { slot -> DayArcGauge.Marker? in
             guard slot.meal != nil else { return nil }
             return DayArcGauge.Marker(id: slot.id,
                                       position: DayTimeline.progress(nowMinutes: slot.startMinutes, from: startMinutes, to: endMinutes),
@@ -249,8 +249,9 @@ struct TodayDayArcPage: View {
     }
 }
 
-/// The semicircle itself, drawn with Canvas. Animates `progress`.
-struct DayArcGauge: View, Animatable {
+/// The semicircle: a track, the elapsed part in volt, fine ticks, meal dots and a now handle.
+/// The elapsed part and handle are animatable shapes; ticks and dots are drawn once with Canvas.
+struct DayArcGauge: View {
     struct Marker: Identifiable, Equatable {
         let id: String
         /// 0...1 along the arc.
@@ -262,67 +263,103 @@ struct DayArcGauge: View, Animatable {
     let markers: [Marker]
     var lineWidth: CGFloat = 14
 
+    var body: some View {
+        ZStack {
+            ArcSegment(to: 1, lineWidth: lineWidth)
+                .stroke(Palette.canvasTrack, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+            ArcSegment(to: progress, lineWidth: lineWidth)
+                .stroke(Palette.volt, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .opacity(progress > 0.001 ? 1 : 0)
+            Canvas { context, size in
+                let geometry = ArcGeometry(size: size, lineWidth: lineWidth)
+                // Fine ticks inside the arc; every tenth is longer.
+                let tickCount = 60
+                let inner = geometry.radius - lineWidth / 2 - 6
+                for i in 0...tickCount {
+                    let f = Double(i) / Double(tickCount)
+                    let major = i % 10 == 0
+                    var tick = Path()
+                    tick.move(to: geometry.point(f, radius: inner))
+                    tick.addLine(to: geometry.point(f, radius: inner - (major ? 12 : 6)))
+                    context.stroke(tick, with: .color(Palette.onCanvas.opacity(major ? 0.6 : 0.35)), lineWidth: major ? 1.5 : 1)
+                }
+                // Meal dots on the track: filled when eaten.
+                for marker in markers {
+                    let c = geometry.point(min(max(marker.position, 0), 1), radius: geometry.radius)
+                    let dot = Path(ellipseIn: CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8))
+                    context.fill(dot, with: .color(marker.isDone ? Palette.onCanvas : Palette.canvas))
+                    context.stroke(dot, with: .color(Palette.onCanvas), lineWidth: 1.5)
+                }
+            }
+            // Now: a white handle across the arc with a canvas-coloured edge.
+            ArcHandle(progress: progress, lineWidth: lineWidth)
+                .stroke(Palette.canvas, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+            ArcHandle(progress: progress, lineWidth: lineWidth)
+                .stroke(Palette.onCanvas, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Shared geometry: a semicircle whose ends sit on the bottom edge, 0 at the left, 1 at the right.
+private struct ArcGeometry {
+    let center: CGPoint
+    let radius: CGFloat
+
+    init(size: CGSize, lineWidth: CGFloat) {
+        radius = max(min(size.width / 2 - lineWidth / 2 - 2, size.height - lineWidth), 10)
+        center = CGPoint(x: size.width / 2, y: size.height - lineWidth / 2 - 1)
+    }
+
+    func point(_ fraction: Double, radius r: CGFloat) -> CGPoint {
+        let angle = Double.pi + Double.pi * fraction
+        return CGPoint(x: center.x + r * CGFloat(cos(angle)), y: center.y + r * CGFloat(sin(angle)))
+    }
+}
+
+/// The arc from the left end to `to` (0...1).
+private struct ArcSegment: Shape {
+    var to: Double
+    var lineWidth: CGFloat
+
+    var animatableData: Double {
+        get { to }
+        set { to = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let geometry = ArcGeometry(size: rect.size, lineWidth: lineWidth)
+        let end = min(max(to, 0), 1)
+        var path = Path()
+        let steps = max(Int(end * 120), 2)
+        for i in 0...steps {
+            let pt = geometry.point(end * Double(i) / Double(steps), radius: geometry.radius)
+            let placed = CGPoint(x: rect.minX + pt.x, y: rect.minY + pt.y)
+            if i == 0 { path.move(to: placed) } else { path.addLine(to: placed) }
+        }
+        return path
+    }
+}
+
+/// A short line across the arc at `progress`.
+private struct ArcHandle: Shape {
+    var progress: Double
+    var lineWidth: CGFloat
+
     var animatableData: Double {
         get { progress }
         set { progress = newValue }
     }
 
-    var body: some View {
-        Canvas { context, size in
-            let radius = max(min(size.width / 2 - lineWidth / 2 - 2, size.height - lineWidth), 10)
-            let center = CGPoint(x: size.width / 2, y: size.height - lineWidth / 2 - 1)
-            let p = min(max(progress, 0), 1)
-
-            func point(_ fraction: Double, _ r: CGFloat) -> CGPoint {
-                let angle = Double.pi + Double.pi * fraction
-                return CGPoint(x: center.x + r * CGFloat(cos(angle)), y: center.y + r * CGFloat(sin(angle)))
-            }
-
-            func arc(_ from: Double, _ to: Double) -> Path {
-                var path = Path()
-                let steps = max(Int((to - from) * 120), 2)
-                for i in 0...steps {
-                    let pt = point(from + (to - from) * Double(i) / Double(steps), radius)
-                    if i == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
-                }
-                return path
-            }
-
-            let trackStyle = StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-            context.stroke(arc(0, 1), with: .color(Palette.canvasTrack), style: trackStyle)
-            if p > 0.001 {
-                context.stroke(arc(0, p), with: .color(Palette.volt), style: trackStyle)
-            }
-
-            // Fine ticks inside the arc; every tenth is longer. Elapsed ticks are brighter.
-            let tickCount = 60
-            let inner = radius - lineWidth / 2 - 6
-            for i in 0...tickCount {
-                let f = Double(i) / Double(tickCount)
-                let major = i % 10 == 0
-                var tick = Path()
-                tick.move(to: point(f, inner))
-                tick.addLine(to: point(f, inner - (major ? 12 : 6)))
-                let alpha = f <= p ? 0.75 : 0.35
-                context.stroke(tick, with: .color(Palette.onCanvas.opacity(alpha)), lineWidth: major ? 1.5 : 1)
-            }
-
-            // Meal dots on the track.
-            for marker in markers {
-                let c = point(min(max(marker.position, 0), 1), radius)
-                let dot = Path(ellipseIn: CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8))
-                context.fill(dot, with: .color(marker.isDone ? Palette.onCanvas : Palette.canvas))
-                context.stroke(dot, with: .color(Palette.onCanvas), lineWidth: 1.5)
-            }
-
-            // Now: a white handle across the arc with a canvas-coloured edge.
-            var handle = Path()
-            handle.move(to: point(p, radius - lineWidth / 2 - 3))
-            handle.addLine(to: point(p, radius + lineWidth / 2 + 3))
-            context.stroke(handle, with: .color(Palette.canvas), style: StrokeStyle(lineWidth: 9, lineCap: .round))
-            context.stroke(handle, with: .color(Palette.onCanvas), style: StrokeStyle(lineWidth: 5, lineCap: .round))
-        }
-        .accessibilityHidden(true)
+    func path(in rect: CGRect) -> Path {
+        let geometry = ArcGeometry(size: rect.size, lineWidth: lineWidth)
+        let p = min(max(progress, 0), 1)
+        let from = geometry.point(p, radius: geometry.radius - lineWidth / 2 - 3)
+        let to = geometry.point(p, radius: geometry.radius + lineWidth / 2 + 3)
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + from.x, y: rect.minY + from.y))
+        path.addLine(to: CGPoint(x: rect.minX + to.x, y: rect.minY + to.y))
+        return path
     }
 }
 
@@ -366,7 +403,8 @@ struct TodayWaterPage: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 Spacer(minLength: Space.xs)
-                CapsuleLinkButton(title: "Water", action: open)
+                CapsuleLinkButton(title: "Open", action: open)
+                    .accessibilityLabel("Open water")
                     .accessibilityIdentifier("today.water")
             }
             ViewThatFits(in: .horizontal) {
@@ -438,7 +476,8 @@ struct TodayTrainingPage: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     Spacer(minLength: Space.xs)
-                    CapsuleLinkButton(title: summary.state == .planned ? "Start" : "Training", action: open)
+                    CapsuleLinkButton(title: summary.state == .planned ? "Start" : "Open", action: open)
+                        .accessibilityLabel(summary.state == .planned ? "Start workout" : "Open training")
                         .accessibilityIdentifier("today.training")
                 }
                 if summary.state != .rest {
@@ -454,6 +493,7 @@ struct TodayTrainingPage: View {
                     Text("Training").textStyle(.sectionTitle).foregroundStyle(Palette.onCanvas)
                     Spacer(minLength: Space.xs)
                     CapsuleLinkButton(title: "Open", action: open)
+                        .accessibilityLabel("Open training")
                         .accessibilityIdentifier("today.training")
                 }
             }
