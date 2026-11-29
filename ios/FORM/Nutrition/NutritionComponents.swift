@@ -159,10 +159,10 @@ struct FoodStepScroll<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.l) { content }
+            VStack(alignment: .leading, spacing: Space.xl) { content }
                 .padding(.horizontal, Space.gutter)
                 .padding(.top, Space.xs)
-                .padding(.bottom, Space.xxl)
+                .padding(.bottom, Space.l)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .readableWidth()
         }
@@ -196,7 +196,7 @@ struct IllustrationTag: View {
             .labelStyle(.titleAndIcon)
             .textStyle(.caption)
             .foregroundStyle(Palette.onCanvas)
-            .padding(.horizontal, 8).padding(.vertical, 4)
+            .padding(.horizontal, Space.xs).padding(.vertical, Space.xxs)
             .background(Capsule().fill(Palette.onVolt.opacity(0.35)))
             .accessibilityLabel("Illustration, not a photo")
     }
@@ -210,7 +210,7 @@ struct MetaChip: View {
     var tint: Color? = nil
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Space.xxs) {
             Image(systemName: symbol)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(tint ?? tone.accent)
@@ -219,7 +219,7 @@ struct MetaChip: View {
                 .contentTransition(.numericText())
         }
         .lineLimit(1)
-        .padding(.horizontal, 8).padding(.vertical, 5)
+        .padding(.horizontal, Space.xs).padding(.vertical, Space.xxs)
         .background(Capsule().fill(tone.unselected))
     }
 }
@@ -250,7 +250,7 @@ struct NutritionNavRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(title).textStyle(.headline).foregroundStyle(tone.ink)
                 if let detail {
                     Text(detail).textStyle(.footnote).foregroundStyle(tone.ink2)
@@ -313,7 +313,7 @@ struct NutrientPreview: View {
     }
 
     private func macro(_ label: String, _ value: Double, _ unit: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.xxs) {
             Numeral(value: Format.number(value), unit: unit, style: .numeralMedium)
                 .animation(Motion.number, value: value)
             Text(label).textStyle(.caption).foregroundStyle(tone.ink2)
@@ -326,6 +326,9 @@ struct NutrientPreview: View {
 struct MacroBars: View {
     @Environment(\.surfaceTone) private var tone
     let nutrients: Nutrients
+    // Label and value columns grow with Dynamic Type so "Protein" and "120 g" never truncate.
+    @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 64
+    @ScaledMetric(relativeTo: .headline) private var valueWidth: CGFloat = 56
 
     private struct Row: Identifiable {
         let label: String
@@ -348,7 +351,7 @@ struct MacroBars: View {
             ForEach(rows) { row in
                 let label = row.label, grams = row.grams, share = row.share, color = row.color
                 HStack(spacing: Space.s) {
-                    Text(label).textStyle(.subheadline).foregroundStyle(tone.ink2).frame(width: 64, alignment: .leading)
+                    Text(label).textStyle(.subheadline).foregroundStyle(tone.ink2).frame(width: labelWidth, alignment: .leading)
                     GeometryReader { geo in
                         Capsule().fill(tone.track)
                             .overlay(alignment: .leading) {
@@ -357,7 +360,7 @@ struct MacroBars: View {
                     }
                     .frame(height: 8)
                     Text("\(Format.number(grams)) g").textStyle(.headline).foregroundStyle(tone.ink)
-                        .monospacedDigit().frame(width: 56, alignment: .trailing)
+                        .monospacedDigit().frame(width: valueWidth, alignment: .trailing)
                         .contentTransition(.numericText())
                 }
                 .accessibilityElement(children: .ignore)
@@ -402,9 +405,9 @@ struct NutritionAmountField: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 FieldLabel(text: title)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
                     TextField(title, value: $value, format: .number.precision(.fractionLength(0...decimals)))
                         .keyboardType(decimals > 0 ? .decimalPad : .numberPad)
                         .textStyle(.numeralMedium)
