@@ -197,8 +197,8 @@ struct RecipeDetailView: View {
             VStack(alignment: .leading, spacing: Space.m) {
                 hero(recipe)
                 header(recipe)
-                numbersPanel(recipe, evaluation)
                 actionRow(recipe, scaled: scaled)
+                numbersPanel(recipe, evaluation)
                 ingredientsPanel(scaled)
                 stepsPanel(recipe)
                 storagePanel(recipe)
