@@ -682,11 +682,6 @@ private struct TypingIndicator: View {
 
     var body: some View {
         HStack(spacing: Space.xs) {
-            Image("Scenes/coach-thinking")
-                .resizable()
-                .scaledToFit()
-                .frame(height: 44)
-                .accessibilityHidden(true)
             if reduceMotion {
                 dots(active: nil)
             } else {
