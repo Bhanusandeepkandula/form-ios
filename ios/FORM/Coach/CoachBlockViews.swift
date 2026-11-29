@@ -85,9 +85,21 @@ private struct CoachRecipeCard: View {
 struct CoachReplyText: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String
+    /// A caret after the last word while the reply is still arriving.
+    var showsCursor = false
+
+    private var rendered: AttributedString {
+        var attributed = CoachText.render(text)
+        if showsCursor {
+            var cursor = AttributedString(" \u{258D}")
+            cursor.foregroundColor = Palette.panelAccent
+            attributed += cursor
+        }
+        return attributed
+    }
 
     var body: some View {
-        Text(CoachText.render(text))
+        Text(rendered)
             .textStyle(.body)
             .foregroundStyle(Palette.ink)
             .fixedSize(horizontal: false, vertical: true)
@@ -95,6 +107,8 @@ struct CoachReplyText: View {
             .contentTransition(.opacity)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: text)
             .textSelection(.enabled)
+            // VoiceOver reads the words, never the caret.
+            .accessibilityLabel(Text(CoachText.render(text)))
     }
 }
 

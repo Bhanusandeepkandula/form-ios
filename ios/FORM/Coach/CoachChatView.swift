@@ -517,7 +517,8 @@ private struct MessageRow: View {
                 .opacity(startsRun ? 1 : 0)
             VStack(alignment: .leading, spacing: Space.s) {
                 if !message.text.isEmpty {
-                    CoachReplyText(text: message.text)
+                    CoachReplyText(text: message.text,
+                                   showsCursor: message.status == .streaming && message.toolStatus == nil)
                         .contentShape(.contextMenuPreview, Rectangle())
                         .contextMenu { MessageMenu(text: message.text) }
                         .accessibilityAction(named: "Copy") { UIPasteboard.general.string = message.text }
@@ -546,7 +547,7 @@ private struct MessageRow: View {
                         Image(systemName: "exclamationmark.circle.fill")
                             .font(.subheadline)
                             .foregroundStyle(Palette.attention)
-                        Text(message.errorMessage ?? "The coach couldn't reply.")
+                        Text(errorText)
                             .textStyle(.subheadline)
                             .foregroundStyle(Palette.inkSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -564,6 +565,9 @@ private struct MessageRow: View {
                     if isLatest && !message.text.isEmpty {
                         ReplyActions(text: message.text)
                     }
+                    if isLatest && !isStreaming && !suggestions.isEmpty {
+                        NextPrompts(prompts: suggestions, onPick: onReply)
+                    }
                 case .streaming:
                     EmptyView()
                 }
@@ -572,6 +576,13 @@ private struct MessageRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
+    }
+
+    /// The failure line. "Try again." is dropped where the Retry button already says it.
+    private var errorText: String {
+        let text = message.errorMessage ?? "The coach couldn't reply."
+        guard message.isPhoto != true, text.hasSuffix(" Try again.") else { return text }
+        return String(text.dropLast(" Try again.".count))
     }
 
     private var retryButton: some View {
