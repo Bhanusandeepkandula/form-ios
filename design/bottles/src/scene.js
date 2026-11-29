@@ -25,7 +25,7 @@ vec3 studio(vec3 R, float rough) {
   L += 4.0 * win(az, 2.66, 2.86, s) * win(el, -0.5, 0.7, s);  // rim strip, back-right
   L += 3.0 * win(az, -2.88, -2.72, s) * win(el, -0.5, 0.7, s);// rim strip, back-left
   L += 3.0 * smoothstep(0.9, 1.3, el);                        // overhead
-  L += 2.2 * win(el, 0.0, 0.32, 0.05) * smoothstep(2.3, 2.7, abs(az)); // horizon behind: lights the floor
+  L += 0.9 * win(el, 0.0, 0.32, 0.05) * smoothstep(2.3, 2.7, abs(az)); // horizon behind: lights the floor
   L += 0.15 * (1.0 - smoothstep(-1.0, -0.2, el));             // floor bounce
   return vec3(L) * vec3(0.97, 0.99, 1.03);
 }
@@ -89,8 +89,8 @@ function glassMaterial(side, o = {}) {
     uniforms: {
       uV: { value: viewDir },
       uFlip: { value: side === THREE.BackSide ? -1 : 1 },
-      uF0: { value: o.f0 ?? 0.015 },
-      uSigma: { value: o.sigma ?? 0.007 },
+      uF0: { value: o.f0 ?? 0.012 },
+      uSigma: { value: o.sigma ?? 0.0045 },
       uBaseY: { value: o.baseY ?? -1 },
       uBaseSigma: { value: o.baseSigma ?? 0.06 },
       uAbs: { value: new THREE.Color(o.tint ?? 0x1b2228) },
@@ -126,7 +126,16 @@ function plastic(color = 0x0b0b0d, rough = 0.32, spec = 1) {
 // ---------------------------------------------------------------- geometry
 
 // A smooth profile through control points [r, y] (centripetal Catmull-Rom, arc-length spaced).
+// Long straight runs get extra points near their ends so the spline can't bulge past them.
 function curve(points, n = 220) {
+  const dense = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const [r0, y0] = points[i - 1], [r1, y1] = points[i];
+    const len = Math.hypot(r1 - r0, y1 - y0);
+    if (len > 12) for (const t of [1.5 / len, 1 - 1.5 / len]) dense.push([r0 + (r1 - r0) * t, y0 + (y1 - y0) * t]);
+    dense.push(points[i]);
+  }
+  points = dense;
   const c = new THREE.CatmullRomCurve3(points.map(([r, y]) => new THREE.Vector3(r, y, 0)), false, 'centripetal');
   return c.getSpacedPoints(n).map((p) => [Math.max(0, p.x), p.y]);
 }
@@ -215,7 +224,7 @@ const B = {
   squareBottle: () => {
     const X = 56, Z = 33, neck = 15.5;
     const rzOf = (r) => (r <= neck ? r : neck + ((r - neck) * (Z - neck)) / (X - neck));
-    const nOf = (r) => 2 + 8 * THREE.MathUtils.smoothstep(r, 18, 36);
+    const nOf = (r) => 2 + 4.5 * THREE.MathUtils.smoothstep(r, 18, 36);
     return {
       rzOf, nOf,
       outer: [[0, 0], [50, 0], [54.2, 0.7], [56, 4], [56, 100], [56, 191], [55.2, 195.2], [52, 197], [44, 197.4], [24, 197.6], [17.5, 198.2], [15.5, 200.5], [15.5, 214], [12.5, 214]],
