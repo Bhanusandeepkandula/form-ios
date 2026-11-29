@@ -64,7 +64,19 @@ struct HistoryView: View {
 
     // MARK: Pickers
 
+    /// The selected chip is scrolled into view (on appear too, since the choice is remembered),
+    /// so a metric past the right edge is never selected but hidden.
     private var metricPicker: some View {
+        ScrollViewReader { proxy in
+            metricChips
+                .onAppear { proxy.scrollTo(metricRaw, anchor: .center) }
+                .onChange(of: metricRaw) { _, new in
+                    withAnimation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion)) { proxy.scrollTo(new, anchor: .center) }
+                }
+        }
+    }
+
+    private var metricChips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: Space.xs) {
                 ForEach(HistoryMetric.allCases) { item in
@@ -85,6 +97,7 @@ struct HistoryView: View {
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                     .accessibilityIdentifier("history.metric.\(item.rawValue)")
+                    .id(item.rawValue)
                 }
             }
         }

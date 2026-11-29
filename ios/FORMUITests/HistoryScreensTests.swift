@@ -27,6 +27,27 @@ final class HistoryScreensTests: XCTestCase {
         add(shot)
     }
 
+    /// Metric chips sit in a horizontal scroller wider than the screen. Drag that row until the
+    /// chip's hit point is on screen, then tap it (a chip past the edge has no hit point).
+    private func tapMetric(_ app: XCUIApplication, _ metric: String) {
+        let chip = element(app, "history.metric.\(metric)")
+        XCTAssertTrue(chip.waitForExistence(timeout: 3), "Metric chip \(metric) missing")
+        let width = app.frame.width
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        var attempts = 0
+        while !chip.isHittable && attempts < 4 {
+            attempts += 1
+            let y = chip.frame.midY
+            let towardLeft = chip.frame.midX > width / 2
+            let start = origin.withOffset(CGVector(dx: width * (towardLeft ? 0.8 : 0.2), dy: y))
+            let end = origin.withOffset(CGVector(dx: width * (towardLeft ? 0.2 : 0.8), dy: y))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            sleep(1)
+        }
+        XCTAssertTrue(chip.isHittable, "Metric chip \(metric) never scrolled into view")
+        chip.tap()
+    }
+
     /// Opens History from Today (or Journey) via whichever entry point the app wires.
     private func openHistory(_ app: XCUIApplication) throws {
         let entries = ["action.history", "today.history", "journey.history"]
@@ -54,17 +75,16 @@ final class HistoryScreensTests: XCTestCase {
         element(app, "history.range.month").tap(); sleep(1)
         snap("history-energy-month", app)
 
-        element(app, "history.metric.water").tap()
+        tapMetric(app, "water")
         element(app, "history.range.week").tap(); sleep(1)
         snap("history-water-week", app)
 
-        element(app, "history.metric.weight").tap()
+        tapMetric(app, "weight")
         element(app, "history.range.month").tap(); sleep(1)
         snap("history-weight-month", app)
 
-        let steps = element(app, "history.metric.steps")
-        if steps.exists, steps.isHittable {
-            steps.tap(); sleep(1)
+        if element(app, "history.metric.steps").exists {
+            tapMetric(app, "steps"); sleep(1)
             snap("history-steps-month", app)
         }
 

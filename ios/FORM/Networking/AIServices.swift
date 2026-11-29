@@ -49,7 +49,7 @@ final class AIServices {
             try? FileManager.default.removeItem(at: CoachCache.directURL)
         }
         if stubbed, args.contains("-seedOpenAIKey") {
-            // A fake key in the test-only Keychain item, never a real one.
+            // A fake key in the in-memory test store, never a real one.
             try? keyKeychain.set(Data("sk-test-seeded-0000000000000000000000000000".utf8), for: OpenAIKeyStore.account)
             UserDefaults.standard.set(OpenAIKeyStore.Status.valid.rawValue, forKey: OpenAIKeyStore.statusKey)
         }

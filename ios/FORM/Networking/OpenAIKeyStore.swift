@@ -38,8 +38,9 @@ final class OpenAIKeyStore {
 
     static var liveKeychain: KeychainStore { KeychainStore(service: "app.form.openai.key") }
     #if DEBUG
-    /// UI tests (`-stubOpenAI`) use their own item so they never touch a real key.
-    static var testKeychain: KeychainStore { KeychainStore(service: "app.form.openai.uitest") }
+    /// UI tests (`-stubOpenAI`) keep the fake key in memory so they never touch a real key, and
+    /// so they work in CI's unsigned simulator build, where the Keychain refuses every call.
+    static var testKeychain: KeychainStore { KeychainStore(service: "app.form.openai.uitest", inMemory: true) }
     #endif
 
     init(keychain: KeychainStore, defaults: UserDefaults = .standard) {

@@ -11,6 +11,12 @@ enum KeychainError: Error, Sendable, Equatable {
 /// so background refresh works, never migrated to another device or restored from a backup.
 struct KeychainStore: Sendable {
     let service: String
+    #if DEBUG
+    /// UI tests only: keep items in this process's memory instead of the Keychain. CI builds
+    /// the simulator app with signing off, and an unsigned app has no application-identifier
+    /// entitlement, so every SecItem call fails with errSecMissingEntitlement (-34018).
+    var inMemory = false
+    #endif
 
     static var formAuth: KeychainStore { KeychainStore(service: "app.form.coach.auth") }
 
@@ -25,6 +31,9 @@ struct KeychainStore: Sendable {
     }
 
     func set(_ data: Data, for account: String) throws {
+        #if DEBUG
+        if inMemory { return MemorySecrets.shared.set(data, service: service, account: account) }
+        #endif
         let attributes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
@@ -41,6 +50,9 @@ struct KeychainStore: Sendable {
     }
 
     func data(for account: String) throws -> Data? {
+        #if DEBUG
+        if inMemory { return MemorySecrets.shared.data(service: service, account: account) }
+        #endif
         var query = base(account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -54,15 +66,42 @@ struct KeychainStore: Sendable {
     }
 
     func remove(_ account: String) {
+        #if DEBUG
+        if inMemory { return MemorySecrets.shared.set(nil, service: service, account: account) }
+        #endif
         _ = SecItemDelete(base(account) as CFDictionary)
     }
 
     /// Deletes every item this store owns. Used on sign out, account deletion and first launch
     /// after a reinstall (Keychain items survive app deletion).
     func removeAll() {
+        #if DEBUG
+        if inMemory { return MemorySecrets.shared.removeAll(service: service) }
+        #endif
         _ = SecItemDelete(base() as CFDictionary)
     }
 }
+
+#if DEBUG
+/// Backing for `KeychainStore(inMemory: true)`. Lives only as long as the process.
+private final class MemorySecrets: @unchecked Sendable {
+    static let shared = MemorySecrets()
+    private let lock = NSLock()
+    private var items: [String: [String: Data]] = [:]
+
+    func set(_ data: Data?, service: String, account: String) {
+        lock.withLock { items[service, default: [:]][account] = data }
+    }
+
+    func data(service: String, account: String) -> Data? {
+        lock.withLock { items[service]?[account] }
+    }
+
+    func removeAll(service: String) {
+        lock.withLock { items[service] = nil }
+    }
+}
+#endif
 
 /// Session tokens issued by the FORM backend after it verifies Sign in with Apple.
 struct AuthTokens: Codable, Sendable, Equatable {

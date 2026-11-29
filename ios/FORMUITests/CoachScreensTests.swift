@@ -1,8 +1,9 @@
 import XCTest
 
 /// Coach and account screens with the person's own OpenAI key, fully offline.
-/// `-stubOpenAI` (debug builds only) swaps the OpenAI client for canned answers and uses a
-/// test-only Keychain item, so no request leaves the simulator and no real key is involved.
+/// `-stubOpenAI` (debug builds only) swaps the OpenAI client for canned answers and keeps the key
+/// in memory (CI's unsigned build can't use the Keychain), so no request leaves the simulator and
+/// no real key is involved.
 /// The key typed here is fake by construction.
 @MainActor
 final class CoachScreensTests: XCTestCase {
@@ -71,10 +72,11 @@ final class CoachScreensTests: XCTestCase {
     }
 
     func test02_AccountAndKeySettings() {
-        let app = launch(["-demo", "-stubOpenAI", "-seedOpenAIKey"])
+        let app = launch(["-demo", "-tab", "today", "-stubOpenAI", "-seedOpenAIKey"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        let profile = app.buttons["Profile and settings"]
-        XCTAssertTrue(profile.waitForExistence(timeout: 5))
+        // Today's toolbar button (label "Account and settings") opens the account page.
+        let profile = app.buttons["today.account"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 5), "Today is missing the account button")
         profile.tap()
 
         let keyRow = app.buttons["profile.openAIKey"]
@@ -84,7 +86,7 @@ final class CoachScreensTests: XCTestCase {
 
         keyRow.tap()
         let saved = element(app, "openai.key.saved")
-        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "The seeded key should show as saved")
         XCTAssertFalse(saved.label.contains("seeded"), "The key must only ever show masked")
         sleep(1)
         snap("coach-key-settings", app)
