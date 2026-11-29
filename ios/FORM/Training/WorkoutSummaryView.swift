@@ -38,7 +38,7 @@ struct WorkoutSummaryView: View {
                 }
                 TrackerStats([
                     TrackerStatItem(value: "\(s.doneSets)", unit: "of \(s.prescribedSets)", label: "Sets"),
-                    TrackerStatItem(value: s.totalLoadVolumeKg.map { Format.number($0) } ?? "–",
+                    TrackerStatItem(value: s.totalLoadVolumeKg.map { Format.number($0) } ?? Format.missing,
                                     unit: s.totalLoadVolumeKg == nil ? nil : "kg", label: "Volume"),
                     TrackerStatItem(value: "\(s.personalBests.count)", label: "Personal bests"),
                 ])
@@ -68,7 +68,7 @@ struct WorkoutSummaryView: View {
             }
             if s.totalLoadVolumeKg == nil, s.doneSets > 0 {
                 Text("Volume counts weights and machines. Bodyweight and bands count reps.")
-                    .textStyle(.footnote).foregroundStyle(.secondary)
+                    .textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
             }
         }
         .navigationTitle(session.title)
@@ -77,7 +77,10 @@ struct WorkoutSummaryView: View {
         .toolbar {
             if let onDone {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { onDone() }
+                    Button("Done") {
+                        Haptics.press()
+                        onDone()
+                    }
                         .canvasBarButton()
                         .accessibilityIdentifier("summary.done")
                 }
@@ -100,7 +103,7 @@ private struct PersonalBestRow: View {
                 Text("\(best.kind.title), was \(format(best.previous))").textStyle(.footnote).foregroundStyle(tone.ink2)
             }
             Spacer()
-            Text(format(best.value)).textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))
+            Text(format(best.value)).textStyle(.headline)
                 .foregroundStyle(tone.accent)
         }
         .frame(minHeight: Size.minTouch)

@@ -74,6 +74,7 @@ struct WorkoutHistoryView: View {
                     ForEach(Metric.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .onChange(of: metric) { _, _ in Haptics.selection() }
                 ContentStateView(state: sessions.isEmpty ? .empty : .loaded(weeks),
                                  emptyTitle: "No workouts yet",
                                  emptyMessage: "Finished sessions show up here.") { points in
@@ -88,12 +89,18 @@ struct WorkoutHistoryView: View {
                     VStack(spacing: 0) {
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, session in
                             if i > 0 { RowDivider() }
-                            Button { opened = SheetID(value: session.id) } label: {
+                            Button {
+                                Haptics.tap()
+                                opened = SheetID(value: session.id)
+                            } label: {
                                 HistoryRow(session: session, detail: detail(session))
                             }
                             .buttonStyle(.plain)
                             .contextMenu {
-                                Button("Open", systemImage: "arrow.up.forward.app") { opened = SheetID(value: session.id) }
+                                Button("Open", systemImage: "arrow.up.forward.app") {
+                                    Haptics.tap()
+                                    opened = SheetID(value: session.id)
+                                }
                             }
                             .accessibilityIdentifier("history.row.\(i)")
                         }
@@ -165,7 +172,7 @@ private struct WeeklyBarChart: View {
                         Text("\(Format.number(selected.value)) \(unit)")
                             .textStyle(.caption)
                             .foregroundStyle(tone.onAccent)
-                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .padding(.horizontal, Space.xs).padding(.vertical, Space.xxs)
                             .background(Capsule().fill(tone.accent))
                     }
             }
@@ -182,7 +189,10 @@ private struct WeeklyBarChart: View {
             }
         }
         .chartXSelection(value: $selection)
-        .sensoryFeedback(.selection, trigger: selection)
+        // Once per week bar while scrubbing, not per point of movement.
+        .onChange(of: selected?.week) { _, week in
+            if week != nil { Haptics.selection() }
+        }
         .frame(minHeight: 180, maxHeight: 240)
     }
 }
