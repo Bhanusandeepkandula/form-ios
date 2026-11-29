@@ -35,6 +35,7 @@ struct GroceryListView: View {
                     .accessibilityIdentifier("groceries.addToPantry")
             }
         }
+        .tone(.canvas)
         .confirmationDialog("Add the checked items to your pantry?", isPresented: $confirmPantry, titleVisibility: .visible) {
             Button("Add to pantry") {
                 store.addCheckedToPantry(items, pantryItems: pantry, context: context, isDemo: model.isDemo)

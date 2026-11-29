@@ -288,6 +288,7 @@ private struct PeriodPill: View {
             .glassBackground(Capsule())
         }
         .tint(Palette.panelAccent)
+        .readableSystemControls()
         .onChange(of: period.wrappedValue) { _, _ in Haptics.selection() }
         .accessibilityLabel("Period")
         .accessibilityValue(period.wrappedValue.title)

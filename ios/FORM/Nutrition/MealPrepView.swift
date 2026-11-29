@@ -89,6 +89,7 @@ struct MealPrepView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .readableSystemControls()
                 .accessibilityIdentifier("prep.session")
             }
             if let session {
@@ -109,6 +110,7 @@ struct MealPrepView: View {
                 }))
                     .textStyle(.body)
                     .tint(Palette.volt)
+                    .readableSystemControls()
                     .frame(minHeight: Size.minTouch)
                     .accessibilityIdentifier("prep.keepAwake")
             }
@@ -175,7 +177,7 @@ struct MealPrepView: View {
                                 .monospacedDigit()
                         }
                         Text(useByText(c)).textStyle(.footnote)
-                            .foregroundStyle(c.storage == .freezer ? Palette.panelAccent : Color.secondary)
+                            .foregroundStyle(c.storage == .freezer ? Palette.panelAccent : Palette.inkSecondary)
                     }
                     .padding(.vertical, Space.xs)
                     .accessibilityElement(children: .combine)
@@ -253,7 +255,7 @@ struct PrepStepRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(clock(step.startMinute)), \(step.recipeName)\(step.burner.map { ", burner \($0)" } ?? "")")
                     .textStyle(.footnote).foregroundStyle(tone.ink2)
-                Text(step.text).textStyle(.body).foregroundStyle(tone.ink)
+                Text(step.text).textStyle(.body).foregroundStyle(isDone ? tone.ink2 : tone.ink)
                     .strikethrough(isDone, color: tone.ink3)
                 if isActive {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -268,7 +270,6 @@ struct PrepStepRow: View {
                     Text(kind).textStyle(.footnote).foregroundStyle(tone.ink2)
                 }
             }
-            .opacity(isDone ? 0.6 : 1)
             Spacer(minLength: Space.xs)
             Button(action: onTimer) {
                 Image(systemName: isActive ? "stop.fill" : "timer")

@@ -256,7 +256,7 @@ struct NutritionWeekStrip: View {
                         .textStyle(.caption)
                         .foregroundStyle(day.fitsTargets ? tone.ink2 : tone.attention)
                     Capsule()
-                        .fill(isToday ? tone.accent : (day.fitsTargets ? tone.muted.opacity(0.5) : tone.attention))
+                        .fill(isToday ? tone.accent : (day.fitsTargets ? tone.muted : tone.attention))
                         .frame(width: 10, height: barHeight(day))
                     Text(NutritionText.weekday(day.date))
                         .textStyle(.caption)

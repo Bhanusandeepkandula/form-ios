@@ -265,6 +265,7 @@ struct RecipeFilterSheet: View {
                     ForEach(RecipeFilter.Sort.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .readableSystemControls()
                 .onChange(of: filter.sort) { _, _ in Haptics.selection() }
                 .accessibilityIdentifier("recipes.sort")
             } content: {
@@ -337,7 +338,6 @@ struct RecipeDetailView: View {
                 infoPanel(recipe, evaluation)
             }
             .padding(.horizontal, Space.gutter)
-            .padding(.bottom, Space.xxl)
         }
         .scrollIndicators(.hidden)
         .tone(.canvas)
@@ -487,7 +487,7 @@ struct RecipeDetailView: View {
                 .accessibilityIdentifier("recipe.servings")
             }
             Label(scaled.servingLabel, systemImage: "scalemass")
-                .textStyle(.footnote).foregroundStyle(.secondary)
+                .textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
             VStack(spacing: 0) {
                 ForEach(Array(scaled.ingredients.enumerated()), id: \.offset) { i, item in
                     let food = store.catalog.food(item.foodID)
@@ -524,7 +524,7 @@ struct RecipeDetailView: View {
                 HStack(alignment: .top, spacing: Space.s) {
                     Text("\(i + 1)")
                         .textStyle(.numeralMedium)
-                        .foregroundStyle(Palette.panelAccent)
+                        .foregroundStyle(Palette.inkSecondary)
                         .frame(width: 44, alignment: .leading)
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         Text(step.text).textStyle(.body).foregroundStyle(Palette.ink)
