@@ -34,7 +34,7 @@ extension View {
 }
 
 /// Primary action: tinted glass in the surface accent (`.stop` uses the attention colour), with
-/// the system press animation and a light tap haptic.
+/// the system press animation and a press haptic (`Haptics.press`).
 struct PrimaryButton: View {
     @Environment(\.surfaceTone) private var tone
     @Environment(\.self) private var environment
@@ -44,11 +44,9 @@ struct PrimaryButton: View {
     var isEnabled = true
     let action: @MainActor () -> Void
 
-    @State private var taps = 0
-
     var body: some View {
         Button {
-            taps += 1
+            Haptics.press()
             action()
         } label: {
             Group {
@@ -63,22 +61,19 @@ struct PrimaryButton: View {
         .tint(emphasis.fill(tone))
         .controlSize(.large)
         .disabled(!isEnabled)
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
     }
 }
 
-/// Neutral action. Clear glass on iOS 26+, bordered before, with a light tap haptic.
+/// Neutral action. Clear glass on iOS 26+, bordered before, with a tap haptic.
 struct SecondaryButton: View {
     @Environment(\.surfaceTone) private var tone
     let title: LocalizedStringKey
     var systemImage: String? = nil
     let action: @MainActor () -> Void
 
-    @State private var taps = 0
-
     var body: some View {
         Button {
-            taps += 1
+            Haptics.tap()
             action()
         } label: {
             Group {
@@ -92,7 +87,6 @@ struct SecondaryButton: View {
         .buttonBorderShape(.capsule)
         .tint(tone.accent)
         .controlSize(.large)
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
     }
 }
 
@@ -103,11 +97,9 @@ struct GlassIconButton: View {
     let accessibilityLabel: LocalizedStringKey
     let action: @MainActor () -> Void
 
-    @State private var taps = 0
-
     var body: some View {
         Button {
-            taps += 1
+            Haptics.tap()
             action()
         } label: {
             Image(systemName: systemImage)
@@ -119,7 +111,6 @@ struct GlassIconButton: View {
         .buttonBorderShape(.circle)
         .tint(tone.accent)
         .accessibilityLabel(accessibilityLabel)
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
     }
 }
 

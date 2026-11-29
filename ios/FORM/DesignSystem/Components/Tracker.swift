@@ -339,16 +339,15 @@ struct TrackerHeadline: View {
     }
 }
 
-/// Tinted glass in the panel accent (or attention for `.stop`), light tap haptic.
+/// Tinted glass in the panel accent (or attention for `.stop`), press haptic.
 private struct ActionPill: View {
     let action: TrackerAction
     @Environment(\.surfaceTone) private var tone
     @Environment(\.self) private var environment
-    @State private var taps = 0
 
     var body: some View {
         Button {
-            taps += 1
+            Haptics.press()
             action.perform()
         } label: {
             Label(action.title, systemImage: action.systemImage)
@@ -363,7 +362,6 @@ private struct ActionPill: View {
         .buttonBorderShape(.capsule)
         .tint(action.emphasis.fill(tone))
         .controlSize(.large)
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .accessibilityIdentifier(action.accessibilityID)
     }
 }

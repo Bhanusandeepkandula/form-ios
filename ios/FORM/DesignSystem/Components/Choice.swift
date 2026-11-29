@@ -9,7 +9,10 @@ struct ChoiceRow: View {
     let action: @MainActor () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
             HStack(spacing: Space.s) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).textStyle(.headline)
@@ -37,7 +40,6 @@ struct ChoiceRow: View {
             .animation(Motion.tap, value: isSelected)
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -50,7 +52,10 @@ struct ChoiceChip: View {
     let action: @MainActor () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
             HStack(spacing: 6) {
                 if isSelected {
                     Image(systemName: "checkmark").font(.footnote.weight(.bold))
@@ -65,7 +70,6 @@ struct ChoiceChip: View {
             .animation(Motion.tap, value: isSelected)
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
