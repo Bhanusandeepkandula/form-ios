@@ -243,7 +243,7 @@ struct WalkTimeCard: View {
     private var advisor: WalkTimeAdvisor { .shared }
 
     var body: some View {
-        PastelCard(.lemon) {
+        PastelCard(fill: PastelCard<EmptyView>.sunshine) {
             HStack(alignment: .top, spacing: Space.s) {
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text("Find the best time to walk").textStyle(.title)

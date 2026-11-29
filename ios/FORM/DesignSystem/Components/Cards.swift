@@ -2,19 +2,28 @@ import SwiftUI
 
 /// Flat pastel insight card. Always light-mode ink text, in light and dark (DESIGN.md §2).
 struct PastelCard<Content: View>: View {
-    private let pastel: Pastel
+    private let fill: Color
     private let content: Content
 
     init(_ pastel: Pastel, @ViewBuilder content: () -> Content) {
-        self.pastel = pastel
+        self.fill = pastel.color
         self.content = content()
     }
+
+    /// A stronger fill for the one hero card of a screen (ink text stays readable on it).
+    init(fill: Color, @ViewBuilder content: () -> Content) {
+        self.fill = fill
+        self.content = content()
+    }
+
+    /// Bright sunshine yellow, the "do this now" card colour.
+    static var sunshine: Color { Color(hex: 0xF9F65E) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) { content }
             .padding(Space.l - Space.xxs)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(pastel.color))
+            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(fill))
             .tone(.panel)
             .environment(\.colorScheme, .light)
             .accessibilityElement(children: .contain)
