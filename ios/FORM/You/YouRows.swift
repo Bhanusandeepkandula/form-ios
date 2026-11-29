@@ -4,6 +4,7 @@ import FormCore
 /// A settings row inside a `GroupedPanel`: symbol, title, optional value and a chevron.
 /// With no action it is a plain read-only row.
 struct YouLinkRow: View {
+    @Environment(\.isEnabled) private var isEnabled
     let symbol: String
     let title: String
     var value: String? = nil
@@ -37,7 +38,7 @@ struct YouLinkRow: View {
                 }
             }
         }
-        .foregroundStyle(isDestructive ? Palette.attention : Palette.ink)
+        .foregroundStyle(isDestructive ? Palette.attention : (isEnabled ? Palette.ink : Palette.inkTertiary))
         .contentShape(Rectangle())
     }
 }
@@ -82,7 +83,7 @@ struct HealthSourcesView: View {
         } content: {
             VStack(alignment: .leading, spacing: Space.l) {
                 GroupedPanel("Connection") {
-                    YouLinkRow(symbol: "heart", title: model.profile?.healthKitRequested == true ? "Ask again" : "Connect Apple Health",
+                    YouLinkRow(symbol: "heart", title: connecting ? "Connecting…" : (model.profile?.healthKitRequested == true ? "Ask again" : "Connect Apple Health"),
                                showsChevron: false) { connect() }
                         .disabled(connecting || model.isDemo)
                         .accessibilityIdentifier("health.connect")

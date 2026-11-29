@@ -102,10 +102,10 @@ struct YouView: View {
         let detail: String
         if steps.isEmpty {
             headline = "Your streak starts with one walk"
-            detail = "Connect Apple Health in Settings so FORM can count your steps."
+            detail = "Connect Apple Health below so FORM can count your steps."
         } else if streak.current > 0 {
             headline = "\(streak.current) \(streak.current == 1 ? "day" : "days") in a row. Keep the chain."
-            detail = "Longest so far \(streak.longest) days at \(Format.number(stepGoal)) steps."
+            detail = "Longest so far \(streak.longest) \(streak.longest == 1 ? "day" : "days") at \(Format.number(stepGoal)) steps."
         } else {
             headline = "Fresh start today"
             detail = "Reach \(Format.number(stepGoal)) steps to light up a big dot."
@@ -223,6 +223,7 @@ private struct YouHeader: View {
     @State private var showLibrary = false
     @State private var showCamera = false
     @State private var photoFailed = false
+    @State private var confirmRemove = false
 
     private var name: String {
         let n = model.profile?.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -292,6 +293,14 @@ private struct YouHeader: View {
             })
             .ignoresSafeArea()
         }
+        .confirmationDialog("Remove your profile photo?", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove photo", role: .destructive) {
+                Haptics.warning()
+                ProfilePhoto.delete()
+                withAnimation(.easeInOut(duration: 0.25)) { photo = nil }
+            }
+            Button("Cancel", role: .cancel) { Haptics.tap() }
+        }
         .alert("That photo couldn't be used", isPresented: $photoFailed) {
             Button("OK", role: .cancel) { Haptics.tap() }
         } message: {
@@ -313,9 +322,8 @@ private struct YouHeader: View {
             }
             if photo != nil {
                 Button("Remove photo", systemImage: "trash", role: .destructive) {
-                    Haptics.warning()
-                    ProfilePhoto.delete()
-                    withAnimation(.easeInOut(duration: 0.25)) { photo = nil }
+                    Haptics.tap()
+                    confirmRemove = true
                 }
             }
         } label: {

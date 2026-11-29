@@ -90,11 +90,12 @@ extension MainTabView.TabID {
     /// Filled symbols (SF Symbols 6).
     var symbol: String {
         switch self {
-        case .today: "sun.max.fill"
-        case .overview: "chart.bar.fill"
-        case .recipes: "book.closed.fill"
-        case .coach: "bubble.left.and.bubble.right.fill"
-        case .you: "person.crop.circle.fill"
+        // One family: solid glyphs of similar weight, each saying what the tab is for.
+        case .today: "figure.walk"
+        case .overview: "chart.pie.fill"
+        case .recipes: "fork.knife"
+        case .coach: "sparkles"
+        case .you: "person.fill"
         }
     }
 }
