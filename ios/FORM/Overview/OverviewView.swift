@@ -75,8 +75,17 @@ struct OverviewView: View {
     private var header: some View {
         HStack(alignment: .top, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(greeting).textStyle(.largeTitle)
-                    .accessibilityAddTraits(.isHeader)
+                // Greeting on one line, the name on the next and never split across two.
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(greetingPart).textStyle(.largeTitle)
+                    if let name = greetingName {
+                        Text(name + ".").textStyle(.largeTitle)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
                 Label(subline, systemImage: "figure.walk")
                     .textStyle(.subheadline)
                     .foregroundStyle(Palette.onCanvasSecondary)
@@ -94,7 +103,13 @@ struct OverviewView: View {
         }
     }
 
-    private var greeting: String {
+    private var greetingName: String? {
+        guard let name = model.profile?.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        return name
+    }
+
+    /// "Good afternoon," when a name follows on the next line, else "Good afternoon."
+    private var greetingPart: String {
         let hour = calendar.component(.hour, from: .now)
         let part = switch hour {
         case 5..<12: "Good morning"
@@ -102,8 +117,8 @@ struct OverviewView: View {
         case 17..<22: "Good evening"
         default: "Still up"
         }
-        let name = model.profile?.name?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (name?.isEmpty == false ? "\(part), \(name!)" : part) + (part == "Still up" ? "?" : ".")
+        if greetingName != nil { return part + "," }
+        return part + (part == "Still up" ? "?" : ".")
     }
 
     private var subline: String {
