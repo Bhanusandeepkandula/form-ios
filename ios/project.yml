@@ -72,7 +72,10 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
         NSCameraUsageDescription: "FORM uses the camera when you scan a meal or take a progress or profile photo. Progress and profile photos stay on this iPhone; a meal photo is sent for an estimate only when you scan."
-        NSMicrophoneUsageDescription: "FORM uses the microphone only while you tap the mic to type by voice. Audio is not stored."
+        NSMicrophoneUsageDescription: "FORM uses the microphone when you tap the mic to type by voice, and through the night when you start night tracking, to measure how loud the room is and spot snoring, sleep talk and coughs on this iPhone. Audio is not stored, unless you turn on keeping short clips of those sounds, which stay on this iPhone."
+        NSAlarmKitUsageDescription: "FORM sets a backup alarm at the end of your smart alarm window, so you still wake up if iOS closes FORM in the night."
+        # Night tracking keeps the microphone and the smart alarm running with the phone locked.
+        UIBackgroundModes: [audio]
         NSSpeechRecognitionUsageDescription: "FORM turns what you say into text when you tap the mic. Recognition runs on this iPhone when it can."
         NSPhotoLibraryUsageDescription: "FORM opens your library only to import a photo you choose."
         NSFaceIDUsageDescription: "FORM can use Face ID to lock your progress photos."

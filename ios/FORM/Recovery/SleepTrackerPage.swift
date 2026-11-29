@@ -25,6 +25,7 @@ struct SleepTrackerPage: View {
     @State private var trackedNights: [TrackedNightRow] = []
     /// A report to open once the night screen is gone and this page is on screen.
     @State private var pendingReport: UUID?
+    @State private var showsNight = false
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
 
     private var night: NightTracker { .shared }
@@ -43,7 +44,7 @@ struct SleepTrackerPage: View {
             hero(r)
         } sheet: {
             TrackerHeadline(value: Self.duration(r.lastNight?.asleepSeconds), label: "Sleep · Last night",
-                            provenance: r.lastNight.map { $0.source == NightEstimator.source ? .estimated : .measured },
+                            provenance: r.lastNight.map { $0.source == NightEstimator.source ? Provenance.estimated : Provenance.measured },
                             action: TrackerAction(title: "Start night", systemImage: "moon.stars.fill",
                                                   accessibilityID: "sleep.startNight") {
                                 sheet = .startNight
@@ -59,7 +60,7 @@ struct SleepTrackerPage: View {
             insights(r)
             links(r)
         }
-        .sheet(item: $sheet, onDismiss: refreshTrackedNights) { item in
+        .sheet(item: $sheet, onDismiss: sheetDismissed) { item in
             switch item {
             case .log:
                 SleepLogSheet(profile: model.profile, isDemo: model.isDemo)
@@ -76,9 +77,12 @@ struct SleepTrackerPage: View {
                     .formSheetStyle()
             }
         }
-        .fullScreenCover(isPresented: Binding(get: { night.isActive && sheet == nil }, set: { _ in }),
-                         onDismiss: presentPendingReport) {
+        // Shown only once the Start night sheet has gone, so the two never present at once.
+        .fullScreenCover(isPresented: $showsNight, onDismiss: presentPendingReport) {
             NightModeView { endNight() }
+        }
+        .onChange(of: night.isActive, initial: true) { _, active in
+            if !active { showsNight = false } else if sheet == nil { showsNight = true }
         }
         .task {
             NightStore.prune()
@@ -249,6 +253,11 @@ struct SleepTrackerPage: View {
             pendingReport = finished.id
             refreshTrackedNights()
         }
+    }
+
+    private func sheetDismissed() {
+        refreshTrackedNights()
+        if night.isActive { showsNight = true }
     }
 
     /// Opens a queued report once nothing else is showing and the Sleep page is the one on screen.
