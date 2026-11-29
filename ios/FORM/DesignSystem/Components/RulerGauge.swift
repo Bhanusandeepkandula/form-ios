@@ -5,6 +5,7 @@ import FormCore
 /// estimated part, dashed outline for what's planned, ticks for what's left, brackets for the
 /// target range, attention colour past the upper bound.
 struct RulerGauge: View {
+    @Environment(\.surfaceTone) private var tone
     let title: String
     let value: Double
     var estimatedPortion: Double = 0
@@ -21,17 +22,17 @@ struct RulerGauge: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).textStyle(.headline).foregroundStyle(Palette.ink)
+                Text(title).textStyle(.headline).foregroundStyle(tone.ink)
                 Spacer()
                 if isOver {
-                    Text(statusText).textStyle(.footnote).foregroundStyle(Palette.attention)
+                    Text(statusText).textStyle(.footnote).foregroundStyle(tone.attention)
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Numeral(value: Format.number(value), unit: unit, style: .numeralMedium)
                 Text("of \(Format.range(target.lower, target.upper))")
                     .textStyle(.footnote)
-                    .foregroundStyle(Palette.inkSecondary)
+                    .foregroundStyle(tone.ink2)
             }
             GeometryReader { geo in bar(width: geo.size.width) }
                 .frame(height: 22)
@@ -74,26 +75,26 @@ struct RulerGauge: View {
                 while px < size.width {
                     let h: CGFloat = i % 5 == 0 ? size.height : size.height * 0.5
                     ctx.fill(Path(roundedRect: CGRect(x: px, y: (size.height - h) / 2, width: 2, height: h), cornerRadius: 1),
-                             with: .color(Palette.hairline))
+                             with: .color(tone.hairline))
                     px += 7
                     i += 1
                 }
             }
             if planned > 0 {
                 Capsule()
-                    .strokeBorder(Palette.inkTertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                    .strokeBorder(tone.ink3, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                     .frame(width: x(value + planned, width))
             }
-            Capsule().fill(Palette.accent)
+            Capsule().fill(tone.accent)
                 .frame(width: max(0, x(min(measured, inRange), width) * progress))
             if estimatedPortion > 0 {
-                Hatch(color: Palette.accent)
+                Hatch(color: tone.accent)
                     .clipShape(Capsule())
                     .frame(width: max(0, (x(inRange, width) - x(min(measured, inRange), width)) * progress))
                     .offset(x: x(min(measured, inRange), width) * progress)
             }
             if isOver {
-                Capsule().fill(Palette.attention)
+                Capsule().fill(tone.attention)
                     .frame(width: max(0, (x(value, width) - x(target.upper, width)) * progress))
                     .offset(x: x(target.upper, width))
             }
@@ -103,7 +104,7 @@ struct RulerGauge: View {
     }
 
     private var targetMark: some View {
-        Capsule().fill(Palette.ink).frame(width: 3, height: 32)
+        Capsule().fill(tone.ink).frame(width: 3, height: 32)
     }
 }
 

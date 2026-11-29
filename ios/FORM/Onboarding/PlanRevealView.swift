@@ -3,6 +3,7 @@ import FormCore
 
 /// The value moment: the user sees *their* safe plan, explained, built from their answers.
 struct PlanRevealView: View {
+    @Environment(\.surfaceTone) private var tone
     @Bindable var store: OnboardingStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage = 0          // 0 building · 1 number · 2 gauges · 3 details
@@ -62,13 +63,13 @@ struct PlanRevealView: View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text(stage == 0 ? "Building your plan" : "Your plan")
                 .textStyle(.largeTitle)
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(tone.ink)
                 .contentTransition(.opacity)
                 .accessibilityAddTraits(.isHeader)
             if stage == 0 {
                 HStack(spacing: Space.xs) {
                     ForEach(0..<3, id: \.self) { i in
-                        Capsule().fill(Palette.accent).frame(width: 10, height: 28)
+                        Capsule().fill(tone.accent).frame(width: 10, height: 28)
                             .phaseAnimator([0.35, 1]) { v, p in v.scaleEffect(y: p, anchor: .bottom) } animation: { _ in
                                 .easeInOut(duration: 0.45).delay(Double(i) * 0.12)
                             }
@@ -80,19 +81,19 @@ struct PlanRevealView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(Format.number(c.lower))–")
                             .textStyle(.numeralHero)
-                            .foregroundStyle(Palette.ink)
+                            .foregroundStyle(tone.ink)
                         Text(Format.number(shownCalories))
                             .textStyle(.numeralHero)
-                            .foregroundStyle(Palette.accent)
+                            .foregroundStyle(tone.accent)
                             .contentTransition(.numericText(value: shownCalories))
-                        Text("kcal").textStyle(TextStyle.numeralHero.unit()).foregroundStyle(Palette.inkSecondary)
+                        Text("kcal").textStyle(TextStyle.numeralHero.unit()).foregroundStyle(tone.ink2)
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Daily energy \(Format.range(c.lower, c.upper)) kilocalories")
                     HStack(spacing: Space.xs) {
-                        Text("per day").textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                        Text("per day").textStyle(.callout).foregroundStyle(tone.ink2)
                         ProvenanceTag(provenance: .estimated)
                     }
                 }
@@ -109,6 +110,7 @@ struct PlanRevealView: View {
             if let p = plan.protein { RulerGauge(title: "Protein", value: 0, target: p, unit: "g") }
         }
         .padding(Space.m)
+        .tone(.panel)
         .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
     }
 
@@ -117,17 +119,17 @@ struct PlanRevealView: View {
             HStack(alignment: .firstTextBaseline) {
                 Numeral(value: plan.bmi.map { Format.number($0, decimals: 1) } ?? "—", unit: "BMI")
                 Spacer()
-                Text(plan.bmiBand?.title ?? "").textStyle(.headline).foregroundStyle(Palette.attention)
+                Text(plan.bmiBand?.title ?? "").textStyle(.headline).foregroundStyle(tone.attention)
             }
             Text("A screening number, not the goal.")
                 .textStyle(.footnote)
-                .foregroundStyle(Palette.inkSecondary)
+                .foregroundStyle(tone.ink2)
         }
     }
 
     private var milestones: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text("First milestone").textStyle(.sectionTitle).foregroundStyle(Palette.ink)
+            Text("First milestone").textStyle(.sectionTitle).foregroundStyle(tone.ink)
             ForEach(plan.milestones) { m in
                 let selected = m.percent == store.draft.milestonePercent
                 Button {
@@ -140,10 +142,10 @@ struct PlanRevealView: View {
                         Text("\(Format.number(m.targetKg, decimals: 1)) kg")
                             .textStyle(.numeralMedium)
                     }
-                    .foregroundStyle(selected ? Palette.onAccent : Palette.ink)
+                    .foregroundStyle(selected ? tone.onAccent : tone.ink)
                     .padding(.horizontal, Space.m)
                     .frame(minHeight: 56)
-                    .background(Capsule().fill(selected ? Palette.accent : Palette.surface))
+                    .background(Capsule().fill(selected ? tone.accent : tone.unselected))
                 }
                 .buttonStyle(.plain)
                 .sensoryFeedback(.selection, trigger: selected)
@@ -154,19 +156,20 @@ struct PlanRevealView: View {
 
     private var firstWeek: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text("Week one").textStyle(.sectionTitle).foregroundStyle(Palette.ink)
+            Text("Week one").textStyle(.sectionTitle).foregroundStyle(tone.ink)
             VStack(spacing: 0) {
                 ForEach(Array(WeekOne.plan(cleared: store.draft.clearance == .cleared).enumerated()), id: \.offset) { i, item in
                     if i > 0 { Divider().overlay(Palette.hairline) }
                     HStack(alignment: .firstTextBaseline) {
-                        Text(item.day).textStyle(.headline).foregroundStyle(Palette.ink).frame(width: 52, alignment: .leading)
-                        Text(item.plan).textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                        Text(item.day).textStyle(.headline).frame(width: 52, alignment: .leading)
+                        Text(item.plan).textStyle(.body).foregroundStyle(.secondary)
                         Spacer(minLength: 0)
                     }
                     .frame(minHeight: 44)
                 }
             }
             .padding(.horizontal, Space.m)
+            .tone(.panel)
             .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
         }
     }

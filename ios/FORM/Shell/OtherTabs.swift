@@ -2,6 +2,7 @@ import SwiftUI
 import FormCore
 
 struct NutritionView: View {
+    @Environment(\.surfaceTone) private var tone
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -34,9 +35,9 @@ struct NutritionView: View {
                 Panel(title: "Your kitchen") {
                     if let profile = model.profile {
                         Text(profile.cuisines.isEmpty ? "No cuisines picked yet" : profile.cuisines.joined(separator: ", "))
-                            .textStyle(.headline).foregroundStyle(Palette.ink)
+                            .textStyle(.headline)
                         Text("\(profile.diet.title), $\(Format.number(profile.weeklyBudgetUSD)) a week")
-                            .textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                            .textStyle(.callout).foregroundStyle(.secondary)
                         if !profile.allergies.isEmpty {
                             Text("Blocked: \(profile.allergies.joined(separator: ", "))")
                                 .textStyle(.callout).foregroundStyle(Palette.attention)
@@ -51,16 +52,16 @@ struct NutritionView: View {
                 }
             }
             .navigationTitle("Nutrition")
+            .toolbarColorScheme(.dark, for: .navigationBar)
         }
     }
 
     private func rangeRow(_ label: String, _ range: ValueRange?, _ unit: String) -> some View {
         HStack {
-            Text(label).textStyle(.body).foregroundStyle(Palette.ink)
+            Text(label).textStyle(.body)
             Spacer()
             Text(range.map { "\(Format.range($0.lower, $0.upper)) \(unit)" } ?? "—")
                 .textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))
-                .foregroundStyle(Palette.ink)
         }
         .frame(minHeight: Size.minTouch)
         .accessibilityElement(children: .combine)
@@ -68,6 +69,7 @@ struct NutritionView: View {
 }
 
 struct TrainingView: View {
+    @Environment(\.surfaceTone) private var tone
     @Environment(AppModel.self) private var model
     @AppStorage("training.week1.done") private var doneRaw = ""
 
@@ -94,10 +96,10 @@ struct TrainingView: View {
                                 HStack(spacing: Space.s) {
                                     Image(systemName: done.contains(item.id) ? "checkmark.circle.fill" : "circle")
                                         .font(.title3)
-                                        .foregroundStyle(done.contains(item.id) ? Palette.accent : Palette.inkTertiary)
+                                        .foregroundStyle(done.contains(item.id) ? Palette.panelAccent : Palette.inkTertiary)
                                         .contentTransition(.symbolEffect(.replace))
-                                    Text(item.day).textStyle(.headline).foregroundStyle(Palette.ink).frame(width: 44, alignment: .leading)
-                                    Text(item.plan).textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                                    Text(item.day).textStyle(.headline).frame(width: 44, alignment: .leading)
+                                    Text(item.plan).textStyle(.body).foregroundStyle(.secondary)
                                     Spacer(minLength: 0)
                                 }
                                 .frame(minHeight: 52)
@@ -111,6 +113,7 @@ struct TrainingView: View {
                 Notice(text: "Stop and get urgent care if you have chest pain, fainting or severe breathlessness.", isAttention: true)
             }
             .navigationTitle("Training")
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .formNavigationSubtitle("Week one")
         }
     }
@@ -123,11 +126,12 @@ struct TrainingView: View {
 }
 
 struct CoachView: View {
+    @Environment(\.surfaceTone) private var tone
     var body: some View {
         NavigationStack {
             ScreenScroll {
                 Text("Not connected yet.")
-                    .textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                    .textStyle(.body).foregroundStyle(tone.ink2)
             } content: {
                 Panel(title: "How it works") {
                     bullet("Uses your real data, never invented numbers")
@@ -137,10 +141,11 @@ struct CoachView: View {
                 }
             }
             .navigationTitle("Coach")
+            .toolbarColorScheme(.dark, for: .navigationBar)
         }
     }
 
     private func bullet(_ text: String) -> some View {
-        Text(text).textStyle(.callout).foregroundStyle(Palette.ink)
+        Text(text).textStyle(.callout)
     }
 }

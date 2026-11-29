@@ -64,21 +64,22 @@ extension View {
 
 /// Number + quieter unit on one baseline; digits roll when the value changes.
 struct Numeral: View {
+    @Environment(\.surfaceTone) private var tone
     var value: String
     var unit: String? = nil
     var style: TextStyle = .numeralLarge
-    var color: Color = Palette.ink
+    var color: Color? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(value)
                 .textStyle(style)
-                .foregroundStyle(color)
+                .foregroundStyle(color ?? tone.ink)
                 .contentTransition(.numericText())
             if let unit {
                 Text(unit)
                     .textStyle(style.unit())
-                    .foregroundStyle(Palette.inkSecondary)
+                    .foregroundStyle(tone.ink2)
             }
         }
         .lineLimit(1)

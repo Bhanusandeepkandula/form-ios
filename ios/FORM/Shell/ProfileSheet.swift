@@ -60,8 +60,6 @@ struct ProfileSheet: View {
                         .accessibilityIdentifier("profile.deleteAll")
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Palette.canvas)
             .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

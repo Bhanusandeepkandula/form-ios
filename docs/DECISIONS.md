@@ -9,12 +9,12 @@ Researched 2026-11-29. Each decision lists the evidence and what would change it
 - **Cost:** public repos run free; private repos use the plan's monthly allowance (Free $12 ≈ 190 macOS minutes at $0.062/min ≈ 10–15 runs). This repo is private because the development fixture is the owner's real health profile.
 - **Phone install:** TestFlight via App Store Connect API key and cloud-managed signing, `docs/INSTALL_ON_IPHONE.md`.
 
-## 2. Design language (v2, 2026-11-29)
-- v1 borrowed GO Club's cobalt/volt palette and lowercase voice. The owner asked for FORM's own colours, proper typography, native glass and no eyebrow labels, so v2:
-  - Palette from the product brief (dark #101310 / #1B211C / #252D25 / #C5EF86; light #F7F8F4 / #FFFFFF / #172018 / #45693C), plus derived tertiary text and an amber attention colour. Every pairing measured ≥ 4.7:1.
-  - Apple text styles (Dynamic Type, optical sizes, system tracking); SF Pro Rounded for numerals; sentence case.
-  - Native Liquid Glass only: system tab/navigation bars, `.glassProminent` primary action in `.safeAreaBar`, `.glass` circular icon buttons; never on scrolling content (per the flowritescode and dpearson Liquid Glass skills).
-  - Kept from v1: the data-visualisation ideas (ruler gauge, capsule columns, hairline histogram), recoloured.
+## 2. Design language (v3, 2026-11-29)
+- v1 copied GO Club's look. v2 switched to the brief's near-black/lime palette; the owner found it looked AI-generated (it is one of the most common generated looks). v3 returns to GO Club's colour energy and keeps v2's craft:
+  - Blue canvas #3124F6 with white text, white panels with ink text, yellow-green #EEFF3A for progress on the blue and blue for progress inside panels, orange for attention. Every pairing measured; lowest is 4.6:1.
+  - A `SurfaceTone` environment value (`.canvas` / `.panel`) lets each component pick the right colours, so the same gauge works on the blue and inside a panel.
+  - Kept from v2: native Liquid Glass (system bars, `.glassProminent`, `.safeAreaBar`), Apple text styles with SF Pro Rounded numerals, sentence case, minimal copy, no eyebrows, no em dashes (unslop-ui rules).
+  - Not taken from GO Club: name, logo, mascot, stickers, illustrations, copy.
 
 ## 3. Engine numbers
 - Mifflin–St Jeor (Am J Clin Nutr 1990;51:241), resting energy estimate; × conventional activity factor.

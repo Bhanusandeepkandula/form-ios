@@ -3,6 +3,7 @@ import SwiftData
 import FormCore
 
 struct TodayView: View {
+    @Environment(\.surfaceTone) private var tone
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @Query(sort: \MealLog.slot) private var allMeals: [MealLog]
@@ -23,6 +24,7 @@ struct TodayView: View {
                 movementPanel
             }
             .navigationTitle("Today")
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .formNavigationSubtitle(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -101,21 +103,22 @@ struct TodayView: View {
 }
 
 struct MealRow: View {
+    @Environment(\.surfaceTone) private var tone
     @Bindable var meal: MealLog
 
     var body: some View {
         HStack(spacing: Space.s) {
             Image(systemName: symbol)
                 .font(.title3)
-                .foregroundStyle(meal.status == .planned ? Palette.inkTertiary : Palette.accent)
+                .foregroundStyle(meal.status == .planned ? tone.ink3 : tone.accent)
                 .frame(width: 28)
                 .contentTransition(.symbolEffect(.replace))
             VStack(alignment: .leading, spacing: 2) {
-                Text(meal.name).textStyle(.headline).foregroundStyle(Palette.ink)
-                    .strikethrough(meal.status == .skipped, color: Palette.inkTertiary)
+                Text(meal.name).textStyle(.headline).foregroundStyle(tone.ink)
+                    .strikethrough(meal.status == .skipped, color: tone.ink3)
                 HStack(spacing: Space.xs) {
                     Text("\(Format.number(meal.kcal)) kcal, \(Format.number(meal.proteinG)) g protein")
-                        .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                        .textStyle(.footnote).foregroundStyle(tone.ink2)
                     if meal.isEstimate { ProvenanceTag(provenance: .estimated) }
                 }
             }
@@ -127,7 +130,7 @@ struct MealRow: View {
             } label: {
                 Image(systemName: "ellipsis")
                     .frame(width: Size.minTouch, height: Size.minTouch)
-                    .foregroundStyle(Palette.inkSecondary)
+                    .foregroundStyle(tone.ink2)
             }
             .accessibilityLabel("Change \(meal.name)")
         }

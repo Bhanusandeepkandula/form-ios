@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Single-choice row. Selected = accent fill + check (DESIGN.md §5.6). Not glass: it scrolls.
 struct ChoiceRow: View {
+    @Environment(\.surfaceTone) private var tone
     let title: String
     var detail: String? = nil
     let isSelected: Bool
@@ -15,22 +16,22 @@ struct ChoiceRow: View {
                     if let detail {
                         Text(detail)
                             .textStyle(.footnote)
-                            .foregroundStyle(isSelected ? Palette.onAccent.opacity(0.85) : Palette.inkSecondary)
+                            .foregroundStyle(isSelected ? tone.onAccent.opacity(0.85) : tone.ink2)
                     }
                 }
                 Spacer(minLength: Space.s)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isSelected ? Palette.onAccent : Palette.inkTertiary)
+                    .foregroundStyle(isSelected ? tone.onAccent : tone.ink3)
                     .contentTransition(.symbolEffect(.replace))
             }
-            .foregroundStyle(isSelected ? Palette.onAccent : Palette.ink)
+            .foregroundStyle(isSelected ? tone.onAccent : tone.ink)
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
             .frame(maxWidth: .infinity, minHeight: Size.choiceRow, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
-                    .fill(isSelected ? Palette.accent : Palette.surface)
+                    .fill(isSelected ? tone.accent : tone.unselected)
             )
             .scaleEffect(isSelected ? 1 : 0.985)
             .animation(Motion.tap, value: isSelected)
@@ -43,6 +44,7 @@ struct ChoiceRow: View {
 
 /// Multi-select chip (cuisines, allergies).
 struct ChoiceChip: View {
+    @Environment(\.surfaceTone) private var tone
     let title: String
     let isSelected: Bool
     let action: @MainActor () -> Void
@@ -56,10 +58,10 @@ struct ChoiceChip: View {
                 }
                 Text(title).textStyle(.callout)
             }
-            .foregroundStyle(isSelected ? Palette.onAccent : Palette.ink)
+            .foregroundStyle(isSelected ? tone.onAccent : tone.ink)
             .padding(.horizontal, Space.m)
             .frame(minHeight: Size.minTouch)
-            .background(Capsule().fill(isSelected ? Palette.accent : Palette.surface))
+            .background(Capsule().fill(isSelected ? tone.accent : tone.unselected))
             .animation(Motion.tap, value: isSelected)
         }
         .buttonStyle(.plain)
@@ -112,6 +114,7 @@ struct FlowLayout: Layout {
 
 /// Onboarding progress as a row of capsules. Status, not a control, so no glass.
 struct StepCapsules: View {
+    @Environment(\.surfaceTone) private var tone
     let current: Int
     let total: Int
 
@@ -119,7 +122,7 @@ struct StepCapsules: View {
         HStack(spacing: 6) {
             ForEach(0..<total, id: \.self) { i in
                 Capsule()
-                    .fill(i <= current ? Palette.accent : Palette.hairline)
+                    .fill(i <= current ? tone.accent : tone.hairline)
                     .frame(width: i == current ? 28 : 12, height: 6)
             }
         }
@@ -131,8 +134,9 @@ struct StepCapsules: View {
 
 /// Field label above an input, sentence case, not an eyebrow.
 struct FieldLabel: View {
+    @Environment(\.surfaceTone) private var tone
     let text: String
     var body: some View {
-        Text(text).textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+        Text(text).textStyle(.callout).foregroundStyle(tone.ink2)
     }
 }

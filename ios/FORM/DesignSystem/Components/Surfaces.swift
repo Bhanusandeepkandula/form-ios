@@ -18,12 +18,14 @@ struct ScreenScroll<Summary: View, Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
+        .tone(.canvas)
         .background(Palette.canvas)
     }
 }
 
 /// A titled panel. Panels never nest.
 struct Panel<Content: View>: View {
+    @Environment(\.surfaceTone) private var tone
     let title: String
     var subtitle: String? = nil
     @ViewBuilder var content: Content
@@ -31,13 +33,14 @@ struct Panel<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).textStyle(.sectionTitle).foregroundStyle(Palette.ink)
+                Text(title).textStyle(.sectionTitle).foregroundStyle(tone.ink)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
-                    Text(subtitle).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                    Text(subtitle).textStyle(.footnote).foregroundStyle(tone.ink2)
                 }
             }
             VStack(alignment: .leading, spacing: Space.s) { content }
+                .tone(.panel)
                 .padding(Space.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
@@ -47,14 +50,15 @@ struct Panel<Content: View>: View {
 
 /// Measured / Estimate / Planned / Projection / Missing (DESIGN.md §5.9).
 struct ProvenanceTag: View {
+    @Environment(\.surfaceTone) private var tone
     let provenance: Provenance
 
     var body: some View {
         Text(title)
             .textStyle(.caption)
-            .foregroundStyle(Palette.inkSecondary)
+            .foregroundStyle(tone.ink2)
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Capsule().fill(Palette.elevated))
+            .background(Capsule().fill(tone.track))
             .fixedSize()
             .accessibilityLabel(title)
     }
@@ -73,6 +77,7 @@ struct ProvenanceTag: View {
 
 /// Number + unit + label + provenance. Missing shows an em dash, never 0.
 struct BigStat: View {
+    @Environment(\.surfaceTone) private var tone
     let label: String
     let value: Double?
     var decimals = 0
@@ -83,7 +88,7 @@ struct BigStat: View {
         VStack(alignment: .leading, spacing: Space.xxs) {
             Numeral(value: value.map { Format.number($0, decimals: decimals) } ?? "—",
                     unit: value == nil ? nil : unit, style: .numeralMedium)
-            Text(label).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+            Text(label).textStyle(.footnote).foregroundStyle(tone.ink2)
             ProvenanceTag(provenance: value == nil ? .missing : provenance)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -92,21 +97,22 @@ struct BigStat: View {
 
 /// Calm notice for safety and coaching messages.
 struct Notice: View {
+    @Environment(\.surfaceTone) private var tone
     let text: String
     var isAttention = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
             if isAttention {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.attention)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(tone.attention)
                     .accessibilityLabel("Warning")
             }
-            Text(text).textStyle(.callout).foregroundStyle(Palette.ink)
+            Text(text).textStyle(.callout).foregroundStyle(tone.ink)
         }
         .padding(Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous)
-            .fill(isAttention ? Palette.attention.opacity(0.14) : Palette.elevated))
+            .fill(isAttention ? tone.attention.opacity(0.14) : tone.track))
     }
 }
 
@@ -114,6 +120,7 @@ enum ContentState<Value> { case loading, empty, failed, offline, loaded(Value) }
 
 /// Every async section renders through this.
 struct ContentStateView<Value, Content: View>: View {
+    @Environment(\.surfaceTone) private var tone
     let state: ContentState<Value>
     var emptyTitle = "Nothing here yet"
     var emptyMessage = ""
@@ -125,16 +132,16 @@ struct ContentStateView<Value, Content: View>: View {
         case .loading:
             VStack(alignment: .leading, spacing: Space.xs) {
                 ForEach(0..<3, id: \.self) { i in
-                    Capsule().fill(Palette.elevated).frame(width: [220, 160, 260][i], height: 14)
+                    Capsule().fill(tone.track).frame(width: [220, 160, 260][i], height: 14)
                 }
             }
             .phaseAnimator([0.45, 1]) { view, phase in view.opacity(phase) } animation: { _ in .easeInOut(duration: 0.8) }
             .accessibilityLabel("Loading")
         case .empty:
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(emptyTitle).textStyle(.headline).foregroundStyle(Palette.ink)
+                Text(emptyTitle).textStyle(.headline).foregroundStyle(tone.ink)
                 if !emptyMessage.isEmpty {
-                    Text(emptyMessage).textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                    Text(emptyMessage).textStyle(.callout).foregroundStyle(tone.ink2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,14 +162,15 @@ struct ContentStateView<Value, Content: View>: View {
 
 /// Labels sample data wherever it appears.
 struct DemoBanner: View {
+    @Environment(\.surfaceTone) private var tone
     @Environment(AppModel.self) private var model
     var body: some View {
         if model.isDemo {
             Text("Sample data")
                 .textStyle(.caption)
-                .foregroundStyle(Palette.inkSecondary)
+                .foregroundStyle(tone.ink2)
                 .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(Capsule().fill(Palette.elevated))
+                .background(Capsule().fill(tone.track))
                 .accessibilityIdentifier("demo.banner")
         }
     }

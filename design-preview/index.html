@@ -6,17 +6,21 @@
 /* Layout: review board of 1:1 phone ports of the SwiftUI screens. Tokens mirror DESIGN.md v2 (FORM palette). */
 :root {
   --page: #ECEEE7; --page-ink: #172018; --page-sub: #566055; --page-line: #DCE1D6; --page-card: #F7F8F4;
-  --canvas: #F7F8F4; --surface: #FFFFFF; --elevated: #EEF1EA; --hair: #E1E6DC;
-  --ink: #172018; --ink-2: #566055; --ink-3: #687266;
-  --accent: #45693C; --on-accent: #FFFFFF; --attn: #A4570F;
+  --canvas: #3124F6; --surface: #FFFFFF;
+  --ink: #FFFFFF; --ink-2: rgba(255,255,255,.8); --ink-3: rgba(255,255,255,.72); --hair: #5A63F6; --elevated: rgba(255,255,255,.14);
+  --accent: #EEFF3A; --on-accent: #0B0A1F; --attn: #FFC4A3;
+  --p-ink: #0B0A1F; --p-ink-2: #5A5975; --p-ink-3: #6B6A86; --p-hair: #E4E4EE; --p-elevated: #F1F1F8; --p-accent: #3124F6; --p-on-accent: #FFFFFF; --p-attn: #BF3F0A;
   --text: -apple-system, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", system-ui, sans-serif;
   --round: ui-rounded, "SF Pro Rounded", Nunito, -apple-system, Inter, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --page: #0B0D0B; --page-ink: #F5F7F2; --page-sub: #A5ADA4; --page-line: #252D25; --page-card: #141914; color-scheme: dark; } }
 :root[data-theme="dark"] { --page: #0B0D0B; --page-ink: #F5F7F2; --page-sub: #A5ADA4; --page-line: #252D25; --page-card: #141914; color-scheme: dark; }
-.phone.dark { --canvas: #101310; --surface: #1B211C; --elevated: #252D25; --hair: #2E372F;
-  --ink: #F5F7F2; --ink-2: #A5ADA4; --ink-3: #8B9489; --accent: #C5EF86; --on-accent: #101310; --attn: #F2B35E; }
+.phone.dark { --canvas: #2419D6; --surface: #12102F; --hair: #4A4FE6;
+  --p-ink: #F5F5FA; --p-ink-2: #ABAACB; --p-ink-3: #8988AC; --p-hair: #2A2850; --p-elevated: #1C1A44; --p-accent: #EEFF3A; --p-on-accent: #0B0A1F; --p-attn: #FF7A45; }
+/* panel scope: dark text on white (or navy) blocks */
+.panel { --ink: var(--p-ink); --ink-2: var(--p-ink-2); --ink-3: var(--p-ink-3); --hair: var(--p-hair); --elevated: var(--p-elevated);
+  --accent: var(--p-accent); --on-accent: var(--p-on-accent); --attn: var(--p-attn); color: var(--ink); }
 
 * { box-sizing: border-box; }
 body { background: var(--page); color: var(--page-ink); font-family: var(--text); -webkit-font-smoothing: antialiased; }
@@ -56,14 +60,14 @@ button:focus-visible { outline: 3px solid #C5EF86; outline-offset: 2px; }
 
 /* Native chrome (glass imitated here only because this is a browser preview) */
 .nav { display: flex; justify-content: space-between; align-items: center; height: 40px; }
-.glassbtn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); font-size: 16px; font-weight: 600; flex: none;
-  background: color-mix(in srgb, var(--surface) 55%, transparent); backdrop-filter: blur(14px) saturate(1.8); -webkit-backdrop-filter: blur(14px) saturate(1.8);
+.glassbtn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 16px; font-weight: 600; flex: none;
+  background: rgba(255,255,255,.16); backdrop-filter: blur(14px) saturate(1.8); -webkit-backdrop-filter: blur(14px) saturate(1.8);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 .5px rgba(255,255,255,.35), 0 2px 10px rgba(0,0,0,.12); }
 .tabbar { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 56px; border-radius: 28px; display: flex; justify-content: space-around; align-items: center; z-index: 12;
-  background: color-mix(in srgb, var(--surface) 62%, transparent); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  background: rgba(255,255,255,.16); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 0 0 .5px rgba(255,255,255,.3), 0 8px 24px rgba(0,0,0,.18); }
-.tabbar span { display: grid; justify-items: center; gap: 2px; font-size: 8.5px; font-weight: 600; color: var(--ink-3); padding: 4px 8px; border-radius: 18px; }
-.tabbar span.on { color: var(--accent); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.tabbar span { display: grid; justify-items: center; gap: 2px; font-size: 8.5px; font-weight: 600; color: rgba(255,255,255,.75); padding: 4px 8px; border-radius: 18px; }
+.tabbar span.on { color: #EEFF3A; background: rgba(255,255,255,.14); }
 .tabbar svg { width: 18px; height: 18px; }
 .bottombar { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 14px; z-index: 12; display: grid; gap: 2px;
   background: linear-gradient(to top, var(--canvas) 55%, transparent); }
@@ -72,16 +76,16 @@ button:focus-visible { outline: 3px solid #C5EF86; outline-offset: 2px; }
 .link { background: none; border: 0; color: var(--ink-2); font: 500 12px var(--text); height: 34px; cursor: pointer; }
 
 /* Components */
-.panel { background: var(--surface); border-radius: 20px; padding: 13px; display: grid; gap: 10px; }
+.panel { background: var(--surface); border-radius: 22px; padding: 13px; display: grid; gap: 10px; }
 .sec { display: grid; gap: 7px; }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 8px 13px; border-radius: 14px; background: var(--surface); color: var(--ink); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 8px 13px; border-radius: 14px; background: var(--elevated); color: var(--ink); }
 .row .d { font-size: 10.5px; color: var(--ink-2); }
 .row.sel { background: var(--accent); color: var(--on-accent); } .row.sel .d { color: var(--on-accent); opacity: .85; }
 .radio { width: 18px; height: 18px; border-radius: 50%; border: 1.8px solid var(--ink-3); flex: none; display: grid; place-items: center; }
 .row.sel .radio { border: 0; background: var(--on-accent); }
 .row.sel .radio::after { content: ""; width: 7px; height: 4px; border-left: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(-45deg) translate(1px,-1px); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--surface); font-size: 11.5px; }
+.chip { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--elevated); font-size: 11.5px; }
 .chip.sel { background: var(--accent); color: var(--on-accent); }
 .chip.sel::before { content: "✓"; font-weight: 800; margin-right: 5px; font-size: 10px; }
 .caps { display: flex; gap: 5px; align-items: center; }
@@ -89,12 +93,12 @@ button:focus-visible { outline: 3px solid #C5EF86; outline-offset: 2px; }
 .caps i.on { background: var(--accent); } .caps i.cur { width: 24px; }
 .tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px; font-size: 8.5px; font-weight: 500; background: var(--elevated); color: var(--ink-2); white-space: nowrap; }
 .notice { border-radius: 12px; padding: 9px 11px; background: var(--elevated); font-size: 11px; line-height: 1.35; display: flex; gap: 7px; }
-.notice.attn { background: color-mix(in srgb, var(--attn) 14%, transparent); }
+.notice.attn { background: color-mix(in srgb, #FF5A1F 22%, transparent); }
 .notice b { color: var(--attn); font-weight: 700; }
 .field { display: grid; gap: 3px; border-bottom: 1px solid var(--hair); padding-bottom: 6px; }
 .segp { display: flex; background: var(--elevated); border-radius: 9px; padding: 2px; }
 .segp span { flex: 1; text-align: center; font-size: 10px; font-weight: 600; padding: 5px 0; border-radius: 7px; color: var(--ink-2); }
-.segp span.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+.segp span.on { background: #FFFFFF; color: #0B0A1F; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
 .toggle { display: flex; justify-content: space-between; align-items: center; min-height: 42px; font-size: 12.5px; }
 .toggle i { width: 38px; height: 23px; border-radius: 99px; background: var(--elevated); position: relative; flex: none; }
 .toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 19px; height: 19px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
@@ -145,12 +149,12 @@ svg text { font-family: var(--text); }
 </style>
 
 <div class="wrap">
-  <h1>FORM <span>design system v2</span></h1>
-  <p class="lede">Native iOS with FORM's own palette from the brief, Apple text styles with SF Pro Rounded numerals, and Liquid Glass only on the tab bar, toolbar and buttons. Screens use the labelled sample profile.</p>
+  <h1>FORM <span>design system v3</span></h1>
+  <p class="lede">Bold blue canvas, white panels, yellow-green progress and orange alerts, with Apple text styles, SF Pro Rounded numerals and Liquid Glass only on the tab bar, toolbar and buttons. Screens use the labelled sample profile.</p>
   <div class="controls">
     <div class="seg" role="group" aria-label="Phone appearance">
-      <button id="ap-dark" aria-pressed="true">Dark</button>
-      <button id="ap-light" aria-pressed="false">Light</button>
+      <button id="ap-light" aria-pressed="true">Light</button>
+      <button id="ap-dark" aria-pressed="false">Dark</button>
     </div>
     <div class="seg" role="group" aria-label="Onboarding playback">
       <button id="ob-prev">‹ Back</button>
@@ -162,9 +166,9 @@ svg text { font-family: var(--text); }
   <h2>Onboarding</h2>
   <p class="h2sub">Your answers flow straight into the plan. Steps push in from the direction of travel; the back button and the pinned primary action are Liquid Glass.</p>
   <div class="rail">
-    <figure class="device"><div class="phone dark" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <figure class="device"><div class="phone" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
       <div class="stage" id="stage"></div></div></div><figcaption id="ob-cap">Welcome</figcaption></figure>
-    <figure class="device"><div class="phone dark" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <figure class="device"><div class="phone" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
       <div class="scroll" id="reveal"></div>
       <div class="bottombar"><button class="cta">Looks good</button></div></div></div>
       <figcaption>Plan reveal: count-up, gauges fill, details rise</figcaption></figure>
@@ -173,11 +177,11 @@ svg text { font-family: var(--text); }
   <h2>Today and Journey</h2>
   <p class="h2sub">Native large titles with a subtitle, numbers first, then panels. Toolbar buttons and the tab bar are system glass.</p>
   <div class="rail">
-    <figure class="device"><div class="phone dark" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <figure class="device"><div class="phone" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
       <div class="scroll" id="today"></div><nav class="tabbar" data-tabs="0"></nav></div></div><figcaption>Today: energy and protein gauges, meals, steps</figcaption></figure>
-    <figure class="device"><div class="phone dark" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <figure class="device"><div class="phone" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
       <div class="scroll" id="journey"></div><nav class="tabbar" data-tabs="3"></nav></div></div><figcaption>Journey: weigh-ins, 7-day average, milestone, projection</figcaption></figure>
-    <figure class="device"><div class="phone dark" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <figure class="device"><div class="phone" data-ph><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
       <div class="scroll" id="energy"></div><nav class="tabbar" data-tabs="3"></nav></div></div><figcaption>Journey: 30 days of energy against the range</figcaption></figure>
   </div>
 
@@ -186,8 +190,8 @@ svg text { font-family: var(--text); }
   <div class="board">
     <section class="card"><h3>Colour</h3><div id="swatches" style="display:grid;gap:9px"></div></section>
     <section class="card"><h3>Typography</h3><div id="types" style="display:grid;gap:8px"></div></section>
-    <section class="card"><h3>Components</h3><div class="demo phone dark" id="cmp-dark" style="width:auto;height:auto;padding:16px;border-radius:18px;background:#101310;box-shadow:none"></div>
-      <div class="demo phone" id="cmp-light" style="width:auto;height:auto;padding:16px;border-radius:18px;background:#F7F8F4;box-shadow:none"></div></section>
+    <section class="card"><h3>Components</h3><div class="demo phone" id="cmp-dark" style="width:auto;height:auto;padding:16px;border-radius:18px;background:var(--canvas);color:#fff;box-shadow:none"></div>
+      <div class="demo phone panel" id="cmp-light" style="width:auto;height:auto;padding:16px;border-radius:18px;box-shadow:inset 0 0 0 1px #E4E4EE"></div></section>
     <section class="card"><h3>Liquid Glass and motion</h3>
       <ul class="list" style="padding-left:18px;margin:0">
         <li>Primary action: <code>.glassProminent</code> tinted accent, in <code>.safeAreaBar(edge: .bottom)</code></li>
@@ -327,7 +331,7 @@ function reveal() {
       <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="num" style="font-size:28px">${fmt(bmi,1)}<span class="unit" style="font-size:15px">BMI</span></span><span class="headline" style="color:var(--attn)">Very high risk</span></div>
       <p class="foot" style="margin:0">A screening number, not the goal.</p>
       <h4 class="secTitle" style="margin-top:6px">First milestone</h4>
-      ${[[5,142.5,1],[7.5,138.8],[10,135]].map(([p,k,s])=>`<div style="display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 14px;border-radius:99px;background:${s?'var(--accent)':'var(--surface)'};color:${s?'var(--on-accent)':'var(--ink)'}"><span class="headline">−${p}%</span><span class="num" style="font-size:19px">${fmt(k,1)} kg</span></div>`).join('')}
+      ${[[5,142.5,1],[7.5,138.8],[10,135]].map(([p,k,s])=>`<div style="display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 14px;border-radius:99px;background:${s?'var(--accent)':'var(--elevated)'};color:${s?'var(--on-accent)':'var(--ink)'}"><span class="headline">−${p}%</span><span class="num" style="font-size:19px">${fmt(k,1)} kg</span></div>`).join('')}
     </div>`;
   const g = $('#rv-g', r);
   g.append(gauge({ title: 'Energy', value: 0, target: kcal, unit: 'kcal' }), gauge({ title: 'Protein', value: 0, target: protein, unit: 'g' }));
@@ -423,11 +427,11 @@ function renderEnergy() {
   setTimeout(() => e.querySelectorAll('.hb').forEach((b, i) => setTimeout(() => { b.setAttribute('y', b.dataset.y); b.setAttribute('height', b.dataset.h); }, reduce ? 0 : i * 18)), 300);
 }
 function renderSystem() {
-  const sw = [['canvas','#F7F8F4','#101310','background'],['surface','#FFFFFF','#1B211C','panels'],['elevated','#EEF1EA','#252D25','tracks, tags'],
-    ['ink','#172018','#F5F7F2','16.7 / 15.2'],['inkSecondary','#566055','#A5ADA4','6.6 / 7.1'],['inkTertiary','#687266','#8B9489','5.0 / 5.2'],
-    ['accent','#45693C','#C5EF86','6.3 / 12.5'],['onAccent','#FFFFFF','#101310','6.3 / 14.3 on accent'],['attention','#A4570F','#F2B35E','5.3 / 8.9']];
+  const sw = [['canvas','#3124F6','#2419D6','white text 7.7'],['volt','#EEFF3A','#EEFF3A','on canvas 7.0'],['onVolt','#0B0A1F','#0B0A1F','on volt 17.6'],
+    ['attentionOnCanvas','#FFC4A3','#FFC4A3','on canvas 5.0'],['surface','#FFFFFF','#12102F','panels'],['ink','#0B0A1F','#F5F5FA','19.5 / 16.9'],
+    ['inkSecondary','#5A5975','#ABAACB','6.7 / 8.2'],['panelAccent','#3124F6','#EEFF3A','7.7 / 16.7'],['attention','#BF3F0A','#FF7A45','5.3 / 7.1']];
   $('#swatches').innerHTML = sw.map(([n,l,d,r]) => `<div class="sw"><i><em style="background:${l}"></em><em style="background:${d}"></em></i><div><div style="font-weight:600">${n}</div><code>${l} · ${d}</code></div><span class="ratio">${r}</span></div>`).join('');
-  const ty = [['Today','Navigation large title','34pt bold',30,700,'var(--text)'],['Your plan is ready','largeTitle','Large Title bold',26,700,'var(--text)'],['Meals','sectionTitle','Title 3 semibold',20,600,'var(--text)'],
+  const ty = [['Today','Navigation large title','34pt bold',30,700,'var(--text)'],['Your plan','largeTitle','Large Title bold',26,700,'var(--text)'],['Meals','sectionTitle','Title 3 semibold',20,600,'var(--text)'],
     ['Chicken curry, rice','headline','Headline',16,600,'var(--text)'],['Used only to estimate energy.','body','Body',16,400,'var(--text)'],['2,400','numeralHero','SF Pro Rounded semibold',46,700,'var(--round)']];
   $('#types').innerHTML = ty.map(([s,n,spec,sz,wt,f]) => `<div class="typerow"><span style="font-family:${f};font-size:${sz}px;font-weight:${wt};font-variant-numeric:tabular-nums;line-height:1.1">${s}</span><small>${n} · ${spec}</small></div>`).join('');
   [['#cmp-dark', 2610], ['#cmp-light', 96]].forEach(([id, v], i) => {
@@ -448,6 +452,6 @@ const setAp = dark => {
   try { localStorage.setItem('form-ap', dark ? 'dark' : 'light'); } catch (e) {}
 };
 $('#ap-light').onclick = () => setAp(false); $('#ap-dark').onclick = () => setAp(true);
-try { if (localStorage.getItem('form-ap') === 'light') setAp(false); } catch (e) {}
+try { if (localStorage.getItem('form-ap') === 'dark') setAp(true); } catch (e) {}
 })();
 </script>

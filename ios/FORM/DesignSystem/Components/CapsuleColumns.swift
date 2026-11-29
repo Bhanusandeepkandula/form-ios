@@ -3,6 +3,7 @@ import FormCore
 
 /// Seven capsules with tracks to the goal (DESIGN.md §5.3). Today is the accent column.
 struct CapsuleColumns: View {
+    @Environment(\.surfaceTone) private var tone
     let days: [DatedValue]
     let goal: Double
     var unit: String = "steps"
@@ -25,7 +26,7 @@ struct CapsuleColumns: View {
                 ForEach(days) { day in
                     Text(day.date.formatted(.dateTime.weekday(.narrow)))
                         .textStyle(.caption)
-                        .foregroundStyle(calendar.isDateInToday(day.date) ? Palette.ink : Palette.inkTertiary)
+                        .foregroundStyle(calendar.isDateInToday(day.date) ? tone.ink : tone.ink3)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -40,16 +41,16 @@ struct CapsuleColumns: View {
         let fraction = min(1, day.value / max(goal, 1))
         return GeometryReader { geo in
             ZStack(alignment: .bottom) {
-                Capsule().fill(Palette.elevated)
-                Capsule().fill(isToday ? Palette.accent : Palette.inkSecondary)
+                Capsule().fill(tone.track)
+                Capsule().fill(isToday ? tone.accent : tone.ink2)
                     .frame(height: max(geo.size.width, geo.size.height * fraction * (appeared ? 1 : 0)))
                     .animation(reduceMotion ? nil : Motion.fill.delay(Double(index) * 0.04), value: appeared)
                 if selected == day.date {
                     Text(Format.compact(day.value))
                         .textStyle(.caption)
-                        .foregroundStyle(Palette.onAccent)
+                        .foregroundStyle(tone.onAccent)
                         .padding(.horizontal, 6).padding(.vertical, 3)
-                        .background(Capsule().fill(Palette.accent))
+                        .background(Capsule().fill(tone.accent))
                         .fixedSize()
                         .offset(y: -geo.size.height - 4)
                         .transition(.scale.combined(with: .opacity))

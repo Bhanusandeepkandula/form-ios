@@ -48,6 +48,7 @@ struct JourneyView: View {
                 energyPanel
             }
             .navigationTitle("Journey")
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .formNavigationSubtitle(headline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -148,6 +149,7 @@ struct JourneyView: View {
 }
 
 struct AddWeightSheet: View {
+    @Environment(\.surfaceTone) private var tone
     let lastKg: Double?
     let isDemo: Bool
     @Environment(\.modelContext) private var context
@@ -163,11 +165,12 @@ struct AddWeightSheet: View {
                 Stepper("Weight", value: $kg, in: 30...350, step: 0.1).labelsHidden()
                 DatePicker("When", selection: $date, in: ...Date.now)
                 Text("Your plan follows the 7-day average, not one day.")
-                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                    .textStyle(.footnote).foregroundStyle(tone.ink2)
                 Spacer()
             }
             .padding(Space.gutter)
-            .background(Palette.canvas)
+            .tone(.panel)
+            .background(Palette.surface)
             .navigationTitle("Weigh-in")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

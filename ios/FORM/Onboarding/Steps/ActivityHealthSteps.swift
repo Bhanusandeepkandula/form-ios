@@ -39,6 +39,7 @@ struct ActivityStep: View {
 }
 
 struct HealthStep: View {
+    @Environment(\.surfaceTone) private var tone
     @Bindable var store: OnboardingStore
 
     var body: some View {
@@ -65,6 +66,7 @@ struct HealthStep: View {
                     toggle("History of disordered eating", $store.draft.hasEatingDisorderHistory)
                 }
                 .padding(.horizontal, Space.m)
+                .tone(.panel)
                 .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.surface))
 
                 Notice(text: "Stop and get urgent care if you have chest pain, fainting or severe breathlessness.",
@@ -87,8 +89,7 @@ struct HealthStep: View {
     private func toggle(_ title: String, _ isOn: Binding<Bool>) -> some View {
         Toggle(title, isOn: isOn)
             .textStyle(.body)
-            .foregroundStyle(Palette.ink)
-            .tint(Palette.accent)
+            .tint(Palette.panelAccent)
             .frame(minHeight: 52)
     }
 }

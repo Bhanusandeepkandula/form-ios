@@ -5,6 +5,7 @@ import FormCore
 
 /// "Barcode" daily series with a target band (DESIGN.md §5.4).
 struct HairlineHistogram: View {
+    @Environment(\.surfaceTone) private var tone
     let series: [DatedValue]
     let target: ValueRange
     var unit: String = "kcal"
@@ -21,12 +22,12 @@ struct HairlineHistogram: View {
             if let first = series.first?.date, let last = series.last?.date {
                 RectangleMark(xStart: .value("start", first, unit: .day), xEnd: .value("end", last, unit: .day),
                               yStart: .value("target low", target.lower), yEnd: .value("target high", target.upper))
-                    .foregroundStyle(Palette.accent.opacity(0.35))
+                    .foregroundStyle(tone.accent.opacity(0.35))
                     .accessibilityHidden(true)
             }
             ForEach(series) { point in
                 BarMark(x: .value("day", point.date, unit: .day), y: .value(unit, point.value), width: .fixed(3))
-                    .foregroundStyle(point.value > target.upper ? Palette.attention : Palette.ink)
+                    .foregroundStyle(point.value > target.upper ? tone.attention : tone.ink)
                     .cornerRadius(1.5)
                     .opacity(selected == nil || selected?.date == point.date ? 1 : 0.35)
                     .accessibilityLabel(point.date.formatted(date: .abbreviated, time: .omitted))
@@ -34,21 +35,21 @@ struct HairlineHistogram: View {
             }
             if let selected {
                 RuleMark(x: .value("selected", selected.date, unit: .day))
-                    .foregroundStyle(Palette.inkTertiary)
+                    .foregroundStyle(tone.ink3)
                     .lineStyle(StrokeStyle(lineWidth: 1))
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         Text("\(Format.number(selected.value)) \(unit)")
                             .textStyle(.caption)
-                            .foregroundStyle(Palette.onAccent)
+                            .foregroundStyle(tone.onAccent)
                             .padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(Capsule().fill(Palette.accent))
+                            .background(Capsule().fill(tone.accent))
                     }
             }
         }
         .chartYScale(domain: 0...(max(series.map(\.value).max() ?? 0, target.upper) * 1.1))
         .chartYAxis {
             AxisMarks(position: .trailing, values: [target.lower, target.upper]) { value in
-                AxisGridLine().foregroundStyle(Palette.hairline)
+                AxisGridLine().foregroundStyle(tone.hairline)
                 AxisValueLabel { Text(Format.compact(value.as(Double.self) ?? 0)).textStyle(.caption) }
             }
         }
@@ -65,6 +66,7 @@ struct HairlineHistogram: View {
 
 /// Weight trend: daily dots, 7-day average line, milestone rule, projection cone (DESIGN.md §5.5).
 struct WeightTrendChart: View {
+    @Environment(\.surfaceTone) private var tone
     let points: [DatedValue]
     let movingAverage: [DatedValue]
     var milestoneKg: Double?
@@ -94,14 +96,14 @@ struct WeightTrendChart: View {
         Chart {
             ForEach(projection) { p in
                 AreaMark(x: .value("date", p.date), yStart: .value("low", p.low), yEnd: .value("high", p.high))
-                    .foregroundStyle(Palette.accent.opacity(0.14))
+                    .foregroundStyle(tone.accent.opacity(0.14))
                     .accessibilityLabel("projection")
                     .accessibilityValue("\(Format.number(p.low, decimals: 1)) to \(Format.number(p.high, decimals: 1)) kilograms")
             }
             ForEach(points) { p in
                 PointMark(x: .value("date", p.date), y: .value("weight", p.value))
                     .symbolSize(22)
-                    .foregroundStyle(Palette.inkTertiary.opacity(0.55))
+                    .foregroundStyle(tone.ink3.opacity(0.55))
                     .accessibilityLabel(p.date.formatted(date: .abbreviated, time: .omitted))
                     .accessibilityValue("\(Format.number(p.value, decimals: 1)) kilograms measured")
             }
@@ -109,7 +111,7 @@ struct WeightTrendChart: View {
                 PointMark(x: .value("date", end.date), y: .value("projection", (end.low + end.high) / 2))
                     .symbolSize(0)
                     .annotation(position: .top, alignment: .trailing) {
-                        Text("Projection").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
+                        Text("Projection").textStyle(.caption).foregroundStyle(tone.ink2)
                     }
                     .accessibilityHidden(true)
             }
@@ -117,38 +119,38 @@ struct WeightTrendChart: View {
                 LineMark(x: .value("date", p.date), y: .value("7-day average", p.value))
                     .interpolationMethod(.monotone)
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(tone.accent)
                     .accessibilityHidden(true)
             }
             if let milestoneKg {
                 RuleMark(y: .value("milestone", milestoneKg))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(tone.ink)
                     .annotation(position: .top, alignment: .leading) {
-                        Text("Milestone \(Format.number(milestoneKg, decimals: 1)) kg").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
+                        Text("Milestone \(Format.number(milestoneKg, decimals: 1)) kg").textStyle(.caption).foregroundStyle(tone.ink2)
                     }
             }
             if let s = selectedAverage {
                 RuleMark(x: .value("selected", s.date))
-                    .foregroundStyle(Palette.hairline)
+                    .foregroundStyle(tone.hairline)
                 PointMark(x: .value("date", s.date), y: .value("avg", s.value))
                     .symbolSize(90)
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(tone.accent)
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         VStack(spacing: 0) {
                             Text("\(Format.number(s.value, decimals: 1)) kg").textStyle(.headline)
                             Text(s.date.formatted(.dateTime.day().month(.abbreviated))).textStyle(.caption)
                         }
-                        .foregroundStyle(Palette.onAccent)
+                        .foregroundStyle(tone.onAccent)
                         .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).fill(Palette.accent))
+                        .background(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).fill(tone.accent))
                     }
             }
         }
         .chartYScale(domain: domain)
         .chartYAxis {
             AxisMarks(position: .trailing) { _ in
-                AxisGridLine().foregroundStyle(Palette.hairline)
+                AxisGridLine().foregroundStyle(tone.hairline)
                 AxisValueLabel()
             }
         }

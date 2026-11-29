@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Primary action. Native Liquid Glass (tinted) on iOS 26+, bordered-prominent before.
 struct PrimaryButton: View {
+    @Environment(\.surfaceTone) private var tone
     let title: LocalizedStringKey
     var isEnabled = true
     let action: @MainActor () -> Void
@@ -11,14 +12,14 @@ struct PrimaryButton: View {
             Button(action: action) { label }
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.capsule)
-                .tint(Palette.accent)
+                .tint(tone.accent)
                 .controlSize(.large)
                 .disabled(!isEnabled)
         } else {
             Button(action: action) { label }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
-                .tint(Palette.accent)
+                .tint(tone.accent)
                 .controlSize(.large)
                 .disabled(!isEnabled)
         }
@@ -27,13 +28,14 @@ struct PrimaryButton: View {
     private var label: some View {
         Text(title)
             .textStyle(.headline)
-            .foregroundStyle(Palette.onAccent)
+            .foregroundStyle(tone.onAccent)
             .frame(maxWidth: .infinity, minHeight: 30)
     }
 }
 
 /// Neutral action. Clear Liquid Glass on iOS 26+, bordered before.
 struct SecondaryButton: View {
+    @Environment(\.surfaceTone) private var tone
     let title: LocalizedStringKey
     var systemImage: String? = nil
     let action: @MainActor () -> Void
@@ -57,13 +59,14 @@ struct SecondaryButton: View {
             if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
         }
         .textStyle(.headline)
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(tone.ink)
         .frame(maxWidth: .infinity, minHeight: 30)
     }
 }
 
 /// Circular icon control (back, close). Plain, unenclosed symbols, the glass is the enclosure.
 struct GlassIconButton: View {
+    @Environment(\.surfaceTone) private var tone
     let systemImage: String
     let accessibilityLabel: LocalizedStringKey
     let action: @MainActor () -> Void
@@ -85,7 +88,7 @@ struct GlassIconButton: View {
     private var icon: some View {
         Image(systemName: systemImage)
             .font(.body.weight(.semibold))
-            .foregroundStyle(Palette.ink)
+            .foregroundStyle(tone.ink)
             .frame(width: 24, height: 24)
     }
 }

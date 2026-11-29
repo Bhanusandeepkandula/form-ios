@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WelcomeStep: View {
+    @Environment(\.surfaceTone) private var tone
     let onStart: @MainActor () -> Void
     let onDemo: @MainActor () -> Void
 
@@ -15,7 +16,7 @@ struct WelcomeStep: View {
             HStack(alignment: .bottom, spacing: Space.s) {
                 ForEach(Array([0.42, 0.66, 1.0].enumerated()), id: \.offset) { i, h in
                     Capsule()
-                        .fill(i == 2 ? Palette.accent : Palette.ink)
+                        .fill(i == 2 ? tone.accent : tone.ink)
                         .frame(width: 40, height: 140 * (shown ? h : 0.12))
                         .animation(reduceMotion ? nil : Motion.fill.delay(0.15 + Double(i) * 0.12), value: shown)
                 }
@@ -26,11 +27,11 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 Text("FORM")
                     .textStyle(TextStyle(textStyle: .largeTitle, weight: .bold, displaySize: 52))
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(tone.ink)
                     .accessibilityAddTraits(.isHeader)
                 Text("A safe plan built from how you live.")
                     .textStyle(.body)
-                    .foregroundStyle(Palette.inkSecondary)
+                    .foregroundStyle(tone.ink2)
             }
             .padding(.top, Space.xl)
             .opacity(shown ? 1 : 0)
@@ -47,7 +48,7 @@ struct WelcomeStep: View {
                     .accessibilityIdentifier("onboarding.start")
                 Button("Explore with sample data", action: onDemo)
                     .textStyle(.callout)
-                    .foregroundStyle(Palette.inkSecondary)
+                    .foregroundStyle(tone.ink2)
                     .frame(minHeight: Size.minTouch)
                     .accessibilityIdentifier("onboarding.demo")
             }

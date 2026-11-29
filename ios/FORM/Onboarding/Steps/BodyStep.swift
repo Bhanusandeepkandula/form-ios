@@ -100,6 +100,7 @@ struct BodyStep: View {
 
 /// Large numeral input with its unit.
 struct BigField: View {
+    @Environment(\.surfaceTone) private var tone
     let label: String
     @Binding var text: String
     let unit: String
@@ -109,15 +110,15 @@ struct BigField: View {
         VStack(alignment: .leading, spacing: Space.xxs) {
             FieldLabel(text: label)
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-                TextField("", text: $text, prompt: Text("—").foregroundStyle(Palette.inkTertiary))
+                TextField("", text: $text, prompt: Text("—").foregroundStyle(tone.ink3))
                     .keyboardType(keyboard)
                     .textStyle(.numeralLarge)
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(tone.ink)
                     .fixedSize()
                     .frame(minWidth: 60, alignment: .leading)
-                Text(unit).textStyle(TextStyle.numeralLarge.unit()).foregroundStyle(Palette.inkSecondary)
+                Text(unit).textStyle(TextStyle.numeralLarge.unit()).foregroundStyle(tone.ink2)
             }
-            Rectangle().fill(Palette.hairline).frame(height: 1)
+            Rectangle().fill(tone.hairline).frame(height: 1)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)

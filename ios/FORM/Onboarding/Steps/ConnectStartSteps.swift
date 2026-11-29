@@ -2,6 +2,7 @@ import SwiftUI
 import UserNotifications
 
 struct ConnectStep: View {
+    @Environment(\.surfaceTone) private var tone
     @Bindable var store: OnboardingStore
     let isDemo: Bool
     @Environment(AppModel.self) private var model
@@ -28,11 +29,12 @@ struct ConnectStep: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(reads.enumerated()), id: \.offset) { i, item in
                     if i > 0 { Divider().overlay(Palette.hairline) }
-                    Text(item.1).textStyle(.body).foregroundStyle(Palette.ink)
+                    Text(item.1).textStyle(.body)
                         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                 }
             }
             .padding(.horizontal, Space.m)
+            .tone(.panel)
             .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.surface))
 
             Notice(text: "Stays on this iPhone.")

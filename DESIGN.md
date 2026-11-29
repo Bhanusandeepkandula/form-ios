@@ -1,34 +1,43 @@
 ---
-version: 2.0.0
+version: 3.0.0
 name: FORM
-description: "Native iOS, FORM's own colours. Calm near-black green (or warm paper in light mode), one fresh lime accent for progress and the primary action, Apple's own type styles with SF Pro Rounded numerals, and real Liquid Glass on controls. Data is drawn as capsules, rulers and hairlines, never decoration."
-lineage: "v1 borrowed GO Club's cobalt/volt palette and lowercase voice. v2 (2026-11-29, owner's direction) keeps only the data-viz ideas (ruler gauge, capsule columns, hairline histogram) and replaces colour, type and chrome with FORM's own palette from the product brief, Apple text styles and native Liquid Glass."
+description: "Bold and sporty, native iOS. A saturated blue canvas carries the day's numbers in white; white panels (deep navy in dark mode) hold the detail. Yellow-green marks progress and the primary action on the blue; blue marks it inside panels. Signal orange flags what needs a look. Apple text styles, SF Pro Rounded numerals, real Liquid Glass on controls."
+lineage: "v1 copied GO Club's look wholesale. v2 used the brief's near-black/lime palette, which read as a generic AI look. v3 (owner's direction, 2026-11-29) returns to GO Club's colour energy (blue canvas, yellow-green, orange) while keeping v2's native glass, Apple typography, minimal copy and no eyebrows. FORM keeps its own name, mark and copy."
 platform: "iOS 18.0+ SwiftUI. Liquid Glass APIs on iOS 26+ behind #available, with bordered fallbacks."
 ---
 
 ## 1. Principles
 1. **Native first.** System navigation with large titles, system tab bar, system sheets, pickers and toggles. Liquid Glass comes from Apple's APIs, never imitated with blur.
-2. **Summary, then panels.** Each screen opens with its most important numbers on the canvas, then groups detail in panels. Panels never nest.
+2. **Blue, then panels.** Each screen opens with its most important numbers in white on the blue canvas, then groups detail in white panels. Panels never nest.
 3. **Numbers lead.** The largest thing on a screen is a real number from the user's data.
 4. **Honest data.** Every value shows its kind: Measured, Estimate, Planned, Projection or Missing. Missing is a dash, never zero.
-5. **One accent.** Lime (dark) / forest (light) means progress, selection or the primary action. Amber means "have a look" and is never used to shame.
+5. **One accent per surface.** Yellow-green on the blue, blue inside panels: progress, selection, the primary action. Orange means "have a look" and is never used to shame.
 6. **No eyebrows, minimal words.** No uppercase or letter-spaced labels anywhere. One short line beats a paragraph; cut any sentence the screen works without.
 
-## 2. Colour (role tokens, `Palette` in `ios/FORM/DesignSystem/Tokens.swift`)
+## 2. Colour (`Palette` and `SurfaceTone` in `ios/FORM/DesignSystem/Tokens.swift`)
+Two surfaces, and every component reads which one it is on (`.tone(.canvas)` / `.tone(.panel)`), so a gauge or row picks the right colours automatically.
+
+**Canvas** (the blue screen)
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `canvas` | `#F7F8F4` | `#101310` | App background |
-| `surface` | `#FFFFFF` | `#1B211C` | Panels, unselected choices |
-| `elevated` | `#EEF1EA` | `#252D25` | Tracks, wells, tags |
-| `hairline` | `#E1E6DC` | `#2E372F` | Dividers, ruler ticks |
-| `ink` | `#172018` | `#F5F7F2` | Primary text |
-| `inkSecondary` | `#566055` | `#A5ADA4` | Secondary text, units |
-| `inkTertiary` | `#687266` | `#8B9489` | Axis labels, inactive symbols |
-| `accent` | `#45693C` | `#C5EF86` | Progress fills, selection, primary button tint |
-| `onAccent` | `#FFFFFF` | `#101310` | Text and symbols on accent |
-| `attention` | `#A4570F` | `#F2B35E` | Over target, safety notices |
+| `canvas` | `#3124F6` | `#2419D6` | Screen background, onboarding |
+| text | white | white | Primary; secondary at 80 %, tertiary at 72 % |
+| `canvasTrack` | `#5A63F6` | `#4A4FE6` | Tracks, ticks, dividers |
+| `volt` | `#EEFF3A` | `#EEFF3A` | Progress, selection, primary button |
+| `onVolt` | `#0B0A1F` | `#0B0A1F` | Text on volt |
+| `attentionOnCanvas` | `#FFC4A3` | `#FFC4A3` | Over target on the blue |
 
-Canvas, surface, elevated, ink, secondary and accent come from the product brief; the rest are derived. Measured WCAG contrast on `surface`: ink 16.7 / 15.2, inkSecondary 6.6 / 7.1, inkTertiary 5.0 / 5.2, accent 6.3 / 12.5, attention 5.3 / 8.9, onAccent on accent 6.3 / 14.3 (light / dark). No gradients.
+**Panel** (white blocks on the blue)
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `surface` | `#FFFFFF` | `#12102F` | Panel background |
+| `elevated` | `#F1F1F8` | `#1C1A44` | Tracks, tags, unselected |
+| `hairline` | `#E4E4EE` | `#2A2850` | Dividers, ticks |
+| `ink` / `inkSecondary` / `inkTertiary` | `#0B0A1F` / `#5A5975` / `#6B6A86` | `#F5F5FA` / `#ABAACB` / `#8988AC` | Text |
+| `panelAccent` | `#3124F6` | `#EEFF3A` | Progress and selection inside panels |
+| `attention` | `#BF3F0A` | `#FF7A45` | Over target, warnings |
+
+Measured contrast: white on canvas 7.7, secondary 5.4, tertiary 4.6; volt on canvas 7.0; ink on volt 17.6; attention-on-canvas 5.0; ink on panel 19.5; inkSecondary 6.7; inkTertiary 5.2; panel accent 7.7 (light) / 16.7 (dark); attention 5.3 / 7.1. No gradients.
 
 ## 3. Typography, Apple text styles
 Built on `Font.TextStyle`, so Dynamic Type, optical sizes and tracking come from the system. No manual tracking, no forced case, no fixed point sizes on text (display numerals scale through `@ScaledMetric(relativeTo:)`).
@@ -59,16 +68,16 @@ Case: sentence case everywhere, buttons and menus included. No em dashes; end th
 - Fallbacks before iOS 26: `.borderedProminent` / `.bordered`, `safeAreaInset`.
 
 ## 5. Components
-1. **RulerGauge**, headline title and status on one row, numeral + "of range" below, then the bar: accent capsule (eaten), 45° hatch (estimated part), dashed outline (planned, not eaten), hairline ticks (remaining), two ink brackets (target range), attention segment past the upper bound.
-2. **CapsuleColumns**, 7 capsules on `elevated` tracks; past days `inkSecondary`, today `accent`; tap shows the value.
-3. **HairlineHistogram**, 30 thin capsule bars, target band in accent at 35 %, over-range bars in attention.
-4. **WeightTrendChart**, weigh-ins as faint dots, 7-day average as a 3pt accent line, milestone as a dashed rule, projection as an accent cone at 14 %.
-5. **BigStat**, numeral + unit, footnote label, provenance tag.
-6. **ChoiceRow / ChoiceChip**, `surface` when unselected, `accent` fill with `onAccent` text and check when selected.
-7. **Panel**, section title (Title 3 semibold) above a `surface` block with 24pt continuous corners.
-8. **Notice**, calm inline message; attention variant tints amber at 14 %.
-9. **ProvenanceTag**, Caption, sentence case ("Estimate"), on `elevated`.
-10. **ContentStateView**, loading, empty, offline and error states for every async section.
+1. **RulerGauge.** Headline title and status on one row, numeral + "of range" below, then the bar: accent capsule (eaten), 45° hatch (estimated part), dashed outline (planned, not eaten), hairline ticks (remaining), two ink brackets (target range), attention segment past the upper bound.
+2. **CapsuleColumns.** 7 capsules on `elevated` tracks; past days `inkSecondary`, today `accent`; tap shows the value.
+3. **HairlineHistogram.** 30 thin capsule bars, target band in accent at 35 %, over-range bars in attention.
+4. **WeightTrendChart.** Weigh-ins as faint dots, 7-day average as a 3pt accent line, milestone as a dashed rule, projection as an accent cone at 14 %.
+5. **BigStat.** Numeral + unit, footnote label, provenance tag.
+6. **ChoiceRow / ChoiceChip**, translucent white (canvas) or `elevated` (panel) when unselected, `accent` fill with `onAccent` text and check when selected.
+7. **Panel.** Section title (Title 3 semibold) above a `surface` block with 28pt continuous corners.
+8. **Notice.** Calm inline message; attention variant tints orange at 18 %.
+9. **ProvenanceTag.** Caption, sentence case ("Estimate"), on `elevated`.
+10. **ContentStateView.** Loading, empty, offline and error states for every async section.
 
 Spacing: 4 · 8 · 12 · 16 · 24 · 32 · 48, gutter 20. Radii by role: panel 24, well 16, chip 12, capsule. Touch targets ≥ 44pt.
 
@@ -85,6 +94,6 @@ Reduce Motion: pushes become fades, count-ups and staggers are skipped, haptics 
 ## Never
 - Eyebrow/kicker labels, letter-spaced uppercase labels, lowercase-everything voice.
 - Imitation glass (blur + border + shadow), glass on scrolling content, pre-enclosed symbols in glass buttons.
-- GO Club's cobalt/volt palette, logo, mascot, illustrations or copy.
+- GO Club's logo, mascot, sticker art, illustrations or copy.
 - Nested panels, gradients, emoji as icons, decorative rings.
 - An estimate shown as measured, or a projection shown as a promise.

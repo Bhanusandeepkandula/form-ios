@@ -16,6 +16,7 @@ struct OnboardingRootView: View {
                 .transition(stepTransition)
         }
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: store.phase)
+        .tone(.canvas)
     }
 
     private var stepTransition: AnyTransition {
@@ -46,6 +47,7 @@ struct OnboardingRootView: View {
 /// Shared frame for question steps: glass back button + progress, large title, content,
 /// and the primary action pinned in a native bottom bar.
 struct OnboardingScaffold<Content: View>: View {
+    @Environment(\.surfaceTone) private var tone
     let store: OnboardingStore
     let title: String
     var subtitle: String? = nil
@@ -60,11 +62,11 @@ struct OnboardingScaffold<Content: View>: View {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(title)
                         .textStyle(.largeTitle)
-                        .foregroundStyle(Palette.ink)
+                        .foregroundStyle(tone.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if let subtitle {
-                        Text(subtitle).textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                        Text(subtitle).textStyle(.body).foregroundStyle(tone.ink2)
                     }
                 }
                 content
@@ -97,7 +99,7 @@ struct OnboardingScaffold<Content: View>: View {
                 if let secondary {
                     Button(secondary.title, action: secondary.action)
                         .textStyle(.callout)
-                        .foregroundStyle(Palette.inkSecondary)
+                        .foregroundStyle(tone.ink2)
                         .frame(minHeight: Size.minTouch)
                         .accessibilityIdentifier("onboarding.secondary")
                 }

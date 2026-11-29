@@ -15,7 +15,7 @@ struct MainTabView: View {
             Tab("Journey", systemImage: "chart.line.downtrend.xyaxis", value: TabID.journey) { JourneyView() }
             Tab("Coach", systemImage: "bubble.left.and.text.bubble.right", value: TabID.coach) { CoachView() }
         }
-        .tint(Palette.accent)
+        .tint(Palette.volt)
         .onAppear {
             if let start = model.launch.startTab, let tab = TabID(rawValue: start) { selection = tab }
         }

@@ -11,7 +11,7 @@ screenshots in the browser and install on your iPhone through TestFlight.
 
 | Area | Status |
 |---|---|
-| Design system v2, FORM palette, Apple text styles, native Liquid Glass (`DESIGN.md`, `ios/FORM/DesignSystem`) | done |
+| Design system v3: GO-style blue canvas and white panels, Apple text styles, native Liquid Glass (`DESIGN.md`, `ios/FORM/DesignSystem`) | done |
 | Deterministic engine, BMI, Mifflin–St Jeor, TDEE, safe calorie/protein ranges, macros, trends, plateaus, rapid-loss, projections (`ios/Packages/FormCore`) | done, tested |
 | Onboarding, 9 screens, value-moment-first, safety gates, plan reveal | done |
 | Today, energy & protein ruler gauges, meal log with eaten/skipped, steps capsules | done |

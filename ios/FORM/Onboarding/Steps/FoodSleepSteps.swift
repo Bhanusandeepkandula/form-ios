@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct FoodStep: View {
+    @Environment(\.surfaceTone) private var tone
     @Bindable var store: OnboardingStore
 
     private let cuisines = ["Andhra", "Telugu", "South Indian", "North Indian", "Chettinad", "Hyderabadi", "Kerala", "Global"]
@@ -23,11 +24,11 @@ struct FoodStep: View {
                     FieldLabel(text: "Weekly groceries")
                     Numeral(value: "$\(Format.number(store.draft.weeklyBudgetUSD))", unit: "per week")
                     Slider(value: $store.draft.weeklyBudgetUSD, in: 25...200, step: 5)
-                        .tint(Palette.accent)
+                        .tint(tone.accent)
                         .accessibilityValue("\(Format.number(store.draft.weeklyBudgetUSD)) dollars per week")
                     Text("Prices are estimates.")
                         .textStyle(.footnote)
-                        .foregroundStyle(Palette.inkSecondary)
+                        .foregroundStyle(tone.ink2)
                 }
             }
         }
@@ -46,6 +47,7 @@ struct FoodStep: View {
 }
 
 struct SleepStep: View {
+    @Environment(\.surfaceTone) private var tone
     @Bindable var store: OnboardingStore
 
     var body: some View {
@@ -61,7 +63,7 @@ struct SleepStep: View {
                     .animation(Motion.number, value: hours)
                 Text("ShutEye data can come in through Apple Health.")
                     .textStyle(.callout)
-                    .foregroundStyle(Palette.inkSecondary)
+                    .foregroundStyle(tone.ink2)
             }
         }
     }
@@ -79,6 +81,7 @@ struct SleepStep: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .tone(.panel)
         .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.surface))
     }
 }

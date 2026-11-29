@@ -1,40 +1,73 @@
 import SwiftUI
 import UIKit
 
-// Role-named tokens from DESIGN.md. FORM's own palette from the product brief.
-// Views never use raw hex, sizes or radii.
+// Role-named tokens from DESIGN.md v3. Bold blue canvas, white panels, yellow-green progress,
+// signal orange for attention. Views never use raw hex, sizes or radii.
 
 extension Color {
-    init(light: UInt32, dark: UInt32) {
+    init(light: UInt32, dark: UInt32, alpha: CGFloat = 1) {
         self.init(uiColor: UIColor { traits in
             let hex = traits.userInterfaceStyle == .dark ? dark : light
             return UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255,
                            green: CGFloat((hex >> 8) & 0xFF) / 255,
                            blue: CGFloat(hex & 0xFF) / 255,
-                           alpha: 1)
+                           alpha: alpha)
         })
     }
+
+    init(hex: UInt32) { self.init(light: hex, dark: hex) }
 }
 
 enum Palette {
-    /// App background.
-    static let canvas = Color(light: 0xF7F8F4, dark: 0x101310)
-    /// Panels that group content.
-    static let surface = Color(light: 0xFFFFFF, dark: 0x1B211C)
-    /// Wells, tracks and unselected choices.
-    static let elevated = Color(light: 0xEEF1EA, dark: 0x252D25)
-    static let hairline = Color(light: 0xE1E6DC, dark: 0x2E372F)
+    // Canvas: the blue screen everything sits on.
+    static let canvas = Color(light: 0x3124F6, dark: 0x2419D6)
+    static let canvasTrack = Color(light: 0x5A63F6, dark: 0x4A4FE6)
+    static let onCanvas = Color.white
+    static let volt = Color(hex: 0xEEFF3A)
+    static let onVolt = Color(hex: 0x0B0A1F)
+    static let attentionOnCanvas = Color(hex: 0xFFC4A3)
 
-    static let ink = Color(light: 0x172018, dark: 0xF5F7F2)
-    static let inkSecondary = Color(light: 0x566055, dark: 0xA5ADA4)
-    static let inkTertiary = Color(light: 0x687266, dark: 0x8B9489)
+    // Panels: white (light) or deep navy (dark) blocks that hold detail.
+    static let surface = Color(light: 0xFFFFFF, dark: 0x12102F)
+    static let elevated = Color(light: 0xF1F1F8, dark: 0x1C1A44)
+    static let hairline = Color(light: 0xE4E4EE, dark: 0x2A2850)
+    static let ink = Color(light: 0x0B0A1F, dark: 0xF5F5FA)
+    static let inkSecondary = Color(light: 0x5A5975, dark: 0xABAACB)
+    static let inkTertiary = Color(light: 0x6B6A86, dark: 0x8988AC)
+    static let panelAccent = Color(light: 0x3124F6, dark: 0xEEFF3A)
+    static let onPanelAccent = Color(light: 0xFFFFFF, dark: 0x0B0A1F)
+    static let attention = Color(light: 0xBF3F0A, dark: 0xFF7A45)
+}
 
-    /// Progress, selection and the primary action.
-    static let accent = Color(light: 0x45693C, dark: 0xC5EF86)
-    /// Text and symbols placed on `accent`.
-    static let onAccent = Color(light: 0xFFFFFF, dark: 0x101310)
-    /// Over target, warnings, things that need a look. Never used for shame.
-    static let attention = Color(light: 0xA4570F, dark: 0xF2B35E)
+/// Which surface a view sits on. Components read it and pick their colours, so the same
+/// gauge or row works on the blue canvas and inside a white panel.
+enum SurfaceTone: Sendable {
+    case canvas, panel
+
+    var ink: Color { self == .canvas ? Palette.onCanvas : Palette.ink }
+    var ink2: Color { self == .canvas ? Palette.onCanvas.opacity(0.8) : Palette.inkSecondary }
+    var ink3: Color { self == .canvas ? Palette.onCanvas.opacity(0.72) : Palette.inkTertiary }
+    var hairline: Color { self == .canvas ? Palette.canvasTrack : Palette.hairline }
+    var track: Color { self == .canvas ? Palette.canvasTrack : Palette.elevated }
+    var accent: Color { self == .canvas ? Palette.volt : Palette.panelAccent }
+    var onAccent: Color { self == .canvas ? Palette.onVolt : Palette.onPanelAccent }
+    var attention: Color { self == .canvas ? Palette.attentionOnCanvas : Palette.attention }
+    /// Unselected choices, tags and notices.
+    var unselected: Color { self == .canvas ? Palette.onCanvas.opacity(0.14) : Palette.elevated }
+    /// Past values in a series (today uses `accent`).
+    var muted: Color { self == .canvas ? Palette.onCanvas : Palette.inkSecondary }
+}
+
+extension EnvironmentValues {
+    @Entry var surfaceTone: SurfaceTone = .panel
+}
+
+extension View {
+    /// Sets the surface tone and the matching primary/secondary/tertiary text styles.
+    func tone(_ tone: SurfaceTone) -> some View {
+        environment(\.surfaceTone, tone)
+            .foregroundStyle(tone.ink, tone.ink2, tone.ink3)
+    }
 }
 
 enum Space {
@@ -49,7 +82,7 @@ enum Space {
 }
 
 enum Radius {
-    static let panel: CGFloat = 24
+    static let panel: CGFloat = 28
     static let well: CGFloat = 16
     static let chip: CGFloat = 12
 }
