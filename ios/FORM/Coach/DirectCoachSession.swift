@@ -7,16 +7,21 @@ import FormCore
 protocol CoachConversation: AnyObject {
     var messages: [ChatMessage] { get }
     var isStreaming: Bool { get }
+    /// Every chat on this iPhone; `messages` is the open one.
+    var chats: CoachChatStore { get }
     func cancel()
+    /// Keeps the open chat and starts an empty one. A reply in progress stops first.
     func startNewConversation()
+    func openChat(_ id: UUID)
+    func deleteChat(_ id: UUID)
     func scanPhoto(_ photo: Data, scanner: @escaping @MainActor (Data) async throws -> CoachBlock.Meal)
 }
 
 extension CoachSession: CoachConversation {}
 
 /// The coach without FORM's server: streams replies from OpenAI's Responses API with the
-/// person's own key. Stateless on OpenAI's side (`store: false`); the conversation is kept
-/// only on this iPhone, in its own cache file with complete file protection, no backup.
+/// person's own key. Stateless on OpenAI's side (`store: false`); chats are kept only on this
+/// iPhone (`CoachChatStore`), and each request carries only the open chat's messages.
 /// Advice only: the one tool (`show_blocks`) only draws cards, so nothing in the plan can
 /// change from here; card actions always ask the person to confirm first.
 @MainActor
@@ -27,23 +32,19 @@ final class DirectCoachSession: CoachConversation {
 
     private let keys: OpenAIKeyStore
     private let client: DirectOpenAIClient
-    private let cache: CoachCache
+    let chats: CoachChatStore
     @ObservationIgnored private var streamTask: Task<Void, Never>?
     /// The context of the reply in flight, and whether it has already been retried once quietly.
     @ObservationIgnored private var lastContext: CoachContext?
     @ObservationIgnored private var quietRetryUsed = false
 
-    init(keys: OpenAIKeyStore, client: DirectOpenAIClient, cache: CoachCache = CoachCache(url: CoachCache.directURL)) {
+    init(keys: OpenAIKeyStore, client: DirectOpenAIClient) {
         self.keys = keys
         self.client = client
-        self.cache = cache
-        if let saved = cache.load() {
-            messages = saved.messages.map { message in
-                var m = message
-                if m.status == .streaming { m.status = .cancelled }
-                return m
-            }
-        }
+        self.chats = CoachChatStore(kind: .direct)
+        // Coach reopens the chat used last.
+        if let id = chats.currentID { messages = chats.messages(of: id) }
+        chats.onErase = { [weak self] in self?.clear() }
     }
 
     // MARK: Sending
@@ -194,22 +195,41 @@ final class DirectCoachSession: CoachConversation {
 
     // MARK: Lifecycle
 
-    func startNewConversation() {
-        guard !isStreaming else { return }
-        messages = []
-        persist()
+    func startNewConversation() { switchChat(to: nil) }
+
+    func openChat(_ id: UUID) {
+        guard id != chats.currentID else { return }
+        switchChat(to: id)
     }
 
-    /// Account deletion or key removal: forget the conversation on this iPhone.
-    func clear() {
+    func deleteChat(_ id: UUID) {
+        if id == chats.currentID {
+            stopStream()
+            messages = []
+        }
+        chats.delete(id)
+    }
+
+    private func switchChat(to id: UUID?) {
+        if isStreaming { cancel() } else { persist() }
+        messages = chats.open(id)
+    }
+
+    /// Stops the reply without saving it (the chat it belongs to is going away).
+    private func stopStream() {
         streamTask?.cancel()
         streamTask = nil
-        messages = []
         isStreaming = false
-        cache.delete()
+    }
+
+    /// Account deletion: forget every chat on this iPhone.
+    func clear() {
+        stopStream()
+        messages = []
+        chats.deleteAll()
     }
 
     private func persist() {
-        cache.save(CoachCache.Snapshot(messages: Array(messages.suffix(80)), records: [], conversationID: nil))
+        chats.save(messages, conversationID: nil)
     }
 }

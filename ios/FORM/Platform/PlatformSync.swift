@@ -209,6 +209,8 @@ enum PlatformSync {
         ReminderSettingsStore.live.delete()
         // Tracked nights and any kept sound clips (Application Support/Night).
         NightStore.deleteAll()
+        // Every coach chat, both coaches (Application Support/CoachChats).
+        CoachChatStore.eraseAll()
         NotificationScheduler.removeAll()
         WidgetCenter.shared.reloadAllTimelines()
         Task { await LiveWorkoutActivityDriver.shared.endAll() }

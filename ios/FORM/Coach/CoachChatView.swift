@@ -181,6 +181,8 @@ struct CoachChatView: View {
             // A new message (sent or arriving) always comes into view; streamed text and cards
             // follow without animation, and only while the bottom is already showing.
             .onChange(of: session.messages.count) { scrollToBottom(proxy) }
+            // Another chat opened from the chats list: show its newest message.
+            .onChange(of: session.chats.currentID) { proxy.scrollTo("bottom", anchor: .bottom) }
             .onChange(of: session.messages.last?.text) { if atBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
             .onChange(of: session.messages.last?.cards.count) { if atBottom { scrollToBottom(proxy) } }
             // A finished reply adds its actions and next-question chips under the text.

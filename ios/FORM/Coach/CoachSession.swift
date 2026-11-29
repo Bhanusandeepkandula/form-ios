@@ -14,25 +14,24 @@ final class CoachSession {
     private(set) var memoryEnabled: Bool
 
     private let api: APIClient
-    private let cache: CoachCache
+    /// Every chat on this iPhone; `messages` is the open one.
+    let chats: CoachChatStore
     @ObservationIgnored private var streamTask: Task<Void, Never>?
     @ObservationIgnored var onError: (@MainActor (APIError) -> Void)?
 
     static let memoryEnabledKey = "form.coach.memoryEnabled"
 
-    init(api: APIClient, cache: CoachCache = CoachCache()) {
+    init(api: APIClient) {
         self.api = api
-        self.cache = cache
+        self.chats = CoachChatStore(kind: .backend)
         self.memoryEnabled = UserDefaults.standard.object(forKey: CoachSession.memoryEnabledKey) as? Bool ?? true
-        if let saved = cache.load() {
-            messages = saved.messages.map { message in
-                var m = message
-                if m.status == .streaming { m.status = .cancelled } // the app quit mid-reply
-                return m
-            }
-            records = saved.records
-            conversationID = saved.conversationID
+        records = chats.records
+        // Coach reopens the chat used last.
+        if let chat = chats.current {
+            messages = chats.messages(of: chat.id)
+            conversationID = chat.conversationID
         }
+        chats.onErase = { [weak self] in self?.clear() }
     }
 
     var history: [ProposalRecord] { records.sorted { $0.receivedAt > $1.receivedAt } }
@@ -236,7 +235,7 @@ final class CoachSession {
 
     // MARK: Lifecycle
 
-    /// Sign out or deletion: forget the conversation on this iPhone.
+    /// Sign out or deletion: forget every chat on this iPhone.
     func clear() {
         streamTask?.cancel()
         streamTask = nil
@@ -244,24 +243,49 @@ final class CoachSession {
         records = []
         conversationID = nil
         isStreaming = false
-        cache.delete()
+        chats.deleteAll()
     }
 
-    func startNewConversation() {
-        guard !isStreaming else { return }
-        messages = []
-        conversationID = nil
-        persist()
+    // MARK: Chats
+
+    /// Keeps the open chat and starts an empty one; its first message starts a new
+    /// conversation on FORM's server. A reply in progress stops first.
+    func startNewConversation() { switchChat(to: nil) }
+
+    func openChat(_ id: UUID) {
+        guard id != chats.currentID else { return }
+        switchChat(to: id)
+    }
+
+    func deleteChat(_ id: UUID) {
+        if id == chats.currentID {
+            stopStream()
+            messages = []
+            conversationID = nil
+        }
+        chats.delete(id)
+    }
+
+    private func switchChat(to id: UUID?) {
+        if isStreaming { cancel() } else { persist() }
+        messages = chats.open(id)
+        conversationID = chats.current?.conversationID
+    }
+
+    /// Stops the reply without saving it (the chat it belongs to is going away).
+    private func stopStream() {
+        streamTask?.cancel()
+        streamTask = nil
+        isStreaming = false
     }
 
     private func persist() {
-        cache.save(CoachCache.Snapshot(messages: Array(messages.suffix(80)), records: Array(records.suffix(100)),
-                                       conversationID: conversationID))
+        chats.save(messages, conversationID: conversationID, records: records)
     }
 }
 
-/// The last messages and proposal history, stored with complete file protection and excluded
-/// from backup. Conversations can mention health, so they never go to iCloud.
+/// The single conversation kept before chats (`CoachChatStore` moves it into the chats list
+/// once). Only read now; the URLs stay for the debug reset.
 struct CoachCache: Sendable {
     struct Snapshot: Codable, Sendable {
         var messages: [ChatMessage]
@@ -288,17 +312,4 @@ struct CoachCache: Sendable {
         guard let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONCoding.decoder().decode(Snapshot.self, from: data)
     }
-
-    func save(_ snapshot: Snapshot) {
-        guard let data = try? JSONCoding.encoder().encode(snapshot) else { return }
-        do {
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            var mutable = url
-            try mutable.setResourceValues(values)
-        } catch {}
-    }
-
-    func delete() { try? FileManager.default.removeItem(at: url) }
 }

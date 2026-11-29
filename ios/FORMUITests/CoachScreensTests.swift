@@ -73,6 +73,21 @@ final class CoachScreensTests: XCTestCase {
         XCTAssertTrue(app.buttons["coach.copy"].waitForExistence(timeout: 15), "Stubbed reply never completed")
         XCTAssertFalse(app.buttons["coach.prompt.eat"].exists, "Suggestions leave once the chat starts")
         snap("coach-chat", app)
+
+        // Chats: New chat keeps this one and brings the suggestions back; the list reopens it.
+        let newChat = app.buttons["coach.newChat"]
+        XCTAssertTrue(newChat.waitForExistence(timeout: 5), "New chat button missing")
+        newChat.tap()
+        XCTAssertTrue(app.buttons["coach.prompt.eat"].waitForExistence(timeout: 5), "A new chat shows the suggestions")
+        let chats = app.buttons["coach.chats"]
+        XCTAssertTrue(chats.waitForExistence(timeout: 5), "Chats button missing")
+        chats.tap()
+        let row = element(app, "coach.chats.row")
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The first chat should be in the list")
+        sleep(1)
+        snap("coach-chats", app)
+        row.tap()
+        XCTAssertTrue(app.buttons["coach.copy"].waitForExistence(timeout: 5), "Opening a chat shows its messages")
     }
 
     /// The direct chat with a seeded key: typing in the composer, the options menu and the mode pill.

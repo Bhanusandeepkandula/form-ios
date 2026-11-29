@@ -33,12 +33,12 @@ struct CoachView: View {
 
     @State private var sheet: CoachSheet?
     @State private var route: CoachRoute?
-    @State private var confirmClear = false
+    @State private var confirmDelete = false
 
     /// One presentation at a time.
     enum CoachSheet: String, Identifiable {
         /// `diagnostics` is reachable only from the debug menu.
-        case keySettings, privacy, diagnostics
+        case chats, keySettings, privacy, diagnostics
         var id: String { rawValue }
     }
 
@@ -95,12 +95,14 @@ struct CoachView: View {
                 .sheet(item: $sheet) { sheet in
                     sheetContent(sheet)
                 }
-                .confirmationDialog("Clear this chat?", isPresented: $confirmClear, titleVisibility: .visible) {
-                    Button("Clear chat", role: .destructive) {
+                .confirmationDialog("Delete this chat?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button("Delete chat", role: .destructive) {
                         Haptics.warning()
-                        clearChat()
+                        deleteCurrentChat()
                     }
                         .accessibilityIdentifier("coach.clear.confirm")
+                } message: {
+                    Text("It's removed from this iPhone.")
                 }
         }
         .task(id: syncKey) {
@@ -142,6 +144,20 @@ struct CoachView: View {
                 .accessibilityIdentifier("coach.close")
             }
         }
+        if isChat {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    Haptics.tap()
+                    sheet = .chats
+                } label: {
+                    Label("Chats", systemImage: "bubble.left.and.bubble.right")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(Palette.onCanvas)
+                }
+                .accessibilityLabel("Chats")
+                .accessibilityIdentifier("coach.chats")
+            }
+        }
         ToolbarItem(placement: .principal) {
             HStack(spacing: Space.xs) {
                 Text("Coach")
@@ -151,6 +167,22 @@ struct CoachView: View {
                 if isChat {
                     CoachModePill(isDirect: phase == .direct)
                 }
+            }
+        }
+        if isChat {
+            ToolbarItem(placement: .topBarTrailing) {
+                let isNew = conversation.messages.isEmpty
+                Button {
+                    Haptics.press()
+                    conversation.startNewConversation()
+                } label: {
+                    Label("New chat", systemImage: "square.and.pencil")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(isNew ? Palette.onCanvasSecondary : Palette.onCanvas)
+                }
+                .disabled(isNew)
+                .accessibilityLabel("New chat")
+                .accessibilityIdentifier("coach.newChat")
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -172,8 +204,8 @@ struct CoachView: View {
                 #endif
                 if isChat {
                     Divider()
-                    Button("Clear chat", systemImage: "trash", role: .destructive) { Haptics.tap(); confirmClear = true }
-                        .disabled(conversation.isStreaming || conversation.messages.isEmpty)
+                    Button("Delete this chat", systemImage: "trash", role: .destructive) { Haptics.tap(); confirmDelete = true }
+                        .disabled(conversation.isStreaming || conversation.chats.currentID == nil)
                         .accessibilityIdentifier("coach.clear")
                 }
             } label: {
@@ -196,6 +228,16 @@ struct CoachView: View {
     @ViewBuilder
     private func sheetContent(_ sheet: CoachSheet) -> some View {
         switch sheet {
+        case .chats:
+            NavigationStack {
+                CoachChatsView(store: conversation.chats,
+                               onOpen: { conversation.openChat($0) },
+                               onDelete: { conversation.deleteChat($0) })
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done", action: dismissSheet) }
+                    }
+            }
+            .formSheet()
         case .keySettings:
             NavigationStack {
                 OpenAIKeySettingsView()
@@ -226,7 +268,10 @@ struct CoachView: View {
         sheet = nil
     }
 
-    private func clearChat() { conversation.startNewConversation() }
+    private func deleteCurrentChat() {
+        guard let id = conversation.chats.currentID else { return }
+        conversation.deleteChat(id)
+    }
 
     /// Everything the consent-gated sync depends on. A change re-runs the sync.
     private struct SyncKey: Equatable {
