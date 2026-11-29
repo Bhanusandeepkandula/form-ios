@@ -195,33 +195,30 @@ struct KeyStorageNote: View {
     }
 }
 
-/// The Coach tab when there's no FORM server and no key yet.
+/// The Coach tab when there's no FORM server and no key yet: hero, key field, one line on
+/// where the key lives, and a link to get one.
 struct CoachKeySetupView: View {
     private static let keysPage = URL(string: "https://platform.openai.com/api-keys")!
 
     var body: some View {
-        ScreenScroll {
-            VStack(alignment: .leading, spacing: Space.m) {
-                DemoBanner()
-                SymbolTile(symbol: "sparkles", size: 88)
-                    .symbolEffect(.pulse, options: .nonRepeating)
-                Text("Add your OpenAI key to chat")
-                    .textStyle(.title)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("coach.keySetup")
-        } content: {
-            Panel(title: "API key") {
+        CoachHeroLayout(title: "Add your OpenAI key", identifier: "coach.keySetup") {
+            VStack(alignment: .leading, spacing: Space.s) {
                 OpenAIKeyEntry()
-                KeyStorageNote()
             }
+            .tone(.panel)
+            .padding(Space.m)
+            .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
+
+            KeyStorageNote()
+
             Link(destination: Self.keysPage) {
-                Label("Get a key", systemImage: "arrow.up.right.square")
+                Label("Get a key", systemImage: "arrow.up.right")
                     .textStyle(.callout)
+                    .foregroundStyle(Palette.onCanvas)
                     .frame(minHeight: Size.minTouch)
+                    .contentShape(Rectangle())
             }
-            .foregroundStyle(Palette.onCanvas)
+            .accessibilityHint("Opens OpenAI's API keys page")
             .accessibilityIdentifier("openai.key.getKey")
         }
     }

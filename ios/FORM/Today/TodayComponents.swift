@@ -1,8 +1,8 @@
 import SwiftUI
 import FormCore
 
-// Today landing pieces shared by the header, carousel and sections: dashed dividers, the tick
-// progress bar, page dots, the goal card, the weekly columns and the meal action sheet.
+// Today landing pieces shared by the header, carousel and sections: the tick progress bar,
+// the goal card, the weekly columns and the meal action sheet.
 
 extension InsightCard {
     /// Draws a FormCore insight with the app's card.
@@ -100,27 +100,6 @@ enum ClockText {
 }
 
 // MARK: - Lines and bars
-
-/// A dashed hairline between canvas sections.
-struct DashedDivider: View {
-    var color: Color = Palette.canvasTrack
-
-    var body: some View {
-        HorizontalLine()
-            .stroke(color, style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [4, 5]))
-            .frame(height: 1)
-            .accessibilityHidden(true)
-    }
-}
-
-private struct HorizontalLine: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-        return path
-    }
-}
 
 /// A thick capsule for the done part that carries on as fine vertical ticks for the rest.
 /// Both parts are animatable shapes, so callers wrap progress changes in a Motion spring.
@@ -235,7 +214,7 @@ struct TodayStat: View {
 
 // MARK: - Goal card
 
-/// Today's one goal: symbol | divider | caption, headline and detail, with a check when done.
+/// Today's one goal: symbol, headline and the number behind it, with a check when done.
 struct TodayGoalCard: View {
     let goal: DayGoal
 
@@ -245,16 +224,8 @@ struct TodayGoalCard: View {
 
     var body: some View {
         HStack(spacing: Space.m) {
-            SymbolTile(symbol: goal.symbol, tint: Palette.volt, size: 44)
-            Rectangle()
-                .fill(Palette.onCanvas.opacity(0.2))
-                .frame(width: 1)
-                .frame(maxHeight: .infinity)
-                .accessibilityHidden(true)
+            SymbolTile(symbol: goal.symbol, tint: Palette.volt, size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Today's goal")
-                    .textStyle(.caption)
-                    .foregroundStyle(Palette.onCanvas.opacity(0.8))
                 Text(goal.headline)
                     .textStyle(.headline)
                     .foregroundStyle(Palette.onCanvas)

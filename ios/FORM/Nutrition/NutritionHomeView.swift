@@ -3,16 +3,15 @@ import SwiftData
 import Charts
 import FormCore
 
-/// The Nutrition tab landing: today's numbers, quick actions, data-driven insights, the week in
-/// a chart, a stack of recipes and the kitchen tools. Every inner screen opens as a bottom sheet.
+/// The Nutrition tab landing: today's rings, quick actions, the top insight (the rest on a sheet),
+/// the week in a chart and three kitchen links (See all shows the rest). Today's log, carbs and fat
+/// open from the hero; recipes from the kitchen list. Every inner screen opens as a bottom sheet.
 struct NutritionHomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \MealLog.slot) private var allMeals: [MealLog]
     @Query(sort: \FoodLogEntry.createdAt, order: .reverse) private var entries: [FoodLogEntry]
     @Query private var pantryItems: [PantryItem]
-    @Query private var saved: [SavedMeal]
     @State private var store = NutritionStore()
     @State private var sheet: NutritionSheet?
     @State private var report: GroceryReport?
@@ -48,17 +47,16 @@ struct NutritionHomeView: View {
             ScreenScroll {
                 hero
             } content: {
-                QuickActionRow(actions: quickActions)
-                insightList
-                weekPanel
-                recipeStack
-                todayPanel
-                kitchenPanel
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    QuickActionRow(actions: quickActions)
+                    insightList
+                    weekPanel
+                    kitchenList
+                }
             }
             .logToastHost()
             .navigationTitle("Nutrition")
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .formNavigationSubtitle(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { sheet = .log } label: { Image(systemName: "plus") }
@@ -125,6 +123,8 @@ struct NutritionHomeView: View {
             FoodLogSheet().canvasSheet([.large])
         case .scan:
             ScanFlowView(host: .live(model: model, context: context)).canvasSheet([.large])
+        case .today:
+            SheetStack { NutritionTodayView() }.canvasSheet()
         }
     }
 
@@ -145,16 +145,22 @@ struct NutritionHomeView: View {
                 let protein = model.plan?.protein
                 HStack(spacing: Space.l) {
                     ZStack {
-                        RingStack(rings: rings(kcal: kcal, protein: protein), lineWidth: 16, gap: 4)
+                        RingStack(rings: rings(kcal: kcal, protein: protein), lineWidth: 18, gap: 4)
                         VStack(spacing: 0) {
-                            Text(Format.number(ledger.eatenKcal)).textStyle(.numeralMedium)
+                            Text(Format.number(ledger.eatenKcal)).textStyle(.numeralLarge)
                                 .foregroundStyle(Palette.onCanvas)
                                 .contentTransition(.numericText())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
                             Text("kcal").textStyle(.caption).foregroundStyle(Palette.onCanvas.opacity(0.8))
                         }
+                        .padding(.horizontal, 44)
                     }
-                    .frame(width: 148, height: 148)
-                    VStack(alignment: .leading, spacing: Space.s) {
+                    .frame(width: 172, height: 172)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(heroLabel(kcal: kcal, protein: protein))
+                    .accessibilityIdentifier("nutrition.energy")
+                    VStack(alignment: .leading, spacing: Space.m) {
                         RingLegendRow(color: Palette.seriesEnergy, label: "Energy", value: Format.number(ledger.eatenKcal),
                                       target: Format.range(kcal.lower, kcal.upper))
                         if let protein {
@@ -162,20 +168,40 @@ struct NutritionHomeView: View {
                                           value: "\(Format.number(ledger.eatenProteinG)) g",
                                           target: Format.range(protein.lower, protein.upper))
                         } else {
-                            Label("Protein on hold", systemImage: "stethoscope")
+                            Label("On hold", systemImage: "stethoscope")
                                 .textStyle(.footnote).foregroundStyle(Palette.onCanvas.opacity(0.8))
+                                .accessibilityLabel("Protein target on hold")
                         }
+                        todayLink
                     }
                 }
                 .animation(Motion.number, value: ledger.eatenKcal)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(heroLabel(kcal: kcal, protein: protein))
-                .accessibilityIdentifier("nutrition.energy")
-                macroBars
             } else {
                 Notice(text: model.plan?.blockers.first?.message ?? "Finish your profile to see targets.")
+                todayLink
             }
         }
+    }
+
+    /// Today's log, carbs and fat, one tap from the hero.
+    private var todayLink: some View {
+        Button { sheet = .today } label: {
+            HStack(spacing: Space.xxs) {
+                Image(systemName: "list.bullet").symbolRenderingMode(.hierarchical)
+                Text(todaysEntries.isEmpty ? "Today" : "\(todaysEntries.count) logged")
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold))
+            }
+            .textStyle(.callout).fontWeight(.semibold)
+            .foregroundStyle(Palette.onCanvas)
+            .padding(.horizontal, Space.s)
+            .frame(minHeight: 36)
+            .background(Capsule().fill(Palette.canvasTrack))
+            .frame(minHeight: Size.minTouch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(todaysEntries.isEmpty ? "Today's log" : "Today's log, \(todaysEntries.count) entries")
+        .accessibilityIdentifier("nutrition.today")
     }
 
     private func rings(kcal: ValueRange, protein: ValueRange?) -> [RingStack.Ring] {
@@ -194,34 +220,16 @@ struct NutritionHomeView: View {
         return s
     }
 
-    /// Carbs and fat from foods logged in Nutrition. Scans and quick logs carry no macros.
-    @ViewBuilder
-    private var macroBars: some View {
-        let carbs = todaysEntries.map(\.carbsG).reduce(0, +)
-        let fat = todaysEntries.map(\.fatG).reduce(0, +)
-        HStack(spacing: Space.m) {
-            HeroBar(label: "Carbs", value: carbs, target: model.plan?.carbs, color: Palette.seriesMove,
-                    isLogged: !todaysEntries.isEmpty)
-            HeroBar(label: "Fat", value: fat, target: model.plan?.fat, color: Palette.seriesSleep,
-                    isLogged: !todaysEntries.isEmpty)
-        }
-    }
-
     // MARK: Insights
 
-    @ViewBuilder
+    /// The top-ranked insight; the rest open on a sheet.
     private var insightList: some View {
-        if !insights.isEmpty {
-            VStack(spacing: Space.s) {
-                ForEach(insights) { insight in
-                    InsightCard(kind: Self.kind(insight.kind), symbol: insight.symbol, headline: insight.headline,
-                                evidence: insight.evidence, series: insight.series,
-                                actionTitle: insight.action.map { Self.actionTitle($0) },
-                                action: insightAction(insight.action))
-                        .accessibilityIdentifier("nutrition.insight.\(insight.id)")
-                }
-            }
-        }
+        InsightStack(items: insights.map { insight in
+            InsightItem(id: insight.id, kind: Self.kind(insight.kind), symbol: insight.symbol, headline: insight.headline,
+                        evidence: insight.evidence, series: insight.series,
+                        actionTitle: insight.action.map { Self.actionTitle($0) },
+                        action: insightAction(insight.action), identifier: "nutrition.insight.\(insight.id)")
+        })
     }
 
     private func insightAction(_ a: NutritionInsight.Action?) -> (@MainActor () -> Void)? {
@@ -258,7 +266,7 @@ struct NutritionHomeView: View {
     // MARK: Week chart
 
     private var weekPanel: some View {
-        Panel(title: "Last 7 days") {
+        Panel(title: "7 days") {
             Picker("Show", selection: $metric) {
                 ForEach(WeekMetric.allCases) { Text($0.rawValue).tag($0) }
             }
@@ -273,122 +281,45 @@ struct NutritionHomeView: View {
         }
     }
 
-    // MARK: Recipe stack
-
-    /// Favourites first, then recipes for the coming meal.
-    private var stackRecipes: [Recipe] {
-        let slot = NutritionText.slot()
-        let library = store.library(model)
-        let favs = library.filter { store.isFavourite($0.id, saved: saved, isDemo: model.isDemo) }
-        let forSlot = library.filter { $0.slots.contains(slot) && $0.role != .carb && !favs.contains($0) }
-        return Array((favs + forSlot).prefix(8))
-    }
-
-    private var recipeStack: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            SectionHeader(title: "Recipes", action: "All \(store.library(model).count)") { sheet = .recipes }
-                .accessibilityIdentifier("nutrition.recipes")
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: Space.s) {
-                    ForEach(stackRecipes) { recipe in
-                        Button { sheet = .recipe(recipe.id) } label: {
-                            RecipeStackCard(recipe: recipe,
-                                            isFavourite: store.isFavourite(recipe.id, saved: saved, isDemo: model.isDemo))
-                        }
-                        .buttonStyle(.plain)
-                        .recipeActions(recipe) { sheet = .recipe($0) }
-                        .containerRelativeFrame(.horizontal, count: 5, span: 3, spacing: Space.s)
-                        .scrollTransition(.interactive, axis: .horizontal) { content, phase in
-                            content
-                                .scaleEffect(reduceMotion ? 1 : (phase.isIdentity ? 1 : 0.92))
-                                .opacity(phase.isIdentity ? 1 : 0.7)
-                        }
-                        .accessibilityIdentifier("nutrition.stack.\(recipe.id)")
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned)
-            .scrollIndicators(.hidden)
-            .contentMargins(.horizontal, Space.gutter, for: .scrollContent)
-            .padding(.horizontal, -Space.gutter)
-        }
-    }
-
-    // MARK: Today
-
-    private var todayPanel: some View {
-        Panel(title: "Logged today") {
-            if todaysEntries.isEmpty {
-                HStack(spacing: Space.s) {
-                    SymbolTile(symbol: "fork.knife", size: 34)
-                    Text("Nothing yet").textStyle(.headline)
-                    Spacer()
-                    Button("Log food") { sheet = .log }
-                        .textStyle(.headline)
-                        .frame(minHeight: Size.minTouch)
-                        .accessibilityIdentifier("nutrition.logFood")
-                }
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(todaysEntries) { entry in
-                        LoggedEntryRow(entry: entry) { store.delete(entry, context: context) }
-                        if entry.id != todaysEntries.last?.id { NutritionDivider() }
-                    }
-                }
-            }
-            if let today = store.plan?.days.first(where: { Calendar.current.isDateInToday($0.date) }), !todayPlanAdded(today) {
-                Button {
-                    _ = store.addPlannedMealsToToday(context: context, isDemo: model.isDemo)
-                } label: {
-                    Label("Put today's plan on Today", systemImage: "calendar.badge.plus")
-                        .textStyle(.headline)
-                        .frame(maxWidth: .infinity, minHeight: Size.minTouch)
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(Palette.panelAccent)
-                .accessibilityIdentifier("nutrition.planToToday")
-            }
-        }
-    }
-
-    private func todayPlanAdded(_ day: NutritionPlannedDay) -> Bool {
-        let names = Set(todaysMeals.map(\.name))
-        return day.meals.allSatisfy { names.contains($0.title) }
-    }
-
     // MARK: Kitchen
 
-    private var kitchenPanel: some View {
-        Panel(title: "Kitchen") {
-            VStack(spacing: 0) {
-                kitchenRow(.plan, "calendar", "Plan", planValue, id: "nutrition.week")
-                NutritionDivider()
-                kitchenRow(.groceries, "cart", "Groceries", report.map { NutritionText.usd($0.checkoutUSD) }, id: "nutrition.groceries")
-                NutritionDivider()
-                kitchenRow(.pantry, "archivebox", "Pantry", pantry.isEmpty ? nil : "\(pantry.count)", id: "nutrition.pantry")
-                NutritionDivider()
-                kitchenRow(.prep, "frying.pan", "Meal prep", prepValue, id: "nutrition.prep")
-                NutritionDivider()
-                kitchenRow(.restaurant, "takeoutbag.and.cup.and.straw", "Eating out", nil, id: "nutrition.restaurant")
-            }
-        }
+    private struct KitchenLink: Identifiable {
+        let id: String
+        let target: NutritionSheet
+        let symbol: String
+        let title: String
+        let value: String?
     }
 
-    private func kitchenRow(_ target: NutritionSheet, _ symbol: String, _ title: String, _ value: String?, id: String) -> some View {
-        Button { sheet = target } label: {
-            NutritionLinkRow(symbol: symbol, title: title, value: value)
+    /// Recipes, prep and pantry first; Eating out, Plan and Groceries (also quick actions) under See all.
+    private var kitchenLinks: [KitchenLink] {
+        [KitchenLink(id: "nutrition.recipes", target: .recipes, symbol: "book.pages", title: "Recipes",
+                     value: "\(store.library(model).count)"),
+         KitchenLink(id: "nutrition.prep", target: .prep, symbol: "frying.pan", title: "Meal prep", value: prepValue),
+         KitchenLink(id: "nutrition.pantry", target: .pantry, symbol: "archivebox", title: "Pantry",
+                     value: pantry.isEmpty ? nil : "\(pantry.count)"),
+         KitchenLink(id: "nutrition.restaurant", target: .restaurant, symbol: "takeoutbag.and.cup.and.straw",
+                     title: "Eating out", value: nil),
+         KitchenLink(id: "nutrition.week", target: .plan, symbol: "calendar", title: "Plan", value: planValue),
+         KitchenLink(id: "nutrition.groceries", target: .groceries, symbol: "cart", title: "Groceries",
+                     value: report.map { NutritionText.usd($0.checkoutUSD) })]
+    }
+
+    private var kitchenList: some View {
+        ShortList(title: "Kitchen", items: kitchenLinks) { link in
+            Button { sheet = link.target } label: {
+                LandingLinkRow(symbol: link.symbol, title: link.title, value: link.value)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(link.id)
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
     }
 
     private var planValue: String? {
         switch store.planState {
         case .ready:
             guard let plan = store.plan else { return nil }
-            return "\(plan.feasibility.daysInRange)/\(plan.days.count) in range"
+            return "\(plan.feasibility.daysInRange)/\(plan.days.count)"
         case .loading: return "…"
         case .blocked: return "On hold"
         case .failed: return "Retry"
@@ -524,7 +455,7 @@ struct LoggedEntryRow: View {
                 Text(detail).textStyle(.footnote).foregroundStyle(tone.ink2).monospacedDigit()
             }
             Spacer(minLength: Space.s)
-            ProvenanceTag(provenance: entry.provenance)
+            if entry.provenance == .estimated { ProvenanceTag(provenance: .estimated) }
             Menu {
                 Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
             } label: {

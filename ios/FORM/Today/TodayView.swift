@@ -3,8 +3,8 @@ import SwiftData
 import FormCore
 
 /// The Today tab. Top to bottom: greeting, the next slot (date tile, time pills, hour timeline),
-/// a paged hero (energy, day arc, water, training), today's goal, quick actions, weekly
-/// progress, meals, water and up to two insights.
+/// a paged hero (energy, water, training), today's goal, quick actions, the top insight (the rest
+/// on a sheet), the week as columns and up to three meals (See all opens the rest).
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -195,21 +195,24 @@ struct TodayView: View {
             ScreenScroll {
                 header(day)
             } content: {
-                TodayGoalCard(goal: goal(day))
-                if model.plan?.calories == nil {
-                    Notice(text: model.plan?.blockers.first?.message ?? "Finish your profile to see targets.")
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    VStack(alignment: .leading, spacing: Space.m) {
+                        TodayGoalCard(goal: goal(day))
+                        if model.plan?.calories == nil {
+                            Notice(text: model.plan?.blockers.first?.message ?? "Finish your profile to see targets.")
+                        }
+                        // Scan lives in the toolbar, so the row keeps Log, Water, Weigh and Workout.
+                        QuickActionRow(actions: [
+                            QuickAction("Log", symbol: "fork.knife") { logRequest = LogRequest() },
+                            QuickAction("Water", symbol: "drop.fill") { showWater = true },
+                            QuickAction("Weigh", symbol: "scalemass") { showWeighIn = true },
+                            QuickAction("Workout", symbol: "figure.strengthtraining.traditional") { PlatformRouter.shared.open(.training) },
+                        ])
+                    }
+                    insightList(day.ledger)
+                    weeklySection
+                    mealsList(day.meals)
                 }
-                // Scan lives in the toolbar, so the row keeps Log, Water, Weigh and Workout.
-                QuickActionRow(actions: [
-                    QuickAction("Log", symbol: "fork.knife") { logRequest = LogRequest() },
-                    QuickAction("Water", symbol: "drop.fill") { showWater = true },
-                    QuickAction("Weigh", symbol: "scalemass") { showWeighIn = true },
-                    QuickAction("Workout", symbol: "figure.strengthtraining.traditional") { PlatformRouter.shared.open(.training) },
-                ])
-                weeklySection
-                mealsPanel(day.meals)
-                WaterTodayCard()
-                insightList(day.ledger)
             }
             .task {
                 training.load(isDemo: model.isDemo)
@@ -272,7 +275,7 @@ struct TodayView: View {
                 }
             }
             .sheet(isPresented: $showWater) {
-                NavigationStack { WaterView() }.formSheet(detents: [.large])
+                SheetStack { WaterView().navigationTitle("Water") }.formSheet(detents: [.large])
             }
         }
     }
@@ -280,13 +283,12 @@ struct TodayView: View {
     // MARK: Header
 
     private func header(_ day: Day) -> some View {
-        VStack(alignment: .leading, spacing: Space.m) {
+        VStack(alignment: .leading, spacing: Space.l) {
             TodayGreeting(hour: calendar.component(.hour, from: now), name: model.profile?.name, lead: lead(day))
             TodaySlotRow(date: now, focus: day.focus, slots: day.slots, nowMinutes: nowMinutes,
                          eatenKcal: day.ledger.eatenKcal, caption: caption(day), captionSymbol: captionSymbol(day),
                          voiceLabel: voiceLabel(day), voiceHint: voiceHint(day),
                          openDay: { showHistory = true }, openNext: { openNext(day) })
-            DashedDivider()
             TodayCarousel(selection: $page) { item in
                 carouselPage(item, day: day)
             }
@@ -364,11 +366,7 @@ struct TodayView: View {
     private func carouselPage(_ item: TodayPage, day: Day) -> some View {
         switch item {
         case .energy:
-            TodayEnergyPage(ledger: day.ledger, calorieTarget: model.plan?.calories, stepsToday: stepsToday) {
-                PlatformRouter.shared.open(.nutrition)
-            }
-        case .day:
-            dayArc(day)
+            TodayEnergyPage(ledger: day.ledger, calorieTarget: model.plan?.calories, stepsToday: stepsToday)
         case .water:
             TodayWaterPage { showWater = true }
         case .training:
@@ -380,29 +378,6 @@ struct TodayView: View {
                 }
             }
         }
-    }
-
-    private func dayArc(_ day: Day) -> some View {
-        let span = DayTimeline.span(of: day.slots, wakeMinutes: model.profile?.wakeMinutes ?? 7 * 60,
-                                    bedtimeMinutes: model.profile?.bedtimeMinutes ?? 23 * 60)
-        let eaten = day.ledger.eatenKcal
-        var value: String? = Format.number(eaten)
-        var label = "kcal eaten"
-        var attention = false
-        if let target = model.plan?.calories {
-            let left = max(0, target.lower - eaten)
-            if left > 0 {
-                value = Format.number(left)
-                label = "kcal left"
-            } else {
-                value = nil
-                label = eaten > target.upper ? "Above range" : "On track"
-                attention = eaten > target.upper
-            }
-        }
-        return TodayDayArcPage(startMinutes: span.start, endMinutes: span.end, startLabel: "First meal", endLabel: "Last meal",
-                               nowMinutes: nowMinutes, slots: day.slots, centerValue: value, centerLabel: label,
-                               centerIsAttention: attention)
     }
 
     private func trainingSummary(_ training: TrainingDay?) -> TodayTrainingSummary? {
@@ -428,7 +403,7 @@ struct TodayView: View {
     private var weeklySection: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .center) {
-                Text("Weekly progress")
+                Text("This week")
                     .textStyle(.sectionTitle)
                     .foregroundStyle(Palette.onCanvas)
                     .accessibilityAddTraits(.isHeader)
@@ -452,34 +427,21 @@ struct TodayView: View {
 
     // MARK: Insights
 
+    /// The top insight; the rest open on a sheet.
     private func insightList(_ ledger: DayLedger) -> some View {
-        let list = Array(insights(ledger).prefix(2))
-        return VStack(spacing: Space.s) {
-            if list.isEmpty {
-                InsightCard(kind: .info, symbol: "chart.bar.xaxis", headline: "Log 3 days to see trends")
-            } else {
-                ForEach(list) { insight in
-                    InsightCard(insight)
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("today.insights")
+        InsightStack(items: insights(ledger).map { InsightItem($0) }, emptyHeadline: "Log 3 days to see trends")
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("today.insights")
     }
 
     // MARK: Meals
 
-    private func mealsPanel(_ meals: [MealLog]) -> some View {
-        Panel(title: "Meals") {
-            ContentStateView(state: meals.isEmpty ? .empty : .loaded(meals), emptyTitle: "No meals yet") { meals in
-                VStack(spacing: 0) {
-                    ForEach(meals) { meal in
-                        MealRow(meal: meal) { openLog(for: meal) }
-                        if meal.id != meals.last?.id { Divider().overlay(Palette.hairline) }
-                    }
-                }
-            }
+    /// Up to three meals; See all opens the rest in place. History has every past day.
+    private func mealsList(_ meals: [MealLog]) -> some View {
+        ShortList(title: "Meals", items: meals, emptyTitle: "No meals yet") { meal in
+            MealRow(meal: meal) { openLog(for: meal) }
         }
+        .accessibilityIdentifier("today.meals")
     }
 }
 

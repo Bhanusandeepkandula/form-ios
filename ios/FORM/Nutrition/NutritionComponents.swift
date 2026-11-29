@@ -13,6 +13,7 @@ enum NutritionSheet: Identifiable, Hashable {
     case restaurant
     case log
     case scan
+    case today
 
     var id: String {
         switch self {
@@ -25,6 +26,7 @@ enum NutritionSheet: Identifiable, Hashable {
         case .restaurant: "restaurant"
         case .log: "log"
         case .scan: "scan"
+        case .today: "today"
         }
     }
 }

@@ -1,70 +1,221 @@
 import SwiftUI
 import FormCore
 
-/// Inline proposal: a field-by-field diff with Accept and Reject. Nothing changes until the
-/// user accepts and the server confirms the proposal is still current.
+/// Inline proposal, compact: what changes in one line, Accept or Not now, and when it expires.
+/// The full field-by-field diff, reason and warnings open in a sheet. Nothing changes until
+/// the person accepts and the server confirms the proposal is still current.
 struct ProposalCardView: View {
     let record: ProposalRecord
     var onAccept: (@MainActor () -> Void)? = nil
     var onReject: (@MainActor () -> Void)? = nil
 
+    @State private var showDetails = false
+
     private var status: ProposalRecord.Status { record.effectiveStatus() }
+    private var proposal: Proposal { record.proposal }
+    private var title: String { proposal.summary.isEmpty ? proposal.kindTitle : proposal.summary }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(record.proposal.summary.isEmpty ? record.proposal.kindTitle : record.proposal.summary)
-                .textStyle(.headline)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if let reason = record.proposal.reason, !reason.isEmpty {
-                Text(reason)
-                    .textStyle(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if !record.proposal.changes.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(record.proposal.changes.enumerated()), id: \.offset) { index, change in
-                        if index > 0 { Divider().overlay(Palette.hairline) }
-                        ProposalDiffRow(change: change)
+            Button { showDetails = true } label: {
+                HStack(alignment: .top, spacing: Space.s) {
+                    SymbolTile(symbol: "slider.horizontal.3", size: 28)
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(title)
+                            .textStyle(.headline)
+                            .foregroundStyle(.primary)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                        if let change = proposal.changes.first {
+                            ProposalChangeLine(change: change, more: proposal.changes.count - 1)
+                        }
                     }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the details")
+            .accessibilityIdentifier("coach.proposal.details")
 
-            ForEach(record.proposal.warnings, id: \.self) { warning in
-                Notice(text: warning, isAttention: true)
+            if let warning = proposal.warnings.first {
+                Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .textStyle(.footnote)
+                    .foregroundStyle(Palette.attentionOnCanvas)
+                    .lineLimit(2)
             }
-
-            Text(metaLine)
-                .textStyle(.footnote)
-                .foregroundStyle(.secondary)
-
-            ProposalStatusLine(status: status, note: record.note)
 
             if status == .pending, let onAccept, let onReject {
-                HStack(spacing: Space.s) {
-                    PrimaryButton(title: "Accept", action: onAccept)
-                        .accessibilityIdentifier("coach.proposal.accept")
-                    SecondaryButton(title: "Reject", action: onReject)
-                        .accessibilityIdentifier("coach.proposal.reject")
+                if let note = record.note {
+                    Text(note).textStyle(.footnote).foregroundStyle(Palette.attentionOnCanvas)
                 }
+                HStack(spacing: Space.xs) {
+                    ProposalAcceptButton(action: onAccept)
+                    Button("Not now", action: onReject)
+                        .textStyle(.callout)
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, Space.s)
+                        .frame(minHeight: Size.minTouch)
+                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("coach.proposal.reject")
+                    Spacer(minLength: 0)
+                    if let expires = proposal.expiresAt {
+                        Text("Expires \(expires.formatted(.relative(presentation: .named)))")
+                            .textStyle(.caption)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+            } else {
+                ProposalStatusLine(status: status, note: record.note)
             }
         }
-        .tone(.panel)
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
+        .background(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).fill(Palette.onCanvas.opacity(0.1)))
+        .tone(.canvas)
+        .sheet(isPresented: $showDetails) {
+            ProposalDetailSheet(record: record, onAccept: onAccept, onReject: onReject)
+                .formSheet(detents: [.medium, .large])
+        }
         .sensoryFeedback(.success, trigger: status == .accepted)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("coach.proposal")
     }
+}
+
+/// Volt capsule, the one primary action on a proposal.
+private struct ProposalAcceptButton: View {
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("Accept")
+                .textStyle(.headline)
+                .foregroundStyle(Palette.onVolt)
+                .padding(.horizontal, Space.l)
+                .frame(minHeight: Size.minTouch)
+                .background(Capsule().fill(Palette.volt))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("coach.proposal.accept")
+    }
+}
+
+/// "Calories 2,200 → 2,000 kcal" on one line, with "+2" when more fields change.
+struct ProposalChangeLine: View {
+    let change: ProposalChange
+    var more = 0
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
+            Text(change.label).foregroundStyle(.secondary)
+            if let from = change.from {
+                Text(ProposalFormat.value(from, field: change.field)).foregroundStyle(.secondary)
+                Image(systemName: "arrow.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            Text(ProposalFormat.value(change.to, field: change.field))
+                .fontWeight(.semibold)
+                .foregroundStyle(.primary)
+            if more > 0 {
+                Text("+\(more)").foregroundStyle(.tertiary)
+            }
+        }
+        .textStyle(.footnote)
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        let to = ProposalFormat.value(change.to, field: change.field)
+        var text = change.from.map { "\(change.label), from \(ProposalFormat.value($0, field: change.field)) to \(to)" }
+            ?? "\(change.label), \(to)"
+        if more > 0 { text += ", and \(more) more" }
+        return text
+    }
+}
+
+/// Everything about one proposal: reason, every change, warnings, confidence and status.
+private struct ProposalDetailSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let record: ProposalRecord
+    let onAccept: (@MainActor () -> Void)?
+    let onReject: (@MainActor () -> Void)?
+
+    private var status: ProposalRecord.Status { record.effectiveStatus() }
+    private var proposal: Proposal { record.proposal }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    Text(proposal.summary.isEmpty ? proposal.kindTitle : proposal.summary)
+                        .textStyle(.title)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    if let reason = proposal.reason, !reason.isEmpty {
+                        Text(reason)
+                            .textStyle(.body)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !proposal.changes.isEmpty {
+                        VStack(spacing: 0) {
+                            ForEach(Array(proposal.changes.enumerated()), id: \.offset) { index, change in
+                                if index > 0 { Divider().overlay(Palette.hairline) }
+                                ProposalDiffRow(change: change)
+                            }
+                        }
+                        .padding(.horizontal, Space.m)
+                        .padding(.vertical, Space.xxs)
+                        .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
+                    }
+                    ForEach(proposal.warnings, id: \.self) { warning in
+                        Notice(text: warning, isAttention: true)
+                    }
+                    Text(metaLine).textStyle(.footnote).foregroundStyle(.secondary)
+                    ProposalStatusLine(status: status, note: record.note)
+                }
+                .padding(Space.gutter)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .tone(.panel)
+            .navigationTitle("Suggestion")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if status == .pending, let onAccept, let onReject {
+                    HStack(spacing: Space.s) {
+                        PrimaryButton(title: "Accept") { onAccept(); dismiss() }
+                        SecondaryButton(title: "Not now") { onReject(); dismiss() }
+                    }
+                    .tone(.panel)
+                    .padding(.horizontal, Space.gutter)
+                    .padding(.vertical, Space.xs)
+                    .background(Palette.elevated)
+                }
+            }
+        }
+        .accessibilityIdentifier("coach.proposal.sheet")
+    }
 
     private var metaLine: String {
-        var parts = [record.proposal.kindTitle]
-        if let confidence = record.proposal.confidenceTitle { parts.append(confidence) }
-        if status == .pending, let expires = record.proposal.expiresAt {
+        var parts = [proposal.kindTitle]
+        if let confidence = proposal.confidenceTitle { parts.append(confidence) }
+        if status == .pending, let expires = proposal.expiresAt {
             parts.append("expires \(expires.formatted(.relative(presentation: .named)))")
         }
         return parts.joined(separator: ", ")
