@@ -170,8 +170,9 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         return ScrollView {
             VStack(spacing: 0) {
                 header(minHeight: heroHeight)
-                // The sheet fills the rest of the first screen, so extras start below the fold.
-                sheetBody(minHeight: max(viewport - heroHeight - Space.l * 2, 0))
+                // Extras follow the content block with the normal section gap (no forced fold:
+                // a short sheet left a large empty band before them). The white runs on below.
+                sheetBody(minHeight: 0)
                     .background(alignment: .top) {
                         // Runs on under the content so the native tab bar and the bottom
                         // overscroll stay white. The tab bar sets the bottom safe area itself.
