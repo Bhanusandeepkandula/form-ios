@@ -1,11 +1,16 @@
 import SwiftUI
 
 extension View {
-    /// FORM's bottom sheet: medium and large detents, a visible drag indicator and panel-radius
-    /// corners. Apply it to the sheet's root view (inside `.sheet { … }`).
+    /// FORM's bottom sheet: full height by default, a visible drag indicator, panel-radius corners
+    /// and a solid FORM background (never the system's translucent glass or plain black).
+    /// Lists and forms inside drop their own grouped background so the FORM colour shows.
+    /// Apply it to the sheet's root view (inside `.sheet { … }`).
     func formSheet(detents: Set<PresentationDetent> = [.large]) -> some View {
-        presentationDetents(detents)
+        scrollContentBackground(.hidden)
+            .background(Palette.elevated.ignoresSafeArea())
+            .presentationDetents(detents)
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(Radius.panel)
+            .presentationBackground(Palette.elevated)
     }
 }

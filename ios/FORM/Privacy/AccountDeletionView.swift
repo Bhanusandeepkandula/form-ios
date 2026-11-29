@@ -85,7 +85,7 @@ struct AccountDeletionView: View {
             } onCancel: {
                 showAppleStep = false
             }
-            .presentationDetents([.medium])
+            .formSheet(detents: [.medium])
         }
     }
 

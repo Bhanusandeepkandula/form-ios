@@ -78,6 +78,7 @@ struct CoachView: View {
                                 ToolbarItem(placement: .confirmationAction) { Button("Done") { showPrivacy = false } }
                             }
                     }
+                    .formSheet()
                 }
                 #if DEBUG
                 .sheet(isPresented: $showDiagnostics) { NavigationStack { APIDiagnosticsView() } }

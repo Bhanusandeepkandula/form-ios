@@ -45,6 +45,7 @@ struct BodyMeasurementsView: View {
         }
         .sheet(isPresented: $showAdd) {
             AddMeasurementSheet(unit: unit, isDemo: model.isDemo)
+                .formSheet()
         }
     }
 

@@ -44,7 +44,7 @@ struct HealthJournalView: View {
                     .accessibilityIdentifier("journal.add")
             }
         }
-        .sheet(isPresented: $showAdd) { AddJournalEntrySheet(isDemo: model.isDemo) }
+        .sheet(isPresented: $showAdd) { AddJournalEntrySheet(isDemo: model.isDemo).formSheet() }
     }
 
     private var summary: some View {

@@ -230,7 +230,7 @@ struct RecipeDetailView: View {
             }
             .environment(store)
         }
-        .sheet(isPresented: $showServings) { ServingsSheet(servings: $servings) }
+        .sheet(isPresented: $showServings) { ServingsSheet(servings: $servings).formSheet() }
         .confirmationDialog("Take \(NutritionText.servings(scaled.servings)) of ingredients out of the pantry?",
                             isPresented: $confirmCooked, titleVisibility: .visible) {
             Button("Update pantry") {

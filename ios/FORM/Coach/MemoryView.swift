@@ -45,7 +45,7 @@ struct MemoryView: View {
             MemoryEditSheet(item: item) { value in
                 Task { await model.update(item, value: value, using: ai) }
             }
-            .presentationDetents([.large])
+            .formSheet()
         }
         .confirmationDialog("Delete everything the coach remembers?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
             Button("Delete all", role: .destructive) { Task { await model.deleteAll(using: ai) } }

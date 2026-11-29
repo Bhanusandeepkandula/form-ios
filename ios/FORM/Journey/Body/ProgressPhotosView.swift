@@ -95,7 +95,7 @@ struct ProgressPhotosView: View {
         }
         .sheet(item: $pending) { photo in
             AddPhotoSheet(photo: photo, weightOn: weightNear, isDemo: model.isDemo)
-                .presentationDetents([.large])
+                .formSheet()
         }
         .sheet(item: $selected) { photo in
             PhotoDetailSheet(photo: photo)

@@ -67,9 +67,7 @@ struct PantryView: View {
         }
         .sheet(item: $editing) { item in
             PantryEditSheet(item: item)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-                .presentationCornerRadius(Radius.panel)
+                .formSheet()
         }
     }
 }
