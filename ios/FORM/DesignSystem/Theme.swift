@@ -17,6 +17,7 @@ final class ThemeStore {
         ThemeID.defaults?.set(theme.rawValue, forKey: ThemeID.storageKey)
         self.theme = theme
         WidgetCenter.shared.reloadAllTimelines()
+        WatchBridge.shared.pushFromSharedStores()
         let app = UIApplication.shared
         guard app.supportsAlternateIcons, app.alternateIconName != theme.alternateIconName else { return }
         // Fails quietly when the icon asset is missing; the theme itself has already changed.
