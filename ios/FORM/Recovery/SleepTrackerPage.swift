@@ -3,9 +3,11 @@ import SwiftData
 import FormCore
 
 /// The Sleep page on the night canvas: last night's stages (or nights as bars), the goal and the
-/// week's average as chips, last night's duration with Log sleep, then ONE content block (bedtime,
-/// wake and consistency). Below the fold: the wind-down Live Activity, up to three insights, and
-/// the way into recovery and readiness.
+/// week's average as chips, last night's duration with Start night, then ONE content block
+/// (bedtime, wake and consistency). Start night opens the bedtime sheet, then the night screen
+/// (`NightModeView`) while FORM tracks the night on this iPhone, then the morning report. Below
+/// the fold: tracked nights, the wind-down Live Activity, up to three insights, logging a night by
+/// hand and the way into recovery and readiness.
 struct SleepTrackerPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -20,6 +22,12 @@ struct SleepTrackerPage: View {
     @State private var sheet: SleepSheet?
     @State private var showsTrends = false
     @State private var windingDown = BedtimeActivityDriver.shared.isRunning
+    @State private var trackedNights: [TrackedNightRow] = []
+    /// A report to open once the night screen is gone and this page is on screen.
+    @State private var pendingReport: UUID?
+    @Environment(TrackerSelection.self) private var selection: TrackerSelection?
+
+    private var night: NightTracker { .shared }
 
     private var calendar: Calendar { .current }
 
@@ -35,9 +43,10 @@ struct SleepTrackerPage: View {
             hero(r)
         } sheet: {
             TrackerHeadline(value: Self.duration(r.lastNight?.asleepSeconds), label: "Sleep · Last night",
-                            provenance: r.lastNight == nil ? nil : .measured,
-                            action: TrackerAction(title: "Log sleep", systemImage: "plus", accessibilityID: "sleep.log") {
-                                sheet = .log
+                            provenance: r.lastNight.map { $0.source == NightEstimator.source ? .estimated : .measured },
+                            action: TrackerAction(title: "Start night", systemImage: "moon.stars.fill",
+                                                  accessibilityID: "sleep.startNight") {
+                                sheet = .startNight
                             })
             TrackerStats([
                 TrackerStatItem(value: time(r.lastNight?.bedtime), label: "Bedtime"),
@@ -45,11 +54,12 @@ struct SleepTrackerPage: View {
                 TrackerStatItem(value: r.week.consistency?.shortTitle ?? "–", label: "Consistency"),
             ])
         } extras: {
+            trackedSection
             windDown
             insights(r)
             links(r)
         }
-        .sheet(item: $sheet) { item in
+        .sheet(item: $sheet, onDismiss: refreshTrackedNights) { item in
             switch item {
             case .log:
                 SleepLogSheet(profile: model.profile, isDemo: model.isDemo)
@@ -58,8 +68,29 @@ struct SleepTrackerPage: View {
                 TrainingSheetHost { RecoveryView() }
                     .environment(recovery)
                     .formSheetStyle()
+            case .startNight:
+                NightSetupSheet(profile: model.profile)
+                    .formSheetStyle()
+            case .report(let id):
+                NightReportView(nightID: id, history: snapshot.nights, isDemo: model.isDemo)
+                    .formSheetStyle()
             }
         }
+        .fullScreenCover(isPresented: Binding(get: { night.isActive && sheet == nil }, set: { _ in }),
+                         onDismiss: presentPendingReport) {
+            NightModeView { endNight() }
+        }
+        .task {
+            NightStore.prune()
+            // A night iOS cut short gets its report too.
+            if let recovered = night.recoverUnfinished() {
+                NightLog.save(recovered, context: context, isDemo: model.isDemo)
+                pendingReport = recovered.id
+            }
+            refreshTrackedNights()
+            presentPendingReport()
+        }
+        .onChange(of: selection?.settled) { presentPendingReport() }
         .task(id: model.isDemo) {
             if model.isDemo { TrainingDemo.seedIfNeeded(in: context) }
             await recovery.refresh(context: context, isDemo: model.isDemo)
@@ -181,7 +212,7 @@ struct SleepTrackerPage: View {
                     .scaledToFit()
                     .frame(maxWidth: 220)
                     .accessibilityHidden(true)
-                Text("No nights yet. Log last night, or let Apple Health share your Watch or sleep app.")
+                Text("No nights yet. Start night at bedtime, log last night, or let Apple Health share your Watch or sleep app.")
                     .textStyle(.subheadline)
                     .foregroundStyle(Palette.inkSecondary)
                     .multilineTextAlignment(.center)
@@ -207,8 +238,73 @@ struct SleepTrackerPage: View {
         }
     }
 
+    // MARK: Night tracking
+
+    /// Ends the night from the night screen, saves it to the sleep log and queues its report.
+    private func endNight() {
+        Task {
+            guard let finished = await night.end() else { return }
+            NightLog.save(finished, context: context, isDemo: model.isDemo)
+            PlatformSync.writeSnapshot(context: context, model: model, settings: ReminderSettingsStore.live.load())
+            pendingReport = finished.id
+            refreshTrackedNights()
+        }
+    }
+
+    /// Opens a queued report once nothing else is showing and the Sleep page is the one on screen.
+    private func presentPendingReport() {
+        guard let id = pendingReport, sheet == nil, !night.isActive, selection.map({ $0.settled == .sleep }) ?? true else { return }
+        pendingReport = nil
+        sheet = .report(id)
+    }
+
+    private func refreshTrackedNights() {
+        trackedNights = NightStore.all().filter { $0.end != nil }.prefix(7).map { n in
+            TrackedNightRow(id: n.id, title: NightReportView.title(n),
+                            asleep: Self.duration(NightEstimator.summary(n).asleepSeconds))
+        }
+    }
+
+    @ViewBuilder
+    private var trackedSection: some View {
+        if !trackedNights.isEmpty {
+            GroupedPanel("Tracked nights") {
+                ForEach(trackedNights) { row in
+                    Button {
+                        Haptics.tap()
+                        sheet = .report(row.id)
+                    } label: {
+                        SettingsRow(symbol: "moon.stars.fill", title: row.title) {
+                            HStack(spacing: Space.xs) {
+                                Text(row.asleep).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
+                                chevron
+                            }
+                        }
+                    }
+                    .accessibilityLabel("\(row.title), \(row.asleep) asleep, estimate")
+                    .accessibilityIdentifier("sleep.night")
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Palette.inkTertiary)
+            .accessibilityHidden(true)
+    }
+
     private func links(_ r: RecoverySnapshot.Result) -> some View {
         GroupedPanel(nil) {
+            Button {
+                Haptics.tap()
+                sheet = .log
+            } label: {
+                SettingsRow(symbol: "square.and.pencil", title: "Log a night by hand") { chevron }
+            }
+            .accessibilityIdentifier("sleep.log")
             Button {
                 Haptics.tap()
                 sheet = .recovery
@@ -247,9 +343,24 @@ struct SleepTrackerPage: View {
     }
 }
 
-enum SleepSheet: String, Identifiable {
-    case log, recovery
-    var id: String { rawValue }
+enum SleepSheet: Identifiable {
+    case log, recovery, startNight, report(UUID)
+
+    var id: String {
+        switch self {
+        case .log: "log"
+        case .recovery: "recovery"
+        case .startNight: "startNight"
+        case .report(let id): "report.\(id.uuidString)"
+        }
+    }
+}
+
+/// One row of Tracked nights, worked out once per refresh rather than on every render.
+struct TrackedNightRow: Identifiable, Equatable {
+    let id: UUID
+    let title: String
+    let asleep: String
 }
 
 extension SleepConsistency {
