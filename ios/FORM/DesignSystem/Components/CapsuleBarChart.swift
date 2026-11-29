@@ -150,7 +150,9 @@ struct CapsuleBarChart: View {
 
     private var xAxis: some View {
         HStack(spacing: 0) {
-            Color.clear.frame(width: axisWidth + Space.xxs)
+            // Height 1: a bare Color.clear is vertically greedy and used to take half the
+            // chart's height, pushing the day labels far below the bars.
+            Color.clear.frame(width: axisWidth + Space.xxs, height: 1)
             ForEach(values.indices, id: \.self) { index in
                 let show = index % labelStride == 0 || index == highlightIndex
                 Text(show && labels.indices.contains(index) ? labels[index] : " ")
@@ -161,6 +163,7 @@ struct CapsuleBarChart: View {
                     .frame(maxWidth: .infinity)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityHidden(true)
     }
 
