@@ -23,6 +23,9 @@ struct TodayView: View {
                     ForEach(Tracker.allCases, id: \.self) { tracker in
                         pageView(tracker)
                             .containerRelativeFrame(.horizontal)
+                            // Rounded like the screen, so a page shrinking in the carousel shows
+                            // a clean card edge instead of a cut-off top.
+                            .clipShape(RoundedRectangle(cornerRadius: 48, style: .continuous))
                             // Carousel: pages slide with the finger; the one leaving shrinks a
                             // little and dims, the one arriving grows into place. Scale and
                             // opacity only, so each page's taps stay where the page really is.
@@ -36,6 +39,10 @@ struct TodayView: View {
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.paging)
+            // Pages fill the whole screen (status bar included) over a dark backdrop that only
+            // shows around a page while it slides.
+            .ignoresSafeArea(edges: .top)
+            .background(Color.black.ignoresSafeArea())
             .scrollPosition(id: $page)
             .scrollIndicators(.hidden)
             .onScrollGeometryChange(for: CGSize.self) { geo in
