@@ -58,7 +58,7 @@ final class WaterScreensTests: XCTestCase {
         sleep(1)
     }
 
-    /// Add opens the add sheet; its Add logs the slider amount and the drink shows in the summary.
+    /// Add logs the slider amount at once and the drink shows in the summary.
     func test01_WaterPage() throws {
         let app = launch()
         openWaterPage(app)
@@ -71,13 +71,8 @@ final class WaterScreensTests: XCTestCase {
 
         let add = app.buttons["water.add"].firstMatch
         XCTAssertTrue(reveal(add, in: app), "Water Add action not found")
+        XCTAssertTrue(app.descendants(matching: .any)["water.amount"].firstMatch.exists, "Slider missing on the page")
         add.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["water.addSheet"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["water.amount"].firstMatch.exists, "Slider missing in the add sheet")
-        XCTAssertTrue(app.buttons["water.add.bottle"].firstMatch.exists, "Whole bottle button missing")
-        sleep(1)
-        snap("water-add-sheet", app)
-        app.buttons["water.add.confirm"].firstMatch.tap()
         sleep(1)
         snap("water-page-added", app)
 

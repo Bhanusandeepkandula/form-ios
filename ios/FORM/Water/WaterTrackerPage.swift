@@ -23,7 +23,7 @@ struct WaterTrackerPage: View {
     @AppStorage(WaterUnit.storageKey) private var unit: WaterUnit = .ml
     @AppStorage(WaterBottleStyle.storageKey) private var bottle: WaterBottleStyle = .squareBottle
 
-    @State private var showsAdd = false
+    @State private var amountIndex = 4
     @State private var showsGoal = false
     @State private var showsSummary = false
     @State private var showsBottles = false
@@ -53,11 +53,12 @@ struct WaterTrackerPage: View {
             && !showsBottles && !showsSummary && !showsGoal
     }
 
+    private var pickedMl: Double { unit.toMl(unit.sliderValues[min(amountIndex, unit.sliderValues.count - 1)]) }
+
     var body: some View {
         let day = WaterDay(logs: logs, isDemo: model.isDemo, weightKg: weightKg, sessions: sessions, overrideMl: goalOverride)
         let now = Date.now
         let streak = Hydration.streak(day.entries, goalMl: day.baseGoal, asOf: now, calendar: .current)
-        let goal = unit.totalParts(day.goal)
         TrackerPage(tracker: .water, onTrends: { showsSummary = true }) {
             WaterHero(day: day, unit: unit, bottle: bottle, tilt: tilt, pickBottle: { showsBottles = true })
             HeroChips([
@@ -67,19 +68,20 @@ struct WaterTrackerPage: View {
                 HeroChip(symbol: "flame.fill", value: "\(streak.current) \(streak.current == 1 ? "day" : "days")", label: "Streak"),
             ])
         } sheet: {
-            TrackerHeadline(value: unit.amount(day.consumed), unit: unit.symbol, label: "Water · Today",
-                            action: TrackerAction(title: "Add", systemImage: "plus", accessibilityID: "water.add") { showsAdd = true })
-            TrackerStats([
-                TrackerStatItem(value: goal.value, unit: goal.unit, label: "Goal"),
-                TrackerStatItem(value: day.today.first?.date.formatted(date: .omitted, time: .shortened) ?? Format.missing,
-                                label: "Last sip"),
-                TrackerStatItem(value: "\(streak.current)", unit: streak.current == 1 ? "day" : "days", label: "Streak"),
-            ])
+            // GO Club design: the next drink's amount, Add logs it at once, the capsule slider sets it.
+            TrackerHeadline(value: unit.amount(pickedMl), unit: unit.symbol, label: "Next drink",
+                            action: TrackerAction(title: "Add", systemImage: "plus", accessibilityID: "water.add",
+                                                  haptic: false) { add(pickedMl) })
+            WaterAmountSlider(index: $amountIndex, unit: unit)
         } extras: {
             DemoBanner()
         }
         .goalCelebration(reached: day.goal > 0 && day.consumed >= day.goal, title: "Water goal reached. Nicely done.")
-        .onAppear { isOnScreen = true }
+        .onAppear {
+            isOnScreen = true
+            amountIndex = unit.nearestIndex(toMl: unit.toMl(unit.defaultAmount))
+        }
+        .onChange(of: unit) { _, unit in amountIndex = unit.nearestIndex(toMl: unit.toMl(unit.defaultAmount)) }
         .onDisappear { isOnScreen = false }
         .onChange(of: wantsMotion, initial: true) { _, on in
             if on { tilt.start() } else { tilt.stop() }
@@ -88,10 +90,6 @@ struct WaterTrackerPage: View {
             PlatformSync.writeWaterSnapshot(context: context, model: model, settings: ReminderSettingsStore.live.load(),
                                             latestWeightKg: latestWeight.first?.kg)
             WidgetCenter.shared.reloadAllTimelines()
-        }
-        .sheet(isPresented: $showsAdd) {
-            WaterAddSheet(bottle: bottle) { add($0) }
-                .formSheetStyle(detents: [.medium, .large])
         }
         .sheet(isPresented: $showsSummary) {
             WaterSummarySheet(drinks: day.today,
