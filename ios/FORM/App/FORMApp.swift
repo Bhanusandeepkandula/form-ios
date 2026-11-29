@@ -38,6 +38,12 @@ struct FORMApp: App {
                 .environment(ai)
                 .modelContainer(container)
                 .task { await ai.start() }
+                // Steps, sleep and workouts come from Apple Health: ask once the person is in the
+                // app (onboarding may have been skipped, and updates add new data types).
+                .task(id: model.hasCompletedOnboarding) {
+                    guard model.hasCompletedOnboarding, !model.isDemo, !model.launch.skipsSplash else { return }
+                    if await HealthKitService.shared.requestAuthorizationIfNeeded() { await model.refreshActivity() }
+                }
                 .overlay {
                     if showSplash { SplashView { showSplash = false } }
                 }

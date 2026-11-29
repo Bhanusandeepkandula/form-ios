@@ -40,6 +40,17 @@ final class HealthKitService {
         try await store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes)
     }
 
+    /// Shows the system sheet only when Health has something new to ask (first launch after
+    /// onboarding was skipped, or types added in an update). Returns true when the sheet was shown.
+    @discardableResult
+    func requestAuthorizationIfNeeded() async -> Bool {
+        guard isAvailable else { return false }
+        let status = try? await store.statusForAuthorizationRequest(toShare: Self.shareTypes, read: Self.readTypes)
+        guard status == .shouldRequest else { return false }
+        try? await requestAuthorization()
+        return true
+    }
+
     /// Daily step totals for the last `days` days (deduplicated by HealthKit's statistics query).
     func dailySteps(days: Int = 7, now: Date = .now) async -> [DatedValue] {
         let start = Calendar.current.date(byAdding: .day, value: -(days - 1), to: now) ?? now
