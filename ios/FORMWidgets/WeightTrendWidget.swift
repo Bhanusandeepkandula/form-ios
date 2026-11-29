@@ -27,7 +27,7 @@ struct WeightTrendWidgetView: View {
         if let snapshot = entry.recent {
             content(snapshot)
         } else {
-            WidgetMessage(symbol: "scalemass.fill", title: "Weight", message: "Weigh in to start")
+            WidgetMessage(symbol: "scalemass.fill", title: "Weight", message: "Open FORM")
         }
     }
 
@@ -57,7 +57,7 @@ struct WeightTrendWidgetView: View {
                 WeightSparkline(points: s.weightAverages, milestoneKg: s.milestone?.targetKg)
                     .privacySensitive(!s.showsDetailOnLockScreen)
             } else {
-                Label("Weigh in 2 more times", systemImage: "chart.xyaxis.line")
+                Label("Weigh in more", systemImage: "chart.xyaxis.line")
                     .font(.footnote).foregroundStyle(colors.ink2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
