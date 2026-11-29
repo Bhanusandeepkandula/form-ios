@@ -178,11 +178,11 @@ private struct FormTabBar: View {
         } label: {
             VStack(spacing: 2) {
                 Image(systemName: tab.symbol)
-                    .font(.system(size: 20, weight: .semibold))
-                    .frame(height: 24)
+                    .font(.system(size: 22, weight: .bold))
+                    .frame(height: 26)
                 // The system tab bar's label size; scales with Dynamic Type through Large Content Viewer.
                 Text(tab.title)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 10, weight: .bold))
                     .lineLimit(1)
             }
             .foregroundStyle(selected ? Palette.panelAccent : Color.primary)
@@ -210,20 +210,21 @@ private struct BarGlass: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
+            // About 10% more frost than plain glass, so the icons stand out over busy content.
             if circle {
-                content.glassEffect(.regular.interactive(), in: Circle())
+                content.glassEffect(.regular.tint(Color.white.opacity(0.1)).interactive(), in: Circle())
             } else {
-                content.glassEffect(.regular.interactive(), in: Capsule())
+                content.glassEffect(.regular.tint(Color.white.opacity(0.1)).interactive(), in: Capsule())
             }
         } else {
             if circle {
                 content
-                    .background(.ultraThinMaterial, in: Circle())
+                    .background(.thinMaterial, in: Circle())
                     .overlay(Circle().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
                     .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
             } else {
                 content
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(.thinMaterial, in: Capsule())
                     .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
                     .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
             }
