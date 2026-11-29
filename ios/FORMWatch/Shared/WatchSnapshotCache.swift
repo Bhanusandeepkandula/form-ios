@@ -15,7 +15,12 @@ enum WatchSnapshotCache {
     static func write(_ snapshot: WatchSnapshot) {
         guard let data = try? WatchPayload.encode(snapshot) else { return }
         defaults.set(data, forKey: key)
+        defaults.set(snapshot.theme, forKey: themeKey)
     }
+
+    /// The iPhone's theme raw value, kept apart so the palette reads it without decoding.
+    static var theme: String? { defaults.string(forKey: themeKey) }
+    private static let themeKey = "watchTheme"
 
     /// Falls back to the app's own defaults when the group is missing (a dev build without the
     /// entitlement). The app keeps working; complications then show their empty state.

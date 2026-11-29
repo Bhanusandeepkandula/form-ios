@@ -1,0 +1,347 @@
+import SwiftUI
+import SwiftData
+import FormCore
+
+/// The Food page on Today: energy per day, week or month as capsule bars against the daily
+/// target, today's energy with Log meal, protein, carbs and fat with what is left, up to three
+/// insights, today's meals and the kitchen (recipes, plan, groceries, pantry, prep, eating out).
+/// Every deeper screen opens as a sheet, so the page works with or without a NavigationStack.
+struct FoodTrackerPage: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.modelContext) private var context
+    @Query(sort: \MealLog.slot) private var allMeals: [MealLog]
+    @Query(sort: \FoodLogEntry.createdAt, order: .reverse) private var entries: [FoodLogEntry]
+    @Query private var pantryItems: [PantryItem]
+    @State private var store = NutritionStore()
+    @State private var period: TrackerPeriod = .day
+    @State private var sheet: NutritionSheet?
+    @State private var prepDays: [NutritionPrepDay] = []
+    @State private var weekSpendUSD: Double?
+
+    private var calendar: Calendar { .current }
+    private var meals: [MealLog] { allMeals.filter { $0.isDemo == model.isDemo } }
+    private var pantry: [PantryItem] { pantryItems.filter { $0.isDemo == model.isDemo } }
+
+    private var records: [NutritionMealRecord] {
+        meals.map { NutritionMealRecord(day: $0.day, name: $0.name, status: $0.status, kcal: $0.kcal, proteinG: $0.proteinG) }
+    }
+
+    var body: some View {
+        let now = Date.now
+        let today = meals.filter { calendar.isDate($0.day, inSameDayAs: now) }
+        let ledger = DayLedger(entries: today.map(\.entry))
+        let todaysEntries = entries.filter { calendar.isDate($0.day, inSameDayAs: now) && $0.isDemo == model.isDemo }
+        TrackerPage(tracker: .food, period: $period) {
+            hero(ledger: ledger, now: now)
+        } sheet: {
+            TrackerHeadline(value: Format.number(ledger.eatenKcal), unit: "kcal", label: "Food · Today",
+                            provenance: ledger.eatenKcal > 0 ? (ledger.estimatedKcal > 0 ? .estimated : .measured) : nil,
+                            action: TrackerAction(title: "Log meal", systemImage: "plus", accessibilityID: "nutrition.addFood") {
+                                sheet = .log(plannedID: nil)
+                            })
+            TrackerStats(stats(ledger: ledger, entries: todaysEntries))
+            if model.plan?.calories == nil {
+                Notice(text: model.plan?.blockers.first?.message ?? "Finish your profile to see targets.")
+            }
+            insightCards(now: now)
+            mealsList(today)
+            links(today)
+        }
+        .logToastHost()
+        .sheet(item: $sheet, onDismiss: { Task { await refreshWeek() } }) { which in
+            sheetContent(which).environment(store)
+        }
+        .task(id: planKey) {
+            if model.isDemo { NutritionDemoData.seedIfNeeded(in: context) }
+            await store.loadPlan(context: context, model: model)
+            await refreshWeek()
+        }
+        .onChange(of: PlatformRouter.shared.request, initial: true) { _, request in
+            if request == .mealPrep {
+                _ = PlatformRouter.shared.consumeRequest()
+                sheet = .prep
+            }
+        }
+        .accessibilityIdentifier("nutrition.page")
+    }
+
+    /// Reloads when targets, diet or allergies change, so blocked recipes leave the plan at once.
+    private var planKey: String {
+        let p = model.profile
+        return [model.plan?.calories.map { "\($0.lower)-\($0.upper)" } ?? "none",
+                model.plan?.protein.map { "\($0.lower)-\($0.upper)" } ?? "none",
+                p?.diet.rawValue ?? "", (p?.allergies ?? []).sorted().joined(separator: ","),
+                model.isDemo ? "demo" : "real"].joined(separator: "|")
+    }
+
+    /// Grocery spend and prep days for the insights, the prep plan computed off the main thread.
+    private func refreshWeek() async {
+        weekSpendUSD = store.groceryReport(pantryItems: pantry, context: context, model: model)?.checkoutUSD
+        guard let plan = store.plan else {
+            prepDays = []
+            return
+        }
+        let recipes = store.recipes
+        let calendar = calendar
+        let sessions = await Task.detached(priority: .utility) {
+            MealPrepPlanner.sessions(for: plan, recipes: recipes, calendar: calendar)
+        }.value
+        prepDays = sessions.map { NutritionPrepDay(date: $0.date, minutes: $0.totalMinutes) }
+    }
+
+    // MARK: Hero
+
+    @ViewBuilder
+    private func hero(ledger: DayLedger, now: Date) -> some View {
+        let (component, count): (Calendar.Component, Int) = switch period {
+        case .day: (.day, 7)
+        case .week: (.weekOfYear, 8)
+        case .month: (.month, 6)
+        }
+        let bars = FoodTracker.buckets(records, by: component, count: count, now: now, calendar: calendar)
+        let kcal = model.plan?.calories
+        CapsuleBarChart(values: bars.map(\.kcalPerDay), labels: bars.map { label($0.start) },
+                        highlightIndex: bars.indices.last, goal: kcal?.midpoint,
+                        unit: period == .day ? "kcal" : "kcal a day", format: { Format.compact($0) })
+            .accessibilityIdentifier("nutrition.energy")
+        HeroChips(chips(ledger: ledger, kcal: kcal))
+    }
+
+    private func label(_ start: Date) -> String {
+        switch period {
+        case .day: start.formatted(.dateTime.weekday(.abbreviated))
+        case .week: start.formatted(.dateTime.day())
+        case .month: start.formatted(.dateTime.month(.abbreviated))
+        }
+    }
+
+    private func chips(ledger: DayLedger, kcal: ValueRange?) -> [HeroChip] {
+        var out = [HeroChip(symbol: "target", value: kcal.map { Format.range($0.lower, $0.upper) } ?? "On hold",
+                            label: "Daily kcal")]
+        if let protein = model.plan?.protein {
+            out.append(HeroChip(symbol: "bolt.fill",
+                                value: "\(Format.number(ledger.eatenProteinG)) of \(Format.range(protein.lower, protein.upper)) g",
+                                label: "Protein"))
+        }
+        return out
+    }
+
+    // MARK: Sheet
+
+    /// Protein from every meal; carbs and fat only from foods with full nutrients (scans and
+    /// quick adds carry energy and protein only), so they show a dash until one is logged.
+    private func stats(ledger: DayLedger, entries: [FoodLogEntry]) -> [TrackerStatItem] {
+        let withMacros = entries.filter { $0.source != .manual }
+        let carbs = withMacros.map(\.carbsG).reduce(0, +)
+        let fat = withMacros.map(\.fatG).reduce(0, +)
+        return [
+            TrackerStatItem(value: Format.number(ledger.eatenProteinG), unit: "g",
+                            label: left("Protein", eaten: ledger.eatenProteinG, target: model.plan?.protein)),
+            TrackerStatItem(value: withMacros.isEmpty ? "–" : Format.number(carbs), unit: "g",
+                            label: withMacros.isEmpty ? "Carbs" : left("Carbs", eaten: carbs, target: model.plan?.carbs)),
+            TrackerStatItem(value: withMacros.isEmpty ? "–" : Format.number(fat), unit: "g",
+                            label: withMacros.isEmpty ? "Fat" : left("Fat", eaten: fat, target: model.plan?.fat)),
+        ]
+    }
+
+    private func left(_ name: String, eaten: Double, target: ValueRange?) -> String {
+        guard let target else { return name }
+        if eaten < target.lower { return "\(name) · \(Format.number(target.lower - eaten)) g left" }
+        return eaten > target.upper ? "\(name) · above range" : "\(name) · in range"
+    }
+
+    @ViewBuilder
+    private func insightCards(now: Date) -> some View {
+        let insights = NutritionInsights.insights(NutritionInsightInput(
+            meals: records, now: now, kcalTarget: model.plan?.calories, proteinTarget: model.plan?.protein,
+            budgetUSD: store.budget(model), weekSpendUSD: weekSpendUSD, prepDays: prepDays))
+        ForEach(insights.prefix(3)) { insight in
+            PastelCard(Self.pastel(insight.kind)) {
+                Text(insight.headline).textStyle(.headline)
+                Text(insight.evidence).textStyle(.footnote).foregroundStyle(.secondary)
+                if let action = insight.action {
+                    Button { perform(action) } label: {
+                        Label(Self.actionTitle(action), systemImage: "arrow.right")
+                            .labelStyle(.titleAndIcon)
+                            .textStyle(.headline)
+                            .frame(minHeight: Size.minTouch, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("nutrition.insight.\(insight.id)")
+        }
+    }
+
+    private nonisolated static func pastel(_ kind: NutritionInsight.Kind) -> Pastel {
+        switch kind {
+        case .good: .pistachio
+        case .watch: .peach
+        case .info: .sky
+        }
+    }
+
+    private nonisolated static func actionTitle(_ a: NutritionInsight.Action) -> String {
+        switch a {
+        case .log: "Log food"
+        case .plan: "Open plan"
+        case .groceries: "Groceries"
+        case .prep: "Start prep"
+        }
+    }
+
+    private func perform(_ a: NutritionInsight.Action) {
+        switch a {
+        case .log: sheet = .log(plannedID: nil)
+        case .plan: sheet = .plan
+        case .groceries: sheet = .groceries
+        case .prep: sheet = .prep
+        }
+    }
+
+    @ViewBuilder
+    private func mealsList(_ today: [MealLog]) -> some View {
+        if today.isEmpty {
+            VStack(spacing: Space.s) {
+                LoggingArt(name: "empty-plate", symbol: "fork.knife", size: 160)
+                Text("Nothing on the plate yet. Log your first meal of the day.")
+                    .textStyle(.callout)
+                    .foregroundStyle(Palette.inkSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("nutrition.empty")
+        } else {
+            GroupedPanel("Today's meals") {
+                ForEach(today) { meal in
+                    FoodMealRow(meal: meal, open: { sheet = .log(plannedID: meal.id) }, delete: { delete(meal) })
+                }
+            }
+            .accessibilityIdentifier("nutrition.today")
+        }
+    }
+
+    private func delete(_ meal: MealLog) {
+        let id = meal.id
+        if let entry = entries.first(where: { $0.mealLogID == id }) {
+            store.delete(entry, context: context)
+        } else {
+            context.delete(meal)
+            try? context.save()
+        }
+    }
+
+    private func links(_ today: [MealLog]) -> some View {
+        GroupedPanel("Kitchen") {
+            if let day = store.plan?.days.first(where: { calendar.isDateInToday($0.date) }),
+               !day.meals.allSatisfy({ m in today.contains { $0.name == m.title } }) {
+                Button { _ = store.addPlannedMealsToToday(context: context, isDemo: model.isDemo) } label: {
+                    SettingsRow(symbol: "calendar.badge.plus", title: "Add today's plan") { FoodChevron() }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("nutrition.planToToday")
+            }
+            link(.scan, symbol: "camera.viewfinder", title: "Scan a meal", id: "nutrition.scan")
+            link(.recipes, symbol: "book.pages", title: "Recipes", id: "nutrition.recipes")
+            link(.plan, symbol: "calendar", title: "Weekly plan", id: "nutrition.week")
+            link(.groceries, symbol: "cart", title: "Groceries", id: "nutrition.groceries")
+            link(.pantry, symbol: "archivebox", title: "Pantry", id: "nutrition.pantry")
+            link(.prep, symbol: "frying.pan", title: "Meal prep", id: "nutrition.prep")
+            link(.restaurant, symbol: "takeoutbag.and.cup.and.straw", title: "Restaurant estimate", id: "nutrition.restaurant")
+        }
+    }
+
+    private func link(_ target: NutritionSheet, symbol: String, title: String, id: String) -> some View {
+        Button { sheet = target } label: {
+            SettingsRow(symbol: symbol, title: title) { FoodChevron() }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ which: NutritionSheet) -> some View {
+        switch which {
+        case .recipes:
+            SheetStack { RecipeLibraryView() }.canvasSheet([.large])
+        case .recipe(let id):
+            RecipeDetailView(recipeID: id).canvasSheet([.large])
+        case .plan:
+            SheetStack { WeeklyPlanView() }.canvasSheet()
+        case .groceries:
+            SheetStack { GroceryListView() }.canvasSheet()
+        case .pantry:
+            SheetStack { PantryView() }.canvasSheet()
+        case .prep:
+            SheetStack { MealPrepView() }.canvasSheet([.large])
+        case .restaurant:
+            RestaurantEstimateView().canvasSheet()
+        case .log(let plannedID):
+            FoodLogSheet(plannedMealID: plannedID).formSheetStyle()
+        case .scan:
+            ScanFlowView(host: .mealLog(model: model, context: context)).formSheetStyle()
+        }
+    }
+}
+
+/// A meal on today's list: the dish illustration, name, slot and energy. Planned meals open the
+/// log sheet on that meal; eaten ones can be deleted from the context menu.
+struct FoodMealRow: View {
+    @Environment(\.surfaceTone) private var tone
+    let meal: MealLog
+    let open: @MainActor () -> Void
+    let delete: @MainActor () -> Void
+
+    private var slotTitle: String { MealLogging.slot(order: meal.slot)?.title ?? "Meal" }
+    private var isPlanned: Bool { meal.status == .planned }
+
+    var body: some View {
+        Group {
+            if isPlanned {
+                Button(action: open) { row }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Log this planned meal")
+            } else {
+                row
+                    .contextMenu {
+                        Button("Delete", systemImage: "trash", role: .destructive) { delete() }
+                    }
+                    .accessibilityAction(named: "Delete") { delete() }
+            }
+        }
+        .accessibilityIdentifier("nutrition.meal.\(meal.id.uuidString)")
+    }
+
+    private var row: some View {
+        HStack(spacing: Space.s) {
+            FoodArt(category: FoodArtCategory.category(name: meal.name), size: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(meal.name).textStyle(.headline).foregroundStyle(tone.ink).lineLimit(2)
+                Text("\(slotTitle) · \(Format.number(meal.kcal)) kcal").textStyle(.footnote)
+                    .foregroundStyle(tone.ink2).monospacedDigit()
+            }
+            Spacer(minLength: Space.xs)
+            if isPlanned {
+                ProvenanceTag(provenance: .planned)
+            } else if meal.isEstimate {
+                ProvenanceTag(provenance: .estimated)
+            }
+        }
+        .frame(minHeight: Size.choiceRow)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Trailing chevron for kitchen rows.
+struct FoodChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Palette.inkTertiary)
+            .accessibilityHidden(true)
+    }
+}

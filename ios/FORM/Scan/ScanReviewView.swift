@@ -186,6 +186,10 @@ struct ScanReviewView: View {
                 Text(canSave ? "Saved to today's meals as an estimate." : "None of these foods has an energy estimate. Log this meal by hand.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Palette.elevated)
+        .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneButton()
         .accessibilityIdentifier("scan.review")
         .onAppear {
             guard !loaded else { return }

@@ -54,7 +54,7 @@ struct PantryView: View {
             }
         }
         .navigationTitle("Pantry")
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showAdd = true } label: { Image(systemName: "plus") }
@@ -192,7 +192,7 @@ struct PantryAddSheet: View {
             }
             .navigationTitle("Add to pantry")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            .canvasNavigationBar()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rice, dal, oil")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

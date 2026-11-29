@@ -31,7 +31,7 @@ class _Block(BaseModel):
 
 class TextBlock(_Block):
     type: Literal["text"]
-    markdown: str = Field(min_length=1, max_length=2000)
+    markdown: str = Field(min_length=1, max_length=8000)
 
 
 class MetricBlock(_Block):
@@ -173,3 +173,27 @@ def parse_blocks(arguments_json: str) -> tuple[list[dict[str, Any]], int]:
             block.kcal_low, block.kcal_high = block.kcal_high, block.kcal_low
         out.append(block.model_dump(mode="json"))
     return out, dropped + max(0, len(items) - 8)
+
+
+def transcript(items: list[dict[str, Any]]) -> str:
+    """A short plain echo of stored cards for the next turn's history (matches FormCore CoachBlock.transcript)."""
+    lines = []
+    for b in items:
+        t = b.get("type")
+        if t == "metric":
+            lines.append(f"[card] {b.get('title')}: {b.get('value') if b.get('value') is not None else '-'} {b.get('unit') or ''}".strip())
+        elif t == "chart":
+            lines.append(f"[chart] {b.get('title')}, {len(b.get('points') or [])} days")
+        elif t == "meal":
+            lines.append(f"[meal] {b.get('title')}, {b.get('kcal_low')}-{b.get('kcal_high')} kcal, not logged yet")
+        elif t == "plan":
+            lines.append(f"[plan] {b.get('title')}: " + "; ".join(s.get("title", "") for s in b.get("steps") or []))
+        elif t == "choices":
+            lines.append(f"[question] {b.get('prompt') or ''} options: " + " | ".join(o.get("label", "") for o in b.get("options") or []))
+        elif t == "action":
+            lines.append(f"[button] {b.get('title')}")
+        elif t == "proposal":
+            lines.append("[proposal card]")
+        elif t == "warning":
+            lines.append(f"[warning] {b.get('text')}")
+    return "\n".join(lines)

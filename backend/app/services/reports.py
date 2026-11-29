@@ -62,7 +62,8 @@ def daily_dict(r: DailySummary | None, day: date) -> dict[str, Any]:
     return {"date": day.isoformat(), "logged": True, "intake_kcal": r.intake_kcal, "protein_g": r.protein_g,
             "carbs_g": r.carbs_g, "fat_g": r.fat_g, "fiber_g": r.fiber_g, "steps": r.steps,
             "active_energy_kcal": r.active_energy_kcal, "sleep_minutes": r.sleep_minutes, "weight_kg": r.weight_kg,
-            "workouts_completed": r.workouts_completed, "provenance": r.provenance or {}}
+            "workouts_completed": r.workouts_completed, "water_ml": r.water_ml, "exercise_minutes": r.exercise_minutes,
+            "provenance": r.provenance or {}}
 
 
 def weekly_report(db: Session, user_id: uuid.UUID, week_start: date) -> dict[str, Any]:
@@ -97,7 +98,9 @@ def weekly_report(db: Session, user_id: uuid.UUID, week_start: date) -> dict[str
                    "days_logged": sum(v is not None for v in kcal), "days_in_calorie_range": in_range,
                    "days_protein_at_least_low_target": protein_hit},
         "activity": {"average_steps": _avg([r.steps for r in rows]), "workouts_completed": sum(r.workouts_completed or 0 for r in rows),
+                     "exercise_minutes": sum(r.exercise_minutes or 0 for r in rows),
                      "average_active_energy_kcal": _avg([r.active_energy_kcal for r in rows])},
+        "water": {"average_ml": _avg([r.water_ml for r in rows]), "days_logged": sum(r.water_ml is not None for r in rows)},
         "sleep": {"average_minutes": _avg([r.sleep_minutes for r in rows]),
                   "nights_under_6h": sum(1 for r in rows if r.sleep_minutes is not None and r.sleep_minutes < 360)},
         "weight": trend,

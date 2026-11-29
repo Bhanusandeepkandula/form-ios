@@ -1,7 +1,9 @@
 import SwiftUI
 import FormCore
 
-/// Seven capsules with tracks to the goal (DESIGN.md §5.3). Today is the accent column.
+/// Seven compact capsules with faint tracks to the goal, for panels and cards. Past days are
+/// muted, today is full ink on a canvas or the accent in a panel. The tracker hero uses
+/// `CapsuleBarChart` instead.
 struct CapsuleColumns: View {
     @Environment(\.surfaceTone) private var tone
     let days: [DatedValue]
@@ -41,16 +43,16 @@ struct CapsuleColumns: View {
         let fraction = min(1, day.value / max(goal, 1))
         return GeometryReader { geo in
             ZStack(alignment: .bottom) {
-                Capsule().fill(tone.track)
-                Capsule().fill(isToday ? tone.accent : tone.ink2)
+                Capsule().fill(tone.unselected)
+                Capsule().fill(isToday ? (tone == .panel ? tone.accent : tone.ink) : tone.muted)
                     .frame(height: max(geo.size.width, geo.size.height * fraction * (appeared ? 1 : 0)))
-                    .animation(reduceMotion ? nil : Motion.fill.delay(Double(index) * 0.04), value: appeared)
+                    .animation(reduceMotion ? nil : Motion.fill.delay(Double(index) * Motion.barStagger), value: appeared)
                 if selected == day.date {
                     Text(Format.compact(day.value))
                         .textStyle(.caption)
-                        .foregroundStyle(tone.onAccent)
+                        .foregroundStyle(tone.background)
                         .padding(.horizontal, 6).padding(.vertical, 3)
-                        .background(Capsule().fill(tone.accent))
+                        .background(Capsule().fill(tone.ink))
                         .fixedSize()
                         .offset(y: -geo.size.height - 4)
                         .transition(.scale.combined(with: .opacity))

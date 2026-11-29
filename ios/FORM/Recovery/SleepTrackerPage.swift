@@ -76,14 +76,14 @@ struct SleepTrackerPage: View {
         if period == .day, let night = r.lastNight, night.hasStages {
             let stages: [(String, Double?)] = [("Awake", night.awakeSeconds), ("REM", night.remSeconds),
                                                ("Core", night.coreSeconds), ("Deep", night.deepSeconds)]
-            CapsuleBarChart(values: stages.map { $0.1.map { $0 / 60 } }, labels: stages.map(\.0),
-                            unit: "min", format: { "\(Int($0.rounded())) min" })
+            CapsuleBarChart(values: stages.map { $0.1.map { $0 / 60 } }, labels: stages.map { $0.0 },
+                            unit: "min", format: { Format.number($0) })
                 .accessibilityIdentifier("sleep.stages")
         } else {
             let bars = SleepInsights.bars(r.nights, by: bucket.component, count: bucket.count, now: .now, calendar: calendar)
             CapsuleBarChart(values: bars.map(\.hours), labels: bars.map { label($0.start) },
                             highlightIndex: bars.indices.last, goal: Readiness.enoughSleepSeconds / 3600,
-                            unit: period == .day ? "h" : "h a night", format: { Format.number($0, decimals: 1) })
+                            unit: period == .day ? "hours" : "hours a night", format: { Format.number($0, decimals: 1) })
                 .accessibilityIdentifier("sleep.chart")
         }
         HeroChips([

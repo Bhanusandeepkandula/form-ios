@@ -54,6 +54,8 @@ struct ThemeColors: Sendable {
     let surface, elevated, hairline, panelAccent, onPanelAccent: Color
     // Night canvas (Sleep)
     let night, onNight, onNight2, nightTrack, nightAccent: Color
+    // Data series on the canvas (3:1 against it)
+    let seriesProtein, seriesMove, seriesSleep: Color
 }
 extension ThemeID { var colors: ThemeColors { get } }
 extension Color {
@@ -72,7 +74,7 @@ extension Color {
     func select(_ theme: ThemeID) async   // persists, sets the alternate icon, reloads widgets
 }
 ```
-`RootView` applies `.id(ThemeStore.shared.theme)`, so the whole tree rebuilds on a theme change (navigation stacks pop to root; the selected tab survives through `@SceneStorage`). Theme picker: `ForEach(ThemeID.allCases) { t in Button { Task { await ThemeStore.shared.select(t) } } label: { Image(t.previewImageName) ... } }`.
+`RootView` applies `.id(ThemeStore.shared.theme)` to `MainTabView`, so the main UI rebuilds on a theme change (navigation stacks pop to root; the selected tab survives through `@SceneStorage("form.tab")`). Onboarding is **not** re-identified (it would lose its step): preview a theme there with `theme.colors.*` directly. Widgets can read `ThemeID.current.colors` too (the file is compiled into the extension). Theme picker: `ForEach(ThemeID.allCases) { t in Button { Task { await ThemeStore.shared.select(t) } } label: { Image(t.previewImageName) ... } }`.
 
 **Reading colours.** In views prefer the surface tone: `@Environment(\.surfaceTone) private var tone` then `tone.ink`, `tone.ink2`, `tone.ink3`, `tone.accent`, `tone.onAccent`, `tone.attention`, `tone.track`, `tone.hairline`, `tone.unselected`, `tone.muted`, `tone.background`. Static tokens: `Palette.*` (computed from `ThemeID.current`, every v3 name kept: `canvas canvasTrack onCanvas volt onVolt attentionOnCanvas surface elevated hairline ink inkSecondary inkTertiary panelAccent onPanelAccent attention success seriesEnergy seriesProtein seriesMove seriesSleep`, plus new `onCanvasSecondary canvasNight onNight onNightSecondary nightTrack nightAccent glowWarm`). `Palette.volt` now means "the theme's accent on canvas" (volt on Cobalt, ink on Ember...). Never draw `volt` on white.
 
@@ -81,7 +83,7 @@ enum SurfaceTone: Sendable { case canvas, panel, night }   // .night = Sleep can
 extension View { func tone(_ tone: SurfaceTone) -> some View }
 enum Pastel: String, CaseIterable, Sendable { case lemon, pistachio, mint, blush, lilac, sky, peach; var color: Color }
 ```
-Pastel cards always use ink text (`Palette.ink` light value, fixed, not dynamic) in both modes; `PastelCard` sets that for you (`.tone(.panel)` forced light).
+Pastel cards always use ink text in both modes; `PastelCard` sets `.tone(.panel)` and forces `.colorScheme(.light)` inside the card, so `tone.*`, `Palette.ink*` and `.primary/.secondary` resolve to light values. `InsightCard` (v3) now renders on a pastel too (good = mint, watch = peach, info = sky).
 
 Tokens: `Space.xxs 4 xs 8 s 12 m 16 l 24 xl 32 xxl 48 gutter 20` · `Radius.sheet 40 card 28 panel 28 tile 20 well 16 chip 12` · `Size.minTouch 44 pill 44 glassControl 48 choiceRow 60` · `Motion.fill step tap number`, `Motion.barStagger 0.03`, `Motion.resolve(_:reduceMotion:)`.
 
@@ -126,7 +128,7 @@ What `TrackerPage` does for you: the canvas (night + dusk glow for Sleep), the t
 
 `CapsuleBarChart`: `nil` values draw as a short dashed stub ("no data", never zero). Past bars use `tone.track` (measured 3:1 minimum), the `highlightIndex` bar uses white on canvas / `nightAccent` on night (`tone.ink` / `tone.accent`), the optional `goal` draws a dashed line with its label. Tap a bar to show its value. VoiceOver reads each bar ("Mon, 3,214 steps") and the chart has an audio graph (`accessibilityChartDescriptor`). Works on the canvas, night and panel tones.
 
-Accessibility identifiers set by the DS: `tracker.period`, `tracker.switcher`, `tracker.switcher.<tracker>`, `tracker.trends`, `tracker.headline`, the `accessibilityID` you pass in `TrackerAction`, `funfact.<topic>`.
+Accessibility identifiers set by the DS: `tracker.period`, `tracker.switcher` (one adjustable element: swipe up/down to change tracker; its five buttons are not separate accessibility elements), `tracker.trends`, `tracker.headline`, the `accessibilityID` you pass in `TrackerAction`, `keyboard.done`.
 
 ### Example: Steps page
 ```swift
@@ -195,9 +197,11 @@ extension View {
     func formSheetStyle(detents: Set<PresentationDetent> = [.large]) -> some View  // logging sheets
 }
 ```
-`funFactFooter` sets `.scrollBounceBehavior(.always)`, measures bottom overscroll with `onScrollGeometryChange`, fades/scales one fact in under the content, light haptic at 56pt, advances to the next fact after each full reveal (index stored per topic in `UserDefaults`, key `form.funFact.<topic>`). `ScreenScroll` applies `.funFactFooter(.general)` unless you pass a topic: `ScreenScroll(funFact: .you) { summary } content: { ... }` (both initialisers exist).
+`funFactFooter` sets `.scrollBounceBehavior(.always)`, measures bottom overscroll with `onScrollGeometryChange`, fades/scales one fact in under the content, light haptic at 56pt, advances to the next fact after each full reveal (index stored per topic in `UserDefaults`, key `form.funFact.<topic>`). `ScreenScroll` applies `.funFactFooter(.general)` unless you pass a topic: `ScreenScroll(funFact: .you) { summary } content: { ... }` (`funFact` defaults to `.general`; `ScreenScroll { } content: { }` still compiles). `ScreenScroll` also centres its content at 680pt and dismisses the keyboard interactively.
 
-`formSheetStyle` = detents, visible drag indicator, 40pt corners, `Palette.surface` background, `.tone(.panel)`, `.tint(Palette.panelAccent)`, `.scrollDismissesKeyboard(.interactively)`. `.formSheet(detents:)` (v3) now calls it.
+`formSheetStyle` = detents, visible drag indicator, 40pt corners, `Palette.surface` (white) background, `.tone(.panel)`, `.tint(Palette.panelAccent)`, `.scrollDismissesKeyboard(.interactively)`, hidden scroll-content background. `.formSheet(detents:)` (v3) is the same chrome on `Palette.elevated` grey, for sheets built from `List`/`Form` whose rows are white.
+
+Also available: `Keyboard.dismiss()` (`@MainActor`, ends editing anywhere) and `.glassBackground(_ shape:)` (round glass control background on the canvas: Liquid Glass on iOS 26+, a flat translucent fill before and under Reduce Transparency).
 
 Keyboard rule (brief §3.3): every scroll view with fields `.scrollDismissesKeyboard(.interactively)`; screens with fields `.dismissesKeyboardOnTap()`; numeric fields `.keyboardDoneButton()` once per screen; `@FocusState` + `.submitLabel`.
 

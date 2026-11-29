@@ -12,12 +12,15 @@ enum PlatformSync {
     /// Steps, distance, exercise and sleep as last reported by their trackers. Steps fall back
     /// to `AppModel.stepsWeek`; anything unreported stays nil and widgets show a dash.
     private(set) static var trackers = SnapshotTrackers()
+    /// When `trackers` was last reported, so yesterday's numbers never show as today's.
+    private static var trackersReportedAt: Date?
 
     /// For tracker pages: report what you know, then the platform host rewrites the snapshot.
     /// `PlatformSync.updateTrackers { $0.sleepMinutesLastNight = 431 }`
     static func updateTrackers(_ change: (inout SnapshotTrackers) -> Void) {
         let before = trackers
         change(&trackers)
+        trackersReportedAt = .now
         if trackers != before { PlatformRouter.shared.actionQueued() }
     }
 
@@ -85,7 +88,10 @@ enum PlatformSync {
     /// Rebuilds the snapshot from SwiftData and the plan. Reloads widgets only when it changed.
     static func writeSnapshot(context: ModelContext, model: AppModel, settings: ReminderSettings?, now: Date = .now,
                               trackers reported: SnapshotTrackers? = nil) {
-        if let reported { trackers = reported }
+        if let reported {
+            trackers = reported
+            trackersReportedAt = now
+        }
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: now)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start),
@@ -128,6 +134,11 @@ enum PlatformSync {
     /// water and eaten energy from the logs. Planned meals never count.
     private static func widgetTrackers(context: ModelContext, model: AppModel, now: Date, calendar: Calendar) -> SnapshotTrackers {
         var t = trackers
+        if let reportedAt = trackersReportedAt, !calendar.isDate(reportedAt, inSameDayAs: now) {
+            // Keep goals and the dated week; today's values start unknown.
+            t = SnapshotTrackers(stepGoal: t.stepGoal, exerciseGoalMinutes: t.exerciseGoalMinutes,
+                                 sleepGoalMinutes: t.sleepGoalMinutes, week: t.week)
+        }
         let today = calendar.startOfDay(for: now)
         guard let since = calendar.date(byAdding: .day, value: -6, to: today) else { return t }
         let demo = model.isDemo
@@ -201,6 +212,7 @@ enum PlatformSync {
         Task { await WalkActivityDriver.shared.endAll() }
         Task { await BedtimeActivityDriver.shared.endAll() }
         trackers = SnapshotTrackers()
+        trackersReportedAt = nil
         WatchBridge.shared.pushFromSharedStores()
     }
 

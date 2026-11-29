@@ -31,7 +31,7 @@ struct SessionPreviewView: View {
     private var history: WorkoutHistory { WorkoutHistory(sessions) }
 
     var body: some View {
-        ScreenScroll {
+        ScreenScroll(funFact: .exercise) {
             VStack(alignment: .leading, spacing: Space.m) {
                 DemoBanner()
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
@@ -40,10 +40,10 @@ struct SessionPreviewView: View {
                     Spacer(minLength: 0)
                     ProvenanceTag(provenance: .planned)
                 }
-                HStack(spacing: Space.s) {
-                    StatTile(symbol: "list.bullet", value: "\(chosen.exercises.count)", label: "Exercises")
-                    StatTile(symbol: "repeat", value: "\(chosen.totalSets)", label: "Sets")
-                }
+                TrackerStats([
+                    TrackerStatItem(value: "\(chosen.exercises.count)", label: "Exercises"),
+                    TrackerStatItem(value: "\(chosen.totalSets)", label: "Sets"),
+                ])
                 if isCompleted {
                     Label("Done", systemImage: "checkmark.circle.fill")
                         .textStyle(.headline)
@@ -72,7 +72,7 @@ struct SessionPreviewView: View {
             TrainingSheetHost {
                 if let exercise = ExerciseLibrary.exercise(item.value) { ExerciseDetailView(exercise: exercise) }
             }
-            .formSheet()
+            .formSheetStyle()
         }
         .bottomBar {
             if session.focus != .rest && !isCompleted {

@@ -43,7 +43,7 @@ struct MealPrepView: View {
             }
         }
         .navigationTitle("Meal prep")
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .task(id: store.plan?.days.map(\.totals.kcal).reduce(0, +) ?? 0) { await load() }
         .onChange(of: keepAwake) { _, on in runner.setKeepAwake(on) }
         .onDisappear {
@@ -88,12 +88,16 @@ struct MealPrepView: View {
                 .accessibilityIdentifier("prep.session")
             }
             if let session {
-                HStack(alignment: .top) {
-                    BigStat(label: "Total time", value: Double(session.totalMinutes), unit: "min", provenance: .planned)
-                    BigStat(label: "Hands-on", value: Double(session.handsOnMinutes), unit: "min", provenance: .planned)
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Numeral(value: "\(doneCount(session))", unit: "of \(session.steps.count) steps done", style: .numeralLarge)
+                        .contentTransition(.numericText())
+                        .animation(Motion.number, value: doneCount(session))
+                    HStack(spacing: Space.xs) {
+                        Text("\(session.totalMinutes) min in all, \(session.handsOnMinutes) hands-on")
+                            .textStyle(.callout).foregroundStyle(Palette.onCanvasSecondary)
+                        ProvenanceTag(provenance: .planned)
+                    }
                 }
-                Numeral(value: "\(doneCount(session))", unit: "of \(session.steps.count) steps done", style: .numeralMedium)
-                    .animation(Motion.number, value: doneCount(session))
                 Toggle("Keep screen awake", isOn: $keepAwake)
                     .textStyle(.body)
                     .tint(Palette.volt)

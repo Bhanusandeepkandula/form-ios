@@ -27,8 +27,9 @@ router = APIRouter(prefix="/v1/coach", tags=["coach"], responses=ERRORS)
 
 SSE_DOC = """Streams `text/event-stream` by default. Send `Accept: application/json` for one JSON reply instead.
 
-Events, in order: `conversation`, then any of `text.delta`, `tool.started`, `tool.completed`, `proposal.created`,
-`action.suggested`, then exactly one of `message.completed` or `error`. See backend/README.md for the JSON shapes."""
+Events, in order: `conversation`, then any of `text.delta`, `block`, `tool.started`, `tool.completed`, `proposal.created`,
+`action.suggested`, then exactly one of `message.completed` (with the full structured `reply`) or `error`.
+`block` carries one card of the coach reply schema v1. See docs/revamp/AI_COACH.md for the shapes."""
 
 
 def _replay_events(body: dict) -> Iterator[bytes]:
@@ -36,11 +37,14 @@ def _replay_events(body: dict) -> Iterator[bytes]:
                                           "assistant_message_id": body["assistant_message_id"], "model": body["model"],
                                           "prompt_version": body["prompt_version"], "replayed": True})]
     events.append(CoachEvent("text.delta", {"text": body["text"]}))
+    events += [CoachEvent("block", {"block": b}) for b in body.get("reply", {}).get("blocks", [])
+               if b.get("type") not in ("text", "proposal")]
     events += [CoachEvent("proposal.created", {"proposal": p}) for p in body["proposals"]]
     events += [CoachEvent("action.suggested", a) for a in body["suggested_actions"]]
     events.append(CoachEvent("message.completed", {"assistant_message_id": body["assistant_message_id"],
                                                    "conversation_id": body["conversation_id"], "text": body["text"],
-                                                   "proposal_ids": [p["id"] for p in body["proposals"]], "usage": body["usage"]}))
+                                                   "proposal_ids": [p["id"] for p in body["proposals"]],
+                                                   "reply": body.get("reply", {}), "usage": body["usage"]}))
     for i, e in enumerate(events, 1):
         yield sse(e, i)
 
@@ -70,7 +74,7 @@ def post_message(body: CoachMessageIn, request: Request, accept: str | None = He
         out = {"conversation_id": str(prepared.conversation_id), "user_message_id": str(prepared.user_message_id),
                "assistant_message_id": str(prepared.assistant_message_id), "text": r.text, "proposals": r.proposals,
                "suggested_actions": r.suggested_actions, "usage": r.usage, "prompt_version": prepared.prompt_version,
-               "model": prepared.model}
+               "model": prepared.model, "reply": coach.reply()}
         if r.error is None:
             store_db = svc.db.session()
             try:

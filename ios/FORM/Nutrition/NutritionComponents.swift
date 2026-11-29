@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import FormCore
 
-/// Inner Nutrition screens. Each opens as a bottom sheet from the landing page.
+/// Inner Food screens. Each opens as a bottom sheet from the Food page.
 enum NutritionSheet: Identifiable, Hashable {
     case recipes
     case recipe(String)
@@ -11,9 +11,9 @@ enum NutritionSheet: Identifiable, Hashable {
     case pantry
     case prep
     case restaurant
-    case log
+    /// The log sheet, optionally opened on a planned meal.
+    case log(plannedID: UUID?)
     case scan
-    case today
 
     var id: String {
         switch self {
@@ -24,9 +24,8 @@ enum NutritionSheet: Identifiable, Hashable {
         case .pantry: "pantry"
         case .prep: "prep"
         case .restaurant: "restaurant"
-        case .log: "log"
+        case .log(let id): "log-\(id?.uuidString ?? "new")"
         case .scan: "scan"
-        case .today: "today"
         }
     }
 }
@@ -53,7 +52,7 @@ struct SheetStack<Content: View>: View {
         NavigationStack {
             content
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarColorScheme(.dark, for: .navigationBar)
+                .canvasNavigationBar()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button { dismiss() } label: { Image(systemName: "xmark") }
@@ -426,4 +425,21 @@ struct NutritionAmountField: View {
             if newValue > range.upperBound { value = range.upperBound }
         }
     }
+}
+
+// MARK: - Canvas navigation bar
+
+private struct CanvasNavigationBar: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        // shortcut: brief §2.1 lists which light canvases carry white text; read a ThemeColors token once the DS adds one.
+        let whiteText = scheme == .dark || [ThemeID.cobalt, .berry, .midnight].contains(ThemeID.current)
+        content.toolbarColorScheme(whiteText ? .dark : .light, for: .navigationBar)
+    }
+}
+
+extension View {
+    /// Navigation bar text that reads on the theme canvas (white on Cobalt, ink on Daylight).
+    func canvasNavigationBar() -> some View { modifier(CanvasNavigationBar()) }
 }

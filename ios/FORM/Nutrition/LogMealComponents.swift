@@ -93,6 +93,7 @@ struct LogItemRow: View {
     let proteinG: Double?
     var portion: String? = nil
     var isFavourite = false
+    var showsChevron = true
 
     var body: some View {
         HStack(spacing: Space.s) {
@@ -112,10 +113,12 @@ struct LogItemRow: View {
                 Text(detail).textStyle(.footnote).foregroundStyle(tone.ink2).monospacedDigit().lineLimit(1)
             }
             Spacer(minLength: Space.xs)
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(tone.ink3)
-                .accessibilityHidden(true)
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(tone.ink3)
+                    .accessibilityHidden(true)
+            }
         }
         .frame(minHeight: Size.choiceRow)
         .contentShape(Rectangle())

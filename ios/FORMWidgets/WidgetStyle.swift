@@ -1,77 +1,37 @@
 import SwiftUI
-import UIKit
 import WidgetKit
 import FormCore
 
-// FORM v4 look for the extension: the theme's canvas, Space Grotesk numerals, tall capsules.
-// DesignSystem lives in the app target, so the measured theme table (V4_BRIEF §2.1) is restated
-// here, keyed by `ThemeID` (Platform/Shared/ThemeTokens.swift) so it follows the app's choice.
+// FORM v4 look for the extension: the theme's canvas (`ThemeID.current.colors`, shared with the
+// app through Platform/Shared/ThemeTokens.swift), Space Grotesk numerals, tall capsules.
 
+/// The current theme, plus the dark-appearance accent for always-dark surfaces (the Dynamic
+/// Island, StandBy without a background), where a light theme's ink accent would vanish.
 struct WidgetTheme {
-    let canvas: Color
-    let onCanvas: Color
-    /// Accent drawn on the canvas, and the text on it.
-    let accent: Color
-    let onAccent: Color
-    /// The accent for always-dark surfaces: the Dynamic Island, StandBy without a background.
-    let accentOnDark: Color
-    /// Measured minimum opacities of `onCanvas` for secondary text (4.5:1) and muted bars (3:1),
-    /// the higher of light and dark.
-    let secondary: Double
-    let muted: Double
-    let night: Color
-    let nightAccent: Color
+    let colors: ThemeColors
 
-    static var current: WidgetTheme { ThemeID.current.widget }
-}
+    static var current: WidgetTheme { WidgetTheme(colors: ThemeID.current.colors) }
 
-extension ThemeID {
-    var widget: WidgetTheme {
-        let ink: UInt32 = 0x0B0A1F, white: UInt32 = 0xFFFFFF
-        let d = WidgetPalette.dynamic, h = WidgetPalette.hex
-        switch self {
-        case .cobalt:
-            return WidgetTheme(canvas: d(0x3124F6, 0x2419D6), onCanvas: h(white), accent: h(0xEEFF3A), onAccent: h(ink),
-                               accentOnDark: h(0xEEFF3A), secondary: 0.72, muted: 0.52, night: h(0x100C52), nightAccent: h(0xC7B8FF))
-        case .daylight:
-            return WidgetTheme(canvas: d(0xEEF3FF, 0x0E1630), onCanvas: d(ink, white), accent: d(0x1A5FE0, 0x8AB4FF),
-                               onAccent: d(white, ink), accentOnDark: h(0x8AB4FF), secondary: 0.57, muted: 0.45,
-                               night: h(0x0E1630), nightAccent: h(0x8AB4FF))
-        case .ember:
-            return WidgetTheme(canvas: d(0xFF5A1F, 0xA8360B), onCanvas: d(ink, white), accent: d(ink, 0xFFE1CF),
-                               onAccent: d(white, ink), accentOnDark: h(0xFFE1CF), secondary: 0.77, muted: 0.55,
-                               night: h(0x2B0D04), nightAccent: h(0xFF8A5B))
-        case .jade:
-            return WidgetTheme(canvas: d(0x16C47F, 0x0B7A50), onCanvas: d(ink, white), accent: d(ink, 0xB8FFDC),
-                               onAccent: d(white, ink), accentOnDark: h(0xB8FFDC), secondary: 0.88, muted: 0.61,
-                               night: h(0x03281A), nightAccent: h(0x5BE3A9))
-        case .berry:
-            return WidgetTheme(canvas: d(0xC2106A, 0x8E0B4D), onCanvas: h(white), accent: h(0xFFD3E8), onAccent: h(ink),
-                               accentOnDark: h(0xFFD3E8), secondary: 0.85, muted: 0.63, night: h(0x2E0619), nightAccent: h(0xFF8EC0))
-        case .midnight:
-            return WidgetTheme(canvas: d(0x111114, 0x000000), onCanvas: h(white), accent: h(0xEEFF3A), onAccent: h(ink),
-                               accentOnDark: h(0xEEFF3A), secondary: 0.46, muted: 0.36, night: h(0x000000), nightAccent: h(0xC7B8FF))
-        }
+    var canvas: Color { colors.canvas }
+    var onCanvas: Color { colors.onCanvas }
+    var accent: Color { colors.accent }
+    var onAccent: Color { colors.onAccent }
+    var night: Color { colors.night }
+    var nightAccent: Color { colors.nightAccent }
+    var accentOnDark: Color { Self.dark(colors.accent) }
+    var onAccentOnDark: Color { Self.dark(colors.onAccent) }
+
+    /// A dynamic colour pinned to its dark value.
+    static func dark(_ color: Color) -> Color {
+        var environment = EnvironmentValues()
+        environment.colorScheme = .dark
+        return Color(color.resolve(in: environment))
     }
 }
 
 enum WidgetPalette {
     /// The current theme's canvas, for container and activity backgrounds.
     static var canvas: Color { WidgetTheme.current.canvas }
-    /// White on any night canvas: secondary text at 0.47 or more (measured).
-    static let nightSecondary = 0.72
-
-    static func hex(_ value: UInt32) -> Color {
-        Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
-    }
-
-    static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(uiColor: UIColor { traits in
-            let v = traits.userInterfaceStyle == .dark ? dark : light
-            return UIColor(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
-                           blue: CGFloat(v & 0xFF) / 255, alpha: 1)
-        })
-    }
 }
 
 /// Colours that follow the rendering mode. Full colour uses the theme; accented and vibrant
@@ -84,12 +44,13 @@ struct WidgetColors {
 
     var isFullColor: Bool { mode == .fullColor }
     var ink: Color { !isFullColor ? .primary : hasBackground ? theme.onCanvas : .white }
-    var ink2: Color { isFullColor ? ink.opacity(theme.secondary) : .secondary }
+    /// Measured minimum opacities (secondary text 4.5:1, muted bars 3:1) come with the theme.
+    var ink2: Color { !isFullColor ? .secondary : hasBackground ? theme.colors.onCanvas2 : .white.opacity(0.72) }
     var ink3: Color { ink2 }
-    var muted: Color { isFullColor ? ink.opacity(theme.muted) : .primary.opacity(0.5) }
+    var muted: Color { !isFullColor ? .primary.opacity(0.5) : hasBackground ? theme.colors.track : .white.opacity(0.5) }
     var track: Color { isFullColor ? ink.opacity(0.18) : .primary.opacity(0.2) }
     var accent: Color { !isFullColor ? .primary : hasBackground ? theme.accent : theme.accentOnDark }
-    var onAccent: Color { isFullColor && hasBackground ? theme.onAccent : .black }
+    var onAccent: Color { hasBackground ? theme.onAccent : theme.onAccentOnDark }
     var progress: Color { accent }
 }
 
@@ -114,11 +75,6 @@ enum WidgetFormat {
         value >= 10_000 ? (value / 1000).formatted(.number.precision(.fractionLength(1))) + "k" : number(value)
     }
 
-    /// En dash for ranges (2,200–2,400).
-    static func range(_ r: ValueRange, decimals: Int = 0) -> String {
-        r.lower == r.upper ? number(r.lower, decimals: decimals) : "\(number(r.lower, decimals: decimals))–\(number(r.upper, decimals: decimals))"
-    }
-
     /// "7h 22m".
     static func duration(minutes: Double) -> String {
         Duration.seconds(max(0, minutes) * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow))
@@ -131,27 +87,20 @@ enum WidgetFormat {
     }
 }
 
-/// Space Grotesk (bundled, `UIAppFonts`), scaled with Dynamic Type. Falls back to the system
-/// face if the font is missing from the extension.
+/// Space Grotesk (`FormFont`, bundled with `UIAppFonts`), scaled with Dynamic Type. Falls back
+/// to the system face if the font is missing from the extension.
 enum WidgetFont {
     static func numeral(_ size: CGFloat, relativeTo style: Font.TextStyle = .largeTitle) -> Font {
-        .custom("SpaceGrotesk-Bold", size: size, relativeTo: style).monospacedDigit()
+        FormFont.font(.bold, size: size, relativeTo: style).monospacedDigit()
     }
 
     static func label(_ size: CGFloat = 13, weight: Font.Weight = .medium, relativeTo style: Font.TextStyle = .footnote) -> Font {
-        let name = switch weight {
-        case .bold, .heavy, .black: "SpaceGrotesk-Bold"
-        case .semibold: "SpaceGrotesk-SemiBold"
-        case .medium: "SpaceGrotesk-Medium"
-        default: "SpaceGrotesk-Regular"
-        }
-        return .custom(name, size: size, relativeTo: style)
+        FormFont.font(weight, size: size, relativeTo: style)
     }
 }
 
 extension Font {
     static var widgetNumeralLarge: Font { WidgetFont.numeral(34, relativeTo: .title) }
-    static var widgetNumeral: Font { WidgetFont.numeral(22, relativeTo: .title3) }
     static var widgetUnit: Font { WidgetFont.label(13, weight: .medium) }
 }
 

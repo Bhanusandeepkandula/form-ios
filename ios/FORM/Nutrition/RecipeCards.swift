@@ -131,7 +131,6 @@ struct RecipeActionsModifier: ViewModifier {
 /// Body of the log, plan and swap sheets, shared by cards and the recipe page. `open` receives
 /// the recipe picked in Swap; the presenter closes this sheet and shows it.
 struct RecipeActionSheetContent: View {
-    @Environment(\.dismiss) private var dismiss
     let which: RecipeActionSheet
     let recipe: Recipe
     let open: @MainActor (String) -> Void
@@ -139,11 +138,7 @@ struct RecipeActionSheetContent: View {
     var body: some View {
         switch which {
         case .log:
-            NavigationStack {
-                PortionEditorView(item: .recipe(recipe.id)) { dismiss() }
-                    .toolbarColorScheme(.dark, for: .navigationBar)
-            }
-            .canvasSheet([.large])
+            FoodLogSheet(item: .recipe(recipe.id)).formSheetStyle()
         case .plan:
             PlanPickerSheet(recipe: recipe).canvasSheet()
         case .swap:

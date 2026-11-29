@@ -99,4 +99,13 @@ struct CoachReplyTests {
         #expect(CoachFoodArt.match("Two boiled eggs") == "egg")
         #expect(CoachFoodArt.match("Plain chapati") == "roti")
     }
+
+    @Test func transcriptEchoesCards() {
+        let text = CoachBlock.transcript([
+            .text("ignored"), .metric(.init(title: "Steps today", value: 6240, unit: "steps")),
+            .choices(.init(prompt: "Walk or rest?", options: [.init(label: "Walk", reply: "walk"), .init(label: "Rest", reply: "rest")])),
+            .meal(.init(title: "Dal rice", items: [], kcalLow: 410, kcalHigh: 520.5)),
+        ])
+        #expect(text == "[card] Steps today: 6240 steps\n[question] Walk or rest? options: Walk | Rest\n[meal] Dal rice, 410-520.5 kcal, not logged yet")
+    }
 }

@@ -71,7 +71,7 @@ Every variable is listed in `backend/.env.example`. The important ones:
 | `OPENAI_COACH_MODEL` | `gpt-6.2-sol` | Coach chat. |
 | `OPENAI_REASONING_MODEL` | `gpt-6.2-astra` | Used when the app sends `"deep": true`. |
 | `OPENAI_VISION_MODEL` | `gpt-6.2-sol` | Meal scans. |
-| `OPENAI_CHEAP_MODEL` | `gpt-6-luna` | Used automatically once 80 % of a cap is spent. |
+| `OPENAI_CHEAP_MODEL` | `gpt-6-luna` | The "Lite" model: used when the app sends `"lite": true`, and automatically once 80 % of a cap is spent. |
 | `OPENAI_IMAGE_MODEL` | `gpt-image-2.6-sunburst` | Recipe photos. |
 | `AI_MONTHLY_BUDGET_USD` | `10` | Global monthly cap. `AI_USER_MONTHLY_BUDGET_USD` sets a per-user cap (defaults to the global one). |
 | `STORAGE_ENDPOINT` | empty | S3 compatible endpoint. Empty stores files on disk with HMAC signed URLs. `STORAGE_PUBLIC_ENDPOINT` is the host the phone can reach. |
@@ -142,12 +142,13 @@ tunnel), production host in `contracts/openapi.json` `servers`. Every route exce
 | `ai_health_sharing` | Coach tools may read synced health summaries. Without it they answer "not shared" and never guess. |
 
 Sync a day with `PUT /v1/health/daily/2026-11-29` and only the fields you have, for example
-`{"weight_kg": 149.6, "intake_kcal": 2280, "protein_g": 128, "steps": 6400, "sleep_minutes": 410,
+`{"weight_kg": 149.6, "intake_kcal": 2280, "protein_g": 128, "steps": 6400, "sleep_minutes": 410, "water_ml": 1750, "exercise_minutes": 35,
 "provenance": {"weight_kg": "measured", "intake_kcal": "manual"}}`. Missing stays missing (null), never zero.
 
 ### Coach streaming (`POST /v1/coach/messages`)
 
-Request: `{"text": "Can you swap dinner tomorrow?", "conversation_id": null, "deep": false}`. Omit
+Request: `{"text": "Can you swap dinner tomorrow?", "conversation_id": null, "deep": false, "lite": false}`
+(`lite` routes to `OPENAI_CHEAP_MODEL`, the app's "Lite" setting). Omit
 `conversation_id` to start a conversation; send the one from the `conversation` event to continue it.
 Send `Accept: text/event-stream` (the default). Errors found before streaming (consent, budget, rate limit,
 unknown conversation) are normal JSON error responses with an HTTP status. Once the stream starts the status
@@ -159,11 +160,12 @@ Server-sent events, each `event: <name>`, `id: <n>`, `data: <one JSON object>`, 
 |---|---|---|
 | `conversation` | first, always | `{"conversation_id", "user_message_id", "assistant_message_id", "model", "prompt_version"}` (replays add `"replayed": true`) |
 | `text.delta` | text arrives | `{"text": "next chunk"}`. Append chunks in order. |
+| `block` | a card is ready | `{"block": Block}`, one card of the coach reply schema v1 (metric, chart, meal, plan, choices, action, warning, follow_ups). Unknown types: skip. See docs/revamp/AI_COACH.md. |
 | `tool.started` | a tool runs on the server | `{"call_id", "name"}`. Show a quiet "checking your plan" state if you like. |
 | `tool.completed` | tool finished | `{"call_id", "name", "ok": true, "error_code": null}` |
 | `proposal.created` | coach proposed a change | `{"proposal": Proposal}` (shape below). Render a card with accept and reject. |
 | `action.suggested` | coach offers an action | `{"type": "generate_recipe_image", "recipe_id": "..."}`. Show a button; nothing ran yet. |
-| `message.completed` | last event on success | `{"assistant_message_id", "conversation_id", "text", "proposal_ids": [...], "usage": {"input_tokens", "output_tokens", "cost_usd", "model_calls"}}`. `text` is the full reply; prefer it over the concatenated deltas. |
+| `message.completed` | last event on success | `{"assistant_message_id", "conversation_id", "text", "proposal_ids": [...], "reply": {"version": 1, "blocks": [...]}, "usage": {"input_tokens", "output_tokens", "cost_usd", "model_calls"}}`. `text` is the full reply; prefer it over the concatenated deltas. `reply` is the whole structured reply (text block first, then cards, proposal cards included). `text` can be empty when the reply is cards only. |
 | `error` | last event on failure | `{"code", "message", "retryable"}`. Codes: `ai_timeout`, `ai_rate_limited`, `ai_upstream_error`, `ai_unavailable`, `ai_budget_exceeded`, `internal_error`. Keep the partial text, show the message. |
 
 A real stream (deltas shortened):
@@ -196,7 +198,7 @@ data: {"assistant_message_id": "94e76b47-...", "conversation_id": "7330a21f-..."
 
 Cancel by closing the connection. The partial reply is saved with status `cancelled`. To retry safely after a
 dropped connection, resend with the same `Idempotency-Key`: a finished reply is replayed as a short stream
-(`conversation`, one `text.delta`, any `proposal.created`, `message.completed`) without calling the model again.
+(`conversation`, one `text.delta`, any `block`, any `proposal.created`, `message.completed`) without calling the model again.
 
 `Accept: application/json` returns one object instead:
 `{"conversation_id", "user_message_id", "assistant_message_id", "text", "proposals": [Proposal], "suggested_actions": [...], "usage", "prompt_version", "model"}`.

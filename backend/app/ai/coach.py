@@ -6,6 +6,8 @@ Flow per message
 2. run(): up to COACH_MAX_TOOL_ROUNDS model calls. Text deltas stream out as they arrive. Tool calls run
    server side for this user only, their outputs go back to the model, proposals stream to the app.
    The last round sets tool_choice=none so the model must answer in text.
+   `show_blocks` is display-only: its validated blocks stream as `block` events, and a round whose only
+   calls are show_blocks ends the turn (nothing to feed back).
 3. Usage and cost are recorded after every model call. AI failures end the stream with an error event;
    nothing else in the app depends on the coach.
 """
@@ -23,6 +25,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai import blocks as reply_blocks
 from app.ai import budget
 from app.ai.client import AIClient, AIError, AIRequest, ResponseDone, TextDelta
 from app.ai.prompts import load_prompt
@@ -63,6 +66,7 @@ class Prepared:
 class CoachResult:
     text: str = ""
     proposals: list[dict[str, Any]] = field(default_factory=list)
+    blocks: list[dict[str, Any]] = field(default_factory=list)
     suggested_actions: list[dict[str, Any]] = field(default_factory=list)
     usage: dict[str, Any] = field(default_factory=lambda: {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "model_calls": 0})
     error: dict[str, Any] | None = None
@@ -80,13 +84,23 @@ class Coach:
         self.prepared: Prepared | None = None
         self.result = CoachResult()
 
+    def reply(self) -> dict[str, Any]:
+        """The whole reply in the shared schema: the streamed text first, then the cards."""
+        text = [{"type": "text", "markdown": self.result.text}] if self.result.text.strip() else []
+        return reply_blocks.CoachReply.model_validate({"blocks": text + self.result.blocks}).model_dump(mode="json")
+
     # 1. Synchronous checks before streaming
 
     def prepare(self, db: Session) -> Prepared:
         consent_svc.require_consent(db, self.user_id, "ai_processing")
         consents = consent_svc.consents(db, self.user_id)
         st = budget.status(db, self.settings, self.user_id)
-        model = self.settings.openai_reasoning_model if self.body.deep else self.settings.openai_coach_model
+        if self.body.deep:
+            model = self.settings.openai_reasoning_model
+        elif self.body.lite:
+            model = self.settings.openai_cheap_model
+        else:
+            model = self.settings.openai_coach_model
         if st.fraction_used >= self.settings.ai_cheap_model_threshold:
             model = self.settings.openai_cheap_model  # degrade gracefully near the cap
         est = budget.estimate_cost(db, model, input_chars=len(self.body.text) + 12000,
@@ -142,8 +156,9 @@ class Coach:
         for m in reversed(history):
             if m.role == "user":
                 items.append({"role": "user", "content": wrap_untrusted(m.content, source="user_message")})
-            elif m.content:
-                items.append({"role": "assistant", "content": m.content})
+            elif m.content or m.blocks:
+                echo = reply_blocks.transcript(m.blocks or [])
+                items.append({"role": "assistant", "content": "\n\n".join(x for x in (m.content, echo) if x)})
         items.append({"role": "user", "content": wrap_untrusted(self.body.text, source="user_message")})
         return items
 
@@ -181,7 +196,7 @@ class Coach:
             ctx = ToolContext(db=db, settings=self.settings, user=user, consents=p.consents, fdc=self.svc.fdc,
                               today=today_for(profile.timezone if profile else None), conversation_id=p.conversation_id,
                               message_id=p.assistant_message_id)
-            tools = openai_tools()
+            tools = openai_tools() + [reply_blocks.openai_tool(self.settings.prompts_dir)]
             rounds = max(1, self.settings.coach_max_tool_rounds)
             for rnd in range(rounds):
                 last = rnd == rounds - 1
@@ -210,10 +225,21 @@ class Coach:
                 u["cost_usd"] = round(u["cost_usd"] + cost, 6)
                 u["model_calls"] += 1
                 calls = done.function_calls
-                if not calls or last:
+                shown = [c for c in calls if c["name"] == reply_blocks.TOOL_NAME]
+                for call in shown:
+                    parsed, dropped = reply_blocks.parse_blocks(call.get("arguments", "{}"))
+                    if dropped:
+                        log.info("coach blocks dropped", extra={"event": "blocks_dropped", "request_id": self.request_id})
+                    for block in parsed[: max(0, 16 - len(self.result.blocks))]:
+                        self.result.blocks.append(block)
+                        yield CoachEvent("block", {"block": block})
+                if not calls or last or len(shown) == len(calls):
                     break
                 inputs = inputs + done.output_items
-                for call in calls:
+                for call in shown:
+                    inputs.append({"type": "function_call_output", "call_id": call["call_id"],
+                                   "output": json.dumps({"shown": True, "note": "The person sees these cards."})})
+                for call in (c for c in calls if c["name"] != reply_blocks.TOOL_NAME):
                     yield CoachEvent("tool.started", {"call_id": call["call_id"], "name": call["name"]})
                     before_p, before_a = len(ctx.proposals), len(ctx.suggested_actions)
                     output, ok, code = execute_tool(ctx, call["name"], call["call_id"], call.get("arguments", "{}"))
@@ -223,12 +249,13 @@ class Coach:
                         db.refresh(prop)
                         data = ProposalOut.model_validate(prop).model_dump(mode="json")
                         self.result.proposals.append(data)
+                        self.result.blocks.append({"type": "proposal", "proposal_id": data["id"]})
                         yield CoachEvent("proposal.created", {"proposal": data})
                     for action in ctx.suggested_actions[before_a:]:
                         self.result.suggested_actions.append(action)
                         yield CoachEvent("action.suggested", action)
             self.result.text = "".join(text_parts)
-            if not self.result.text.strip():
+            if not self.result.text.strip() and not self.result.blocks:
                 fallback = "I could not finish that answer. Try asking again in a simpler way."
                 self.result.text = fallback
                 yield CoachEvent("text.delta", {"text": fallback})
@@ -236,7 +263,7 @@ class Coach:
             yield CoachEvent("message.completed", {"assistant_message_id": str(p.assistant_message_id),
                                                    "conversation_id": str(p.conversation_id), "text": self.result.text,
                                                    "proposal_ids": [x["id"] for x in self.result.proposals],
-                                                   "usage": self.result.usage})
+                                                   "reply": self.reply(), "usage": self.result.usage})
         except GeneratorExit:
             status = "cancelled"
             raise
@@ -260,6 +287,7 @@ class Coach:
                 if msg is not None:
                     msg.content = self.result.text or "".join(text_parts)
                     msg.status = status
+                    msg.blocks = self.result.blocks
                     msg.input_tokens = self.result.usage["input_tokens"]
                     msg.output_tokens = self.result.usage["output_tokens"]
                     msg.cost_usd = self.result.usage["cost_usd"]

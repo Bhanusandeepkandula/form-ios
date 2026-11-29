@@ -1,4 +1,5 @@
 import Foundation
+import FormCore
 
 // Wire and view models for the coach, matching backend/app/schemas/api.py
 // (ProposalOut, MemoryOut, CoachEvent names in app/ai/coach.py). Decoders are lenient so a
@@ -211,6 +212,10 @@ struct ProposalRecord: Codable, Sendable, Equatable, Identifiable {
 }
 
 struct ChatMessage: Codable, Sendable, Equatable, Identifiable {
+    var cards: [CoachBlock] { blocks ?? [] }
+    /// Something to show: text, cards or a proposal.
+    var hasContent: Bool { !text.isEmpty || !cards.isEmpty || !proposalIDs.isEmpty }
+
     enum Role: String, Codable, Sendable { case user, assistant }
     enum Status: String, Codable, Sendable { case streaming, complete, cancelled, failed }
 
@@ -223,6 +228,11 @@ struct ChatMessage: Codable, Sendable, Equatable, Identifiable {
     /// Friendly description of the tool the coach is using right now.
     var toolStatus: String?
     var proposalIDs: [String] = []
+    /// Cards after the text (coach reply schema v1), proposals excluded (see `proposalIDs`).
+    /// Optional so caches written before v4 still decode.
+    var blocks: [CoachBlock]?
+    /// The person sent a meal photo (the photo itself is never kept).
+    var isPhoto: Bool?
     var errorMessage: String?
     /// The reply failed because FORM's server couldn't be reached (shows the offline numbers).
     var isConnectivityFailure: Bool?
@@ -238,7 +248,10 @@ enum CoachStreamEvent: Sendable, Equatable {
     case delta(String)
     case tool(name: String, finished: Bool)
     case proposal(Proposal)
-    case done(messageID: String?, conversationID: String?, text: String?)
+    /// One card (`block` event). Text and proposal blocks never arrive this way.
+    case block(CoachBlock)
+    /// `cards` is the final reply's cards (text and proposals removed), nil when the server sent no reply.
+    case done(messageID: String?, conversationID: String?, text: String?, cards: [CoachBlock]?)
     case error(code: String, message: String, retryable: Bool)
     case ignored
 
@@ -262,10 +275,16 @@ enum CoachStreamEvent: Sendable, Equatable {
             guard let payload, let data = try? JSONCoding.encoder().encode(payload),
                   let proposal = try? JSONCoding.decoder().decode(Proposal.self, from: data) else { return .ignored }
             return .proposal(proposal)
+        case "block":
+            let value: JSONValue? = json?["block"]
+            guard let block = value.flatMap(Self.blocks(from:))?.first else { return .ignored }
+            return .block(block)
         case "message.completed", "done":
+            let reply: JSONValue? = json?["reply"]
+            let cards = reply.flatMap(Self.blocks(from:))?.filter(Self.isCard)
             return .done(messageID: json?["assistant_message_id"]?.stringValue ?? json?["message_id"]?.stringValue,
                          conversationID: json?["conversation_id"]?.stringValue,
-                         text: json?["text"]?.stringValue)
+                         text: json?["text"]?.stringValue, cards: cards)
         case "error":
             return .error(code: json?["code"]?.stringValue ?? "error",
                           message: json?["message"]?.stringValue ?? "The coach couldn't finish that reply.",
@@ -275,12 +294,26 @@ enum CoachStreamEvent: Sendable, Equatable {
         }
     }
 
+    /// A reply object (`{blocks}`) or a single block, decoded leniently.
+    private static func blocks(from value: JSONValue) -> [CoachBlock]? {
+        guard let data = try? JSONCoding.encoder().encode(value) else { return nil }
+        if value["blocks"] != nil { return CoachBlock.list(from: data) }
+        return CoachBlock.list(from: Data("[".utf8) + data + Data("]".utf8))
+    }
+
+    static func isCard(_ block: CoachBlock) -> Bool {
+        switch block {
+        case .text, .proposal: false
+        default: true
+        }
+    }
+
     /// Plain words for what the coach is doing. Unknown tools get a neutral line.
     static func toolDescription(_ name: String) -> String {
         switch name {
         case "get_user_profile": "Reading your profile"
         case "get_daily_summary": "Checking today's numbers"
-        case "get_weekly_progress", "get_weight_trend": "Looking at your trend"
+        case "get_weekly_progress", "get_weight_trend", "get_tracker_history": "Looking at your trend"
         case "get_nutrition_targets": "Checking your targets"
         case "get_meal_plan", "propose_meal_replacement", "propose_weekly_meal_plan": "Working on meals"
         case "get_workout_plan", "propose_workout_adjustment": "Working on training"

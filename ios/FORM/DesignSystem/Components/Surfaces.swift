@@ -1,8 +1,10 @@
 import SwiftUI
 import FormCore
 
-/// Screen body under a native large title: summary first, then panels (DESIGN.md §1).
+/// Screen body under a native large title on the theme canvas: summary first, then panels.
+/// Pull past the end for a fun fact (`funFact`, default `.general`).
 struct ScreenScroll<Summary: View, Content: View>: View {
+    var funFact: FunFactTopic = .general
     @ViewBuilder var summary: Summary
     @ViewBuilder var content: Content
 
@@ -16,8 +18,11 @@ struct ScreenScroll<Summary: View, Content: View>: View {
             .padding(.top, Space.xs)
             .padding(.bottom, Space.xxl)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .readableWidth()
         }
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .funFactFooter(funFact)
         .tone(.canvas)
         .background(Palette.canvas)
     }
@@ -41,9 +46,9 @@ struct Panel<Content: View>: View {
             }
             VStack(alignment: .leading, spacing: Space.s) { content }
                 .tone(.panel)
-                .padding(Space.m)
+                .padding(Space.m + Space.xxs)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
+                .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.surface))
         }
     }
 }

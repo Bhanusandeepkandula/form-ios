@@ -92,6 +92,11 @@ class DaysArg(_Args):
     days: int = Field(ge=7, le=90)
 
 
+class TrackerArgs(_Args):
+    tracker: Literal["steps", "water", "food", "exercise", "sleep", "weight"]
+    days: int = Field(ge=7, le=28)
+
+
 class RangeArgs(_Args):
     date_from: date
     date_to: date
@@ -347,6 +352,37 @@ def t_recovery_summary(ctx: ToolContext, a: DaysArg) -> dict[str, Any]:
             "note": "Sleep comes from the person's synced summaries, no sleep score is calculated."}
 
 
+# One series per tracker: (summary column, unit, provenance when the device did not say).
+TRACKER_FIELDS: dict[str, tuple[str, str, str]] = {
+    "steps": ("steps", "steps", "measured"), "water": ("water_ml", "ml", "measured"),
+    "food": ("intake_kcal", "kcal", "measured"), "exercise": ("exercise_minutes", "min", "measured"),
+    "sleep": ("sleep_minutes", "min", "measured"), "weight": ("weight_kg", "kg", "measured"),
+}
+
+
+def t_tracker_history(ctx: ToolContext, a: TrackerArgs) -> dict[str, Any]:
+    if not ctx.health_ok:
+        return HEALTH_OFF
+    column, unit, default_prov = TRACKER_FIELDS[a.tracker]
+    start = ctx.today - timedelta(days=a.days - 1)
+    rows = {r.day: r for r in reports.summaries(ctx.db, ctx.user.id, start, ctx.today)}
+    days = []
+    for i in range(a.days):
+        d = start + timedelta(days=i)
+        r = rows.get(d)
+        days.append({"date": d.isoformat(), "value": getattr(r, column) if r else None})
+    known = [x["value"] for x in days if x["value"] is not None]
+    provs = {(r.provenance or {}).get(column) for r in rows.values() if getattr(r, column) is not None} - {None}
+    out = {"tracker": a.tracker, "unit": unit, "days": days, "days_with_data": len(known),
+           "average": round(sum(known) / len(known), 1) if known else None,
+           "total": round(sum(known), 1) if known else None,
+           "provenance": sorted(provs)[0] if len(provs) == 1 else (default_prov if not provs else "mixed"),
+           "note": "A null day has no data. It is not zero."}
+    if a.tracker == "food":
+        out["note"] += " Food is what the person logged as eaten; planned meals are not included."
+    return out
+
+
 def _plan_window(ctx: ToolContext, kind: str, a: RangeArgs) -> dict[str, Any]:
     if a.date_to < a.date_from or (a.date_to - a.date_from).days > 13:
         raise ToolError("invalid_range", "Ask for at most 14 days, with date_to on or after date_from.")
@@ -515,10 +551,14 @@ _NULLABLE_MEAL = {"anyOf": [MEAL, {"type": "null"}]}
 TOOLS: list[ToolSpec] = [
     ToolSpec("get_user_profile", "Preferences, allergies, budget, equipment and schedule. Body metrics only if the person shares health data.",
              _obj({}), NoArgs, t_user_profile, user_authored_output=True),
-    ToolSpec("get_daily_summary", "Synced intake, steps, sleep and weigh-in for one date (health data).",
+    ToolSpec("get_daily_summary", "Synced food, water, steps, exercise, sleep and weigh-in for one date (health data).",
              _obj({"date": _s(pattern=DATE)}), DateArg, t_daily_summary, health_gated=True),
     ToolSpec("get_weekly_progress", "Deterministic weekly summary of synced data versus targets (health data).",
              _WEEK, WeekArg, t_weekly_progress, health_gated=True),
+    ToolSpec("get_tracker_history", "Daily values for one tracker over the last 7 to 28 days, with average, total and provenance "
+             "(health data). Use it for charts.",
+             _obj({"tracker": _s(enum=["steps", "water", "food", "exercise", "sleep", "weight"]),
+                   "days": _n("7 to 28", integer=True)}), TrackerArgs, t_tracker_history, health_gated=True),
     ToolSpec("get_weight_trend", "7-day average and 28-day trend from weigh-ins (health data). Null when data is insufficient.",
              _DAYS, DaysArg, t_weight_trend, health_gated=True),
     ToolSpec("get_nutrition_targets", "Calorie and protein ranges calculated by the app's engine.", _obj({}), NoArgs, t_nutrition_targets),

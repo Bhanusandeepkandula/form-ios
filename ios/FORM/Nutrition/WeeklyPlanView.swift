@@ -36,7 +36,7 @@ struct WeeklyPlanView: View {
             }
         }
         .navigationTitle("This week")
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .sheet(item: $swapping) { meal in
             MealSwapSheet(meal: meal, alternatives: store.plan.map {
                 NutritionWeekPlanner.alternatives(in: $0, day: meal.dayIndex, slot: meal.slot, recipes: store.recipes)

@@ -157,8 +157,8 @@ enum NotificationScheduler {
 
     /// Called when today's water goal is reached.
     static func cancelStreakNudge() {
-        let center = UNUserNotificationCenter.current()
         Task {
+            let center = UNUserNotificationCenter.current()
             let ids = await center.pendingNotificationRequests().map(\.identifier)
                 .filter { $0.hasPrefix(prefix + "streak@") || $0 == snoozePrefix + "streak" }
             center.removePendingNotificationRequests(withIdentifiers: ids)

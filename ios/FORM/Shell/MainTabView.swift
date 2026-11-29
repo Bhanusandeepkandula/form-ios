@@ -1,30 +1,46 @@
 import SwiftUI
 
-/// Five tabs from the brief. On iOS 26+ the system tab bar is Liquid Glass automatically.
+/// Three tabs (V4_BRIEF §1). On iOS 26+ the system tab bar is Liquid Glass automatically.
+/// The tab bar is tinted with the panel accent locally; nothing app-wide uses the canvas accent.
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
-    @State private var selection: TabID = .today
+    @SceneStorage("form.tab") private var selection: TabID = .today
+    @State private var trackers = TrackerSelection()
 
-    enum TabID: String { case today, nutrition, training, journey, coach }
+    enum TabID: String { case today, coach, you }
 
     var body: some View {
         TabView(selection: $selection) {
             Tab("Today", systemImage: "sun.max", value: TabID.today) { TodayView() }
-            Tab("Nutrition", systemImage: "fork.knife", value: TabID.nutrition) { NutritionHomeView() }
-            Tab("Training", systemImage: "figure.strengthtraining.traditional", value: TabID.training) { TrainingHomeView() }
-            Tab("Journey", systemImage: "chart.line.downtrend.xyaxis", value: TabID.journey) { JourneyView() }
-            Tab("Coach", systemImage: "bubble.left.and.text.bubble.right", value: TabID.coach) { CoachView(host: .live(model: model, context: context)) }
+            Tab("Coach", systemImage: "sparkles", value: TabID.coach) { CoachView(host: .live(model: model, context: context)) }
+            Tab("You", systemImage: "person.crop.circle", value: TabID.you) { YouView() }
         }
-        .tint(Palette.volt)
+        .tint(Palette.panelAccent)
+        .environment(trackers)
         .onAppear {
-            if let start = model.launch.startTab, let tab = TabID(rawValue: start) { selection = tab }
+            if let start = model.launch.startTab { route(start) }
         }
         .task { await model.refreshActivity() }
         .onChange(of: PlatformRouter.shared.destination, initial: true) { _, _ in
-            if let destination = PlatformRouter.shared.consumeDestination(), let tab = TabID(rawValue: destination.rawValue) {
-                selection = tab
-            }
+            if let destination = PlatformRouter.shared.consumeDestination() { route(destination.rawValue) }
+        }
+    }
+
+    /// Deep links and `-tab` launch arguments. v3 tab names map onto their v4 homes.
+    /// Requests (`PlatformRouter.request`) stay queued for the destination screen to consume.
+    private func route(_ name: String) {
+        switch name {
+        case "today":
+            selection = .today
+            trackers.current = PlatformRouter.shared.request == .water ? .water : .steps
+        case "water": selection = .today; trackers.current = .water
+        case "nutrition", "food": selection = .today; trackers.current = .food
+        case "training", "exercise": selection = .today; trackers.current = .exercise
+        case "sleep": selection = .today; trackers.current = .sleep
+        case "journey", "you": selection = .you
+        case "coach": selection = .coach
+        default: break
         }
     }
 }

@@ -1,110 +1,100 @@
 ---
-version: 3.0.0
+version: 4.0.0
 name: FORM
-description: "Bold and sporty, native iOS. A saturated blue canvas carries the day's numbers in white; white panels (deep navy in dark mode) hold the detail. Yellow-green marks progress and the primary action on the blue; blue marks it inside panels. Signal orange flags what needs a look. Apple text styles, SF Pro Rounded numerals, real Liquid Glass on controls."
-lineage: "v1 copied GO Club's look wholesale. v2 used the brief's near-black/lime palette, which read as a generic AI look. v3 (owner's direction, 2026-11-29) returns to GO Club's colour energy (blue canvas, yellow-green, orange) while keeping v2's native glass, Apple typography, minimal copy and no eyebrows. FORM keeps its own name, mark and copy."
-platform: "iOS 18.0+ SwiftUI. Liquid Glass APIs on iOS 26+ behind #available, with bordered fallbacks."
+description: "Saturated colour canvas, white sheets rising from the bottom, huge Space Grotesk numerals, tall capsule charts, round glass controls and flat pastel insight cards. Six colour themes, each with a matching app icon. Simple: three tabs, one tracker per page."
+lineage: "v1 copied GO Club wholesale. v2 went near-black and lime and read as generic. v3 brought back GO Club's colour energy with Apple type. v4 (owner's direction, 2026-11-29) adopts GO Club's design language (layout rhythm, Space Grotesk, white sheets on colour, capsule charts, pastel cards) while every name, mark, illustration and sentence stays FORM's own."
+platform: "iOS 18.0+ SwiftUI. Liquid Glass on iOS 26+ behind #available with flat fallbacks. Adaptive from compact iPhone to the foldable's inner display."
 ---
 
 ## 1. Principles
-1. **Native first.** System navigation with large titles, system tab bar, system sheets, pickers and toggles. Liquid Glass comes from Apple's APIs, never imitated with blur.
-2. **Blue, then panels.** Each screen opens with its most important numbers in white on the blue canvas, then groups detail in white panels. Panels never nest.
-3. **Numbers lead.** The largest thing on a screen is a real number from the user's data.
-4. **Honest data.** Every value shows its kind: Measured, Estimate, Planned, Projection or Missing. Missing is a dash, never zero.
-5. **One accent per surface.** Yellow-green on the blue, blue inside panels: progress, selection, the primary action. Orange means "have a look" and is never used to shame.
-6. **No eyebrows, minimal words.** No uppercase or letter-spaced labels anywhere. One short line beats a paragraph; cut any sentence the screen works without.
+1. **Simple.** Three tabs (Today, Coach, You). Each tracker is one page with one hero, one number, one action. Deep features live under their tracker.
+2. **Colour, then a white sheet.** The canvas carries the hero chart and its chips; a white sheet rises from the bottom (40pt top corners) with the number, the action, three stats, at most three pastel cards and one list. Nothing else.
+3. **Numbers lead.** The largest thing on a screen is a real number from the person's data.
+4. **Honest data.** Measured, Estimate, Planned, Projection or Missing on every value. Missing is a dash or a dashed stub, never zero.
+5. **Accent follows the surface.** The canvas accent (volt on Cobalt) only ever draws on the canvas. Anything on white (sheets, menus, alerts, keyboard toolbars, the tab bar) uses `panelAccent`. No app-wide canvas tint.
+6. **Kind and brief.** Short warm copy, a little cheeky, never shaming. Sentence case, no eyebrows, no em dashes, no colons joining clauses.
 
-## 2. Colour (`Palette` and `SurfaceTone` in `ios/FORM/DesignSystem/Tokens.swift`)
-Two surfaces, and every component reads which one it is on (`.tone(.canvas)` / `.tone(.panel)`), so a gauge or row picks the right colours automatically.
+## 2. Colour (`ThemeTokens.swift`, `Tokens.swift`)
+Six themes (`ThemeID`), persisted in the App Group (`form.theme`), each with an alternate app icon. Panels are shared; the canvas family changes. All pairs measured (WCAG 2.x).
 
-**Canvas** (the blue screen)
-| Token | Light | Dark | Use |
+| Theme | Canvas light / dark | On canvas | Accent / on accent (light) | panelAccent light / dark | Night / night accent |
+|---|---|---|---|---|---|
+| Cobalt (default) | `#3124F6` / `#2419D6` | white | `#EEFF3A` / `#0B0A1F` | `#3124F6` / `#EEFF3A` | `#100C52` / `#C7B8FF` |
+| Daylight | `#EEF3FF` / `#0E1630` | ink / white | `#1A5FE0` / white | `#1A5FE0` / `#8AB4FF` | `#0E1630` / `#8AB4FF` |
+| Ember | `#FF5A1F` / `#A8360B` | ink / white | ink / white | `#C2410C` / `#FF8A5B` | `#2B0D04` / `#FF8A5B` |
+| Jade | `#16C47F` / `#0B7A50` | ink / white | ink / white | `#0B7A50` / `#5BE3A9` | `#03281A` / `#5BE3A9` |
+| Berry | `#C2106A` / `#8E0B4D` | white | `#FFD3E8` / ink | `#C2106A` / `#FF8EC0` | `#2E0619` / `#FF8EC0` |
+| Midnight | `#111114` / `#000000` | white | `#EEFF3A` / ink | `#3124F6` / `#EEFF3A` | `#000000` / `#C7B8FF` |
+
+Secondary text and muted bars on a canvas are the on-canvas colour at the measured minimum opacity (secondary 4.5:1 / muted 3:1): Cobalt 0.72/0.52 (dark 0.64/0.47), Daylight 0.57/0.45 (0.46/0.34), Ember 0.75/0.55 (0.77/0.55), Jade 0.66/0.50 (0.88/0.61), Berry 0.85/0.63 (0.65/0.48), Midnight 0.45/0.33 (0.46/0.36), every night canvas 0.47/0.35. No fainter third tier on a canvas.
+
+**Panels**: `surface` white, `elevated #F1F1F8`, `hairline #E4E4EE`, `ink #0B0A1F`, `inkSecondary #5A5975`, `inkTertiary #6B6A86`, `attention #BF3F0A`, `success #0F7B4A`. Dark: Cobalt keeps navy (`#12102F` / `#1C1A44` / `#2A2850`), the others near-black (`#16161C` / `#222229` / `#2E2E36`).
+
+**Pastels** (insight cards, same in light and dark, always ink text): lemon `#FFF59A`, pistachio `#D4F7A8`, mint `#C9F5E0`, blush `#FFD9E6`, lilac `#E3DCFF`, sky `#D4ECFF`, peach `#FFE1CF`.
+
+**Surface tones.** Every component reads `\.surfaceTone` (`.canvas`, `.panel`, `.night`) and picks `ink ink2 ink3 accent onAccent track hairline muted attention unselected background` itself, so a chart works on the canvas, the Sleep night canvas and a white sheet.
+
+**Gradients** (canvas only, never under body text on panels): streak glow (accent 55 % from the top, warm `#FF6A2B` 45 % from bottom-left), Sleep dusk (night canvas, 12 % lighter at the top), app icons. Pastel cards stay flat.
+
+## 3. Typography: Space Grotesk
+Bundled static TTFs (OFL): `SpaceGrotesk-Regular`, `-Medium`, `-SemiBold`, `-Bold`, registered in the app and the widget extension. Every role is `Font.custom(name, size:, relativeTo:)`, so Dynamic Type scales it.
+
+| Role | Weight | Size | relativeTo |
 |---|---|---|---|
-| `canvas` | `#3124F6` | `#2419D6` | Screen background, onboarding |
-| text | white | white | Primary; secondary at 80 %, tertiary at 72 % |
-| `canvasTrack` | `#5A63F6` | `#4A4FE6` | Tracks, ticks, dividers |
-| `volt` | `#EEFF3A` | `#EEFF3A` | Progress, selection, primary button |
-| `onVolt` | `#0B0A1F` | `#0B0A1F` | Text on volt |
-| `attentionOnCanvas` | `#FFC4A3` | `#FFC4A3` | Over target on the blue |
+| `numeralHero` | Bold | 88 | largeTitle (min scale 0.5) |
+| `display` | Bold | 48 | largeTitle |
+| `numeralLarge` | Bold | 44 | largeTitle |
+| `largeTitle` | Bold | 34 | largeTitle |
+| `title` | Bold | 28 | title |
+| `numeralMedium` | SemiBold | 28 | title2 |
+| `sectionTitle` | SemiBold | 22 | title3 |
+| `headline` | SemiBold | 17 | headline |
+| `body` | Regular | 17 | body |
+| `callout` | Regular | 15 | subheadline |
+| `footnote` | Regular | 13 | footnote |
+| `caption` | Medium | 12 | caption |
 
-**Panel** (white blocks on the blue)
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `surface` | `#FFFFFF` | `#12102F` | Panel background |
-| `elevated` | `#F1F1F8` | `#1C1A44` | Tracks, tags, unselected |
-| `hairline` | `#E4E4EE` | `#2A2850` | Dividers, ticks |
-| `ink` / `inkSecondary` / `inkTertiary` | `#0B0A1F` / `#5A5975` / `#6B6A86` | `#F5F5FA` / `#ABAACB` / `#8988AC` | Text |
-| `panelAccent` | `#3124F6` | `#EEFF3A` | Progress and selection inside panels |
-| `attention` | `#BF3F0A` | `#FF7A45` | Over target, warnings |
+Numerals use monospaced digits and roll with `.numericText()`. Units sit one step down in Medium, same colour. Tracking -1 % only on numerals 44pt and up; nothing else is tracked. No forced case.
 
-Measured contrast: white on canvas 7.7, secondary 5.4, tertiary 4.6; volt on canvas 7.0; ink on volt 17.6; attention-on-canvas 5.0; ink on panel 19.5; inkSecondary 6.7; inkTertiary 5.2; panel accent 7.7 (light) / 16.7 (dark); attention 5.3 / 7.1. No gradients.
+## 4. Shape, spacing, glass
+Spacing 4 · 8 · 12 · 16 · 24 · 32 · 48, gutter 20. Radii: sheet 40 (top corners), card 28, tile 20, well 16, chip 12, capsule. Round glass controls 48pt, pills 44pt tall, touch targets ≥ 44pt.
+- Tab bar, navigation bars, toolbars: system (glass on iOS 26).
+- Canvas controls (period pill, trends button, quick actions): `.glassBackground(shape)`, Liquid Glass tinted with the on-canvas colour; flat translucent fill before iOS 26 and under Reduce Transparency.
+- The sheet's action pill: `.glass` on white (iOS 26), white pill with a hairline before.
+- Never glass on scrolling rows, chips or cards.
+- Grouped settings (GO Club style): a tinted `elevated` container holding a title and a white card; rows separated by 1pt dashed hairlines (4 on, 4 off), solid ink 30 % at Increase Contrast.
 
-## 3. Typography, Apple text styles
-Built on `Font.TextStyle`, so Dynamic Type, optical sizes and tracking come from the system. No manual tracking, no forced case, no fixed point sizes on text (display numerals scale through `@ScaledMetric(relativeTo:)`).
-| Role | Style | Weight | Design |
-|---|---|---|---|
-| Screen title | native navigation large title | system | SF Pro |
-| `largeTitle` (onboarding titles) | Large Title | Bold | SF Pro |
-| `title` | Title 2 | Bold | SF Pro |
-| `sectionTitle` (panel titles) | Title 3 | Semibold | SF Pro |
-| `headline` | Headline | system | SF Pro |
-| `body` | Body | Regular | SF Pro |
-| `callout` | Subheadline | Regular | SF Pro |
-| `footnote` | Footnote | Regular | SF Pro |
-| `caption` | Caption 1 | Medium | SF Pro |
-| `numeralHero` | 60pt scaled with Large Title | Semibold | SF Pro Rounded, monospaced digits |
-| `numeralLarge` | Large Title | Semibold | SF Pro Rounded, monospaced digits |
-| `numeralMedium` | Title 2 | Semibold | SF Pro Rounded, monospaced digits |
-| unit beside a numeral | one step down | Medium | SF Pro Rounded, `inkSecondary` |
+## 5. Components (`ios/FORM/DesignSystem/Components`, API in `docs/revamp/DS_API.md`)
+1. **TrackerPage.** Canvas (night + dusk for Sleep) → top bar (period pill menu, tracker switcher, trends button) → hero → hero chips → white sheet (headline, stats, ≤ 3 pastel cards, one list) → pull-up fun fact. Two columns (hero left, sheet right) from 700pt wide.
+2. **CapsuleBarChart.** Tall capsules growing from the baseline (30 ms stagger), past bars at the muted minimum, today full on-canvas ink (accent inside a panel), optional dashed goal line, four y-axis labels on the left, tap for a value bubble, per-bar VoiceOver values and an audio graph. Missing days are dashed stubs.
+3. **TrackerHeadline / TrackerStats / HeroChips.** Huge number + "Steps · Today" + one action pill; three sub-stats; two or three canvas chips split by thin rules. All stack at accessibility sizes.
+4. **PastelCard.** Flat pastel, 28pt corners, ink text, a short witty data sentence.
+5. **GroupedPanel / SettingsRow / DashedHairline.** Settings and lists.
+6. **GlowBackground.** Streak and dusk glows.
+7. v3 components keep their names and are restyled: `ScreenScroll` (canvas page with fun fact), `Panel`, `PrimaryButton`, `SecondaryButton`, `GlassIconButton` (48pt), `RulerGauge`, `CapsuleColumns`, `HairlineHistogram`, `WeightTrendChart`, `BigStat`, `ProvenanceTag`, `Notice`, `ContentStateView`, `ChoiceRow`, `ChoiceChip`, `StatTile`, `InsightCard` (now on a pastel), `RingStack`, `HeroCard`.
 
-Case: sentence case everywhere, buttons and menus included. No em dashes; end the sentence or use a comma. En dashes only in ranges (2,200–2,400). No colons joining two clauses. Numbers roll with `.contentTransition(.numericText())`.
+## 6. Behaviour
+- **Pull-up fun fact.** `.funFactFooter(topic)` on any vertical scroll view. Push past the end (works on short pages too) and one true, kind fact scales and fades in on the surface behind the end of the content; a light haptic at 56pt; the next fact shows after each full reveal. Topics: steps, water, food, exercise, sleep, coach, you, general.
+- **Keyboard.** Scroll views with fields dismiss interactively; a tap on empty background ends editing; numeric fields get a keyboard "Done" in `panelAccent`; `@FocusState` with `.submitLabel` chains; bottom actions use the safe area so the keyboard never covers them.
+- **Adaptive.** Width comes from the container (`onGeometryChange`, `containerRelativeFrame`, `ViewThatFits`), never the device. Content max width 680, centred.
 
-## 4. Liquid Glass (iOS 26+)
-- Tab bar, navigation bar and toolbar items: system, so they are glass automatically.
-- Primary action: `.buttonStyle(.glassProminent)` tinted `accent`, label `onAccent`, capsule, `.controlSize(.large)`.
-- Secondary action: `.buttonStyle(.glass)`. Icon buttons: `.glass` + `.buttonBorderShape(.circle)` with an unenclosed symbol (`chevron.left`, `plus`, never `plus.circle`).
-- Bottom actions: `.safeAreaBar(edge: .bottom)` (scroll-edge blur), not an overlay.
-- Never glass inside scrolling content (rows, chips, panels).
-- Fallbacks before iOS 26: `.borderedProminent` / `.bordered`, `safeAreaInset`.
-
-## 5. Components
-1. **RulerGauge.** Headline title and status on one row, numeral + "of range" below, then the bar: accent capsule (eaten), 45° hatch (estimated part), dashed outline (planned, not eaten), hairline ticks (remaining), two ink brackets (target range), attention segment past the upper bound.
-2. **CapsuleColumns.** 7 capsules on `elevated` tracks; past days `inkSecondary`, today `accent`; tap shows the value.
-3. **HairlineHistogram.** 30 thin capsule bars, target band in accent at 35 %, over-range bars in attention.
-4. **WeightTrendChart.** Weigh-ins as faint dots, 7-day average as a 3pt accent line, milestone as a dashed rule, projection as an accent cone at 14 %.
-5. **BigStat.** Numeral + unit, footnote label, provenance tag.
-6. **ChoiceRow / ChoiceChip**, translucent white (canvas) or `elevated` (panel) when unselected, `accent` fill with `onAccent` text and check when selected.
-7. **Panel.** Section title (Title 3 semibold) above a `surface` block with 28pt continuous corners.
-8. **Notice.** Calm inline message; attention variant tints orange at 18 %.
-9. **ProvenanceTag.** Caption, sentence case ("Estimate"), on `elevated`.
-10. **ContentStateView.** Loading, empty, offline and error states for every async section.
-
-11. **SymbolTile.** The only icon container: an SF Symbol (hierarchical) at a fixed size, tinted, with no background shape.
-12. **StatTile / TileGrid.** Symbol, one rounded numeral, a two-word label, optional thin progress bar. Two columns.
-13. **QuickActionRow.** Three or four actions, one word each, symbol above label, on Liquid Glass (iOS 26) or a canvas track.
-14. **InsightCard.** A decision computed from data: headline says what to do (six words or fewer), evidence gives the number behind it, optional sparkline. Kinds: good (success), watch (attention), info (accent). At most three per screen, ranked by impact. Not enough data shows a short "log 3 days" state, never filler.
-15. **RingStack.** Concentric data rings (energy, protein, movement) using the series colours, with a legend of value / target. Rings always carry data.
-16. **HeroCard.** Volt card with a large symbol and one call to action (next meal, today's session).
-17. **FoodArt.** Flat vector dish illustrations (SVG, vector-preserved) by category, always labelled "Illustration" on recipe pages.
-
-### Tab landing pattern
-Every tab opens with the same rhythm on the blue canvas: hero (rings or one big number) → quick actions → up to three insight cards → one chart → lists. Words are labels, not sentences.
-
-Spacing: 4 · 8 · 12 · 16 · 24 · 32 · 48, gutter 20. Radii by role: panel 24, well 16, chip 12, capsule. Touch targets ≥ 44pt.
-
-## 6. Motion (springs; Reduce Motion respected)
+## 7. Motion (springs; Reduce Motion respected)
 | Moment | Animation |
 |---|---|
 | Number change | `.numericText()` + `.snappy` |
-| Gauge / capsule fill | `.spring(duration: 0.6, bounce: 0.15)`, 40 ms stagger |
-| Onboarding step | `.push(from: .trailing)` forward, `.leading` back, `.smooth(0.45)` |
-| Selection | `.bouncy` scale + `.sensoryFeedback(.selection)` |
-| Plan reveal | count-up → gauges fill → panels rise, one success haptic |
-Reduce Motion: pushes become fades, count-ups and staggers are skipped, haptics stay.
+| Capsule bars | grow from the baseline, `.spring(0.6, bounce 0.15)`, 30 ms stagger |
+| Logging success | success haptic + brief bar bounce |
+| Fun fact | scale 0.9 → 1 and fade with the pull, light haptic at the threshold |
+| Selection | `.bouncy` + selection haptic |
+Reduce Motion: no grow, bounce or confetti; haptics stay. Reduce Transparency: glass becomes solid. Increase Contrast: hairlines become solid.
+
+## 8. Accessibility
+Text 4.5:1, large text and chart marks 3:1, measured per theme. Never colour alone (status has a word or symbol). Dynamic Type to AX5: hero numbers scale down, stat rows and chips stack. Charts expose per-bar values ("Mon, 3,214 steps") and an audio graph. The tracker switcher is one adjustable element. Every control has a label and a 44pt target.
 
 ## Never
-- Eyebrow/kicker labels, letter-spaced uppercase labels, lowercase-everything voice.
+- Volt (or any canvas accent) on white, on glass over white, or as an app-wide tint.
+- Eyebrow labels, letter-spaced uppercase, em dashes, decorative icons, emoji as icons.
 - Imitation glass (blur + border + shadow), glass on scrolling content, pre-enclosed symbols in glass buttons.
-- GO Club's logo, mascot, sticker art, illustrations or copy.
-- Nested panels, gradients (one soft fill inside a food illustration is the only exception), emoji as icons, rings that don't carry data.
-- An estimate shown as measured, or a projection shown as a promise.
+- Gradients on panels or under body text; nested panels; more than three insight cards on a page.
+- GO Club's logo, "GO" marks, racetrack rings, mascot, stickers, illustrations, 3D renders or copy.
+- An estimate shown as measured, a projection shown as a promise, a missing day drawn as zero.

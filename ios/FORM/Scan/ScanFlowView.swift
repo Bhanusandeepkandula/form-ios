@@ -7,6 +7,8 @@ import FormCore
 struct ScanHost {
     /// Called only when the user taps Save on the review screen.
     var save: @MainActor (ScannedMeal) -> Void
+    /// False when the presenter shows its own success state after saving (the log sheet).
+    var dismissesOnSave = true
 
     /// Stores the reviewed scan as an eaten, estimate-flagged `MealLog`. `MealLog` holds one
     /// kcal number, so the midpoint of the reviewed range is stored and `isEstimate` is set.
@@ -16,11 +18,13 @@ struct ScanHost {
     }
 }
 
-/// Camera or library, then the review. Present it as a sheet from Today or Nutrition.
+/// Camera or library, then the review. Present it with `.formSheetStyle()`, or embed it in the
+/// log sheet with `onClose` (Cancel then returns to the log sheet instead of closing it).
 struct ScanFlowView: View {
     @Environment(AIServices.self) private var ai
     @Environment(\.dismiss) private var dismiss
     let host: ScanHost
+    var onClose: (@MainActor () -> Void)? = nil
 
     @State private var scan = ScanModel()
     @State private var showCamera = false
@@ -31,12 +35,14 @@ struct ScanFlowView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Scan a meal")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarColorScheme(.dark, for: .navigationBar)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { scan.cancel(); dismiss() }
+                        Button {
+                            scan.cancel()
+                            if let onClose { onClose() } else { dismiss() }
+                        } label: { Image(systemName: onClose == nil ? "xmark" : "chevron.left") }
+                            .accessibilityLabel(onClose == nil ? "Close" : "Back")
                             .accessibilityIdentifier("scan.cancel")
                     }
                 }
@@ -76,17 +82,15 @@ struct ScanFlowView: View {
     @ViewBuilder
     private var content: some View {
         if ai.route == .needsKey {
-            ScreenScroll {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    SymbolTile(symbol: "camera.viewfinder", size: 72)
-                    Text("Add your OpenAI key to scan").textStyle(.title).accessibilityAddTraits(.isHeader)
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("scan.keySetup")
-            } content: {
+            FoodStepScroll {
+                LoggingArt(name: "scan-plate", symbol: "camera.viewfinder", size: 180)
+                    .frame(maxWidth: .infinity)
+                Text("Add your OpenAI key to scan").textStyle(.title).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("scan.keySetup")
                 PrimaryButton(title: "Add key") { showKeySettings = true }
                     .accessibilityIdentifier("scan.addKey")
-                Notice(text: "You can still log meals by hand.")
+                Text("You can still log meals by hand.").textStyle(.callout).foregroundStyle(Palette.inkSecondary)
             }
         } else if ai.route == .backend && !ai.auth.isSignedIn {
             CoachSignInView(purpose: .scan, onUseKey: { showKeySettings = true })
@@ -103,7 +107,7 @@ struct ScanFlowView: View {
             case .review(let result):
                 ScanReviewView(result: result, preview: scan.preview, onSave: { meal in
                     host.save(meal)
-                    dismiss()
+                    if host.dismissesOnSave { dismiss() }
                 }, onRetake: {
                     scan.reset()
                 })
@@ -112,52 +116,58 @@ struct ScanFlowView: View {
     }
 
     private func chooser(message: String?) -> some View {
-        ScreenScroll {
-            VStack(alignment: .leading, spacing: Space.s) {
-                DemoBanner()
-                Text("Photograph your plate").textStyle(.title).accessibilityAddTraits(.isHeader)
-                Text("FORM estimates each food as a range. You check and edit everything before it's saved.")
-                    .textStyle(.callout).foregroundStyle(.secondary)
+        FoodStepScroll {
+            DemoBanner()
+            LoggingArt(name: "scan-plate", symbol: "camera.viewfinder", size: 200)
+                .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text("Snap your plate").textStyle(.largeTitle).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text("FORM estimates each food as a range. You check every number before it's saved.")
+                    .textStyle(.callout).foregroundStyle(Palette.inkSecondary)
             }
-        } content: {
             if let message {
                 Notice(text: message, isAttention: true)
                     .accessibilityIdentifier("scan.error")
             }
+            Text(CameraPicker.isAvailable
+                 ? "Location data is removed before the photo is sent, and FORM doesn't save it to your library."
+                 : "No camera on this device. Choose a photo instead.")
+                .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+        }
+        .bottomBar {
             VStack(spacing: Space.s) {
                 PrimaryButton(title: "Take a photo", isEnabled: CameraPicker.isAvailable) { showCamera = true }
                     .accessibilityIdentifier("scan.camera")
                 SecondaryButton(title: "Choose from library", systemImage: "photo.on.rectangle") { showLibrary = true }
                     .accessibilityIdentifier("scan.library")
             }
-            if !CameraPicker.isAvailable {
-                Text("No camera on this device. Choose a photo instead.")
-                    .textStyle(.footnote).foregroundStyle(.secondary)
-            }
-            Notice(text: "Location data is removed before the photo is sent, and FORM doesn't save it to your library.")
+            .tone(.panel)
         }
     }
 
     private func working(_ status: String) -> some View {
-        ScreenScroll {
-            VStack(alignment: .leading, spacing: Space.m) {
-                if let preview = scan.preview {
-                    Image(uiImage: preview)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(maxWidth: .infinity, maxHeight: 260)
-                        .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
-                        .accessibilityLabel("Your meal photo")
-                }
-                HStack(spacing: Space.s) {
-                    ProgressView().tint(Palette.onCanvas)
-                    Text(status).textStyle(.headline)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("scan.working")
+        FoodStepScroll {
+            if let preview = scan.preview {
+                Image(uiImage: preview)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity, maxHeight: 280)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                    .accessibilityLabel("Your meal photo")
+            } else {
+                LoggingArt(name: "scan-plate", symbol: "camera.viewfinder", size: 180)
+                    .frame(maxWidth: .infinity)
             }
-        } content: {
-            SecondaryButton(title: "Stop") { scan.cancel() }
+            HStack(spacing: Space.s) {
+                ProgressView().tint(Palette.panelAccent)
+                Text(status).textStyle(.headline).foregroundStyle(Palette.ink)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("scan.working")
+        }
+        .bottomBar {
+            SecondaryButton(title: "Stop") { scan.cancel() }.tone(.panel)
         }
     }
 }

@@ -68,12 +68,12 @@ struct RecoveryView: View {
                     Text(Self.headline(r.assessment.proposal)).textStyle(.title).foregroundStyle(Palette.onCanvas)
                         .fixedSize(horizontal: false, vertical: true)
                     if let reason = Self.mainReason(r) {
-                        Text(reason).textStyle(.footnote).foregroundStyle(Palette.onCanvas.opacity(0.8))
+                        Text(reason).textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if r.assessment.level == .low {
                         Label(r.assessment.foodNote, systemImage: "fork.knife")
-                            .textStyle(.footnote).foregroundStyle(Palette.onCanvas.opacity(0.8))
+                            .textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
                     }
                 }
                 Spacer(minLength: 0)

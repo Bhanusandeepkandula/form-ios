@@ -229,6 +229,7 @@ private struct TrackerSwitcher: View {
     let tracker: Tracker
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
     @Environment(\.surfaceTone) private var tone
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 2) {
@@ -263,7 +264,7 @@ private struct TrackerSwitcher: View {
     }
 
     private func select(_ item: Tracker) {
-        selection?.current = item
+        withAnimation(Motion.resolve(Motion.step, reduceMotion: reduceMotion)) { selection?.current = item }
     }
 }
 

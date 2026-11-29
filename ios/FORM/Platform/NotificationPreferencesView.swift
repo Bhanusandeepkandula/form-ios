@@ -2,9 +2,10 @@ import SwiftUI
 import UIKit
 import FormCore
 
-/// Notification preferences: one row per reminder (symbol, name, time, switch), quiet hours, a
-/// daily cap and lock-screen privacy. Times open in a bottom sheet. Every change saves and
-/// reschedules. Push this inside a NavigationStack.
+/// Notification preferences in grouped panels: one row per reminder (symbol, name, time chip,
+/// switch), quiet hours, a daily cap and lock-screen privacy. Times open in a bottom sheet.
+/// Every change saves and reschedules. White surface, panel accent on every control (never the
+/// canvas accent). Push this inside a NavigationStack.
 struct NotificationPreferencesView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -25,23 +26,30 @@ struct NotificationPreferencesView: View {
     }
 
     var body: some View {
-        Form {
-            if let binding = Binding($settings) {
-                permissionSection
-                remindersSection(binding)
-                quietSection(binding)
-                privacySection(binding)
-            } else {
-                ProgressView()
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                if let binding = Binding($settings) {
+                    permissionSection
+                    remindersSection(binding)
+                    quietSection(binding)
+                    privacySection(binding)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
             }
+            .padding(Space.gutter)
+            .readableWidth()
         }
+        .background(Palette.surface.ignoresSafeArea())
         .tone(.panel)
+        .tint(Palette.panelAccent)
         .navigationTitle("Reminders")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if settings == nil {
-                settings = ReminderSettingsStore.live.load()
-                    ?? .defaults(wakeMinutes: model.profile?.wakeMinutes ?? 9 * 60, bedtimeMinutes: model.profile?.bedtimeMinutes ?? 2 * 60)
+                let wake = model.profile?.wakeMinutes ?? 9 * 60, bed = model.profile?.bedtimeMinutes ?? 2 * 60
+                settings = ReminderSettingsStore.live.load()?.addingMissingRules(wakeMinutes: wake, bedtimeMinutes: bed)
+                    ?? .defaults(wakeMinutes: wake, bedtimeMinutes: bed)
             }
             authorization = await NotificationScheduler.authorization()
         }
@@ -63,23 +71,21 @@ struct NotificationPreferencesView: View {
     @ViewBuilder private var permissionSection: some View {
         switch authorization {
         case .notDetermined:
-            Section {
+            PanelSection(footer: "Only the reminders you turn on.") {
                 Button { Task { await requestPermission() } } label: {
-                    PreferenceLabel(symbol: "bell.badge.fill", title: "Allow notifications")
+                    SettingsRow(symbol: "bell.badge.fill", title: "Allow notifications") { Image(systemName: "chevron.right") }
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("reminders.allow")
-            } footer: {
-                Text("Only the reminders you turn on.")
             }
         case .denied:
-            Section {
+            PanelSection(footer: "Notifications are off for FORM.") {
                 Button {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 } label: {
-                    PreferenceLabel(symbol: "bell.slash.fill", title: "Open Settings", tint: Palette.attention)
+                    SettingsRow(symbol: "bell.slash.fill", title: "Open Settings") { Image(systemName: "arrow.up.forward") }
                 }
-            } footer: {
-                Text("Notifications are off for FORM.")
+                .buttonStyle(.plain)
             }
         case .allowed:
             EmptyView()
@@ -87,7 +93,7 @@ struct NotificationPreferencesView: View {
     }
 
     private func remindersSection(_ settings: Binding<ReminderSettings>) -> some View {
-        Section("Reminders") {
+        PanelSection(footer: "Water actions log a glass right from the notification.") {
             ForEach(settings.rules) { rule in
                 reminderRow(rule)
             }
@@ -115,31 +121,34 @@ struct NotificationPreferencesView: View {
 
     private func quietSection(_ settings: Binding<ReminderSettings>) -> some View {
         let quiet = settings.wrappedValue.policy.quietHours
-        return Section {
-            Toggle(isOn: settings.policy.quietHours.isEnabled) {
-                PreferenceLabel(symbol: "moon.fill", title: "Quiet hours")
+        return PanelSection(title: "Quiet time", footer: "Meals and water in quiet hours are dropped. Others wait.") {
+            SettingsRow(symbol: "moon.fill", title: "Quiet hours") {
+                Toggle("Quiet hours", isOn: settings.policy.quietHours.isEnabled).labelsHidden()
             }
             if quiet.isEnabled {
                 TimeRow(symbol: "moon.zzz.fill", title: "From", time: quiet.start.asDate) { editing = .quietStart }
                 TimeRow(symbol: "sunrise.fill", title: "Until", time: quiet.end.asDate) { editing = .quietEnd }
             }
-            Stepper(value: settings.policy.dailyCap, in: 1...12) {
-                PreferenceLabel(symbol: "bell.badge.fill", title: "Daily limit",
-                                value: "\(settings.wrappedValue.policy.dailyCap)")
+            SettingsRow(symbol: "bell.badge.fill", title: "Daily limit") {
+                HStack(spacing: Space.xs) {
+                    Text("\(settings.wrappedValue.policy.dailyCap)")
+                        .textStyle(.headline)
+                        .foregroundStyle(Palette.ink)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                    Stepper("Daily limit", value: settings.policy.dailyCap, in: 1...12).labelsHidden()
+                }
             }
-        } footer: {
-            Text("Meals and water in quiet hours are dropped. Others wait.")
         }
     }
 
     private func privacySection(_ settings: Binding<ReminderSettings>) -> some View {
-        Section {
-            Toggle(isOn: settings.policy.showsDetailOnLockScreen) {
-                PreferenceLabel(symbol: "lock.fill", title: "Details when locked")
+        PanelSection(title: "Privacy", footer: "Off hides meal names and numbers on the Lock Screen and in widgets.") {
+            SettingsRow(symbol: "lock.fill", title: "Details when locked") {
+                Toggle("Details when locked", isOn: settings.policy.showsDetailOnLockScreen)
+                    .labelsHidden()
+                    .accessibilityIdentifier("reminders.lockScreenDetail")
             }
-            .accessibilityIdentifier("reminders.lockScreenDetail")
-        } footer: {
-            Text("Off hides meal names and numbers on the Lock Screen and in widgets.")
         }
     }
 
@@ -157,6 +166,8 @@ struct NotificationPreferencesView: View {
         case .expiry: "calendar.badge.exclamationmark"
         case .weeklyReport: "chart.bar.fill"
         case .appointment: "calendar"
+        case .move: "figure.walk"
+        case .streak: "flame.fill"
         }
     }
 
@@ -219,24 +230,19 @@ struct NotificationPreferencesView: View {
 
 // MARK: - Rows
 
-/// Symbol tile, title, optional trailing value. Used as a Toggle or Stepper label.
-private struct PreferenceLabel: View {
-    let symbol: String
-    let title: String
-    var value: String? = nil
-    var tint: Color? = nil
+/// A grouped panel with an optional footnote under it.
+private struct PanelSection<Content: View>: View {
+    var title: String? = nil
+    var footer: String? = nil
+    @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(spacing: Space.s) {
-            SymbolTile(symbol: symbol, tint: tint, size: 32)
-            Text(title).textStyle(.body).foregroundStyle(Palette.ink)
-            if let value {
-                Spacer(minLength: Space.xs)
-                Text(value).textStyle(.numeralMedium).foregroundStyle(Palette.ink)
-                    .contentTransition(.numericText())
+        VStack(alignment: .leading, spacing: Space.xs) {
+            GroupedPanel(title) { content }
+            if let footer {
+                Text(footer).textStyle(.footnote).foregroundStyle(Palette.inkSecondary).padding(.horizontal, Space.s)
             }
         }
-        .frame(minHeight: Size.minTouch)
     }
 }
 
@@ -250,34 +256,31 @@ private struct ReminderRow: View {
     let editTime: (@MainActor () -> Void)?
 
     var body: some View {
-        HStack(spacing: Space.s) {
-            SymbolTile(symbol: symbol, tint: isOn ? nil : Palette.inkTertiary, size: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).textStyle(.body).foregroundStyle(Palette.ink)
-                if isOn, let time, editTime == nil {
-                    Text(time).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+        SettingsRow(symbol: symbol, title: title) {
+            HStack(spacing: Space.xs) {
+                if isOn, let time {
+                    if let editTime {
+                        Button(action: editTime) {
+                            Text(time)
+                                .textStyle(.headline)
+                                .monospacedDigit()
+                                .foregroundStyle(Palette.panelAccent)
+                                .padding(.horizontal, Space.s)
+                                .frame(minHeight: Size.minTouch)
+                                .background(Capsule().fill(Palette.elevated))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(title) time, \(time)")
+                        .accessibilityHint("Change the time")
+                    } else {
+                        Text(time).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                    }
                 }
+                Toggle(title, isOn: $isOn.animation(Motion.tap))
+                    .labelsHidden()
+                    .accessibilityIdentifier(identifier)
             }
-            Spacer(minLength: Space.xs)
-            if isOn, let time, let editTime {
-                Button(action: editTime) {
-                    Text(time)
-                        .textStyle(TextStyle(textStyle: .subheadline, weight: .semibold, design: .rounded, monospacedDigits: true))
-                        .foregroundStyle(Palette.panelAccent)
-                        .padding(.horizontal, Space.s)
-                        .frame(minHeight: Size.minTouch)
-                        .background(Capsule().fill(Palette.elevated))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(title) time, \(time)")
-                .accessibilityHint("Change the time")
-            }
-            Toggle(title, isOn: $isOn.animation(Motion.tap))
-                .labelsHidden()
-                .tint(Palette.panelAccent)
-                .accessibilityIdentifier(identifier)
         }
-        .frame(minHeight: Size.minTouch)
         .sensoryFeedback(.selection, trigger: isOn)
     }
 }
@@ -290,16 +293,12 @@ private struct TimeRow: View {
 
     var body: some View {
         Button(action: edit) {
-            HStack(spacing: Space.s) {
-                SymbolTile(symbol: symbol, size: 32)
-                Text(title).textStyle(.body).foregroundStyle(Palette.ink)
-                Spacer(minLength: Space.xs)
+            SettingsRow(symbol: symbol, title: title) {
                 Text(time.formatted(date: .omitted, time: .shortened))
-                    .textStyle(TextStyle(textStyle: .subheadline, weight: .semibold, design: .rounded, monospacedDigits: true))
+                    .textStyle(.headline)
+                    .monospacedDigit()
                     .foregroundStyle(Palette.panelAccent)
             }
-            .frame(minHeight: Size.minTouch)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityHint("Change the time")

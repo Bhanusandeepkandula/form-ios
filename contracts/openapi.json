@@ -2440,7 +2440,7 @@
           "coach"
         ],
         "summary": "Send a message to the coach (SSE stream)",
-        "description": "Streams `text/event-stream` by default. Send `Accept: application/json` for one JSON reply instead.\n\nEvents, in order: `conversation`, then any of `text.delta`, `tool.started`, `tool.completed`, `proposal.created`,\n`action.suggested`, then exactly one of `message.completed` or `error`. See backend/README.md for the JSON shapes.",
+        "description": "Streams `text/event-stream` by default. Send `Accept: application/json` for one JSON reply instead.\n\nEvents, in order: `conversation`, then any of `text.delta`, `block`, `tool.started`, `tool.completed`, `proposal.created`,\n`action.suggested`, then exactly one of `message.completed` (with the full structured `reply`) or `error`.\n`block` carries one card of the coach reply schema v1. See docs/revamp/AI_COACH.md for the shapes.",
         "operationId": "post_message_v1_coach_messages_post",
         "security": [
           {
@@ -5658,6 +5658,12 @@
             "title": "Deep",
             "description": "Route to the reasoning model (costs more).",
             "default": false
+          },
+          "lite": {
+            "type": "boolean",
+            "title": "Lite",
+            "description": "Route to the lite model (faster, lower cost). Ignored when deep is true.",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -5715,6 +5721,12 @@
           "model": {
             "type": "string",
             "title": "Model"
+          },
+          "reply": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reply",
+            "description": "Structured reply {version, blocks}: the text first, then cards. See docs/revamp/AI_COACH.md."
           }
         },
         "type": "object",
@@ -5949,6 +5961,33 @@
             ],
             "title": "Workouts Completed"
           },
+          "water_ml": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 20000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Ml"
+          },
+          "exercise_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Minutes",
+            "description": "Completed workout minutes."
+          },
           "provenance": {
             "additionalProperties": {
               "type": "string",
@@ -6099,6 +6138,33 @@
               }
             ],
             "title": "Workouts Completed"
+          },
+          "water_ml": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 20000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Ml"
+          },
+          "exercise_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Minutes",
+            "description": "Completed workout minutes."
           },
           "provenance": {
             "additionalProperties": {
@@ -6866,6 +6932,15 @@
               }
             ],
             "title": "Prompt Version"
+          },
+          "blocks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Blocks",
+            "description": "Cards after the text (coach reply schema v1)."
           },
           "created_at": {
             "type": "string",

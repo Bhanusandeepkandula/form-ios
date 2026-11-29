@@ -48,6 +48,11 @@ targets:
       path: FORM/Support/Info.plist
       properties:
         CFBundleDisplayName: FORM
+        UIAppFonts:
+          - SpaceGrotesk-Regular.ttf
+          - SpaceGrotesk-Medium.ttf
+          - SpaceGrotesk-SemiBold.ttf
+          - SpaceGrotesk-Bold.ttf
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:
@@ -76,6 +81,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.form.coach
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Theme icons (ThemeID.alternateIconName); every appiconset ships so setAlternateIconName finds them.
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Daylight AppIcon-Ember AppIcon-Jade AppIcon-Berry AppIcon-Midnight"
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
       configs:
@@ -89,6 +97,9 @@ targets:
     sources:
       - path: FORMWidgets
       - path: FORM/Platform/Shared
+      # Space Grotesk for widgets and Live Activities (same files as the app, registered below).
+      - path: FORM/Resources/Fonts
+        buildPhase: resources
     dependencies:
       - package: FormCore
       - sdk: WidgetKit.framework
@@ -104,6 +115,11 @@ targets:
       path: FORMWidgets/Info.plist
       properties:
         CFBundleDisplayName: FORM
+        UIAppFonts:
+          - SpaceGrotesk-Regular.ttf
+          - SpaceGrotesk-Medium.ttf
+          - SpaceGrotesk-SemiBold.ttf
+          - SpaceGrotesk-Bold.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

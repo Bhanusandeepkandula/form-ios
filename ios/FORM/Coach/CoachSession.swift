@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import FormCore
 
 /// Conversation state: messages, the live stream and proposals. Network mutations that may be
 /// queued offline (reject, memory edits) are orchestrated by `AIServices` in `CoachActions.swift`.
@@ -40,21 +41,36 @@ final class CoachSession {
 
     // MARK: Sending
 
-    func send(_ text: String) {
+    /// `lite` asks the server for the Lite model.
+    func send(_ text: String, lite: Bool = false) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isStreaming else { return }
         var user = ChatMessage(role: .user, text: String(trimmed.prefix(4000)))
         user.safetyNotice = SafetyCheck.notice(for: trimmed)
         messages.append(user)
-        startReply(to: user)
+        startReply(to: user, lite: lite)
     }
 
     /// Re-sends the user message before a failed or stopped reply.
-    func retry(_ assistantID: UUID) {
+    func retry(_ assistantID: UUID, lite: Bool = false) {
         guard !isStreaming, let index = messages.firstIndex(where: { $0.id == assistantID }),
-              let user = messages[..<index].last(where: { $0.role == .user }) else { return }
+              let user = messages[..<index].last(where: { $0.role == .user }), user.isPhoto != true else { return }
         messages.remove(at: index)
-        startReply(to: user)
+        startReply(to: user, lite: lite)
+    }
+
+    /// A meal photo: the scan pipeline runs on this iPhone's route and the estimate comes back
+    /// as a meal card to review and log. Nothing goes to the coach conversation on the server.
+    func scanPhoto(_ photo: Data, scanner: @escaping @MainActor (Data) async throws -> CoachBlock.Meal) {
+        guard !isStreaming else { return }
+        let ids = CoachPhotoScan.begin(&messages)
+        isStreaming = true
+        streamTask = Task {
+            let result = await CoachPhotoScan.run(photo, scanner: scanner)
+            CoachPhotoScan.finish(&messages, ids.reply, with: result)
+            isStreaming = false
+            persist()
+        }
     }
 
     func cancel() {
@@ -68,11 +84,11 @@ final class CoachSession {
         persist()
     }
 
-    private func startReply(to user: ChatMessage) {
+    private func startReply(to user: ChatMessage, lite: Bool) {
         let assistant = ChatMessage(role: .assistant, text: "", status: .streaming)
         messages.append(assistant)
         isStreaming = true
-        let request = CoachMessageRequest(text: user.text, conversationID: conversationID)
+        let request = CoachMessageRequest(text: user.text, conversationID: conversationID, lite: lite)
         let endpoint: Endpoint
         do {
             // A new key per attempt: a retry is a new reply, not a replay of the old one.
@@ -122,11 +138,15 @@ final class CoachSession {
         case .proposal(let proposal):
             upsert(proposal)
             if !messages[index].proposalIDs.contains(proposal.id) { messages[index].proposalIDs.append(proposal.id) }
-        case .done(let messageID, let conversation, let text):
+        case .block(let block):
+            messages[index].blocks = messages[index].cards + [block]
+            messages[index].toolStatus = nil
+        case .done(let messageID, let conversation, let text, let cards):
             messages[index].serverID = messageID
             if let conversation { conversationID = conversation }
-            // A replayed reply (same Idempotency-Key) or a dropped chunk: the final text wins.
+            // A replayed reply (same Idempotency-Key) or a dropped chunk: the final text and cards win.
             if let text, !text.isEmpty, text != messages[index].text { messages[index].text = text }
+            if let cards, cards != messages[index].cards { messages[index].blocks = cards }
             messages[index].status = .complete
             messages[index].toolStatus = nil
         case .error(let code, let message, _):
@@ -141,7 +161,7 @@ final class CoachSession {
 
     private func finish(_ id: UUID, as status: ChatMessage.Status) {
         guard let index = messages.firstIndex(where: { $0.id == id }), messages[index].status == .streaming else { return }
-        if status == .complete, messages[index].text.isEmpty, messages[index].proposalIDs.isEmpty {
+        if status == .complete, !messages[index].hasContent {
             messages[index].status = .failed
             messages[index].errorMessage = "The coach didn't send a reply."
         } else {

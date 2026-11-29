@@ -64,7 +64,7 @@ final class WatchBridge {
         let todaysSteps = stepsDay.map { calendar.isDate($0, inSameDayAs: now) } == true ? steps : nil
         let snapshot = WatchSnapshot.make(widget: SnapshotStore.shared.read(), water: WaterSnapshotStore.shared.read(),
                                           steps: todaysSteps, pendingEatenMealIDs: Self.pendingEatenMealIDs(),
-                                          now: now, calendar: calendar)
+                                          theme: ThemeID.current.rawValue, now: now, calendar: calendar)
         push(snapshot)
     }
 

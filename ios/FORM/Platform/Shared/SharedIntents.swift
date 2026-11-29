@@ -64,3 +64,19 @@ struct LogMealSkippedIntent: AppIntent {
         return .result(dialog: "Skipped \(meal.name). It adds nothing to today.")
     }
 }
+
+/// "Start walk" from Control Center, the Action button or Shortcuts. Opens FORM on Steps and
+/// starts the walk there (the walk needs the app for live step counts).
+struct StartWalkIntent: AppIntent {
+    static var title: LocalizedStringResource { "Start walk" }
+    static var description: IntentDescription { IntentDescription("Opens FORM and starts a walk.") }
+    static var openAppWhenRun: Bool { true }
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        PlatformActionBridge.open(FormLink.walk)
+        return .result()
+    }
+}

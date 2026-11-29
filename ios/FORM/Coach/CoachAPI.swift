@@ -26,14 +26,17 @@ struct CoachMessageRequest: Encodable, Sendable {
     var text: String
     var conversationID: String?
     var deep = false
+    /// The Lite model (`OPENAI_CHEAP_MODEL` on the server).
+    var lite = false
 
-    enum CodingKeys: String, CodingKey { case text, conversationID = "conversation_id", deep }
+    enum CodingKeys: String, CodingKey { case text, conversationID = "conversation_id", deep, lite }
 
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(text, forKey: .text)
         try c.encodeIfPresent(conversationID, forKey: .conversationID)
         if deep { try c.encode(deep, forKey: .deep) }
+        if lite { try c.encode(lite, forKey: .lite) }
     }
 
     func endpoint(idempotencyKey: String) throws -> Endpoint {

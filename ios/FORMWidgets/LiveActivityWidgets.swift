@@ -1,87 +1,95 @@
 import SwiftUI
 import WidgetKit
 import ActivityKit
+import AppIntents
 
-// Lock Screen and Dynamic Island for the workout and meal prep Live Activities. Cobalt canvas,
-// volt for progress and timers, SF Symbols over words. Timers are system countdowns
-// (`Text(timerInterval:countsDown:)`), so nothing updates the activity every second.
+// Lock Screen and Dynamic Island for workout, meal prep, walk and bedtime. The Lock Screen
+// uses the theme canvas with Space Grotesk numerals; the island is always black, so it uses
+// white and the theme's on-dark accent. Bedtime uses the theme's night palette. Timers are
+// system timers (`Text(timerInterval:)`), so nothing updates an activity every second.
+
+/// Colours for one presentation: the Lock Screen (theme canvas) or the island (black).
+struct ActivityStyle {
+    let ink: Color
+    let ink2: Color
+    let accent: Color
+    let onAccent: Color
+    let track: Color
+
+    static var lockScreen: ActivityStyle {
+        let t = WidgetTheme.current
+        return ActivityStyle(ink: t.onCanvas, ink2: t.colors.onCanvas2, accent: t.accent, onAccent: t.onAccent,
+                             track: t.onCanvas.opacity(0.2))
+    }
+
+    static var island: ActivityStyle {
+        let t = WidgetTheme.current
+        return ActivityStyle(ink: .white, ink2: .white.opacity(0.72), accent: t.accentOnDark, onAccent: t.onAccentOnDark,
+                             track: .white.opacity(0.2))
+    }
+
+    static var night: ActivityStyle {
+        let c = ThemeID.current.colors
+        return ActivityStyle(ink: c.onNight, ink2: .white.opacity(0.72), accent: c.nightAccent, onAccent: Color(hex: 0x0B0A1F),
+                             track: .white.opacity(0.18))
+    }
+}
 
 // MARK: - Workout
 
 struct WorkoutLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
-            WorkoutLockScreenView(attributes: context.attributes, state: context.state, isStale: context.isStale)
+            WorkoutLockScreenView(attributes: context.attributes, state: context.state, isStale: context.isStale, style: .lockScreen)
                 .activityBackgroundTint(WidgetPalette.canvas)
-                .activitySystemActionForegroundColor(WidgetPalette.volt)
+                .activitySystemActionForegroundColor(WidgetTheme.current.onCanvas)
                 .widgetURL(FormLink.training)
         } dynamicIsland: { context in
             let state = context.state
             let rest = state.restInterval(at: .now)
+            let style = ActivityStyle.island
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    ActivitySymbol(symbol: state.isFinished ? "checkmark.circle.fill" : state.symbol, size: 44)
-                        .padding(.leading, 4)
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(state.isFinished ? "Workout done" : (state.exerciseName ?? context.attributes.workoutName))
-                            .font(.headline).lineLimit(1)
-                        if !state.isFinished, let set = state.setText {
-                            Label(set, systemImage: "repeat")
-                                .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    ActivitySymbol(symbol: state.isFinished ? "checkmark" : state.symbol, style: style)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    WorkoutTimerValue(state: state, rest: rest, font: .system(.title3, design: .rounded, weight: .semibold))
-                        .padding(.trailing, 4)
+                    WorkoutTimerValue(state: state, rest: rest, style: style, size: 28)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    ActivityTitle(title: state.isFinished ? "Workout done" : (state.exerciseName ?? context.attributes.workoutName),
+                                  subtitle: state.isFinished ? nil : state.setText, style: style)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let rest {
-                            ProgressView(timerInterval: rest, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
-                                .tint(WidgetPalette.volt)
-                        } else {
-                            ActivityProgressBar(progress: state.setProgress)
-                        }
-                        SetsDoneLabel(state: state).font(.caption).foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 4)
+                    WorkoutProgress(state: state, rest: rest, style: style).padding(.top, 4)
                 }
             } compactLeading: {
-                Image(systemName: state.symbol)
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(WidgetPalette.volt)
-                    .accessibilityLabel("Workout")
+                Image(systemName: state.symbol).foregroundStyle(style.accent).accessibilityLabel("Workout")
             } compactTrailing: {
                 if let rest {
                     Text(timerInterval: rest, countsDown: true)
-                        .monospacedDigit()
+                        .font(WidgetFont.numeral(15, relativeTo: .body))
                         .frame(maxWidth: 44)
-                        .foregroundStyle(WidgetPalette.volt)
+                        .foregroundStyle(style.accent)
                         .accessibilityLabel("Rest")
                 } else if state.isPaused {
-                    Image(systemName: "pause.fill").foregroundStyle(WidgetPalette.volt)
-                        .accessibilityLabel("Paused")
+                    Image(systemName: "pause.fill").foregroundStyle(style.accent).accessibilityLabel("Paused")
                 } else {
-                    Text(state.shortSetText).monospacedDigit()
+                    Text(state.shortSetText).font(WidgetFont.numeral(15, relativeTo: .body)).foregroundStyle(style.ink)
                         .accessibilityLabel(state.setText ?? "\(state.completedSets) of \(state.totalSets) sets done")
                 }
             } minimal: {
                 if let rest {
                     ProgressView(timerInterval: rest, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
                         .progressViewStyle(.circular)
-                        .tint(WidgetPalette.volt)
+                        .tint(style.accent)
                         .accessibilityLabel("Rest")
                 } else {
-                    ActivityProgressRing(progress: state.setProgress)
+                    ActivityRing(progress: state.setProgress, style: style)
                         .accessibilityLabel("\(state.completedSets) of \(state.totalSets) sets done")
                 }
             }
             .widgetURL(FormLink.training)
-            .keylineTint(WidgetPalette.volt)
+            .keylineTint(style.accent)
         }
     }
 }
@@ -95,7 +103,6 @@ struct WorkoutClockLabel: View {
             Text(Self.format(state.pausedElapsedSeconds ?? 0))
         } else {
             Text(state.elapsedReference, style: .timer)
-                .multilineTextAlignment(.trailing)
         }
     }
 
@@ -105,25 +112,47 @@ struct WorkoutClockLabel: View {
     }
 }
 
-/// Rest countdown in volt while resting, else the workout clock.
+/// Rest countdown in the accent while resting, else the workout clock.
 struct WorkoutTimerValue: View {
     let state: WorkoutActivityAttributes.ContentState
     let rest: ClosedRange<Date>?
-    var font: Font = .system(.title2, design: .rounded, weight: .semibold)
+    let style: ActivityStyle
+    var size: CGFloat = 40
 
     var body: some View {
         Group {
             if let rest {
-                Text(timerInterval: rest, countsDown: true)
-                    .foregroundStyle(WidgetPalette.volt)
+                Text(timerInterval: rest, countsDown: true).foregroundStyle(style.accent)
             } else {
-                WorkoutClockLabel(state: state).foregroundStyle(.white)
+                WorkoutClockLabel(state: state).foregroundStyle(style.ink)
             }
         }
-        .font(font.monospacedDigit())
+        .font(WidgetFont.numeral(size, relativeTo: .title))
         .multilineTextAlignment(.trailing)
-        .frame(maxWidth: 96, alignment: .trailing)
+        .frame(maxWidth: size * 3, alignment: .trailing)
         .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+}
+
+private struct WorkoutProgress: View {
+    let state: WorkoutActivityAttributes.ContentState
+    let rest: ClosedRange<Date>?
+    let style: ActivityStyle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let rest {
+                ProgressView(timerInterval: rest, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+                    .tint(style.accent)
+            } else {
+                ActivityProgressBar(progress: state.isFinished ? 1 : state.setProgress, style: style)
+            }
+            Text("\(state.completedSets) of \(state.totalSets) sets")
+                .font(WidgetFont.label(13))
+                .foregroundStyle(style.ink2)
+                .monospacedDigit()
+        }
     }
 }
 
@@ -131,60 +160,22 @@ struct WorkoutLockScreenView: View {
     let attributes: WorkoutActivityAttributes
     let state: WorkoutActivityAttributes.ContentState
     let isStale: Bool
+    let style: ActivityStyle
 
     var body: some View {
         let rest = state.restInterval(at: .now)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 12) {
-                ActivitySymbol(symbol: state.isFinished ? "checkmark.circle.fill" : state.symbol, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(state.isFinished ? "Workout done" : (state.exerciseName ?? attributes.workoutName))
-                        .font(.headline).foregroundStyle(.white).lineLimit(1)
-                    if !state.isFinished, let set = state.setText {
-                        Label(set, systemImage: "repeat")
-                            .font(.subheadline).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
-                    }
-                }
+                ActivitySymbol(symbol: state.isFinished ? "checkmark" : state.symbol, style: style)
+                ActivityTitle(title: state.isFinished ? "Workout done" : (state.exerciseName ?? attributes.workoutName),
+                              subtitle: rest != nil ? "Rest" : (state.isPaused ? "Paused" : state.setText), style: style)
                 Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Image(systemName: rest != nil ? "timer" : (state.isPaused ? "pause.fill" : "stopwatch"))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.8))
-                        .accessibilityLabel(rest != nil ? "Rest" : (state.isPaused ? "Paused" : "Elapsed"))
-                    WorkoutTimerValue(state: state, rest: rest)
-                }
+                WorkoutTimerValue(state: state, rest: rest, style: style)
             }
-            if let rest {
-                ProgressView(timerInterval: rest, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
-                    .tint(WidgetPalette.volt)
-            } else {
-                ActivityProgressBar(progress: state.isFinished ? 1 : state.setProgress)
-            }
-            HStack {
-                SetsDoneLabel(state: state)
-                Spacer(minLength: 0)
-                if isStale {
-                    Label("Open FORM", systemImage: "arrow.clockwise")
-                }
-            }
-            .font(.caption.weight(.medium))
-            .foregroundStyle(.white.opacity(0.8))
+            WorkoutProgress(state: state, rest: rest, style: style)
+            if isStale { StaleNote(style: style) }
         }
         .padding(16)
-    }
-}
-
-private struct SetsDoneLabel: View {
-    let state: WorkoutActivityAttributes.ContentState
-
-    var body: some View {
-        Label {
-            Text("\(state.completedSets)/\(state.totalSets) sets").monospacedDigit()
-        } icon: {
-            Image(systemName: "checkmark.circle.fill")
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(state.completedSets) of \(state.totalSets) sets done")
     }
 }
 
@@ -193,124 +184,371 @@ private struct SetsDoneLabel: View {
 struct MealPrepLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: MealPrepActivityAttributes.self) { context in
-            MealPrepLockScreenView(attributes: context.attributes, state: context.state, isStale: context.isStale)
+            MealPrepLockScreenView(state: context.state, isStale: context.isStale, style: .lockScreen)
                 .activityBackgroundTint(WidgetPalette.canvas)
-                .activitySystemActionForegroundColor(WidgetPalette.volt)
+                .activitySystemActionForegroundColor(WidgetTheme.current.onCanvas)
                 .widgetURL(FormLink.mealPrep)
         } dynamicIsland: { context in
             let state = context.state
             let timer = state.timerInterval(at: .now)
+            let style = ActivityStyle.island
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    ActivitySymbol(symbol: state.isFinished ? "checkmark.circle.fill" : "frying.pan", size: 44)
-                        .padding(.leading, 4)
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(state.isFinished ? "Prep done" : state.stepTitle).font(.headline).lineLimit(1)
-                        if !state.isFinished {
-                            Label("Step \(state.stepNumber) of \(state.stepCount)", systemImage: "list.number")
-                                .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    ActivitySymbol(symbol: state.isFinished ? "checkmark" : "frying.pan", style: style)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if let timer {
                         Text(timerInterval: timer, countsDown: true)
-                            .font(.system(.title3, design: .rounded, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(WidgetPalette.volt)
+                            .font(WidgetFont.numeral(28, relativeTo: .title))
+                            .foregroundStyle(style.accent)
                             .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 80, alignment: .trailing)
-                            .padding(.trailing, 4)
+                            .frame(maxWidth: 90, alignment: .trailing)
                     }
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    ActivityTitle(title: state.isFinished ? "Prep done" : state.stepTitle,
+                                  subtitle: state.isFinished ? nil : "Step \(state.stepNumber) of \(state.stepCount)", style: style)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Group {
-                        if let timer {
-                            ProgressView(timerInterval: timer, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
-                                .tint(WidgetPalette.volt)
-                        } else {
-                            ActivityProgressBar(progress: state.stepProgress)
-                        }
-                    }
-                    .padding(.horizontal, 4)
+                    MealPrepProgress(state: state, timer: timer, style: style).padding(.top, 4)
                 }
             } compactLeading: {
-                Image(systemName: "frying.pan")
-                    .foregroundStyle(WidgetPalette.volt)
-                    .accessibilityLabel("Meal prep")
+                Image(systemName: "frying.pan").foregroundStyle(style.accent).accessibilityLabel("Meal prep")
             } compactTrailing: {
                 if let timer {
                     Text(timerInterval: timer, countsDown: true)
-                        .monospacedDigit()
+                        .font(WidgetFont.numeral(15, relativeTo: .body))
                         .frame(maxWidth: 44)
-                        .foregroundStyle(WidgetPalette.volt)
+                        .foregroundStyle(style.accent)
                 } else {
-                    Text("\(state.stepNumber)/\(state.stepCount)").monospacedDigit()
+                    Text("\(state.stepNumber)/\(state.stepCount)").font(WidgetFont.numeral(15, relativeTo: .body)).foregroundStyle(style.ink)
                         .accessibilityLabel("Step \(state.stepNumber) of \(state.stepCount)")
                 }
             } minimal: {
                 if let timer {
                     ProgressView(timerInterval: timer, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
                         .progressViewStyle(.circular)
-                        .tint(WidgetPalette.volt)
+                        .tint(style.accent)
                         .accessibilityLabel("Prep timer")
                 } else {
-                    ActivityProgressRing(progress: state.stepProgress)
+                    ActivityRing(progress: state.stepProgress, style: style)
                         .accessibilityLabel("Step \(state.stepNumber) of \(state.stepCount)")
                 }
             }
             .widgetURL(FormLink.mealPrep)
-            .keylineTint(WidgetPalette.volt)
+            .keylineTint(style.accent)
+        }
+    }
+}
+
+private struct MealPrepProgress: View {
+    let state: MealPrepActivityAttributes.ContentState
+    let timer: ClosedRange<Date>?
+    let style: ActivityStyle
+
+    var body: some View {
+        if let timer {
+            ProgressView(timerInterval: timer, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+                .tint(style.accent)
+        } else {
+            ActivityProgressBar(progress: state.stepProgress, style: style)
         }
     }
 }
 
 struct MealPrepLockScreenView: View {
-    let attributes: MealPrepActivityAttributes
     let state: MealPrepActivityAttributes.ContentState
     let isStale: Bool
+    let style: ActivityStyle
 
     var body: some View {
         let timer = state.timerInterval(at: .now)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 12) {
-                ActivitySymbol(symbol: state.isFinished ? "checkmark.circle.fill" : "frying.pan", size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(state.isFinished ? "Prep done" : state.stepTitle)
-                        .font(.headline).foregroundStyle(.white).lineLimit(2)
-                    if !state.isFinished {
-                        Label("Step \(state.stepNumber) of \(state.stepCount)", systemImage: "list.number")
-                            .font(.subheadline.monospacedDigit()).foregroundStyle(.white.opacity(0.8))
-                    }
-                }
+                ActivitySymbol(symbol: state.isFinished ? "checkmark" : "frying.pan", style: style)
+                ActivityTitle(title: state.isFinished ? "Prep done" : state.stepTitle,
+                              subtitle: state.isFinished ? nil : "Step \(state.stepNumber) of \(state.stepCount)", style: style)
                 Spacer(minLength: 8)
                 if let timer {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Image(systemName: "timer")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.8))
-                            .accessibilityLabel("Timer")
-                        Text(timerInterval: timer, countsDown: true)
-                            .font(.system(.title2, design: .rounded, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(WidgetPalette.volt)
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 96, alignment: .trailing)
-                    }
+                    Text(timerInterval: timer, countsDown: true)
+                        .font(WidgetFont.numeral(40, relativeTo: .title))
+                        .foregroundStyle(style.ink)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 120, alignment: .trailing)
+                        .minimumScaleFactor(0.6)
                 }
             }
-            if let timer {
-                ProgressView(timerInterval: timer, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
-                    .tint(WidgetPalette.volt)
-            } else {
-                ActivityProgressBar(progress: state.stepProgress)
+            MealPrepProgress(state: state, timer: timer, style: style)
+            if isStale { StaleNote(style: style) }
+        }
+        .padding(16)
+    }
+}
+
+// MARK: - Walk
+
+struct WalkLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: WalkActivityAttributes.self) { context in
+            WalkLockScreenView(attributes: context.attributes, state: context.state, style: .lockScreen)
+                .activityBackgroundTint(WidgetPalette.canvas)
+                .activitySystemActionForegroundColor(WidgetTheme.current.onCanvas)
+                .widgetURL(FormLink.today)
+        } dynamicIsland: { context in
+            let state = context.state
+            let goal = context.attributes.goalSteps
+            let style = ActivityStyle.island
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    WalkGoalRing(steps: state.steps, goal: goal, style: style).frame(width: 52, height: 52)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    WalkClock(state: state).font(WidgetFont.numeral(28, relativeTo: .title)).foregroundStyle(style.ink)
+                        .frame(maxWidth: 100, alignment: .trailing)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    ActivityTitle(title: "\(WidgetFormat.number(Double(state.steps))) steps",
+                                  subtitle: WidgetFormat.distance(meters: state.distanceMeters), style: style)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    if !state.isFinished { WalkButtons(state: state, style: style).padding(.top, 4) }
+                }
+            } compactLeading: {
+                Image(systemName: state.isPaused ? "pause.fill" : "figure.walk")
+                    .foregroundStyle(style.accent)
+                    .accessibilityLabel(state.isPaused ? "Walk paused" : "Walking")
+            } compactTrailing: {
+                Text(WidgetFormat.compact(Double(state.steps)))
+                    .font(WidgetFont.numeral(15, relativeTo: .body))
+                    .foregroundStyle(style.ink)
+                    .accessibilityLabel("\(state.steps) steps")
+            } minimal: {
+                WalkGoalRing(steps: state.steps, goal: goal, style: style, lineWidth: 3)
+                    .accessibilityLabel("\(state.steps) of \(goal) steps")
             }
-            if isStale {
-                Label("Open FORM", systemImage: "arrow.clockwise")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.8))
+            .widgetURL(FormLink.today)
+            .keylineTint(style.accent)
+        }
+    }
+}
+
+/// Elapsed walk time, frozen while paused.
+private struct WalkClock: View {
+    let state: WalkActivityAttributes.ContentState
+
+    var body: some View {
+        Text(timerInterval: state.timerStart...Date.distantFuture, pauseTime: state.pausedAt, countsDown: false, showsHours: true)
+            .multilineTextAlignment(.trailing)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+    }
+}
+
+private struct WalkGoalRing: View {
+    let steps: Int
+    let goal: Int
+    let style: ActivityStyle
+    var lineWidth: CGFloat = 6
+
+    var body: some View {
+        let progress = Double(steps) / Double(max(goal, 1))
+        ZStack {
+            Circle().stroke(style.track, lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: CGFloat(min(max(progress, 0.02), 1)))
+                .stroke(style.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            if lineWidth > 4 {
+                Image(systemName: progress >= 1 ? "checkmark" : "figure.walk")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(style.ink)
             }
+        }
+        .padding(lineWidth / 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(steps) of \(goal) steps")
+    }
+}
+
+private struct WalkButtons: View {
+    let state: WalkActivityAttributes.ContentState
+    let style: ActivityStyle
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(intent: ToggleWalkPauseIntent()) {
+                Label(state.isPaused ? "Resume" : "Pause", systemImage: state.isPaused ? "play.fill" : "pause.fill")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Capsule().fill(style.track))
+                    .foregroundStyle(style.ink)
+            }
+            .accessibilityIdentifier("activity.walk.pause")
+            Button(intent: EndWalkIntent()) {
+                Label("End", systemImage: "stop.fill")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Capsule().fill(style.accent))
+                    .foregroundStyle(style.onAccent)
+            }
+            .accessibilityIdentifier("activity.walk.end")
+        }
+        .font(WidgetFont.label(15, weight: .semibold, relativeTo: .subheadline))
+        .buttonStyle(.plain)
+    }
+}
+
+struct WalkLockScreenView: View {
+    let attributes: WalkActivityAttributes
+    let state: WalkActivityAttributes.ContentState
+    let style: ActivityStyle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 14) {
+                WalkGoalRing(steps: state.steps, goal: attributes.goalSteps, style: style).frame(width: 60, height: 60)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(WidgetFormat.number(Double(state.steps)))
+                        .font(WidgetFont.numeral(44))
+                        .kerning(-0.44)
+                        .foregroundStyle(style.ink)
+                        .contentTransition(.numericText())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(state.isFinished ? "Walk done" : "of \(WidgetFormat.number(Double(attributes.goalSteps))) steps")
+                        .font(WidgetFont.label(13))
+                        .foregroundStyle(style.ink2)
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    WalkClock(state: state).font(WidgetFont.numeral(22, relativeTo: .title3)).foregroundStyle(style.ink)
+                    Text(WidgetFormat.distance(meters: state.distanceMeters))
+                        .font(WidgetFont.label(13))
+                        .foregroundStyle(style.ink2)
+                }
+                .frame(maxWidth: 110, alignment: .trailing)
+            }
+            if !state.isFinished { WalkButtons(state: state, style: style) }
+        }
+        .padding(16)
+    }
+}
+
+// MARK: - Bedtime
+
+struct BedtimeLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: BedtimeActivityAttributes.self) { context in
+            BedtimeLockScreenView(state: context.state, style: .night)
+                .activityBackgroundTint(WidgetTheme.current.night)
+                .activitySystemActionForegroundColor(.white)
+                .widgetURL(FormLink.sleep)
+        } dynamicIsland: { context in
+            let state = context.state
+            let style = ActivityStyle.night
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    ActivitySymbol(symbol: state.isInBed ? "bed.double.fill" : "moon.zzz.fill", style: style)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    BedtimeCountdown(state: state).font(WidgetFont.numeral(28, relativeTo: .title)).foregroundStyle(style.accent)
+                        .frame(maxWidth: 100, alignment: .trailing)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    ActivityTitle(title: state.isInBed ? "Sleep well" : "Bedtime \(state.bedtime.formatted(date: .omitted, time: .shortened))",
+                                  subtitle: "Wake \(state.wake.formatted(date: .omitted, time: .shortened))", style: style)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    if !state.isInBed { BedtimeButtons(style: style).padding(.top, 4) }
+                }
+            } compactLeading: {
+                Image(systemName: "moon.zzz.fill").foregroundStyle(style.accent).accessibilityLabel("Bedtime")
+            } compactTrailing: {
+                BedtimeCountdown(state: state)
+                    .font(WidgetFont.numeral(15, relativeTo: .body))
+                    .frame(maxWidth: 52)
+                    .foregroundStyle(style.accent)
+            } minimal: {
+                Image(systemName: "moon.zzz.fill").foregroundStyle(style.accent).accessibilityLabel("Bedtime")
+            }
+            .widgetURL(FormLink.sleep)
+            .keylineTint(style.accent)
+        }
+    }
+}
+
+/// Counts down to bedtime; once it passes, says so instead of showing a negative clock.
+private struct BedtimeCountdown: View {
+    let state: BedtimeActivityAttributes.ContentState
+
+    var body: some View {
+        let now = Date.now
+        if state.bedtime > now, !state.isInBed {
+            Text(timerInterval: now...state.bedtime, countsDown: true)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        } else {
+            Text(state.isInBed ? "Zzz" : "Now").lineLimit(1)
+        }
+    }
+}
+
+private struct BedtimeButtons: View {
+    let style: ActivityStyle
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(intent: SnoozeBedtimeIntent()) {
+                Label("15 min", systemImage: "clock.arrow.circlepath")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Capsule().fill(style.track))
+                    .foregroundStyle(style.ink)
+            }
+            .accessibilityLabel("Snooze bedtime 15 minutes")
+            .accessibilityIdentifier("activity.bedtime.snooze")
+            Button(intent: InBedIntent()) {
+                Label("I'm in bed", systemImage: "bed.double.fill")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Capsule().fill(style.accent))
+                    .foregroundStyle(style.onAccent)
+            }
+            .accessibilityIdentifier("activity.bedtime.inBed")
+        }
+        .font(WidgetFont.label(15, weight: .semibold, relativeTo: .subheadline))
+        .buttonStyle(.plain)
+    }
+}
+
+struct BedtimeLockScreenView: View {
+    let state: BedtimeActivityAttributes.ContentState
+    let style: ActivityStyle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                ActivitySymbol(symbol: state.isInBed ? "bed.double.fill" : "moon.zzz.fill", style: style)
+                VStack(alignment: .leading, spacing: 0) {
+                    if state.isInBed {
+                        Text("Sleep well").font(WidgetFont.numeral(34, relativeTo: .title)).foregroundStyle(style.ink)
+                    } else {
+                        BedtimeCountdown(state: state).font(WidgetFont.numeral(44)).kerning(-0.44).foregroundStyle(style.ink)
+                    }
+                    Text(state.isInBed ? "Lights out, phone down" : "until bedtime\(state.snoozedMinutes > 0 ? ", +\(state.snoozedMinutes) min" : "")")
+                        .font(WidgetFont.label(13))
+                        .foregroundStyle(style.ink2)
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Label(state.wake.formatted(date: .omitted, time: .shortened), systemImage: "alarm.fill")
+                        .font(WidgetFont.numeral(17, relativeTo: .headline))
+                        .foregroundStyle(style.accent)
+                    Text("\(WidgetFormat.duration(minutes: state.sleepOpportunity / 60)) in bed")
+                        .font(WidgetFont.label(12))
+                        .foregroundStyle(style.ink2)
+                }
+            }
+            if !state.isInBed { BedtimeButtons(style: style) }
         }
         .padding(16)
     }
@@ -318,51 +556,80 @@ struct MealPrepLockScreenView: View {
 
 // MARK: - Pieces
 
-/// A symbol in a volt-tinted circle.
+/// A symbol in a soft accent circle.
 struct ActivitySymbol: View {
     let symbol: String
+    let style: ActivityStyle
     var size: CGFloat = 44
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: size * 0.46, weight: .semibold))
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(WidgetPalette.volt)
+            .font(.system(size: size * 0.44, weight: .bold))
+            .foregroundStyle(style.onAccent)
             .frame(width: size, height: size)
-            .background(Circle().fill(WidgetPalette.volt.opacity(0.18)))
+            .background(Circle().fill(style.accent))
             .accessibilityHidden(true)
     }
 }
 
-/// Volt capsule on the canvas track.
+struct ActivityTitle: View {
+    let title: String
+    let subtitle: String?
+    let style: ActivityStyle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(WidgetFont.label(17, weight: .semibold, relativeTo: .headline)).foregroundStyle(style.ink)
+            if let subtitle {
+                Text(subtitle).font(WidgetFont.label(13)).foregroundStyle(style.ink2).monospacedDigit()
+            }
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Accent capsule on a faint track.
 struct ActivityProgressBar: View {
     let progress: Double
+    let style: ActivityStyle
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(WidgetPalette.canvasTrack)
-                Capsule().fill(WidgetPalette.volt)
-                    .frame(width: max(6, geo.size.width * CGFloat(min(max(progress, 0), 1))))
+                Capsule().fill(style.track)
+                Capsule().fill(style.accent)
+                    .frame(width: max(8, geo.size.width * CGFloat(min(max(progress, 0), 1))))
             }
         }
-        .frame(height: 6)
+        .frame(height: 8)
         .accessibilityHidden(true)
     }
 }
 
-/// Small progress ring for the minimal Dynamic Island.
-struct ActivityProgressRing: View {
+/// Small progress ring for the minimal island.
+struct ActivityRing: View {
     let progress: Double
+    let style: ActivityStyle
 
     var body: some View {
         ZStack {
-            Circle().stroke(WidgetPalette.volt.opacity(0.25), lineWidth: 3)
+            Circle().stroke(style.track, lineWidth: 3)
             Circle()
                 .trim(from: 0, to: CGFloat(min(max(progress, 0.02), 1)))
-                .stroke(WidgetPalette.volt, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .stroke(style.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
         .padding(2)
+    }
+}
+
+private struct StaleNote: View {
+    let style: ActivityStyle
+
+    var body: some View {
+        Label("Open FORM to refresh", systemImage: "arrow.clockwise")
+            .font(WidgetFont.label(12))
+            .foregroundStyle(style.ink2)
     }
 }

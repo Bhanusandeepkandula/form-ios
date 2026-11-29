@@ -59,15 +59,14 @@ struct WorkoutHistoryView: View {
     }
 
     var body: some View {
-        ScreenScroll {
+        ScreenScroll(funFact: .exercise) {
             VStack(alignment: .leading, spacing: Space.m) {
                 DemoBanner()
                 Numeral(value: "\(sessions.count)", unit: sessions.count == 1 ? "workout" : "workouts", style: .numeralHero)
-                HStack(spacing: Space.s) {
-                    StatTile(symbol: "calendar", value: "\(last30Days.count)", label: "Last 30 days")
-                    StatTile(symbol: "figure.walk", value: "\(last30Days.map(\.activeMinutes).reduce(0, +))", unit: "min",
-                             label: "Active, 30 days")
-                }
+                TrackerStats([
+                    TrackerStatItem(value: "\(last30Days.count)", label: "Last 30 days"),
+                    TrackerStatItem(value: "\(last30Days.map(\.activeMinutes).reduce(0, +))", unit: "min", label: "Active, 30 days"),
+                ])
             }
         } content: {
             Panel(title: "By week") {
@@ -85,7 +84,7 @@ struct WorkoutHistoryView: View {
             Panel(title: "Sessions") {
                 ContentStateView(state: sessions.isEmpty ? .empty : .loaded(sessions),
                                  emptyTitle: "Nothing logged yet",
-                                 emptyMessage: "Start a session from Training") { list in
+                                 emptyMessage: "Log a workout or start one from Exercise.") { list in
                     VStack(spacing: 0) {
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, session in
                             if i > 0 { RowDivider() }
@@ -108,7 +107,7 @@ struct WorkoutHistoryView: View {
             TrainingSheetHost {
                 if let record = sessions.first(where: { $0.id == item.value }) { WorkoutSummaryView(session: record) }
             }
-            .formSheet()
+            .formSheetStyle()
         }
     }
 
@@ -130,7 +129,7 @@ private struct HistoryRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            SymbolTile(symbol: session.hadPain ? "exclamationmark.triangle.fill" : session.focus.symbol,
+            SymbolTile(symbol: session.hadPain ? "exclamationmark.triangle.fill" : session.symbol,
                        tint: session.hadPain ? tone.attention : nil, size: 36)
             LinkRow(title: session.title, detail: detail)
         }

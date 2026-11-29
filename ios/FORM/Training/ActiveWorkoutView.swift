@@ -62,7 +62,7 @@ struct ActiveWorkoutView: View {
     }
 
     private var workout: some View {
-        ScreenScroll {
+        ScreenScroll(funFact: .exercise) {
             header
         } content: {
             if let emergency {
@@ -119,7 +119,7 @@ struct ActiveWorkoutView: View {
                             options: options(for: target.order)) { chosen in
                 apply(chosen, to: target.order)
             }
-            .formSheet()
+            .formSheetStyle()
         }
         .task(id: restEndsAt) {
             guard let end = restEndsAt else { return }

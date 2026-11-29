@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import FormCore
 
-/// What the portion editor is sizing.
+/// What the portion step is sizing.
 enum LoggableItem: Hashable, Identifiable {
     case food(String)
     case recipe(String)
@@ -22,42 +22,56 @@ enum LogRoute: Hashable {
     case item(LoggableItem)
     /// A planned `MealLog`, eaten in another amount.
     case planned(UUID)
+    case quickAdd
 }
 
-/// "Log meal": pick the slot, tap "Ate as planned" or find something else, then size it.
-/// Present with `.environment(NutritionStore)` and `.formSheet(detents: [.large])`.
+/// "Log meal" in three steps: what did you eat (type, scan, recent, favourite or the plan), how
+/// much (big portion choices), look right (review), then a success screen with Undo.
+/// Present with `.formSheetStyle()`. Uses the presenter's `NutritionStore` when there is one.
 struct FoodLogSheet: View {
     @Environment(AppModel.self) private var model
-    @Environment(NutritionStore.self) private var store
+    @Environment(NutritionStore.self) private var injectedStore: NutritionStore?
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \SavedMeal.lastUsedAt, order: .reverse) private var saved: [SavedMeal]
     @Query(sort: \MealLog.slot) private var allMeals: [MealLog]
+    @State private var ownStore = NutritionStore()
     @State private var query = ""
-    @State private var scope: Scope = .recipes
-    @State private var path: [LogRoute] = []
+    @State private var path: [LogRoute]
     @State private var slot: MealSlot
     @State private var library: [Recipe] = []
     @State private var perServing: [String: Nutrients] = [:]
     @State private var didSetUp = false
+    @State private var receipt: LogReceipt?
+    @State private var scanning = false
     @FocusState private var searchFocused: Bool
 
     let initialSlot: MealSlot?
     /// The planned meal that opened the sheet (Today's next meal or a planned row).
     let plannedMealID: UUID?
 
-    init(initialSlot: MealSlot? = nil, plannedMealID: UUID? = nil) {
+    /// `item` opens straight on its portion step (a recipe's "Log it").
+    init(initialSlot: MealSlot? = nil, plannedMealID: UUID? = nil, item: LoggableItem? = nil) {
         self.initialSlot = initialSlot
         self.plannedMealID = plannedMealID
         _slot = State(initialValue: initialSlot ?? MealLogging.defaultSlot(for: .now))
+        _path = State(initialValue: item.map { [.item($0)] } ?? [])
     }
 
-    enum Scope: String, CaseIterable, Identifiable {
-        case recents = "Recents", favourites = "Favourites", recipes = "Recipes", foods = "Foods"
-        var id: String { rawValue }
+    private var store: NutritionStore { injectedStore ?? ownStore }
+
+    /// "2 roti" searches for roti and starts the portion at 2.
+    private var parsed: (quantity: Double?, text: String) {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        let parts = text.split(separator: " ", maxSplits: 1)
+        if parts.count == 2, let q = Double(parts[0].replacingOccurrences(of: ",", with: ".")), q > 0, q <= 20 {
+            return (q, String(parts[1]))
+        }
+        return (nil, text)
     }
 
-    private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
+    private var trimmed: String { parsed.text }
     private var mine: [SavedMeal] { saved.filter { $0.isDemo == model.isDemo } }
 
     private var todays: [MealLog] {
@@ -71,58 +85,60 @@ struct FoodLogSheet: View {
         return todays.first { $0.slot == slot.order && $0.status == .planned }
     }
 
-    private func matches(_ name: String) -> Bool {
-        trimmed.isEmpty || name.localizedStandardContains(trimmed)
+    private func matches(_ name: String) -> Bool { name.localizedStandardContains(trimmed) }
+
+    private var favourites: [SavedMeal] { mine.filter(\.isFavourite).prefix(6).map { $0 } }
+    private var recents: [SavedMeal] { mine.filter { !$0.isFavourite }.prefix(6).map { $0 } }
+
+    private var savedMatches: [SavedMeal] { Array(mine.filter { matches($0.name) }.prefix(5)) }
+
+    private var recipeMatches: [Recipe] {
+        Array(library.filter { matches($0.name) || $0.summary.localizedStandardContains(trimmed) }.prefix(12))
     }
 
-    private var recents: [SavedMeal] { Array(mine.filter { matches($0.name) }.prefix(12)) }
-    private var favourites: [SavedMeal] { mine.filter { $0.isFavourite && matches($0.name) } }
-
-    private var recipes: [Recipe] {
-        guard !trimmed.isEmpty else { return library }
-        return library.filter { $0.name.localizedStandardContains(trimmed) || $0.summary.localizedStandardContains(trimmed) }
+    private var foodMatches: [Food] {
+        Array(store.catalog.search(trimmed, diet: store.diet(model), allergies: store.allergies(model))
+            .filter { !$0.isSeasoning }.prefix(20))
     }
 
-    private var foods: [Food] {
-        store.catalog.search(query, diet: store.diet(model), allergies: store.allergies(model)).filter { !$0.isSeasoning }
-    }
+    /// Recipe ideas for the slot when nothing has been logged yet.
+    private var ideas: [Recipe] { Array(library.filter { $0.slots.contains(slot) }.prefix(5)) }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            ScreenScroll {
-                MealSlotPicker(selection: $slot)
-            } content: {
-                if let planned { plannedCard(planned) }
-                Picker("Search in", selection: $scope) {
-                    ForEach(Scope.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("foodLog.scope")
-                results
-            }
-            .animation(Motion.step, value: slot)
-            .navigationTitle("Log meal")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: "Pesarattu, perugu, chicken")
-            .searchFocused($searchFocused)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                        .accessibilityIdentifier("logMeal.cancel")
-                }
-            }
-            .navigationDestination(for: LogRoute.self) { route in
-                switch route {
-                case .item(let item):
-                    PortionEditorView(item: item, initialSlot: slot) { dismiss() }
-                case .planned(let id):
-                    PlannedPortionView(mealID: id) { dismiss() }
+        Group {
+            if let receipt {
+                FoodLoggedView(receipt: receipt, todayKcal: DayLedger(entries: todays.map(\.entry)).eatenKcal,
+                               target: model.plan?.calories, onUndo: { undo(receipt) }, onDone: { dismiss() })
+                    .transition(.opacity)
+            } else if scanning {
+                ScanFlowView(host: ScanHost(save: { meal in
+                    finish(MealLogWriter.logScan(meal, slot: slot, context: context, isDemo: model.isDemo))
+                    scanning = false
+                }, dismissesOnSave: false), onClose: { scanning = false })
+                .transition(.opacity)
+            } else {
+                NavigationStack(path: $path) {
+                    findStep
+                        .navigationDestination(for: LogRoute.self) { route in destination(route) }
                 }
             }
         }
+        .environment(store)
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: receipt)
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: scanning)
         .task { setUp() }
+    }
+
+    @ViewBuilder
+    private func destination(_ route: LogRoute) -> some View {
+        switch route {
+        case .item(let item):
+            PortionEditorView(item: item, slot: $slot, initialQuantity: parsed.quantity, onLogged: finish)
+        case .planned(let id):
+            PlannedPortionView(mealID: id, onLogged: finish)
+        case .quickAdd:
+            FoodQuickAddView(slot: $slot, initialName: trimmed, onLogged: finish)
+        }
     }
 
     private func setUp() {
@@ -132,7 +148,6 @@ struct FoodLogSheet: View {
            let s = MealLogging.slot(order: meal.slot) {
             slot = s
         }
-        scope = mine.isEmpty ? .recipes : .recents
         library = store.library(model).sorted { $0.name < $1.name }
         var map: [String: Nutrients] = [:]
         for recipe in library {
@@ -141,25 +156,210 @@ struct FoodLogSheet: View {
         perServing = map
     }
 
+    private func finish(_ r: LogReceipt) {
+        searchFocused = false
+        receipt = r
+    }
+
+    private func undo(_ r: LogReceipt) {
+        MealLogWriter.undo(r, context: context)
+        receipt = nil
+        path = []
+    }
+
+    // MARK: Step 1
+
+    private var findStep: some View {
+        FoodStepScroll {
+            FoodStepHeader(step: 0, title: "What did you eat?")
+            MealSlotPicker(selection: $slot, compact: true)
+            searchField
+            if trimmed.isEmpty { home } else { results }
+        }
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: trimmed.isEmpty)
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: slot)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button { dismiss() } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("logMeal.cancel")
+            }
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Palette.inkSecondary)
+                .accessibilityHidden(true)
+            TextField("Type it, like 2 roti or dal", text: $query)
+                .textStyle(.body)
+                .foregroundStyle(Palette.ink)
+                .focused($searchFocused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .onSubmit { searchFocused = false }
+                .accessibilityLabel("Search foods and recipes")
+                .accessibilityIdentifier("foodLog.search")
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Palette.inkTertiary)
+                        .frame(width: Size.minTouch, height: Size.minTouch)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.leading, Space.m)
+        .frame(minHeight: 56)
+        .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.elevated))
+        .contentShape(Rectangle())
+        .onTapGesture { searchFocused = true }
+    }
+
+    private var entryTiles: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s) { tiles }
+            VStack(spacing: Space.s) { tiles }
+        }
+    }
+
+    @ViewBuilder
+    private var tiles: some View {
+        FoodEntryTile(art: "scan-plate", symbol: "camera.viewfinder", title: "Scan a photo",
+                      detail: "FORM estimates, you check") { scanning = true }
+            .accessibilityIdentifier("foodLog.scan")
+        FoodEntryTile(art: "search-bowl", symbol: "square.and.pencil", title: "Add by hand",
+                      detail: "Your own numbers") { path.append(.quickAdd) }
+            .accessibilityIdentifier("foodLog.quickAdd")
+    }
+
+    @ViewBuilder
+    private var home: some View {
+        if let planned { plannedCard(planned) }
+        entryTiles
+        if !favourites.isEmpty { savedPanel("Favourites", favourites) }
+        if !recents.isEmpty { savedPanel("Recent", recents) }
+        if mine.isEmpty, !ideas.isEmpty {
+            GroupedPanel("Ideas for \(slot.title.lowercased())") {
+                ForEach(ideas) { recipeRow($0) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        let yours = savedMatches, recipes = recipeMatches, foods = foodMatches
+        if yours.isEmpty && recipes.isEmpty && foods.isEmpty {
+            VStack(spacing: Space.s) {
+                LoggingArt(name: "search-bowl", symbol: "magnifyingglass", size: 120)
+                Text("No match for \(trimmed)").textStyle(.headline).foregroundStyle(Palette.ink)
+                    .multilineTextAlignment(.center)
+                Text("Try the Telugu or Hindi name, scan it, or add it by hand.")
+                    .textStyle(.callout).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("foodLog.noMatch")
+            entryTiles
+        } else {
+            if !yours.isEmpty { savedPanel("Yours", yours) }
+            if !recipes.isEmpty {
+                GroupedPanel("Recipes") { ForEach(recipes) { recipeRow($0) } }
+            }
+            if !foods.isEmpty {
+                GroupedPanel("Foods") { ForEach(foods) { foodRow($0) } }
+            }
+        }
+    }
+
+    // MARK: Rows
+
+    private func savedPanel(_ title: String, _ meals: [SavedMeal]) -> some View {
+        GroupedPanel(title) {
+            ForEach(meals) { meal in
+                HStack(spacing: Space.xs) {
+                    NavigationLink(value: LogRoute.item(.saved(meal.id))) {
+                        LogItemRow(title: meal.name, art: art(for: meal), symbol: meal.recipeID == nil && meal.foodID != nil ? "fork.knife" : nil,
+                                   kcal: meal.kcal, proteinG: meal.proteinG, isFavourite: meal.isFavourite, showsChevron: false)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("foodLog.saved.\(meal.id.uuidString)")
+                    Button { logAgain(meal) } label: {
+                        Image(systemName: "plus")
+                            .font(.body.weight(.bold))
+                            .foregroundStyle(Palette.onPanelAccent)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Palette.panelAccent))
+                            .frame(width: Size.minTouch, height: Size.minTouch)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Log \(meal.name) again for \(slot.title.lowercased())")
+                    .accessibilityIdentifier("foodLog.again.\(meal.id.uuidString)")
+                }
+            }
+        }
+    }
+
+    private func recipeRow(_ recipe: Recipe) -> some View {
+        let n = perServing[recipe.id]
+        return NavigationLink(value: LogRoute.item(.recipe(recipe.id))) {
+            LogItemRow(title: recipe.name, art: FoodArtCategory.category(for: recipe), kcal: n?.kcal, proteinG: n?.proteinG,
+                       portion: "1 serving")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("foodLog.recipe.\(recipe.id)")
+    }
+
+    private func foodRow(_ food: Food) -> some View {
+        let measure = MealLogging.measures(for: food).first
+        let n = measure.flatMap { MealLogging.nutrients(food, $0, quantity: $0.defaultQuantity) }
+        return NavigationLink(value: LogRoute.item(.food(food.id))) {
+            LogItemRow(title: food.plainName, art: FoodArtCategory.category(name: food.plainName), symbol: food.category.symbol,
+                       kcal: n?.kcal, proteinG: n?.proteinG,
+                       portion: measure.map { "\(MealLogging.quantityText($0.defaultQuantity)) \($0.unitText($0.defaultQuantity))" })
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("foodLog.food.\(food.id)")
+    }
+
+    private func art(for meal: SavedMeal) -> FoodArtCategory? {
+        if let id = meal.recipeID, let recipe = library.first(where: { $0.id == id }) {
+            return FoodArtCategory.category(for: recipe)
+        }
+        return FoodArtCategory.category(name: meal.name)
+    }
+
+    /// One tap: the same amount as last time, into the chosen slot.
+    private func logAgain(_ meal: SavedMeal) {
+        let source: FoodLogSource = meal.recipeID != nil ? .recipe : (meal.foodID != nil ? .catalog : .manual)
+        let draft = FoodLogDraft(name: meal.name, slot: slot,
+                                 nutrients: Nutrients(kcal: meal.kcal, proteinG: meal.proteinG, carbsG: meal.carbsG, fatG: meal.fatG),
+                                 foodID: meal.foodID, recipeID: meal.recipeID, grams: meal.grams, servings: meal.servings,
+                                 unit: meal.unit, source: source, isFavourite: meal.isFavourite)
+        finish(MealLogWriter.log(draft, context: context, isDemo: model.isDemo).receipt)
+    }
+
     // MARK: Planned
 
     private func plannedCard(_ meal: MealLog) -> some View {
-        VStack(spacing: Space.s) {
-            Button { ateAsPlanned(meal) } label: {
-                HeroCard(symbol: "checkmark", title: "Ate as planned",
-                         subtitle: "\(meal.name), \(Format.number(meal.kcal)) kcal") {
-                    Image(systemName: slot.symbol)
-                        .font(.title2.weight(.semibold))
-                        .symbolRenderingMode(.hierarchical)
-                        .accessibilityHidden(true)
+        PastelCard(.lemon) {
+            HStack(spacing: Space.s) {
+                FoodArt(category: FoodArtCategory.category(name: meal.name), size: 64, backdrop: false)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Planned for \(slot.title.lowercased())").textStyle(.footnote).foregroundStyle(.secondary)
+                    Text(meal.name).textStyle(.headline).lineLimit(2)
+                    Text("\(Format.number(meal.kcal)) kcal").textStyle(.footnote).monospacedDigit().foregroundStyle(.secondary)
                 }
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Logs \(meal.name) for \(slot.title.lowercased())")
-            .accessibilityIdentifier("meal.status.eaten")
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: Space.s) { plannedActions(meal) }
-                VStack(spacing: Space.s) { plannedActions(meal) }
+                HStack(spacing: Space.xs) { plannedActions(meal) }
+                VStack(spacing: Space.xs) { plannedActions(meal) }
             }
         }
         .transition(.opacity.combined(with: .move(edge: .top)))
@@ -167,99 +367,53 @@ struct FoodLogSheet: View {
 
     @ViewBuilder
     private func plannedActions(_ meal: MealLog) -> some View {
-        SecondaryButton(title: "Something else", systemImage: "magnifyingglass") {
-            searchFocused = true
+        Button { finish(MealLogWriter.markPlanned(meal, context: context)) } label: {
+            Label("Ate it", systemImage: "checkmark")
+                .textStyle(.headline)
+                .foregroundStyle(Color.white)
+                .frame(maxWidth: .infinity, minHeight: Size.pill)
+                .background(Capsule().fill(Color(hex: 0x0B0A1F)))
+                .contentShape(Capsule())
         }
-        .accessibilityIdentifier("logMeal.somethingElse")
-        SecondaryButton(title: "Adjust portion", systemImage: "slider.horizontal.3") {
-            path.append(.planned(meal.id))
+        .buttonStyle(.plain)
+        .accessibilityHint("Logs \(meal.name) for \(slot.title.lowercased())")
+        .accessibilityIdentifier("meal.status.eaten")
+        Button { path.append(.planned(meal.id)) } label: {
+            Text("Other amount")
+                .textStyle(.headline)
+                .frame(maxWidth: .infinity, minHeight: Size.pill)
+                .background(Capsule().stroke(Color(hex: 0x0B0A1F).opacity(0.3), lineWidth: 1))
+                .contentShape(Capsule())
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("logMeal.adjust")
     }
+}
 
-    private func ateAsPlanned(_ meal: MealLog) {
-        let receipt = MealLogWriter.markPlanned(meal, context: context)
-        LogToastCenter.shared.show(receipt)
-        dismiss()
-    }
+/// A big illustrated way in: scan a photo, add by hand.
+struct FoodEntryTile: View {
+    @Environment(\.surfaceTone) private var tone
+    let art: String
+    let symbol: String
+    let title: String
+    let detail: String
+    let action: @MainActor () -> Void
 
-    // MARK: Results
-
-    @ViewBuilder
-    private var results: some View {
-        switch scope {
-        case .recents: savedPanel(recents, empty: "No recent meals")
-        case .favourites: savedPanel(favourites, empty: "No favourites yet")
-        case .recipes: recipesPanel
-        case .foods: foodsPanel
-        }
-    }
-
-    private func savedPanel(_ meals: [SavedMeal], empty: String) -> some View {
-        Panel(title: scope.rawValue) {
-            ContentStateView(state: meals.isEmpty ? .empty : .loaded(meals), emptyTitle: empty,
-                             emptyMessage: trimmed.isEmpty ? "Logged meals show up here." : "Try Recipes or Foods.") { list in
-                LazyVStack(spacing: 0) {
-                    ForEach(list) { meal in
-                        NavigationLink(value: LogRoute.item(.saved(meal.id))) {
-                            LogItemRow(title: meal.name, art: art(for: meal), symbol: meal.recipeID == nil ? "fork.knife" : nil,
-                                       kcal: meal.kcal, proteinG: meal.proteinG, isFavourite: meal.isFavourite)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("foodLog.saved.\(meal.id.uuidString)")
-                        if meal.id != list.last?.id { NutritionDivider() }
-                    }
-                }
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                LoggingArt(name: art, symbol: symbol, size: 72)
+                Text(title).textStyle(.headline).foregroundStyle(tone.ink)
+                Text(detail).textStyle(.footnote).foregroundStyle(tone.ink2)
             }
+            .padding(Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(tone.unselected))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
         }
-    }
-
-    private func art(for meal: SavedMeal) -> FoodArtCategory? {
-        if let id = meal.recipeID, let recipe = library.first(where: { $0.id == id }) {
-            return FoodArtCategory.category(for: recipe)
-        }
-        return meal.foodID == nil ? FoodArtCategory.category(name: meal.name) : nil
-    }
-
-    private var recipesPanel: some View {
-        Panel(title: "Recipes", subtitle: "Per serving") {
-            ContentStateView(state: recipes.isEmpty ? .empty : .loaded(recipes), emptyTitle: "No recipe matches",
-                             emptyMessage: "Try Foods instead.") { list in
-                LazyVStack(spacing: 0) {
-                    ForEach(list) { recipe in
-                        let n = perServing[recipe.id]
-                        NavigationLink(value: LogRoute.item(.recipe(recipe.id))) {
-                            LogItemRow(title: recipe.name, art: FoodArtCategory.category(for: recipe),
-                                       kcal: n?.kcal, proteinG: n?.proteinG)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("foodLog.recipe.\(recipe.id)")
-                        if recipe.id != list.last?.id { NutritionDivider() }
-                    }
-                }
-            }
-        }
-    }
-
-    private var foodsPanel: some View {
-        Panel(title: "Foods") {
-            ContentStateView(state: foods.isEmpty ? .empty : .loaded(foods), emptyTitle: "No food matches",
-                             emptyMessage: "Try the Telugu name, like perugu.") { list in
-                LazyVStack(spacing: 0) {
-                    ForEach(list) { food in
-                        let measure = MealLogging.measures(for: food).first
-                        let n = measure.flatMap { MealLogging.nutrients(food, $0, quantity: $0.defaultQuantity) }
-                        NavigationLink(value: LogRoute.item(.food(food.id))) {
-                            LogItemRow(title: food.plainName, symbol: food.category.symbol, kcal: n?.kcal, proteinG: n?.proteinG,
-                                       portion: measure.map { "\(MealLogging.quantityText($0.defaultQuantity)) \($0.unitText($0.defaultQuantity))" })
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("foodLog.food.\(food.id)")
-                        if food.id != list.last?.id { NutritionDivider() }
-                    }
-                }
-            }
-        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -305,7 +459,8 @@ struct PortionSubject {
                                   sourceLine: ids.isEmpty ? "Computed from catalog values" : "USDA FoodData Central \(ids), not yet verified")
         }
         if let food {
-            return PortionSubject(name: food.plainName, art: nil, symbol: food.category.symbol, food: food,
+            return PortionSubject(name: food.plainName, art: FoodArtCategory.category(name: food.plainName),
+                                  symbol: food.category.symbol, food: food,
                                   measures: MealLogging.measures(for: food), sourceLine: NutritionText.source(food))
         }
         guard let meal else { return nil }
@@ -321,25 +476,23 @@ struct PortionSubject {
     }
 }
 
-/// Size a portion with household measures and watch the numbers update, then log it.
-/// Used inside the log sheet and from a recipe's "Log it".
+/// Step 2: four big illustrated helpings, household units and an exact stepper.
 struct PortionEditorView: View {
     @Environment(AppModel.self) private var model
     @Environment(NutritionStore.self) private var store
-    @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \SavedMeal.lastUsedAt, order: .reverse) private var saved: [SavedMeal]
-    @Query(sort: \MealLog.slot) private var allMeals: [MealLog]
     let item: LoggableItem
-    var initialSlot: MealSlot? = nil
-    let onSaved: @MainActor () -> Void
+    @Binding var slot: MealSlot
+    var initialQuantity: Double? = nil
+    let onLogged: @MainActor (LogReceipt) -> Void
 
     @State private var subject: PortionSubject?
     @State private var kind: PortionMeasure.Kind = .serving
     @State private var quantity: Double = 1
-    @State private var slot: MealSlot = .dinner
     @State private var favourite = false
     @State private var didSetUp = false
+    @State private var showReview = false
 
     private var measure: PortionMeasure? {
         subject?.measures.first { $0.kind == kind } ?? subject?.measures.first
@@ -350,92 +503,63 @@ struct PortionEditorView: View {
         return subject.nutrients(measure, quantity: quantity)
     }
 
-    private var todays: [MealEntry] {
-        allMeals.filter { Calendar.current.isDateInToday($0.day) && $0.isDemo == model.isDemo }.map(\.entry)
-    }
-
-    /// Eaten today before this portion. A planned meal in this slot is replaced, so it never counts.
-    private var eatenBefore: Double { DayLedger(entries: todays).eatenKcal }
-
     var body: some View {
-        ScreenScroll {
-            header
-        } content: {
+        FoodStepScroll {
+            FoodStepHeader(step: 1, title: "How much?")
+            if let subject {
+                HStack(spacing: Space.s) {
+                    FoodArt(category: subject.art, size: 56)
+                    Text(subject.name).textStyle(.sectionTitle).foregroundStyle(Palette.ink).lineLimit(2)
+                }
+            }
             if let subject, let measure {
-                Panel(title: "Portion") {
-                    if subject.measures.count > 1 {
-                        UnitChips(measures: subject.measures, selection: kindBinding)
+                if subject.measures.count > 1 {
+                    UnitChips(measures: subject.measures, selection: kindBinding)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Space.s)], spacing: Space.s) {
+                    ForEach(FoodPortionPreset.presets(for: measure)) { preset in
+                        PortionPresetTile(preset: preset, art: subject.art,
+                                          amount: "\(MealLogging.quantityText(preset.quantity)) \(measure.unitText(preset.quantity))",
+                                          kcal: subject.nutrients(measure, quantity: preset.quantity)?.kcal,
+                                          isSelected: quantity == preset.quantity) {
+                            withAnimation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion)) { quantity = preset.quantity }
+                        }
                     }
+                }
+                VStack(spacing: Space.xs) {
                     QuantityStepper(value: $quantity, step: measure.step, range: measure.range,
                                     unit: measure.unitText(quantity))
                     if let detail = portionDetail(measure) {
                         Text(detail).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
-                            .frame(maxWidth: .infinity)
                             .contentTransition(.numericText())
                     }
                 }
-                Panel(title: "This portion") {
-                    if let nutrients {
-                        PortionPreview(kcal: nutrients.kcal, proteinG: nutrients.proteinG, macros: nutrients,
-                                       eatenBefore: eatenBefore, target: model.plan?.calories?.lower)
-                    } else {
-                        Notice(text: "No cooked weight for this food. Pick raw grams or a serving.")
-                    }
-                    HStack(spacing: Space.xs) {
-                        ProvenanceTag(provenance: .estimated)
-                        Text(subject.sourceLine).textStyle(.footnote).foregroundStyle(Palette.inkTertiary).lineLimit(2)
-                    }
+                .frame(maxWidth: .infinity)
+                if nutrients == nil {
+                    Notice(text: "No cooked weight for this food. Pick raw grams or a serving.")
                 }
             } else if didSetUp {
                 Notice(text: "This item is no longer available.")
             }
         }
-        .navigationTitle("Portion")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { favourite.toggle() } label: {
-                    Image(systemName: favourite ? "heart.fill" : "heart")
-                        .symbolEffect(.bounce, value: favourite)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .accessibilityLabel(favourite ? "Remove from favourites" : "Save as favourite")
-                .accessibilityAddTraits(favourite ? [.isSelected] : [])
-                .accessibilityIdentifier("portion.favourite")
-            }
-        }
-        .sensoryFeedback(.selection, trigger: favourite)
         .bottomBar {
-            PrimaryButton(title: "Log \(slot.title.lowercased())", isEnabled: nutrients != nil) { save() }
-                .tone(.canvas)
-                .accessibilityIdentifier("portion.save")
+            PrimaryButton(title: "Next, \(Format.number(nutrients?.kcal ?? 0)) kcal", isEnabled: nutrients != nil) {
+                showReview = true
+            }
+            .tone(.panel)
+            .contentTransition(.numericText())
+            .accessibilityIdentifier("portion.next")
+        }
+        .navigationDestination(isPresented: $showReview) {
+            if let draft, let subject, let measure {
+                FoodReviewView(draft: draft, art: subject.art,
+                               portion: "\(MealLogging.quantityText(quantity)) \(measure.unitText(quantity))",
+                               sourceLine: subject.sourceLine, slot: $slot, favourite: $favourite, onLogged: onLogged)
+            }
         }
         .animation(Motion.resolve(Motion.number, reduceMotion: reduceMotion), value: quantity)
         .onAppear(perform: setUp)
-    }
-
-    private var header: some View {
-        VStack(spacing: Space.m) {
-            if let art = subject?.art {
-                FoodArt(category: art, size: 132)
-            } else {
-                Image(systemName: subject?.symbol ?? "fork.knife")
-                    .font(.system(size: 48, weight: .semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(Palette.volt)
-                    .frame(width: 132, height: 132)
-                    .background(Circle().fill(Palette.onCanvas.opacity(0.12)))
-                    .accessibilityHidden(true)
-            }
-            Text(subject?.name ?? "")
-                .textStyle(.title)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(Palette.onCanvas)
-                .accessibilityAddTraits(.isHeader)
-            MealSlotPicker(selection: $slot, compact: true)
-        }
-        .frame(maxWidth: .infinity)
     }
 
     /// Changing the measure keeps roughly the same amount of food.
@@ -475,7 +599,6 @@ struct PortionEditorView: View {
         guard !didSetUp else { return }
         subject = PortionSubject.resolve(item, store: store, model: model, saved: saved)
         didSetUp = true
-        slot = initialSlot ?? MealLogging.defaultSlot(for: .now)
         guard let subject, let first = subject.measures.first else { return }
         kind = first.kind
         quantity = first.defaultQuantity
@@ -485,6 +608,11 @@ struct PortionEditorView: View {
         if match == nil, let r = subject.recipe { match = mineSaved.first { $0.recipeID == r.id } }
         if match == nil, let f = subject.food { match = mineSaved.first { $0.foodID == f.id && $0.recipeID == nil } }
         favourite = match?.isFavourite ?? false
+        // "2 roti" typed in search: start at 2 when the first measure counts pieces or servings.
+        if let initialQuantity, !first.isWeight {
+            quantity = min(first.range.upperBound, max(first.range.lowerBound, initialQuantity))
+            return
+        }
         // Start from the last logged amount.
         guard let match, case .saved = item else { return }
         restore(match, in: subject)
@@ -505,27 +633,141 @@ struct PortionEditorView: View {
         }
     }
 
-    private func save() {
-        guard let nutrients, let measure, let subject else { return }
-        let draft: FoodLogDraft
-        if subject.recipe != nil, measure.kind == .serving {
-            draft = FoodLogDraft(name: subject.name, slot: slot, nutrients: nutrients, recipeID: subject.recipe?.id,
-                                 servings: quantity, unit: .serving, source: .recipe, isFavourite: favourite)
-        } else if let recipe = subject.recipe {
-            draft = FoodLogDraft(name: subject.name, slot: slot, nutrients: nutrients, recipeID: recipe.id,
-                                 grams: measure.grams(quantity), unit: .cooked, source: .recipe, isFavourite: favourite)
-        } else if let food = subject.food {
+    /// What will be logged. Slot and favourite are applied on the review step.
+    private var draft: FoodLogDraft? {
+        guard let nutrients, let measure, let subject else { return nil }
+        if let recipe = subject.recipe {
+            if measure.kind == .serving {
+                return FoodLogDraft(name: subject.name, slot: slot, nutrients: nutrients, recipeID: recipe.id,
+                                    servings: quantity, unit: .serving, source: .recipe)
+            }
+            return FoodLogDraft(name: subject.name, slot: slot, nutrients: nutrients, recipeID: recipe.id,
+                                grams: measure.grams(quantity), unit: .cooked, source: .recipe)
+        }
+        if let food = subject.food {
             let isServing = measure.gramsPerUnit == food.servingGrams && !measure.isWeight
             let unit: PortionUnit = isServing ? .serving : (measure.weighed == .cooked ? .cooked : (measure.weighed == .raw ? .raw : .asSold))
-            draft = FoodLogDraft(name: subject.name, slot: slot, nutrients: nutrients, foodID: food.id,
-                                 grams: isServing ? nil : measure.grams(quantity), servings: isServing ? quantity : nil,
-                                 unit: unit, source: .catalog, isFavourite: favourite)
-        } else {
-            draft = FoodLogDraft(name: subject.name, slot: slot, nutrients: nutrients, servings: quantity, unit: .serving,
-                                 source: .manual, isFavourite: favourite)
+            return FoodLogDraft(name: subject.name, slot: slot, nutrients: nutrients, foodID: food.id,
+                                grams: isServing ? nil : measure.grams(quantity), servings: isServing ? quantity : nil,
+                                unit: unit, source: .catalog)
         }
-        store.log(draft, context: context, isDemo: model.isDemo)
-        onSaved()
+        return FoodLogDraft(name: subject.name, slot: slot, nutrients: nutrients, servings: quantity, unit: .serving,
+                            source: .manual)
+    }
+}
+
+// MARK: - Review
+
+/// Step 3: the portion against the day, the meal and favourite, where the numbers came from.
+struct FoodReviewView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.modelContext) private var context
+    @Query(sort: \MealLog.slot) private var allMeals: [MealLog]
+    let draft: FoodLogDraft
+    let art: FoodArtCategory?
+    let portion: String
+    let sourceLine: String
+    @Binding var slot: MealSlot
+    @Binding var favourite: Bool
+    let onLogged: @MainActor (LogReceipt) -> Void
+
+    /// Eaten today before this portion. A planned meal in this slot is replaced, so it never counts.
+    private var eatenBefore: Double {
+        DayLedger(entries: allMeals.filter { Calendar.current.isDateInToday($0.day) && $0.isDemo == model.isDemo }.map(\.entry))
+            .eatenKcal
+    }
+
+    var body: some View {
+        let n = draft.nutrients
+        FoodStepScroll {
+            FoodStepHeader(step: 2, title: "Look right?")
+            HStack(spacing: Space.m) {
+                FoodArt(category: art, size: 88)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(draft.name).textStyle(.sectionTitle).foregroundStyle(Palette.ink).lineLimit(3)
+                    Text(portion).textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            HStack(alignment: .firstTextBaseline) {
+                Numeral(value: Format.number(n.kcal), unit: "kcal", style: .numeralLarge)
+                Spacer(minLength: Space.xs)
+                ProvenanceTag(provenance: draft.provenance)
+            }
+            TrackerStats([
+                TrackerStatItem(value: Format.number(n.proteinG), unit: "g", label: "Protein"),
+                TrackerStatItem(value: Format.number(n.carbsG), unit: "g", label: "Carbs"),
+                TrackerStatItem(value: Format.number(n.fatG), unit: "g", label: "Fat"),
+            ])
+            FoodDayImpact(before: eatenBefore, adding: n.kcal, target: model.plan?.calories)
+            GroupedPanel(nil) {
+                SettingsRow(symbol: slot.symbol, title: "Meal") {
+                    Picker("Meal", selection: $slot) {
+                        ForEach(MealSlot.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .accessibilityIdentifier("review.slot")
+                }
+                SettingsRow(symbol: favourite ? "heart.fill" : "heart", title: "Favourite") {
+                    Toggle("Favourite", isOn: $favourite).labelsHidden()
+                        .accessibilityIdentifier("portion.favourite")
+                }
+            }
+            Text(sourceLine).textStyle(.footnote).foregroundStyle(Palette.inkTertiary)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .sensoryFeedback(.selection, trigger: favourite)
+        .bottomBar {
+            PrimaryButton(title: "Log \(slot.title.lowercased())") { save() }
+                .tone(.panel)
+                .accessibilityIdentifier("portion.save")
+        }
+    }
+
+    private func save() {
+        var d = draft
+        d.slot = slot
+        d.isFavourite = favourite
+        onLogged(MealLogWriter.log(d, context: context, isDemo: model.isDemo).receipt)
+    }
+}
+
+/// Today so far and this portion on one bar, against the target range when there is one.
+struct FoodDayImpact: View {
+    @Environment(\.surfaceTone) private var tone
+    let before: Double
+    let adding: Double
+    let target: ValueRange?
+
+    private var total: Double { before + adding }
+    private var isAbove: Bool { target.map { total > $0.upper } ?? false }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(line).textStyle(.callout).foregroundStyle(isAbove ? tone.attention : tone.ink2).monospacedDigit()
+            if let target, target.upper > 0 {
+                GeometryReader { geo in
+                    let scale = max(target.upper, total, 1)
+                    let w = geo.size.width
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(tone.track)
+                        Capsule().fill(isAbove ? tone.attention : tone.accent).frame(width: max(8, w * total / scale))
+                        Capsule().fill(tone.accent.opacity(0.4)).frame(width: w * before / scale)
+                        Rectangle().fill(tone.ink).frame(width: 2).offset(x: w * target.lower / scale)
+                    }
+                }
+                .frame(height: 12)
+                .accessibilityHidden(true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var line: String {
+        guard let target else { return "Today \(Format.number(total)) kcal with this" }
+        let base = "Today \(Format.number(total)) of \(Format.range(target.lower, target.upper)) kcal with this"
+        return isAbove ? base + ", above your range" : base
     }
 }
 
@@ -535,10 +777,14 @@ struct PortionEditorView: View {
 struct PlannedPortionView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \MealLog.slot) private var allMeals: [MealLog]
     let mealID: UUID
-    let onSaved: @MainActor () -> Void
+    let onLogged: @MainActor (LogReceipt) -> Void
     @State private var portion: Double = 1
+
+    private static let plate = PortionMeasure(kind: .serving, title: "Plate", gramsPerUnit: 0, weighed: .asSold,
+                                              step: 0.25, range: 0.25...3, defaultQuantity: 1)
 
     private var meal: MealLog? { allMeals.first { $0.id == mealID } }
     private var slot: MealSlot { meal.flatMap { MealLogging.slot(order: $0.slot) } ?? MealLogging.defaultSlot(for: .now) }
@@ -549,44 +795,203 @@ struct PlannedPortionView: View {
     }
 
     var body: some View {
-        ScreenScroll {
-            VStack(spacing: Space.m) {
-                FoodArt(category: meal.flatMap { FoodArtCategory.category(name: $0.name) }, size: 132)
-                Text(meal?.name ?? "").textStyle(.title).multilineTextAlignment(.center)
-                    .foregroundStyle(Palette.onCanvas)
-                    .accessibilityAddTraits(.isHeader)
-                ProvenanceTag(provenance: .planned)
-            }
-            .frame(maxWidth: .infinity)
-        } content: {
+        FoodStepScroll {
+            FoodStepHeader(step: 1, title: "How much?")
             if let meal {
+                let art = FoodArtCategory.category(name: meal.name)
                 let adjusted = MealLogging.adjusted(meal.entry, portion: portion)
-                Panel(title: "Portion") {
-                    QuantityStepper(value: $portion, step: 0.25, range: 0.25...3, unit: portion == 1 ? "plate" : "plates")
-                    Text("Plan is \(Format.number(meal.kcal)) kcal").textStyle(.footnote)
-                        .foregroundStyle(Palette.inkSecondary).frame(maxWidth: .infinity)
+                HStack(spacing: Space.s) {
+                    FoodArt(category: art, size: 56)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(meal.name).textStyle(.sectionTitle).foregroundStyle(Palette.ink).lineLimit(2)
+                        Text("Plan is \(Format.number(meal.kcal)) kcal").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                    }
                 }
-                Panel(title: "This portion") {
-                    PortionPreview(kcal: adjusted.kcal, proteinG: adjusted.proteinG, eatenBefore: eatenBefore,
-                                   target: model.plan?.calories?.lower)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Space.s)], spacing: Space.s) {
+                    ForEach(FoodPortionPreset.presets(for: Self.plate)) { preset in
+                        PortionPresetTile(preset: preset, art: art, amount: plates(preset.quantity),
+                                          kcal: MealLogging.adjusted(meal.entry, portion: preset.quantity).kcal,
+                                          isSelected: portion == preset.quantity) {
+                            withAnimation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion)) { portion = preset.quantity }
+                        }
+                    }
                 }
+                QuantityStepper(value: $portion, step: 0.25, range: 0.25...3, unit: portion == 1 ? "plate" : "plates")
+                FoodDayImpact(before: eatenBefore, adding: adjusted.kcal, target: model.plan?.calories)
             } else {
                 Notice(text: "This meal is no longer planned.")
             }
         }
-        .navigationTitle("Portion")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .bottomBar {
             PrimaryButton(title: "Log \(slot.title.lowercased())", isEnabled: meal?.status == .planned) { save() }
-                .tone(.canvas)
+                .tone(.panel)
                 .accessibilityIdentifier("portion.save")
         }
     }
 
+    private func plates(_ q: Double) -> String { "\(MealLogging.quantityText(q)) \(q == 1 ? "plate" : "plates")" }
+
     private func save() {
         guard let meal else { return }
-        LogToastCenter.shared.show(MealLogWriter.markPlanned(meal, portion: portion, context: context))
-        onSaved()
+        onLogged(MealLogWriter.markPlanned(meal, portion: portion, context: context))
+    }
+}
+
+// MARK: - Add by hand
+
+/// A dish the catalog doesn't know: name, energy and, if known, protein. Saved as an estimate.
+struct FoodQuickAddView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.modelContext) private var context
+    @Binding var slot: MealSlot
+    let initialName: String
+    let onLogged: @MainActor (LogReceipt) -> Void
+
+    @State private var name = ""
+    @State private var kcal: Double?
+    @State private var protein: Double?
+    @State private var didSetUp = false
+    @FocusState private var focus: Field?
+
+    enum Field: Hashable, CaseIterable { case name, kcal, protein }
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
+    private var isValid: Bool {
+        guard let kcal, (1...5000).contains(kcal), !trimmedName.isEmpty else { return false }
+        return protein.map { (0...300).contains($0) } ?? true
+    }
+
+    var body: some View {
+        FoodStepScroll {
+            FoodStepHeader(step: 1, title: "Add by hand")
+            MealSlotPicker(selection: $slot, compact: true)
+            field("Name") {
+                TextField("What was it", text: $name)
+                    .textInputAutocapitalization(.sentences)
+                    .focused($focus, equals: .name)
+                    .submitLabel(.next)
+                    .onSubmit { focus = .kcal }
+                    .accessibilityIdentifier("quickAdd.name")
+            }
+            field("Energy, kcal") {
+                TextField("450", value: $kcal, format: .number.precision(.fractionLength(0)))
+                    .keyboardType(.numberPad)
+                    .focused($focus, equals: .kcal)
+                    .accessibilityIdentifier("quickAdd.kcal")
+            }
+            field("Protein, g (if you know it)") {
+                TextField("Optional", value: $protein, format: .number.precision(.fractionLength(0...1)))
+                    .keyboardType(.decimalPad)
+                    .focused($focus, equals: .protein)
+                    .accessibilityIdentifier("quickAdd.protein")
+            }
+            Text("Your numbers are saved as an estimate.").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .keyboardDoneButton()
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Button { move(-1) } label: { Image(systemName: "chevron.up") }
+                    .disabled(focus == Field.allCases.first)
+                    .accessibilityLabel("Previous field")
+                Button { move(1) } label: { Image(systemName: "chevron.down") }
+                    .disabled(focus == Field.allCases.last)
+                    .accessibilityLabel("Next field")
+                Spacer()
+            }
+        }
+        .bottomBar {
+            PrimaryButton(title: "Log \(slot.title.lowercased())", isEnabled: isValid) { save() }
+                .tone(.panel)
+                .accessibilityIdentifier("quickAdd.save")
+        }
+        .onAppear {
+            guard !didSetUp else { return }
+            didSetUp = true
+            name = initialName
+            focus = initialName.isEmpty ? .name : .kcal
+        }
+    }
+
+    private func field<Input: View>(_ label: String, @ViewBuilder _ input: () -> Input) -> some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            FieldLabel(text: label)
+            input()
+                .textStyle(.body)
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, Space.m)
+                .frame(minHeight: 52)
+                .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.elevated))
+        }
+    }
+
+    private func move(_ delta: Int) {
+        guard let focus, let i = Field.allCases.firstIndex(of: focus) else { return }
+        let j = i + delta
+        if Field.allCases.indices.contains(j) { self.focus = Field.allCases[j] }
+    }
+
+    private func save() {
+        guard isValid, let kcal else { return }
+        let draft = FoodLogDraft(name: trimmedName, slot: slot,
+                                 nutrients: Nutrients(kcal: kcal, proteinG: protein ?? 0, carbsG: 0, fatG: 0),
+                                 servings: 1, unit: .serving, source: .manual)
+        focus = nil
+        onLogged(MealLogWriter.log(draft, context: context, isDemo: model.isDemo).receipt)
+    }
+}
+
+// MARK: - Done
+
+/// The success state: the logged-meal illustration, what was logged, today's total, Undo.
+struct FoodLoggedView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let receipt: LogReceipt
+    let todayKcal: Double
+    let target: ValueRange?
+    let onUndo: @MainActor () -> Void
+    let onDone: @MainActor () -> Void
+    @State private var appeared = false
+
+    var body: some View {
+        VStack(spacing: Space.l) {
+            Spacer(minLength: Space.l)
+            LoggingArt(name: "meal-logged", symbol: "checkmark", size: 200)
+                .scaleEffect(appeared || reduceMotion ? 1 : 0.85)
+                .opacity(appeared || reduceMotion ? 1 : 0)
+            VStack(spacing: Space.xs) {
+                Text(receipt.title).textStyle(.largeTitle).foregroundStyle(Palette.ink)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text(receipt.value).textStyle(.headline).foregroundStyle(Palette.inkSecondary).monospacedDigit()
+                Text(todayLine).textStyle(.callout).foregroundStyle(Palette.inkSecondary).monospacedDigit()
+                    .multilineTextAlignment(.center)
+            }
+            Spacer(minLength: Space.l)
+            VStack(spacing: Space.s) {
+                PrimaryButton(title: "Done") { onDone() }
+                    .accessibilityIdentifier("foodLog.done")
+                SecondaryButton(title: "Undo", systemImage: "arrow.uturn.backward") { onUndo() }
+                    .accessibilityIdentifier("logToast.undo")
+            }
+        }
+        .padding(.horizontal, Space.gutter)
+        .padding(.bottom, Space.m)
+        .readableWidth()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .tone(.panel)
+        .background(Palette.surface)
+        .sensoryFeedback(.success, trigger: appeared)
+        .onAppear {
+            withAnimation(Motion.resolve(.spring(duration: 0.5, bounce: 0.35), reduceMotion: reduceMotion)) { appeared = true }
+            AccessibilityNotification.Announcement(receipt.accessibilityText).post()
+        }
+        .accessibilityIdentifier("foodLog.success")
+    }
+
+    private var todayLine: String {
+        guard let target else { return "\(Format.number(todayKcal)) kcal today" }
+        return "\(Format.number(todayKcal)) of \(Format.range(target.lower, target.upper)) kcal today"
     }
 }

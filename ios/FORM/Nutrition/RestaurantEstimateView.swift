@@ -33,7 +33,7 @@ struct RestaurantEstimateView: View {
             }
             .navigationTitle("Eating out")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            .canvasNavigationBar()
             .searchable(text: $query, prompt: "Biryani, dosa, chicken 65")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

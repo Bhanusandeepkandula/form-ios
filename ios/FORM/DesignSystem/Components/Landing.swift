@@ -85,7 +85,7 @@ struct StatTile: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).fill(Palette.surface))
+        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Palette.surface))
         .tone(.panel)
         .accessibilityElement(children: .combine)
     }
@@ -144,12 +144,7 @@ struct QuickActionRow: View {
 /// Liquid Glass on iOS 26, a translucent track before that.
 private struct GlassTile: ViewModifier {
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.tint(Palette.onCanvas.opacity(0.08)).interactive(), in: shape)
-        } else {
-            content.background(shape.fill(Palette.canvasTrack.opacity(0.6)))
-        }
+        content.glassBackground(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
     }
 }
 
@@ -169,11 +164,20 @@ struct InsightCard: View {
     var actionTitle: String? = nil
     var action: (@MainActor () -> Void)? = nil
 
+    // Pastel cards always render in light mode, so these resolve to their light values.
     private var tint: Color {
         switch kind {
         case .good: Palette.success
         case .watch: Palette.attention
         case .info: Palette.panelAccent
+        }
+    }
+
+    private var pastel: Pastel {
+        switch kind {
+        case .good: .mint
+        case .watch: .peach
+        case .info: .sky
         }
     }
 
@@ -204,10 +208,11 @@ struct InsightCard: View {
                 .tint(Palette.panelAccent)
             }
         }
-        .padding(Space.m)
+        .padding(Space.m + Space.xxs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).fill(Palette.surface))
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(pastel.color))
         .tone(.panel)
+        .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
     }
 }
@@ -286,12 +291,12 @@ struct RingLegendRow: View {
         HStack(spacing: Space.xs) {
             Circle().fill(color).frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 0) {
-                Text(label).textStyle(.caption).foregroundStyle(Palette.onCanvas.opacity(0.8))
+                Text(label).textStyle(.caption).foregroundStyle(Palette.onCanvasSecondary)
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(value).textStyle(.numeralMedium).foregroundStyle(Palette.onCanvas)
                         .contentTransition(.numericText())
                     if let target {
-                        Text("/ \(target)").textStyle(.footnote).foregroundStyle(Palette.onCanvas.opacity(0.72))
+                        Text("/ \(target)").textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
                     }
                 }
             }
@@ -327,7 +332,7 @@ struct HeroCard<Trailing: View>: View {
         .foregroundStyle(onTint)
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(tint))
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(tint))
         .accessibilityElement(children: .combine)
     }
 }

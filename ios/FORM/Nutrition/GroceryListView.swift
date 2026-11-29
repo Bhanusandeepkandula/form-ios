@@ -23,12 +23,12 @@ struct GroceryListView: View {
         ScreenScroll {
             summary
         } content: {
-            if let report, !report.swaps.isEmpty { swapsPanel(report) }
             listPanel
+            if let report, !report.swaps.isEmpty { swapsPanel(report) }
             if let report { pantryPanel(report) }
         }
         .navigationTitle("Groceries")
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .canvasNavigationBar()
         .bottomBar {
             if !checkedToStore.isEmpty {
                 PrimaryButton(title: "Add \(checkedToStore.count) to pantry") { confirmPantry = true }
@@ -72,21 +72,17 @@ struct GroceryListView: View {
             DemoBanner()
             switch store.planState {
             case .ready:
-                if let budget = store.budget(model) {
-                    RulerGauge(title: "Checkout", value: checkout, target: ValueRange(budget, budget), unit: "USD")
-                        .accessibilityIdentifier("groceries.budget")
+                // One number first: the checkout, against the budget when there is one.
+                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                    Numeral(value: NutritionText.usd(checkout), unit: store.budget(model).map { "of \(NutritionText.usd($0))" },
+                            style: .numeralLarge)
+                        .contentTransition(.numericText())
+                    ProvenanceTag(provenance: .estimated)
                 }
-                if let report {
-                    HStack(alignment: .top) {
-                        BigStat(label: "Eaten this week", value: report.consumedUSD, unit: "USD", provenance: .estimated)
-                        BigStat(label: "Left in pantry", value: report.pantryStockUSD, unit: "USD", provenance: .estimated)
-                    }
-                    ForEach(Array(report.messages.dropLast().enumerated()), id: \.offset) { i, line in
-                        Notice(text: line, isAttention: i > 0 && report.isOverBudget)
-                    }
-                    Label("Estimated prices. Tap one to edit.", systemImage: "info.circle")
-                        .textStyle(.footnote).foregroundStyle(.secondary)
-                        .accessibilityHint(GroceryPriceTable.note)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("groceries.budget")
+                if let report, report.isOverBudget, let line = report.messages.first {
+                    Notice(text: line, isAttention: true)
                 }
             case .blocked(let message):
                 Notice(text: message)
@@ -118,7 +114,7 @@ struct GroceryListView: View {
     // MARK: List
 
     private var listPanel: some View {
-        Panel(title: "To buy", subtitle: items.isEmpty ? nil : "\(items.filter(\.isChecked).count) of \(items.count) in the cart") {
+        Panel(title: "To buy", subtitle: items.isEmpty ? nil : "\(items.filter(\.isChecked).count) of \(items.count) in the cart. Prices are estimates, tap one to edit.") {
             switch store.planState {
             case .idle, .loading:
                 ContentStateView<Int, EmptyView>(state: .loading) { _ in EmptyView() }

@@ -6,7 +6,6 @@ enum TrainingRoute: Hashable {
     case preview(PlannedSession)
     case history
     case library
-    case recovery
     case exercise(String)
     case summary(UUID)
 }
@@ -75,7 +74,7 @@ struct TrainingRouteDestination: View {
             WorkoutHistoryView()
         case .library:
             ExerciseLibraryView()
-        case .preview, .recovery:
+        case .preview:
             EmptyView()
         }
     }

@@ -25,7 +25,7 @@ struct WorkoutSummaryView: View {
 
     var body: some View {
         let s = summary
-        ScreenScroll {
+        ScreenScroll(funFact: .exercise) {
             VStack(alignment: .leading, spacing: Space.m) {
                 DemoBanner()
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
@@ -36,15 +36,12 @@ struct WorkoutSummaryView: View {
                         .accessibilityHidden(true)
                     Numeral(value: WorkoutClock.text(s.durationSeconds ?? 0), unit: "total", style: .numeralHero)
                 }
-                TileGrid {
-                    StatTile(symbol: "checkmark.circle.fill", value: "\(s.doneSets)", unit: "of \(s.prescribedSets)", label: "Sets",
-                             progress: s.prescribedSets > 0 ? Double(s.doneSets) / Double(s.prescribedSets) : nil)
-                    StatTile(symbol: "scalemass.fill", value: s.totalLoadVolumeKg.map { Format.number($0) } ?? "—",
-                             unit: s.totalLoadVolumeKg == nil ? nil : "kg", label: "Volume")
-                    StatTile(symbol: "repeat", value: "\(s.totalReps)", label: "Reps")
-                    StatTile(symbol: "trophy.fill", value: "\(s.personalBests.count)", label: "Personal bests",
-                             tint: s.personalBests.isEmpty ? nil : Palette.success)
-                }
+                TrackerStats([
+                    TrackerStatItem(value: "\(s.doneSets)", unit: "of \(s.prescribedSets)", label: "Sets"),
+                    TrackerStatItem(value: s.totalLoadVolumeKg.map { Format.number($0) } ?? "–",
+                                    unit: s.totalLoadVolumeKg == nil ? nil : "kg", label: "Volume"),
+                    TrackerStatItem(value: "\(s.personalBests.count)", label: "Personal bests"),
+                ])
                 if session.status == .abandoned {
                     Notice(text: "No sets logged, so it doesn't count.")
                 } else if s.hadPain {

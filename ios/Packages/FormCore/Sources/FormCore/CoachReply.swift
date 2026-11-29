@@ -286,3 +286,25 @@ public enum CoachBlock: Sendable, Equatable, Codable {
         }
     }
 }
+
+extension CoachBlock {
+    /// A short plain echo of the cards, added to the assistant turn in the next request's
+    /// history so the model remembers what it showed (its question, the meal it estimated).
+    public static func transcript(_ blocks: [CoachBlock]) -> String {
+        func n(_ v: Double?) -> String { v.map { CoachContext.num($0, $0.rounded() == $0 ? 0 : 1) } ?? "-" }
+        return blocks.compactMap { block -> String? in
+            switch block {
+            case .text: return nil
+            case .metric(let m): return "[card] \(m.title): \(n(m.value)) \(m.unit ?? "")".trimmingCharacters(in: .whitespaces)
+            case .chart(let c): return "[chart] \(c.title), \(c.points.count) days"
+            case .meal(let m): return "[meal] \(m.title), \(n(m.kcalLow))-\(n(m.kcalHigh)) kcal, not logged yet"
+            case .plan(let p): return "[plan] \(p.title): " + p.steps.map(\.title).joined(separator: "; ")
+            case .choices(let c): return "[question] \(c.prompt ?? "") options: " + c.options.map(\.label).joined(separator: " | ")
+            case .action(let a): return "[button] \(a.title)"
+            case .proposal: return "[proposal card]"
+            case .warning(let w): return "[warning] \(w.text)"
+            case .followUps: return nil
+            }
+        }.joined(separator: "\n")
+    }
+}

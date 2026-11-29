@@ -72,7 +72,7 @@ struct ExerciseTrackerPage: View {
     @ViewBuilder
     private func hero(_ all: [ExerciseEntry], week: ExerciseBucket?, now: Date) -> some View {
         let bars = ExerciseTracker.buckets(all, by: bucket.component, count: bucket.count, now: now, calendar: calendar)
-        CapsuleBarChart(values: bars.map(\.minutes), labels: bars.map { label($0.start) },
+        CapsuleBarChart(values: bars.map { $0.minutes }, labels: bars.map { label($0.start) },
                         highlightIndex: bars.indices.last, goal: period == .week ? goal : nil,
                         unit: "min", format: { Format.number($0) })
             .accessibilityIdentifier("exercise.chart")
@@ -208,7 +208,7 @@ struct ExerciseTrackerPage: View {
     /// Widgets, Siri and the weekly review read the next session and the week's counts from here.
     private var bridge: TrainingPlatformBridge {
         let weekStart = TrainingModel.monday(of: .now, calendar: calendar)
-        let done = completed.filter { $0.startedAt >= weekStart && $0.plannedSessionID != nil }
+        let done = completed.filter { $0.startedAt >= weekStart }
         let ids = Set(done.compactMap(\.plannedSessionID))
         let week = training.week(profile: model.profile, completedIDs: ids).week
         let today = TrainingWeekday(date: .now, calendar: calendar)

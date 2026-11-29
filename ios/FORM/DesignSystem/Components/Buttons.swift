@@ -29,7 +29,7 @@ struct PrimaryButton: View {
         Text(title)
             .textStyle(.headline)
             .foregroundStyle(tone.onAccent)
-            .frame(maxWidth: .infinity, minHeight: 30)
+            .frame(maxWidth: .infinity, minHeight: Size.pill - 14)
     }
 }
 
@@ -64,7 +64,7 @@ struct SecondaryButton: View {
     }
 }
 
-/// Circular icon control (back, close). Plain, unenclosed symbols, the glass is the enclosure.
+/// Circular icon control (back, close, trends), 48pt. Plain, unenclosed symbols, the glass is the enclosure.
 struct GlassIconButton: View {
     @Environment(\.surfaceTone) private var tone
     let systemImage: String
@@ -89,7 +89,7 @@ struct GlassIconButton: View {
         Image(systemName: systemImage)
             .font(.body.weight(.semibold))
             .foregroundStyle(tone.ink)
-            .frame(width: 24, height: 24)
+            .frame(width: 32, height: 32)
     }
 }
 

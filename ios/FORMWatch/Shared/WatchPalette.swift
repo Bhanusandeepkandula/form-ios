@@ -1,18 +1,34 @@
 import SwiftUI
 
-/// FORM colours for the watch, matching `Palette` in the iPhone app (dark appearance). The watch
-/// is always dark, so each colour has one value. Compiled into the watch app and its widgets.
+/// FORM colours for the watch, matching the iPhone theme's dark appearance (V4_BRIEF §2.1). The
+/// watch is always dark, so each theme has one canvas and one accent. The theme arrives with the
+/// iPhone's snapshot (`WatchSnapshotCache.theme`). Compiled into the watch app and its widgets.
 enum WatchPalette {
-    /// Cobalt canvas, #2419D6.
-    static let canvas = Color(red: 36 / 255, green: 25 / 255, blue: 214 / 255)
-    /// Volt accent, #EEFF3A. Energy, water and primary buttons.
-    static let volt = Color(red: 238 / 255, green: 255 / 255, blue: 58 / 255)
-    /// Text on volt, #0B0A1F.
+    /// The theme's dark canvas (cobalt #2419D6).
+    static var canvas: Color { hex(theme.canvas) }
+    /// The theme's accent on a dark canvas (cobalt volt #EEFF3A). Energy, water, primary buttons.
+    static var volt: Color { hex(theme.accent) }
+    /// Text on the accent, #0B0A1F.
     static let onVolt = Color(red: 11 / 255, green: 10 / 255, blue: 31 / 255)
     /// Protein series, #FF9A62.
     static let protein = Color(red: 255 / 255, green: 154 / 255, blue: 98 / 255)
     /// Move series (steps), #7DE3FF.
     static let move = Color(red: 125 / 255, green: 227 / 255, blue: 255 / 255)
-    /// Secondary text on the canvas. White at 80% keeps contrast above 4.5:1 on cobalt.
+    /// Secondary text on the canvas. White at 80% clears 4.5:1 on every dark canvas.
     static let secondaryText = Color.white.opacity(0.8)
+
+    private static var theme: (canvas: UInt32, accent: UInt32) {
+        switch WatchSnapshotCache.theme {
+        case "daylight": (0x0E1630, 0x8AB4FF)
+        case "ember": (0xA8360B, 0xFFE1CF)
+        case "jade": (0x0B7A50, 0xB8FFDC)
+        case "berry": (0x8E0B4D, 0xFFD3E8)
+        case "midnight": (0x000000, 0xEEFF3A)
+        default: (0x2419D6, 0xEEFF3A)
+        }
+    }
+
+    private static func hex(_ v: UInt32) -> Color {
+        Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
 }

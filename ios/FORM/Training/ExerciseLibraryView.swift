@@ -21,7 +21,7 @@ struct ExerciseLibraryView: View {
     }
 
     var body: some View {
-        ScreenScroll {
+        ScreenScroll(funFact: .exercise) {
             VStack(alignment: .leading, spacing: Space.m) {
                 Numeral(value: "\(results.count)", unit: results.count == 1 ? "exercise" : "exercises", style: .numeralLarge)
                     .animation(Motion.number, value: results.count)
@@ -76,7 +76,7 @@ struct ExerciseLibraryView: View {
             TrainingSheetHost {
                 if let exercise = ExerciseLibrary.exercise(item.value) { ExerciseDetailView(exercise: exercise) }
             }
-            .formSheet()
+            .formSheetStyle()
         }
     }
 }
@@ -123,7 +123,7 @@ struct ExerciseDetailView: View {
     }
 
     var body: some View {
-        ScreenScroll {
+        ScreenScroll(funFact: .exercise) {
             VStack(alignment: .leading, spacing: Space.m) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.l) {
                     Numeral(value: headline.value, unit: headline.unit, style: .numeralLarge)

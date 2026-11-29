@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     ai_cheap_model_threshold: float = Field(default=0.8, alias="AI_CHEAP_MODEL_THRESHOLD")
     ai_image_cache_enabled: bool = Field(default=True, alias="AI_IMAGE_CACHE_ENABLED")
     coach_max_tool_rounds: int = Field(default=4, alias="COACH_MAX_TOOL_ROUNDS")
-    coach_max_output_tokens: int = Field(default=1200, alias="COACH_MAX_OUTPUT_TOKENS")
+    coach_max_output_tokens: int = Field(default=1600, alias="COACH_MAX_OUTPUT_TOKENS")
     coach_history_messages: int = Field(default=20, alias="COACH_HISTORY_MESSAGES")
 
     # Auth
