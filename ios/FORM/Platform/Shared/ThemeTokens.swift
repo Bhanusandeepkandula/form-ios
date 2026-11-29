@@ -26,10 +26,21 @@ enum ThemeID: String, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
-    /// nil means the primary icon (Cobalt).
-    var alternateIconName: String? { self == .cobalt ? nil : "AppIcon-\(displayName)" }
+    /// nil means the primary icon (Cobalt, Strength).
+    var alternateIconName: String? { alternateIconName(logo: .current) }
 
-    var previewImageName: String { "IconPreview/\(displayName)" }
+    func alternateIconName(logo: AppLogo) -> String? {
+        switch logo {
+        case .strength: self == .cobalt ? nil : "AppIcon-\(displayName)"
+        case .habits: "AppIcon-Habits-\(displayName)"
+        }
+    }
+
+    var previewImageName: String { previewImageName(logo: .current) }
+
+    func previewImageName(logo: AppLogo) -> String {
+        logo == .strength ? "IconPreview/\(displayName)" : "IconPreview/Habits-\(displayName)"
+    }
 
     /// The persisted theme (App Group defaults, so widgets follow the app).
     static var current: ThemeID {
@@ -206,4 +217,23 @@ extension Color {
     }
 
     init(hex: UInt32) { self.init(light: hex, dark: hex) }
+}
+
+/// Which sticker the app icon shows; the theme picks its background colour.
+enum AppLogo: String, CaseIterable, Identifiable, Sendable {
+    case strength, habits
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .strength: "Strength"
+        case .habits: "Small steps"
+        }
+    }
+
+    static let storageKey = "form.logo"
+
+    static var current: AppLogo {
+        ThemeID.defaults?.string(forKey: storageKey).flatMap(AppLogo.init(rawValue:)) ?? .strength
+    }
 }

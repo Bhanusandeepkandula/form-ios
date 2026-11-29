@@ -14,6 +14,8 @@ final class ThemeStore: @unchecked Sendable {
     static let shared = ThemeStore()
 
     private(set) var theme: ThemeID = .current
+    /// Bumped when the icon sticker changes, so pickers showing icon previews redraw.
+    private(set) var logoRevision = 0
 
     /// Crossfades from a snapshot of the current screen to the new theme, then changes the
     /// app icon once the fade is over, so the system's icon alert does not cut into it.
@@ -33,10 +35,24 @@ final class ThemeStore: @unchecked Sendable {
             }
             cover.removeFromSuperview()
         }
+        await Self.applyIcon(theme: theme, logo: .current)
+    }
+
+    /// Switches the app icon sticker; the current theme keeps its colour.
+    @MainActor
+    func selectLogo(_ logo: AppLogo) async {
+        ThemeID.defaults?.set(logo.rawValue, forKey: AppLogo.storageKey)
+        logoRevision += 1
+        await Self.applyIcon(theme: theme, logo: logo)
+    }
+
+    @MainActor
+    private static func applyIcon(theme: ThemeID, logo: AppLogo) async {
         let app = UIApplication.shared
-        guard app.supportsAlternateIcons, app.alternateIconName != theme.alternateIconName else { return }
+        let name = theme.alternateIconName(logo: logo)
+        guard app.supportsAlternateIcons, app.alternateIconName != name else { return }
         // Fails quietly when the icon asset is missing; the theme itself has already changed.
-        try? await app.setAlternateIconName(theme.alternateIconName)
+        try? await app.setAlternateIconName(name)
     }
 
     /// Lays a still image of the key window (sheets included) over it, so the new theme can

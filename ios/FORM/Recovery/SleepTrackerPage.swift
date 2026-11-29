@@ -257,6 +257,8 @@ struct SleepTrackerPage: View {
 
     private func sheetDismissed() {
         refreshTrackedNights()
+        // Starting a night ends the wind-down countdown.
+        windingDown = BedtimeActivityDriver.shared.isRunning
         if night.isActive { showsNight = true }
     }
 

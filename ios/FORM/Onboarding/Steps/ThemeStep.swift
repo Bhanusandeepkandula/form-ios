@@ -21,7 +21,15 @@ struct ThemeIconPicker: View {
     @Binding var selection: ThemeID
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: Space.s)], spacing: Space.m) {
+        VStack(spacing: Space.m) {
+            LogoPicker()
+            grid
+        }
+    }
+
+    private var grid: some View {
+        let _ = ThemeStore.shared.logoRevision
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: Space.s)], spacing: Space.m) {
             ForEach(ThemeID.allCases) { theme in
                 let isSelected = theme == selection
                 Button {
@@ -50,6 +58,45 @@ struct ThemeIconPicker: View {
                 .accessibilityLabel(theme.displayName)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier("theme.\(theme.rawValue)")
+            }
+        }
+    }
+}
+
+/// Which sticker the app icon carries (Strength or Small steps). The theme sets its colour.
+private struct LogoPicker: View {
+    @Environment(\.surfaceTone) private var tone
+
+    var body: some View {
+        let current = AppLogo.current
+        let _ = ThemeStore.shared.logoRevision
+        HStack(spacing: Space.s) {
+            ForEach(AppLogo.allCases) { logo in
+                let isSelected = logo == current
+                Button {
+                    Haptics.selection()
+                    Task { await ThemeStore.shared.selectLogo(logo) }
+                } label: {
+                    HStack(spacing: Space.xs) {
+                        Image(ThemeStore.shared.theme.previewImageName(logo: logo))
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 40, height: 40)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        Text(logo.title)
+                            .textStyle(.subheadline)
+                            .foregroundStyle(isSelected ? tone.ink : tone.ink2)
+                    }
+                    .padding(Space.xs)
+                    .frame(maxWidth: .infinity, minHeight: Size.minTouch)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(isSelected ? tone.accent : tone.hairline, lineWidth: isSelected ? 2.5 : 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(logo.title) icon")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("logo.\(logo.rawValue)")
             }
         }
     }

@@ -91,7 +91,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.form.coach
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Theme icons (ThemeID.alternateIconName); every appiconset ships so setAlternateIconName finds them.
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Daylight AppIcon-Ember AppIcon-Jade AppIcon-Berry AppIcon-Midnight"
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Daylight AppIcon-Ember AppIcon-Jade AppIcon-Berry AppIcon-Midnight AppIcon-Habits-Cobalt AppIcon-Habits-Daylight AppIcon-Habits-Ember AppIcon-Habits-Jade AppIcon-Habits-Berry AppIcon-Habits-Midnight"
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
