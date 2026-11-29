@@ -1,10 +1,10 @@
 import SwiftUI
 import SwiftData
-import Charts
 import FormCore
 
-/// The Training tab: today's session as the hero, readiness, quick actions, data-driven
-/// insights, the week as seven capsules and a sessions chart. Secondary screens are sheets;
+/// The Training tab: today's session as the hero, readiness and the week's numbers, quick actions,
+/// the top insight (the rest on a sheet) and the week as seven capsules. The weekly chart lives in
+/// History. Safety notes stay as one line with an info button. Secondary screens are sheets;
 /// the live workout is full screen.
 struct TrainingHomeView: View {
     @Environment(AppModel.self) private var model
@@ -14,6 +14,7 @@ struct TrainingHomeView: View {
     @Query(sort: \RecoveryCheckIn.date) private var checkIns: [RecoveryCheckIn]
     @Query(sort: \WeightLog.date) private var weights: [WeightLog]
     @AppStorage("recovery.preferredSleepSource") private var preferredSource = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var training = TrainingModel()
     @State private var recovery = RecoveryModel()
@@ -58,21 +59,18 @@ struct TrainingHomeView: View {
             ScreenScroll {
                 summary(week, readiness: readiness)
             } content: {
-                if !cards.isEmpty {
-                    VStack(spacing: Space.s) {
-                        ForEach(cards.prefix(3)) { insight in
-                            card(insight, week: week)
-                        }
-                    }
-                    .accessibilityIdentifier("training.insights")
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    InsightStack(items: cards.map { item($0, week: week) })
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("training.insights")
+                    weekPanel(result)
+                    SafetyLine(symbol: "cross.case.fill", text: "Stop for chest pain or fainting",
+                               detail: TrainingSafety.urgentCareLine, isAttention: true)
+                        .accessibilityIdentifier("training.urgentCare")
                 }
-                weekPanel(result)
-                chartPanel(workouts, planned: week.sessions.filter(\.isTrainingDay).count)
-                Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
             }
             .navigationTitle("Training")
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .formNavigationSubtitle("Week \(week.weekIndex + 1), \(week.phase.title.lowercased())")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { sheet = .settings } label: { Image(systemName: "slider.horizontal.3") }
@@ -116,26 +114,34 @@ struct TrainingHomeView: View {
         return VStack(alignment: .leading, spacing: Space.m) {
             DemoBanner()
             hero(week)
-            HStack(alignment: .center, spacing: Space.l) {
+            // Ring beside the numbers; stacked at accessibility text sizes so the numbers keep their width.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: Space.l))
+            layout {
                 Button { sheet = .recovery } label: {
-                    ReadinessRing(level: readiness.level, size: 92)
+                    ReadinessRing(level: readiness.level, size: 104)
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens recovery")
                 .accessibilityIdentifier("training.recovery")
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Numeral(value: "\(completedThisWeek.count)", unit: "of \(planned) sessions", style: .numeralLarge)
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Numeral(value: "\(completedThisWeek.count)", unit: "/ \(planned) sessions", style: .numeralDisplay)
                         .animation(Motion.number, value: completedThisWeek.count)
+                        .accessibilityLabel("\(completedThisWeek.count) of \(planned) sessions this week")
                         .accessibilityIdentifier("training.doneCount")
-                    Numeral(value: "\(activeDone)", unit: "of \(week.plannedActiveMinutes) min", style: .numeralMedium)
+                    Numeral(value: "\(activeDone)", unit: "/ \(week.plannedActiveMinutes) min", style: .numeralMedium)
                         .animation(Motion.number, value: activeDone)
+                        .accessibilityLabel("\(activeDone) of \(week.plannedActiveMinutes) active minutes")
                 }
                 Spacer(minLength: 0)
             }
-            if week.notes.contains(.notCleared) {
-                Notice(text: TrainingNote.notCleared.message)
-            } else if week.notes.contains(.restricted) {
-                Notice(text: TrainingNote.restricted.message)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Week \(week.weekIndex + 1), \(week.phase.title.lowercased())")
+            // Clinician limits stay visible as one line; the full note is behind the info button.
+            if let note = [TrainingNote.notCleared, .restricted].first(where: { week.notes.contains($0) }) {
+                SafetyLine(symbol: "stethoscope", text: note.shortMessage, detail: note.message)
+                    .accessibilityIdentifier("training.clearance")
             }
             QuickActionRow(actions: [
                 QuickAction("Start", symbol: "play.fill") { openNext() },
@@ -207,7 +213,7 @@ struct TrainingHomeView: View {
         return TrainingInsights.make(input, calendar: calendar)
     }
 
-    private func card(_ insight: TrainingInsight, week: WeekPlan) -> some View {
+    private func item(_ insight: TrainingInsight, week: WeekPlan) -> InsightItem {
         let kind: InsightCard.Kind = switch insight.kind {
         case .good: .good
         case .watch: .watch
@@ -217,9 +223,9 @@ struct TrainingHomeView: View {
         if let action = insight.action {
             handler = { perform(action, week: week) }
         }
-        return InsightCard(kind: kind, symbol: insight.symbol, headline: insight.headline, evidence: insight.evidence,
-                           series: insight.series, actionTitle: actionTitle(insight.action), action: handler)
-            .accessibilityIdentifier("training.insight.\(insight.rule.rawValue)")
+        return InsightItem(id: insight.rule.rawValue, kind: kind, symbol: insight.symbol, headline: insight.headline,
+                           evidence: insight.evidence, series: insight.series, actionTitle: actionTitle(insight.action),
+                           action: handler, identifier: "training.insight.\(insight.rule.rawValue)")
     }
 
     private func actionTitle(_ action: TrainingInsight.Action?) -> String? {
@@ -250,43 +256,26 @@ struct TrainingHomeView: View {
 
     // MARK: Week
 
+    /// The week as seven capsules. Plan changes fold into one line with an info button.
     private func weekPanel(_ result: RebalanceResult) -> some View {
         let week = result.week
-        return Panel(title: "This week") {
+        let notes = week.notes.filter { [TrainingNote.fewerDaysAvailable, .injuryAdjusted].contains($0) }
+        let changes = result.adjustments.map(\.summary) + notes.map(\.message)
+        return VStack(alignment: .leading, spacing: Space.s) {
+            SectionHeader(title: "Week \(week.weekIndex + 1)")
             WeekStrip(sessions: week.sessions, today: today, completedIDs: completedIDs,
                       canMarkMissed: { canMarkMissed($0) },
                       canUndo: { training.missedEvent(for: $0.id, weekIndex: week.weekIndex) != nil },
                       open: { sheet = .preview($0) },
                       markMissed: { pendingMiss = $0 },
                       undo: { s in withAnimation(Motion.step) { training.undoMissed(sessionID: s.id, weekIndex: week.weekIndex) } })
-            ForEach(Array(result.adjustments.enumerated()), id: \.offset) { _, adjustment in
-                Notice(text: adjustment.summary)
+                .landingPanel()
+            if !changes.isEmpty {
+                SafetyLine(symbol: "arrow.triangle.2.circlepath",
+                           text: changes.count == 1 ? (notes.first?.shortMessage ?? "Plan adjusted") : "\(changes.count) plan changes",
+                           detail: changes.joined(separator: "\n\n"))
+                    .accessibilityIdentifier("training.changes")
             }
-            let notes = week.notes.filter { [TrainingNote.fewerDaysAvailable, .injuryAdjusted].contains($0) }
-            ForEach(notes, id: \.self) { note in
-                Text(note.message).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
-            }
-        }
-    }
-
-    // MARK: Chart
-
-    private func chartPanel(_ workouts: [CompletedWorkout], planned: Int) -> some View {
-        let weeks = TrainingInsights.weeklyTotals(workouts, weeks: 6, asOf: .now, calendar: calendar)
-        return VStack(alignment: .leading, spacing: Space.s) {
-            SectionHeader(title: "Sessions", action: "History") { sheet = .history }
-            Group {
-                if workouts.isEmpty {
-                    ContentStateView<Never, EmptyView>(state: .empty, emptyTitle: "No workouts yet",
-                                                       emptyMessage: "Finish a session to start the chart") { _ in EmptyView() }
-                } else {
-                    WeeklySessionsChart(weeks: weeks, planned: planned)
-                }
-            }
-            .tone(.panel)
-            .padding(Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
         }
     }
 

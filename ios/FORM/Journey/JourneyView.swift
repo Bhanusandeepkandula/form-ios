@@ -6,7 +6,6 @@ struct JourneyView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \WeightLog.date) private var logs: [WeightLog]
     @Query(sort: \MealLog.day) private var meals: [MealLog]
-    @Query(sort: \BodyMeasurement.date) private var measurements: [BodyMeasurement]
     @AppStorage("body.lengthUnit") private var unitRaw = BodyLengthUnit.centimeters.rawValue
     @State private var range: TimeRange = .month
     @State private var showAddWeight = false
@@ -59,10 +58,6 @@ struct JourneyView: View {
         .sorted { $0.date < $1.date }
     }
 
-    private var dailyEnergy: [DatedValue] {
-        intake.compactMap { day in day.kcal.map { DatedValue(date: day.date, value: $0) } }
-    }
-
     var body: some View {
         let trend = self.trend
         let intake = self.intake
@@ -70,15 +65,14 @@ struct JourneyView: View {
             ScreenScroll {
                 summary(trend)
             } content: {
-                insightList(trend, intake: intake)
-                weightPanel(trend)
-                tiles(intake)
-                energyPanel
-                BodyJourneySection()
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    insightList(trend, intake: intake)
+                    weightPanel(trend)
+                    BodyJourneySection(intake: intake)
+                }
             }
             .navigationTitle("Journey")
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .formNavigationSubtitle(headline(trend))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showHistory = true } label: { Image(systemName: "calendar") }
@@ -126,17 +120,12 @@ struct JourneyView: View {
         }
     }
 
-    private func headline(_ trend: WeightTrend) -> String {
-        guard let w = trend.weeklyChangeKg else { return "Your trend starts here" }
-        return w < -0.05 ? "Trending down" : (w > 0.05 ? "Up a little" : "Holding steady")
-    }
-
     // MARK: Hero
 
     private func summary(_ trend: WeightTrend) -> some View {
         let current = trend.latestAverageKg
         let start = model.profile?.weightKg
-        return VStack(alignment: .leading, spacing: Space.l) {
+        return VStack(alignment: .leading, spacing: Space.xl) {
             DemoBanner()
             JourneyHero(
                 currentKg: current,
@@ -159,23 +148,24 @@ struct JourneyView: View {
 
     // MARK: Insights
 
+    /// The top insight; the rest open on a sheet.
     private func insightList(_ trend: WeightTrend, intake: [IntakeDay]) -> some View {
         let insights = DailyInsights.journey(JourneyInsightInput(
             trend: trend, expectedWeeklyLossKg: model.plan?.expectedWeeklyLossKg, weights: weights,
             loggedDays: intake.filter(\.isLogged).map(\.date), now: .now, calendar: calendar))
-        return VStack(spacing: Space.s) {
-            ForEach(insights) { insight in
-                switch insight.topic {
-                case .weighIns, .trend where trend.confidence == .insufficient:
-                    InsightCard(insight, actionTitle: "Weigh in") { showAddWeight = true }
-                case .trend where trend.isRapidLoss || trend.isPlateau:
-                    InsightCard(insight, actionTitle: "Open review") { showReview = true }
-                default:
-                    InsightCard(insight)
-                }
+        let items = insights.map { insight -> InsightItem in
+            switch insight.topic {
+            case .weighIns, .trend where trend.confidence == .insufficient:
+                InsightItem(insight, actionTitle: "Weigh in") { showAddWeight = true }
+            case .trend where trend.isRapidLoss || trend.isPlateau:
+                InsightItem(insight, actionTitle: "Open review") { showReview = true }
+            default:
+                InsightItem(insight)
             }
         }
-        .accessibilityIdentifier("journey.insights")
+        return InsightStack(items: items, emptyHeadline: "Weigh in 2 weeks to see this")
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("journey.insights")
     }
 
     // MARK: Weight chart
@@ -191,7 +181,7 @@ struct JourneyView: View {
     }
 
     private func weightPanel(_ trend: WeightTrend) -> some View {
-        Panel(title: "Weight", subtitle: trendSubtitle(trend)) {
+        Panel(title: "Weight") {
             Picker("Range", selection: $range.animation(Motion.step)) {
                 ForEach(TimeRange.allCases) { Text($0.rawValue).tag($0) }
             }
@@ -204,59 +194,6 @@ struct JourneyView: View {
                                  milestoneKg: milestone?.targetKg,
                                  projection: projection)
                     .accessibilityIdentifier("journey.weightChart")
-            }
-        }
-    }
-
-    private func trendSubtitle(_ trend: WeightTrend) -> String? {
-        switch trend.confidence {
-        case .insufficient: "Needs 2 weeks of weigh-ins"
-        case .low: "Low confidence"
-        case .moderate, .high: nil
-        }
-    }
-
-    // MARK: Tiles
-
-    private func tiles(_ intake: [IntakeDay]) -> some View {
-        let waist = measurements.last(where: { $0.waistCm != nil && $0.provenance == .measured })?.waistCm
-        let bodyFat = measurements.last(where: { $0.bodyFatPercent != nil && $0.provenance == .measured })?.bodyFatPercent
-        let logged = intake.filter(\.isLogged).map(\.date)
-        let streak = LoggingStats.streak(logged, now: .now, calendar: calendar)
-        let average = LoggingStats.average(intake, lastDays: 7, now: .now, calendar: calendar)
-        return TileGrid {
-            NavigationLink { BodyMeasurementsView() } label: {
-                ProvenanceStatTile(symbol: "ruler", value: waist.map { unit.fromCentimeters($0) }, decimals: 1,
-                                   unit: unit.symbol, label: "Waist")
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("journey.tile.waist")
-            NavigationLink { BodyMeasurementsView() } label: {
-                ProvenanceStatTile(symbol: "percent", value: bodyFat, decimals: 1, unit: "%", label: "Body fat")
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("journey.tile.bodyFat")
-            ProvenanceStatTile(symbol: "flame", value: logged.isEmpty ? nil : Double(streak),
-                               unit: streak == 1 ? "day" : "days", label: "Logging streak")
-                .accessibilityIdentifier("journey.tile.streak")
-            ProvenanceStatTile(symbol: "fork.knife", value: average, unit: "kcal", label: "7-day average",
-                               provenance: model.isDemo ? .estimated : .measured)
-                .accessibilityIdentifier("journey.tile.kcal")
-        }
-    }
-
-    // MARK: Energy
-
-    private var energyPanel: some View {
-        let series = dailyEnergy
-        return Panel(title: "Energy", subtitle: "Last 30 days") {
-            ContentStateView(state: series.count < 3 || model.plan?.calories == nil ? .empty : .loaded(series),
-                             emptyTitle: "Log 3 days to see this") { series in
-                if let target = model.plan?.calories {
-                    let inRange = series.filter { target.contains($0.value) }.count
-                    Numeral(value: "\(inRange)", unit: "of \(series.count) days in range")
-                    HairlineHistogram(series: series, target: target)
-                }
             }
         }
     }

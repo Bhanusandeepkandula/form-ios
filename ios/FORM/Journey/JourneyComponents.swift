@@ -1,7 +1,7 @@
 import SwiftUI
 import FormCore
 
-// Journey landing pieces: the weight hero, goal progress and tiles that show Missing honestly.
+// Journey landing pieces: the weight hero, goal progress and tiles that show a dash, never zero.
 
 /// Current 7-day average, change since start, weekly rate and progress to the milestone.
 struct JourneyHero: View {
@@ -17,11 +17,8 @@ struct JourneyHero: View {
         VStack(alignment: .leading, spacing: Space.m) {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Numeral(value: currentKg.map { Format.number($0, decimals: 1) } ?? "—",
-                        unit: currentKg == nil ? nil : "kg", style: .numeralHero)
-                HStack(spacing: Space.xs) {
-                    Text("7-day average").textStyle(.footnote).foregroundStyle(tone.ink2)
-                    ProvenanceTag(provenance: currentKg == nil ? .missing : .measured)
-                }
+                        unit: currentKg == nil ? nil : "kg", style: .numeralDisplay)
+                Text("7-day average").textStyle(.footnote).foregroundStyle(tone.ink2)
             }
             .accessibilityElement(children: .combine)
             HStack(alignment: .top, spacing: Space.l) {
@@ -71,8 +68,9 @@ struct ChangeStat: View {
                     .contentTransition(.numericText())
                 HStack(spacing: Space.xxs) {
                     Text(label).textStyle(.caption).foregroundStyle(tone.ink2)
-                    if deltaKg == nil || provenance != .measured {
-                        ProvenanceTag(provenance: deltaKg == nil ? .missing : provenance)
+                    // Only estimates carry a tag; a missing value already shows a dash.
+                    if deltaKg != nil, provenance == .estimated {
+                        ProvenanceTag(provenance: .estimated)
                     }
                 }
             }
@@ -131,7 +129,7 @@ struct GoalProgress: View {
     }
 }
 
-/// StatTile that shows a dash and a Missing tag when there is no value, never zero.
+/// StatTile that shows a dash when there is no value, never zero, and tags estimates.
 struct ProvenanceStatTile: View {
     let symbol: String
     let value: Double?
@@ -144,9 +142,12 @@ struct ProvenanceStatTile: View {
         StatTile(symbol: symbol, value: value.map { Format.number($0, decimals: decimals) } ?? "—",
                  unit: value == nil ? nil : unit, label: label)
             .overlay(alignment: .topTrailing) {
-                ProvenanceTag(provenance: value == nil ? .missing : provenance)
-                    .tone(.panel)
-                    .padding(Space.s)
+                // Only estimates carry a tag; a missing value already shows a dash.
+                if value != nil, provenance == .estimated {
+                    ProvenanceTag(provenance: .estimated)
+                        .tone(.panel)
+                        .padding(Space.s)
+                }
             }
             .accessibilityElement(children: .combine)
     }

@@ -165,6 +165,7 @@ struct TodayWaterPage: View {
     @Query private var latestWeight: [WeightLog]
     @Query private var sessions: [WorkoutSessionRecord]
     @AppStorage(WaterGoal.overrideKey) private var goalOverride: Double = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var shown = false
     @State private var addCount = 0
 
@@ -187,7 +188,11 @@ struct TodayWaterPage: View {
         let day = WaterDay(logs: logs, isDemo: model.isDemo, weightKg: latestWeight.first?.kg ?? model.profile?.weightKg,
                            sessions: sessions, overrideMl: goalOverride)
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .center, spacing: Space.s) {
+            // Number and +250 side by side; stacked at accessibility text sizes so neither truncates.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s))
+            layout {
                 Button(action: open) {
                     HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
                         Text(Hydration.litresValue(day.consumed))
@@ -196,9 +201,6 @@ struct TodayWaterPage: View {
                         Text("/ \(Hydration.litres(day.goal))")
                             .textStyle(.sectionTitle)
                             .foregroundStyle(Palette.onCanvas.opacity(0.8))
-                        Image(systemName: "chevron.right")
-                            .font(.headline.weight(.bold))
-                            .foregroundStyle(Palette.onCanvas.opacity(0.6))
                     }
                     .foregroundStyle(Palette.onCanvas)
                     .lineLimit(1)
@@ -209,7 +211,7 @@ struct TodayWaterPage: View {
                 .accessibilityLabel("Water, \(Hydration.volume(day.consumed)) of \(Hydration.litres(day.goal)), \(day.percent) percent")
                 .accessibilityHint("Opens water")
                 .accessibilityIdentifier("today.water")
-                Spacer(minLength: Space.xs)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: Space.xs) }
                 Button(action: add) {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text("+\(Int(Self.quickMl))").textStyle(.headline).monospacedDigit()
@@ -224,6 +226,7 @@ struct TodayWaterPage: View {
                 .buttonStyle(.plain)
                 .fixedSize()
                 .accessibilityLabel("Add \(Int(Self.quickMl)) millilitres")
+                .accessibilityInputLabels([Text("Add \(Int(Self.quickMl))"), Text("Add water")])
                 .accessibilityIdentifier("today.water.add")
             }
             TickProgressBar(progress: shown ? day.fraction : 0, fill: Palette.seriesMove)

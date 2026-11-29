@@ -4,19 +4,6 @@ import FormCore
 // Today landing pieces shared by the header, carousel and sections: the tick progress bar,
 // the goal card, the weekly columns and the meal action sheet.
 
-extension InsightCard {
-    /// Draws a FormCore insight with the app's card.
-    init(_ insight: DailyInsight, actionTitle: String? = nil, action: (@MainActor () -> Void)? = nil) {
-        let kind: InsightCard.Kind = switch insight.kind {
-        case .good: .good
-        case .watch: .watch
-        case .info: .info
-        }
-        self.init(kind: kind, symbol: insight.symbol, headline: insight.headline, evidence: insight.evidence,
-                  series: insight.series, actionTitle: actionTitle, action: action)
-    }
-}
-
 /// SF Symbol for a meal slot (`MealLog.slot` follows `MealSlot` order).
 enum MealSymbols {
     static func slot(_ index: Int) -> MealSlot? {

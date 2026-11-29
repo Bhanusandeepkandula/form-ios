@@ -1,5 +1,4 @@
 import SwiftUI
-import Charts
 import FormCore
 
 // Pieces of the Training landing: the week strip and the weekly sessions chart.
@@ -111,81 +110,6 @@ private struct DayCapsule: View {
         if session.minutes > 0 { parts.append("\(session.minutes) minutes") }
         if session.status == .moved, let from = session.movedFrom { parts.append("moved from \(from.title)") }
         return parts.joined(separator: ", ")
-    }
-}
-
-/// Finished sessions per week for the last six weeks, with this week's plan as a dashed rule.
-struct WeeklySessionsChart: View {
-    @Environment(\.surfaceTone) private var tone
-    let weeks: [TrainingWeekTotal]
-    let planned: Int
-    @State private var selection: Date?
-
-    private var selected: TrainingWeekTotal? {
-        guard let selection else { return nil }
-        return weeks.min { abs($0.weekStart.timeIntervalSince(selection)) < abs($1.weekStart.timeIntervalSince(selection)) }
-    }
-
-    private var summary: String {
-        let counts = weeks.map(\.sessions)
-        let range = "\(counts.min() ?? 0) to \(counts.max() ?? 0)"
-        return "Last \(weeks.count) weeks, \(range) sessions a week. This week \(weeks.last?.sessions ?? 0) of \(planned) planned."
-    }
-
-    var body: some View {
-        Chart {
-            ForEach(weeks) { w in
-                BarMark(x: .value("Week", w.weekStart, unit: .weekOfYear), y: .value("Sessions", w.sessions), width: .ratio(0.5))
-                    .foregroundStyle(w.weekStart == weeks.last?.weekStart ? tone.accent : tone.ink3.opacity(0.45))
-                    .cornerRadius(6)
-                    .opacity(selected == nil || selected?.weekStart == w.weekStart ? 1 : 0.4)
-                    .accessibilityLabel("Week of \(w.weekStart.formatted(.dateTime.day().month(.abbreviated)))")
-                    .accessibilityValue("\(w.sessions) sessions")
-            }
-            if planned > 0 {
-                RuleMark(y: .value("Plan", planned))
-                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                    .foregroundStyle(tone.ink)
-                    .annotation(position: .top, alignment: .leading) {
-                        Label("Plan \(planned)", systemImage: "target")
-                            .textStyle(.caption).foregroundStyle(tone.ink2)
-                    }
-                    .accessibilityHidden(true)
-            }
-            if let selected {
-                RuleMark(x: .value("Selected", selected.weekStart, unit: .weekOfYear))
-                    .foregroundStyle(tone.hairline)
-                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                        Text("\(selected.sessions)")
-                            .textStyle(.caption)
-                            .foregroundStyle(tone.onAccent)
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(Capsule().fill(tone.accent))
-                    }
-            }
-        }
-        .chartYScale(domain: 0...(max(planned, weeks.map(\.sessions).max() ?? 0, 1) + 1))
-        .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in
-                AxisGridLine().foregroundStyle(tone.hairline)
-                AxisValueLabel()
-            }
-        }
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .weekOfYear, count: 1)) { value in
-                AxisValueLabel {
-                    if let date = value.as(Date.self) {
-                        Text(date.formatted(.dateTime.day().month(.narrow)))
-                    }
-                }
-            }
-        }
-        .chartXSelection(value: $selection)
-        .sensoryFeedback(.selection, trigger: selection)
-        .frame(height: 160)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(summary)
-        .accessibilityIdentifier("training.weekChart")
     }
 }
 

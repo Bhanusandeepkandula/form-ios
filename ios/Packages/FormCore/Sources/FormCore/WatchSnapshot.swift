@@ -97,6 +97,13 @@ public struct WatchSnapshot: Codable, Sendable, Equatable {
         other.day > day || (other.day == day && other.updatedAt >= updatedAt)
     }
 
+    /// Equal apart from `updatedAt`, so the iPhone doesn't resend a snapshot that only aged.
+    public func hasSameContent(as other: WatchSnapshot) -> Bool {
+        var copy = other
+        copy.updatedAt = updatedAt
+        return copy == self
+    }
+
     // MARK: Building on the iPhone
 
     /// Builds the watch snapshot from what the app already writes for widgets: the widget

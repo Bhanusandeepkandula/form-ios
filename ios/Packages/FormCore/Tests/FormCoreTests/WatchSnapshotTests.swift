@@ -98,6 +98,15 @@ struct WatchSnapshotTests {
         #expect(newer.isSuperseded(by: tomorrow))
     }
 
+    @Test func sameContentIgnoresTimestamp() {
+        let a = WatchSnapshot(day: at(10, 0), updatedAt: at(10, 9), waterMl: 500)
+        var b = a
+        b.updatedAt = at(10, 11)
+        #expect(a.hasSameContent(as: b))
+        b.waterMl = 750
+        #expect(!a.hasSameContent(as: b))
+    }
+
     @Test func payloadRoundTrips() throws {
         let s = WatchSnapshot.make(widget: widget(on: 10, workoutDay: 10), water: water(on: 10, ml: 500), steps: 1_234,
                                    now: at(10, 13), calendar: utc)
