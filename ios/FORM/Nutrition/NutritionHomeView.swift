@@ -107,23 +107,23 @@ struct NutritionHomeView: View {
     private func sheetContent(_ which: NutritionSheet) -> some View {
         switch which {
         case .recipes:
-            SheetStack { RecipeLibraryView() }.formSheet([.large])
+            SheetStack { RecipeLibraryView() }.canvasSheet([.large])
         case .recipe(let id):
-            RecipeDetailView(recipeID: id).formSheet()
+            RecipeDetailView(recipeID: id).canvasSheet()
         case .plan:
-            SheetStack { WeeklyPlanView() }.formSheet()
+            SheetStack { WeeklyPlanView() }.canvasSheet()
         case .groceries:
-            SheetStack { GroceryListView() }.formSheet()
+            SheetStack { GroceryListView() }.canvasSheet()
         case .pantry:
-            SheetStack { PantryView() }.formSheet()
+            SheetStack { PantryView() }.canvasSheet()
         case .prep:
-            SheetStack { MealPrepView() }.formSheet([.large])
+            SheetStack { MealPrepView() }.canvasSheet([.large])
         case .restaurant:
-            RestaurantEstimateView().formSheet()
+            RestaurantEstimateView().canvasSheet()
         case .log:
-            FoodLogSheet().formSheet([.large])
+            FoodLogSheet().canvasSheet([.large])
         case .scan:
-            ScanFlowView(host: .live(model: model, context: context)).formSheet([.large])
+            ScanFlowView(host: .live(model: model, context: context)).canvasSheet([.large])
         }
     }
 

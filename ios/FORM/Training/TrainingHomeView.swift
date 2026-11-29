@@ -158,11 +158,22 @@ struct TrainingHomeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("training.resume")
-        } else if let next = nextSession {
-            let isToday = next.weekday == today
+        } else if let next = nextSession, next.weekday == today {
             Button { sheet = .preview(next) } label: {
-                HeroCard(symbol: next.focus.symbol, title: next.title, subtitle: heroDetail(next, isToday: isToday)) {
-                    HeroActionLabel(title: isToday ? "Start" : "View", symbol: isToday ? "play.fill" : "eye.fill")
+                HeroCard(symbol: next.focus.symbol, title: next.title, subtitle: heroDetail(next)) {
+                    HeroActionLabel(title: "Start", symbol: "play.fill")
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("training.next")
+        } else if let next = nextSession {
+            // Rest day, or today's session is done: the hero says so and points at the next one.
+            let doneToday = week.session(on: today).map { completedIDs.contains($0.id) } ?? false
+            Button { sheet = .preview(next) } label: {
+                HeroCard(symbol: doneToday ? "checkmark.circle.fill" : "moon.zzz.fill",
+                         title: doneToday ? "Done for today" : "Rest day",
+                         subtitle: "Next \(next.weekday.title), \(next.title.lowercased())") {
+                    HeroActionLabel(title: "View", symbol: "eye.fill")
                 }
             }
             .buttonStyle(.plain)
@@ -173,9 +184,8 @@ struct TrainingHomeView: View {
         }
     }
 
-    private func heroDetail(_ s: PlannedSession, isToday: Bool) -> String {
+    private func heroDetail(_ s: PlannedSession) -> String {
         var parts: [String] = []
-        if !isToday { parts.append(s.weekday.title) }
         let exercises = s.exercises.filter { $0.exercise?.kind == .strength }.count
         if s.focus.isStrength, exercises > 0 { parts.append("\(exercises) exercises") }
         if s.minutes > 0 { parts.append("\(s.minutes) min") }

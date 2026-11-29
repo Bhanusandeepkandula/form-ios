@@ -106,13 +106,13 @@ struct RecipeLibraryView: View {
         }
         .animation(Motion.step, value: filter)
         .sheet(isPresented: $showFilters) {
-            RecipeFilterSheet(filter: $filter).formSheet([.medium])
+            RecipeFilterSheet(filter: $filter).canvasSheet([.medium])
         }
         .sheet(item: $open) { sheet in
             if case .recipe(let id) = sheet {
                 RecipeDetailView(recipeID: id)
                     .environment(store)
-                    .formSheet()
+                    .canvasSheet()
             }
         }
     }

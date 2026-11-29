@@ -182,11 +182,11 @@ struct RecipeActionSheetContent: View {
                 PortionEditorView(item: .recipe(recipe.id)) { dismiss() }
                     .toolbarColorScheme(.dark, for: .navigationBar)
             }
-            .formSheet([.large])
+            .canvasSheet([.large])
         case .plan:
-            PlanPickerSheet(recipe: recipe).formSheet()
+            PlanPickerSheet(recipe: recipe).canvasSheet()
         case .swap:
-            SimilarRecipesSheet(recipe: recipe, onPick: open).formSheet()
+            SimilarRecipesSheet(recipe: recipe, onPick: open).canvasSheet()
         }
     }
 }

@@ -63,7 +63,7 @@ struct PantryView: View {
             }
         }
         .sheet(isPresented: $showAdd) {
-            PantryAddSheet(existing: items).environment(store).formSheet([.large])
+            PantryAddSheet(existing: items).environment(store).canvasSheet([.large])
         }
         .sheet(item: $editing) { item in
             PantryEditSheet(item: item)

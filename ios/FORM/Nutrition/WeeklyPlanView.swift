@@ -46,7 +46,7 @@ struct WeeklyPlanView: View {
                 }
             }
             .environment(store)
-            .formSheet()
+            .canvasSheet()
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
