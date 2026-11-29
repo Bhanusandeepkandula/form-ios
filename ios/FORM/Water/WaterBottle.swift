@@ -40,11 +40,14 @@ struct WaterWave: Shape {
     }
 }
 
-/// The hero bottle: a glass body with a soft highlight, a ribbed cap, quarter ticks, and two
-/// layers of water that spring up to `fraction` with a gentle wave. With Reduce Motion the
-/// surface is flat and the fill fades instead of springing.
+/// The hero bottle in the chosen shape: a glass body with a soft highlight, a cap or lid, quarter
+/// ticks, and two layers of water that spring up to `fraction` with a gentle wave. With Reduce
+/// Motion the surface is flat and the fill fades instead of springing. Works on the canvas and on
+/// white (strokes follow `tone.ink`).
 struct WaterBottle: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.surfaceTone) private var tone
+    var style: WaterBottleStyle = .squareBottle
     let fraction: Double
     var waveAmplitude: CGFloat = 6
 
@@ -52,50 +55,48 @@ struct WaterBottle: View {
 
     var body: some View {
         GeometryReader { geo in
-            let capH = geo.size.height * 0.08
-            let bodyH = geo.size.height - capH - 2
-            VStack(spacing: 2) {
-                cap.frame(width: geo.size.width * 0.38, height: capH)
-                ZStack {
-                    BottleShape().fill(LinearGradient(colors: [Palette.onCanvas.opacity(0.24), Palette.onCanvas.opacity(0.08)],
-                                                      startPoint: .topLeading, endPoint: .bottomTrailing))
-                    water(height: bodyH)
-                        .clipShape(BottleShape())
-                    // Glass highlight down the left wall.
-                    Capsule()
-                        .fill(LinearGradient(colors: [Palette.onCanvas.opacity(0.5), Palette.onCanvas.opacity(0)],
-                                             startPoint: .top, endPoint: .bottom))
-                        .frame(width: geo.size.width * 0.07, height: bodyH * 0.6)
-                        .offset(x: -geo.size.width * 0.3, y: bodyH * 0.06)
-                    ticks
-                    BottleShape().stroke(Palette.onCanvas.opacity(0.9), lineWidth: 3)
+            let w = geo.size.width, h = geo.size.height
+            let span = style.waterSpan, xs = style.bodySpanX
+            let outline = WaterBottlePart(style: style, part: .body)
+            ZStack(alignment: .topLeading) {
+                outline.fill(LinearGradient(colors: [tone.ink.opacity(0.24), tone.ink.opacity(0.08)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                water(height: h * (span.upperBound - span.lowerBound))
+                    .padding(.bottom, h * (1 - span.upperBound))
+                    .frame(width: w, height: h)
+                    .clipShape(outline)
+                // Glass highlight down the left wall.
+                Capsule()
+                    .fill(LinearGradient(colors: [tone.ink.opacity(0.5), tone.ink.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: max(w * 0.05, 3), height: h * (span.upperBound - span.lowerBound) * 0.55)
+                    .offset(x: w * (xs.lowerBound + 0.06), y: h * (span.lowerBound + 0.08))
+                // Quarter marks on the right wall.
+                ForEach([0.25, 0.5, 0.75], id: \.self) { f in
+                    Capsule().fill(tone.ink.opacity(0.6))
+                        .frame(width: max(w * 0.08, 6), height: 2)
+                        .position(x: w * (xs.upperBound - 0.1),
+                                  y: h * (span.upperBound - (span.upperBound - span.lowerBound) * f))
                 }
-                .frame(width: geo.size.width, height: bodyH)
+                WaterBottlePart(style: style, part: .handle)
+                    .stroke(tone.ink.opacity(0.9), style: StrokeStyle(lineWidth: max(w * 0.05, 2), lineCap: .round))
+                WaterBottlePart(style: style, part: .cap).fill(tone == .panel ? tone.ink : Palette.onVolt)
+                WaterBottlePart(style: style, part: .cap).stroke(tone.ink.opacity(0.9), lineWidth: max(w * 0.012, 1.5))
+                outline.stroke(tone.ink.opacity(0.9), lineWidth: max(w * 0.02, 1.5))
             }
         }
-        .aspectRatio(0.56, contentMode: .fit)
+        .aspectRatio(style.aspect, contentMode: .fit)
         .onAppear { fill(to: fraction) }
         .onChange(of: fraction) { _, value in fill(to: value) }
         .accessibilityHidden(true)
     }
 
-    private var cap: some View {
-        RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(Palette.onVolt)
-            .overlay {
-                HStack(spacing: 4) {
-                    ForEach(0..<7, id: \.self) { _ in Capsule().fill(Palette.onCanvas.opacity(0.18)).frame(width: 1.5) }
-                }
-                .padding(.vertical, 4)
-            }
-    }
-
     /// The fill level animates the block's height; the timeline only moves the surface, so a
     /// running spring is never interrupted by the wave. A paler wave behind adds depth.
     private func water(height: CGFloat) -> some View {
-        let amp = reduceMotion ? 0 : WaterWave.amplitude(waveAmplitude, level: fraction)
-        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
-            let phase = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+        let still = reduceMotion || waveAmplitude == 0
+        let amp = still ? 0 : WaterWave.amplitude(waveAmplitude, level: fraction)
+        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { context in
+            let phase = still ? 0 : context.date.timeIntervalSinceReferenceDate
                 .truncatingRemainder(dividingBy: 2 * .pi / 1.4) * 1.4
             ZStack {
                 WaterWave(phase: -phase * 0.8 + 1.7, amplitude: amp)
@@ -107,17 +108,6 @@ struct WaterBottle: View {
         }
         .frame(height: shown > 0 ? height * shown + amp : 0)
         .frame(maxHeight: .infinity, alignment: .bottom)
-    }
-
-    /// Quarter marks on the right wall.
-    private var ticks: some View {
-        GeometryReader { g in
-            ForEach([0.25, 0.5, 0.75], id: \.self) { f in
-                Capsule().fill(Palette.onCanvas.opacity(0.6))
-                    .frame(width: 12, height: 2)
-                    .position(x: g.size.width - max(16, g.size.width * 0.14), y: g.size.height * (1 - f))
-            }
-        }
     }
 
     private func fill(to value: Double) {

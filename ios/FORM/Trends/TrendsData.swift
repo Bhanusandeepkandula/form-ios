@@ -21,6 +21,8 @@ struct TrendsData {
         /// Year chart: unit for "a day" values and a short number format.
         var chartUnit: String = ""
         var chartFormat: @Sendable (Double) -> String = { Format.compact($0) }
+        /// Label for the Day period when `label` describes an average ("Average sleep").
+        var dayLabel: String? = nil
     }
 
     /// Days at goal (water) or in range (food), counted on the metric with `metricID`.
@@ -115,7 +117,7 @@ enum TrendsLoader {
             format: { $0 >= 10_000 ? (Hydration.litresValue($0), "L") : (Format.number($0), "ml") },
             chartUnit: "ml a day")
         let rule = TrendsData.DayRule(label: "Days at goal", symbol: "flag.fill", metricID: "water",
-                                      test: goal > 0 ? { $0 >= goal } : nil,
+                                      test: goal > 0 ? { (ml: Double) -> Bool in ml >= goal } : nil,
                                       note: "Against today's goal of \(Hydration.litresValue(goal)) L")
         return TrendsData(metrics: [total], rule: rule)
     }
@@ -132,7 +134,7 @@ enum TrendsLoader {
         let range = model.plan?.calories
         let rule = TrendsData.DayRule(
             label: "Days in range", symbol: "target", metricID: "kcal",
-            test: range.map { r in { $0 >= r.lower && $0 <= r.upper } },
+            test: range.map { r -> (Double) -> Bool in { $0 >= r.lower && $0 <= r.upper } },
             note: range.map { "In range means \(Format.range($0.lower, $0.upper)) kcal" } ?? "Finish your profile to see a range")
         return TrendsData(metrics: [
             .init(id: "kcal", label: "Energy eaten", symbol: "fork.knife", kind: .sum, daily: kcal,
@@ -165,7 +167,7 @@ enum TrendsLoader {
                   averageLabel: "Per workout day", format: { (Format.number($0), "min") },
                   chartUnit: "min a workout day", chartFormat: { Format.number($0) }),
             .init(id: "sessions", label: "Sessions", symbol: "figure.mixed.cardio", kind: .sum, daily: sessions,
-                  averageLabel: "Per workout day", format: { (Format.number($0, decimals: $0 < 10 && $0 != $0.rounded() ? 1 : 0), nil) }),
+                  averageLabel: "Per workout day", format: { (Format.number($0, decimals: $0 == $0.rounded() ? 0 : 1), nil) }),
             .init(id: "energy", label: "Active energy", symbol: "flame.fill", kind: .sum, daily: kcal,
                   averageLabel: "Daily average", format: { (Format.number($0), "kcal") }),
         ])
@@ -182,7 +184,7 @@ enum TrendsLoader {
         return TrendsData(metrics: [
             .init(id: "sleep", label: "Average sleep", symbol: "moon.zzz.fill", kind: .mean, daily: hours,
                   averageLabel: "Per night", format: { (SleepAnalysis.durationText($0 * 3600), nil) },
-                  chartUnit: "hours a night", chartFormat: { Format.number($0, decimals: 1) }),
+                  chartUnit: "hours a night", chartFormat: { Format.number($0, decimals: 1) }, dayLabel: "Asleep"),
         ], nights: nights)
     }
 }
