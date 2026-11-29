@@ -44,7 +44,6 @@ final class WatchModel {
 
     func addWater(_ ml: Double, calendar: Calendar) {
         let date = Date.now
-        now = date
         let base = snapshot ?? WatchSnapshot(day: calendar.startOfDay(for: date), updatedAt: date)
         save(base.addingWater(ml, at: date, calendar: calendar))
         send(WatchAction(kind: .addWater(ml: Hydration.clampEntry(ml)), createdAt: date))
@@ -88,6 +87,7 @@ final class WatchModel {
     // MARK: Helpers
 
     private func save(_ snapshot: WatchSnapshot) {
+        now = .now
         self.snapshot = snapshot
         WatchSnapshotCache.write(snapshot)
         WidgetCenter.shared.reloadAllTimelines()

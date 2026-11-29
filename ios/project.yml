@@ -120,6 +120,8 @@ targets:
       - path: FORMWatch/App
       - path: FORMWatch/Shared
       - path: FORMWatch/Resources
+      - path: FORMWatch/Support/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: FormCore
       - target: FORMWatchComplications
@@ -149,6 +151,8 @@ targets:
     sources:
       - path: FORMWatch/Complications
       - path: FORMWatch/Shared
+      - path: FORMWatch/Support/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: FormCore
       - sdk: WidgetKit.framework

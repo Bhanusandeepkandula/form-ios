@@ -31,7 +31,7 @@ jobs:
         working-directory: ios/Packages/FormCore
         run: swift test --parallel
       - name: Syntax check every iOS Swift file
-        run: find ios/FORM ios/FORMWidgets ios/FORMUITests -name '*.swift' -print0 | xargs -0 -n 20 swiftc -parse
+        run: find ios/FORM ios/FORMWidgets ios/FORMUITests ios/FORMWatch -name '*.swift' -print0 | xargs -0 -n 20 swiftc -parse
 
   backend:
     name: Backend tests (FastAPI)

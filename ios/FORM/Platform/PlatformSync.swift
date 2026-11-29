@@ -76,6 +76,7 @@ enum PlatformSync {
         let start = calendar.startOfDay(for: now)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start),
               let since = calendar.date(byAdding: .day, value: -60, to: start) else { return }
+        defer { WatchBridge.shared.pushFromSharedStores(now: now) }
         let meals = (try? context.fetch(FetchDescriptor<MealLog>(predicate: #Predicate { $0.day >= start && $0.day < end }))) ?? []
         let weightDescriptor = FetchDescriptor<WeightLog>(predicate: #Predicate { $0.date >= since && $0.supersededBy == nil },
                                                           sortBy: [SortDescriptor(\.date)])
@@ -117,6 +118,7 @@ enum PlatformSync {
         let start = calendar.startOfDay(for: now)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start),
               let since = calendar.date(byAdding: .day, value: -60, to: start) else { return false }
+        defer { WatchBridge.shared.pushFromSharedStores(now: now) }
         let demo = model.isDemo
         let descriptor = FetchDescriptor<WaterLog>(predicate: #Predicate { $0.date >= since && $0.date < end && $0.isDemo == demo })
         let entries = ((try? context.fetch(descriptor)) ?? []).map { DatedValue(date: $0.date, value: $0.ml) }
@@ -153,6 +155,7 @@ enum PlatformSync {
         WidgetCenter.shared.reloadAllTimelines()
         Task { await LiveWorkoutActivityDriver.shared.endAll() }
         Task { await LiveMealPrepActivityDriver.shared.endAll() }
+        WatchBridge.shared.pushFromSharedStores()
     }
 
     static func rescheduleReminders() {
@@ -232,6 +235,8 @@ struct PlatformHost<Content: View>: View {
 
     private func refresh(reschedule: Bool) {
         PlatformSync.applyPendingActions(in: context, isDemo: model.isDemo)
+        let todaySteps = model.stepsWeek.last { Calendar.current.isDateInToday($0.date) }?.value
+        WatchBridge.shared.setSteps(todaySteps)
         PlatformSync.writeSnapshot(context: context, model: model, settings: ReminderSettingsStore.live.load())
         if reschedule { PlatformSync.rescheduleReminders() }
     }

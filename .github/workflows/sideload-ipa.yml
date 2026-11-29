@@ -65,10 +65,17 @@ jobs:
           codesign --verify --deep --strict "$APP" || echo "::warning::codesign --verify failed; Sideloadly re-signs anyway"
           mkdir -p build/ipa/Payload && cp -R "$APP" build/ipa/Payload/
           (cd build/ipa && zip -qry ../FORM.ipa Payload)
-          ls -lh build/FORM.ipa
+          # Fallback without the watch app, in case a free Apple ID can't install the nested watch app.
+          mkdir -p build/ipa-nowatch/Payload && cp -R "$APP" build/ipa-nowatch/Payload/
+          rm -rf build/ipa-nowatch/Payload/FORM.app/Watch
+          codesign -f -s - --entitlements FORM/Support/FORM-Sideload.entitlements build/ipa-nowatch/Payload/FORM.app
+          (cd build/ipa-nowatch && zip -qry ../FORM-no-watch.ipa Payload)
+          ls -lh build/FORM.ipa build/FORM-no-watch.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: FORM-ipa
-          path: ios/build/FORM.ipa
+          path: |
+            ios/build/FORM.ipa
+            ios/build/FORM-no-watch.ipa

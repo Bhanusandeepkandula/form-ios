@@ -14,6 +14,7 @@ struct FORMApp: App {
             Store.seedDemo(in: container.mainContext)
         }
         NotificationDelegate.activate()
+        WatchBridge.shared.activate()
         MealPrepLiveActivity.update = { state in
             let driver = LiveMealPrepActivityDriver.shared
             let step = min(state.completedSteps + 1, max(state.totalSteps, 1))

@@ -19,8 +19,6 @@ final class WatchBridge {
 
     private let delegate = WatchSessionDelegate()
     private var isActivating = false
-    /// Last snapshot handed to `push`, sent once the session finishes activating.
-    private var latest: WatchSnapshot?
     private var lastSent: WatchSnapshot?
     /// Today's steps from HealthKit, set by the app. Kept so pushes from other triggers include it.
     private var steps: Double?
@@ -45,7 +43,6 @@ final class WatchBridge {
     /// Sends the snapshot as the watch's application context (latest state wins). Unchanged
     /// content is not resent. A no-op without a paired watch that has FORM installed.
     func push(_ snapshot: WatchSnapshot) {
-        latest = snapshot
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
         guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
@@ -81,12 +78,9 @@ final class WatchBridge {
 
     // MARK: Delegate hops
 
+    /// Pushes before activation are dropped; this sends the current state once it's ready.
     fileprivate func sessionDidActivate() {
-        if let latest {
-            push(latest)
-        } else {
-            pushFromSharedStores()
-        }
+        pushFromSharedStores()
     }
 
     fileprivate func watchStateDidChange() {
