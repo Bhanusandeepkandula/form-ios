@@ -41,7 +41,7 @@ struct WeightTrendWidgetView: View {
                 if s.isDemo { WidgetDemoTag() }
             }
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(s.weightAverageKg.map { WidgetFormat.number($0, decimals: 1) } ?? "—")
+                Text(s.weightAverageKg.map { WidgetFormat.number($0, decimals: 1) } ?? WidgetFormat.dash)
                     .font(.widgetNumeralLarge)
                     .foregroundStyle(colors.ink)
                     .contentTransition(.numericText())

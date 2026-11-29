@@ -32,18 +32,23 @@ public struct WatchSnapshot: Codable, Sendable, Equatable {
     public var workout: SnapshotWorkout?
 
     public var isDemo: Bool
+    /// The iPhone's theme (`ThemeID` raw value), so the watch palette follows it. Optional, so
+    /// snapshots from older builds still decode.
+    public var theme: String?
 
     public init(schemaVersion: Int = WatchSnapshot.currentSchema, day: Date, updatedAt: Date,
                 eatenKcal: Double = 0, kcalTarget: Double? = nil, eatenProteinG: Double = 0, proteinTargetG: Double? = nil,
                 steps: Double? = nil, stepGoal: Double = DailyInsights.defaultStepGoal,
                 waterMl: Double = 0, waterGoalMl: Double = Hydration.defaultGoalMl,
-                upcomingMeals: [SnapshotMeal] = [], workout: SnapshotWorkout? = nil, isDemo: Bool = false) {
+                upcomingMeals: [SnapshotMeal] = [], workout: SnapshotWorkout? = nil, isDemo: Bool = false,
+                theme: String? = nil) {
         self.schemaVersion = schemaVersion; self.day = day; self.updatedAt = updatedAt
         self.eatenKcal = eatenKcal; self.kcalTarget = kcalTarget
         self.eatenProteinG = eatenProteinG; self.proteinTargetG = proteinTargetG
         self.steps = steps; self.stepGoal = stepGoal
         self.waterMl = waterMl; self.waterGoalMl = waterGoalMl
         self.upcomingMeals = upcomingMeals; self.workout = workout; self.isDemo = isDemo
+        self.theme = theme
     }
 
     public var nextMeal: SnapshotMeal? { upcomingMeals.first }
@@ -72,7 +77,8 @@ public struct WatchSnapshot: Codable, Sendable, Equatable {
     public func rolledOver(to now: Date, calendar: Calendar) -> WatchSnapshot {
         guard !isCurrent(at: now, calendar: calendar) else { return self }
         return WatchSnapshot(day: calendar.startOfDay(for: now), updatedAt: now, kcalTarget: kcalTarget,
-                             proteinTargetG: proteinTargetG, stepGoal: stepGoal, waterGoalMl: waterGoalMl, isDemo: isDemo)
+                             proteinTargetG: proteinTargetG, stepGoal: stepGoal, waterGoalMl: waterGoalMl, isDemo: isDemo,
+                             theme: theme)
     }
 
     public func addingWater(_ ml: Double, at now: Date, calendar: Calendar) -> WatchSnapshot {
@@ -111,9 +117,9 @@ public struct WatchSnapshot: Codable, Sendable, Equatable {
     /// queued drinks). Meals queued as eaten but not yet applied count as eaten here too.
     public static func make(widget: WidgetSnapshot?, water: WaterSnapshot?, steps: Double?,
                             stepGoal: Double = DailyInsights.defaultStepGoal,
-                            pendingEatenMealIDs: [UUID] = [], now: Date, calendar: Calendar) -> WatchSnapshot {
+                            pendingEatenMealIDs: [UUID] = [], theme: String? = nil, now: Date, calendar: Calendar) -> WatchSnapshot {
         let today = calendar.startOfDay(for: now)
-        var snapshot = WatchSnapshot(day: today, updatedAt: now, steps: steps.map { max($0, 0) }, stepGoal: stepGoal)
+        var snapshot = WatchSnapshot(day: today, updatedAt: now, steps: steps.map { max($0, 0) }, stepGoal: stepGoal, theme: theme)
         if let widget {
             snapshot.kcalTarget = widget.calorieTarget?.upper
             snapshot.proteinTargetG = widget.proteinTarget?.lower

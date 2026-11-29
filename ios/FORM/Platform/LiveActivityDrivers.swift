@@ -173,3 +173,157 @@ final class LiveMealPrepActivityDriver {
         return ActivityContent(state: state, staleDate: stale, relevanceScore: 70)
     }
 }
+
+/// The Steps page's walk (brief §4.4). Pause and End can also come from the Live Activity
+/// itself (`ToggleWalkPauseIntent`, `EndWalkIntent`), so updates read the activity's own state
+/// back instead of keeping a copy here.
+@MainActor
+final class WalkActivityDriver {
+    static let shared = WalkActivityDriver()
+
+    private var running = false
+    /// True between `start` and ActivityKit's answer, when there is no activity to look at yet.
+    private var starting = false
+    private var lastTask: Task<Void, Never>?
+
+    init() {}
+
+    /// False once the walk was ended here or from the Live Activity's End button.
+    var isRunning: Bool { running && (starting || Self.current() != nil) }
+
+    func start(goalSteps: Int, stepsSoFar: Int) {
+        running = true
+        starting = true
+        let attributes = WalkActivityAttributes(goalSteps: max(1, goalSteps), startedAt: .now)
+        let state = WalkActivityAttributes.ContentState(steps: max(0, stepsSoFar), distanceMeters: 0, timerStart: .now)
+        enqueue { driver in
+            defer { driver.starting = false }
+            for old in Activity<WalkActivityAttributes>.activities {
+                await old.end(nil, dismissalPolicy: .immediate)
+            }
+            guard ActivityAuthorizationInfo().areActivitiesEnabled,
+                  (try? Activity.request(attributes: attributes, content: Self.content(state), pushType: nil)) != nil else {
+                driver.running = false
+                return
+            }
+        }
+    }
+
+    func update(steps: Int, distanceMeters: Double) {
+        enqueue { driver in
+            guard let activity = Self.current() else {
+                driver.running = false
+                return
+            }
+            var state = activity.content.state
+            state.steps = max(0, steps)
+            state.distanceMeters = max(0, distanceMeters)
+            await activity.update(Self.content(state))
+        }
+    }
+
+    func end() {
+        running = false
+        enqueue { _ in
+            let now = Date.now
+            for activity in Activity<WalkActivityAttributes>.activities {
+                await activity.end(ActivityContent(state: activity.content.state.finished(at: now), staleDate: nil),
+                                   dismissalPolicy: .after(now.addingTimeInterval(5 * 60)))
+            }
+        }
+    }
+
+    func endAll() async {
+        running = false
+        for activity in Activity<WalkActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
+    nonisolated private static func current() -> Activity<WalkActivityAttributes>? {
+        Activity<WalkActivityAttributes>.activities.first { $0.activityState == .active || $0.activityState == .stale }
+    }
+
+    nonisolated private static func content(_ state: WalkActivityAttributes.ContentState) -> ActivityContent<WalkActivityAttributes.ContentState> {
+        ActivityContent(state: state, staleDate: .now.addingTimeInterval(2 * 3600), relevanceScore: 90)
+    }
+
+    private func enqueue(_ work: @escaping @MainActor (WalkActivityDriver) async -> Void) {
+        let previous = lastTask
+        lastTask = Task { [weak self] in
+            await previous?.value
+            guard let self else { return }
+            await work(self)
+        }
+    }
+}
+
+/// Bedtime countdown (brief §4.4). "I'm in bed" and "Snooze 15 min" run in the activity
+/// (`InBedIntent`, `SnoozeBedtimeIntent`).
+@MainActor
+final class BedtimeActivityDriver {
+    static let shared = BedtimeActivityDriver()
+
+    private var running = false
+    private var starting = false
+    private var lastTask: Task<Void, Never>?
+
+    init() {}
+
+    var isRunning: Bool { running && (starting || Self.current() != nil) }
+
+    /// `wake` before `bedtime` is read as the next morning.
+    func start(bedtime: Date, wake: Date) {
+        running = true
+        starting = true
+        var morning = wake
+        while morning <= bedtime { morning = morning.addingTimeInterval(86_400) }
+        let state = BedtimeActivityAttributes.ContentState(bedtime: bedtime, wake: morning)
+        enqueue { driver in
+            defer { driver.starting = false }
+            for old in Activity<BedtimeActivityAttributes>.activities {
+                await old.end(nil, dismissalPolicy: .immediate)
+            }
+            guard ActivityAuthorizationInfo().areActivitiesEnabled,
+                  (try? Activity.request(attributes: BedtimeActivityAttributes(startedAt: .now), content: Self.content(state),
+                                         pushType: nil)) != nil else {
+                driver.running = false
+                return
+            }
+        }
+    }
+
+    func end() {
+        running = false
+        enqueue { _ in
+            for activity in Activity<BedtimeActivityAttributes>.activities {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+    }
+
+    func endAll() async {
+        running = false
+        for activity in Activity<BedtimeActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
+    nonisolated private static func current() -> Activity<BedtimeActivityAttributes>? {
+        Activity<BedtimeActivityAttributes>.activities.first { $0.activityState == .active || $0.activityState == .stale }
+    }
+
+    nonisolated private static func content(_ state: BedtimeActivityAttributes.ContentState) -> ActivityContent<BedtimeActivityAttributes.ContentState> {
+        // Gone stale two hours past bedtime, so a forgotten countdown never sits there all night.
+        ActivityContent(state: state, staleDate: state.bedtime.addingTimeInterval(2 * 3600), relevanceScore: 60)
+    }
+
+    private func enqueue(_ work: @escaping @MainActor (BedtimeActivityDriver) async -> Void) {
+        let previous = lastTask
+        lastTask = Task { [weak self] in
+            await previous?.value
+            guard let self else { return }
+            await work(self)
+        }
+    }
+}

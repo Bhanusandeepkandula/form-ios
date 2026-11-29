@@ -32,8 +32,9 @@ extension PortionMeasure.Kind {
     }
 }
 
-/// Breakfast, lunch, snack, dinner as four large chips on the blue canvas.
+/// Breakfast, lunch, snack, dinner as four chips. Colours follow the surface.
 struct MealSlotPicker: View {
+    @Environment(\.surfaceTone) private var tone
     @Binding var selection: MealSlot
     var compact = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -68,10 +69,10 @@ struct MealSlotPicker: View {
                     .frame(height: compact ? 22 : 30)
                 Text(slot.title).textStyle(.caption).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .foregroundStyle(isSelected ? Palette.onVolt : Palette.onCanvas)
+            .foregroundStyle(isSelected ? tone.onAccent : tone.ink)
             .frame(maxWidth: .infinity, minHeight: compact ? 52 : 76)
             .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
-                .fill(isSelected ? Palette.volt : Palette.onCanvas.opacity(0.14)))
+                .fill(isSelected ? tone.accent : tone.unselected))
             .contentShape(RoundedRectangle(cornerRadius: Radius.well, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -296,5 +297,60 @@ struct PortionPreview: View {
             s += ". Today \(Format.number(eatenBefore + kcal)) of \(Format.number(target))"
         }
         return s
+    }
+}
+
+/// One of the big portion choices: the dish drawn at the helping's size, its name and amount.
+struct PortionPresetTile: View {
+    @Environment(\.surfaceTone) private var tone
+    let preset: FoodPortionPreset
+    let art: FoodArtCategory?
+    let amount: String
+    let kcal: Double?
+    let isSelected: Bool
+    let select: @MainActor () -> Void
+
+    private var scale: CGFloat {
+        switch preset.size {
+        case .small: 0.62
+        case .regular: 0.8
+        case .large: 0.96
+        case .double: 0.7
+        }
+    }
+
+    var body: some View {
+        Button(action: select) {
+            VStack(spacing: Space.xs) {
+                ZStack {
+                    if preset.size == .double {
+                        FoodArt(category: art, size: 76 * scale, backdrop: false).offset(x: -12, y: -6)
+                        FoodArt(category: art, size: 76 * scale, backdrop: false).offset(x: 12, y: 6)
+                    } else {
+                        FoodArt(category: art, size: 76 * scale, backdrop: false)
+                    }
+                }
+                .frame(height: 80)
+                Text(preset.size.title).textStyle(.headline)
+                Text(amount).textStyle(.footnote).foregroundStyle(isSelected ? tone.onAccent : tone.ink2)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                if let kcal {
+                    Text("\(Format.number(kcal)) kcal").textStyle(.caption).monospacedDigit()
+                        .foregroundStyle(isSelected ? tone.onAccent : tone.ink2)
+                }
+            }
+            .foregroundStyle(isSelected ? tone.onAccent : tone.ink)
+            .padding(Space.s)
+            .frame(maxWidth: .infinity, minHeight: 168)
+            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
+                .fill(isSelected ? tone.accent : tone.unselected))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isSelected)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(preset.size.title), \(amount)\(kcal.map { ", \(Format.number($0)) kilocalories" } ?? "")")
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("portion.preset.\(preset.size.rawValue)")
     }
 }

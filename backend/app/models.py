@@ -111,6 +111,8 @@ class DailySummary(TimestampMixin, Base):
     sleep_minutes: Mapped[int | None] = mapped_column(Integer)
     weight_kg: Mapped[float | None] = mapped_column(Float)
     workouts_completed: Mapped[int | None] = mapped_column(Integer)
+    water_ml: Mapped[float | None] = mapped_column(Float)
+    exercise_minutes: Mapped[int | None] = mapped_column(Integer)
     provenance: Mapped[dict] = mapped_column(JSONType, default=dict, nullable=False)
 
 
@@ -158,6 +160,8 @@ class AgentMessage(Base):
     input_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    # Structured cards after the text (app/ai/blocks.py, schema version 1). Empty for user messages.
+    blocks: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
 
 

@@ -117,3 +117,65 @@ struct MealPrepActivityAttributes: ActivityAttributes, Sendable {
     var sessionName: String
     var startedAt: Date
 }
+
+/// A walk started from the Steps page, a move nudge or Control Center. The clock is a system
+/// timer (`Text(timerInterval:pauseTime:)`), so only step and distance changes update it.
+struct WalkActivityAttributes: ActivityAttributes, Sendable {
+    struct ContentState: Codable, Hashable, Sendable {
+        var steps: Int
+        var distanceMeters: Double
+        /// Walk clock start, moved forward by paused time.
+        var timerStart: Date
+        /// Set while paused; the clock shows the time frozen here.
+        var pausedAt: Date?
+        var isFinished: Bool = false
+
+        var isPaused: Bool { pausedAt != nil }
+
+        func paused(at now: Date) -> ContentState {
+            var s = self
+            if s.pausedAt == nil { s.pausedAt = now }
+            return s
+        }
+
+        func resumed(at now: Date) -> ContentState {
+            var s = self
+            if let p = s.pausedAt { s.timerStart = s.timerStart.addingTimeInterval(max(0, now.timeIntervalSince(p))) }
+            s.pausedAt = nil
+            return s
+        }
+
+        func finished(at now: Date) -> ContentState {
+            var s = paused(at: now)
+            s.isFinished = true
+            return s
+        }
+    }
+
+    /// Steps this walk aims for, at least 1.
+    var goalSteps: Int
+    var startedAt: Date
+}
+
+/// Bedtime countdown from the wind-down reminder or the Sleep page. Night palette.
+struct BedtimeActivityAttributes: ActivityAttributes, Sendable {
+    struct ContentState: Codable, Hashable, Sendable {
+        var bedtime: Date
+        var wake: Date
+        var isInBed: Bool = false
+        /// Minutes snoozed so far, shown as a gentle "+15".
+        var snoozedMinutes: Int = 0
+
+        func snoozed(minutes: Int) -> ContentState {
+            var s = self
+            s.bedtime = s.bedtime.addingTimeInterval(TimeInterval(minutes * 60))
+            s.snoozedMinutes += minutes
+            return s
+        }
+
+        /// Hours and minutes of sleep on offer between bedtime and wake.
+        var sleepOpportunity: TimeInterval { max(0, wake.timeIntervalSince(bedtime)) }
+    }
+
+    var startedAt: Date
+}

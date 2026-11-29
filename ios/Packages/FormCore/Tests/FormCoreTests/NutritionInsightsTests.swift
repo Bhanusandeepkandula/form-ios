@@ -145,12 +145,12 @@ struct FoodArtTests {
 
     @Test func libraryMapping() throws {
         let expected: [String: FoodArtCategory] = [
-            "andhra-chicken-curry": .curry, "pepper-chicken": .chicken, "chicken-pulao": .rice, "chicken-biryani": .rice,
-            "egg-curry": .egg, "egg-bhurji": .egg, "pesarattu": .dosa, "idli-sambar": .idli, "dosa": .dosa, "upma": .idli,
-            "moong-dal": .dal, "chana-masala": .curry, "palak-dal": .dal, "fish-curry": .fish, "roti": .roti,
+            "andhra-chicken-curry": .curry, "pepper-chicken": .chicken, "chicken-pulao": .biryani, "chicken-biryani": .biryani,
+            "egg-curry": .egg, "egg-bhurji": .egg, "pesarattu": .dosa, "idli-sambar": .idli, "dosa": .dosa, "upma": .upma,
+            "moong-dal": .dal, "chana-masala": .chole, "palak-dal": .dal, "fish-curry": .fish, "roti": .roti,
             "curd-rice": .curd, "cabbage-poriyal": .greens, "beans-poriyal": .greens, "oats-milk-banana": .oats,
             "steamed-rice": .rice, "roasted-chana-guava": .snack, "roasted-chana-banana": .snack, "boiled-eggs": .egg,
-            "curd-bowl": .curd, "paneer-bhurji": .curry,
+            "curd-bowl": .curd, "paneer-bhurji": .paneer,
         ]
         for (id, category) in expected {
             let recipe = try #require(RecipeLibrary.recipe(id))
@@ -176,6 +176,32 @@ struct FoodArtTests {
         #expect(FoodArtCategory.category(name: "Something new") == nil)
         #expect(FoodArtCategory.category(name: "Something new", role: .snack) == .snack)
         #expect(FoodArtCategory.rice.assetName == "Food/rice")
+    }
+
+    @Test func indianAndCommonDishes() {
+        let expected: [String: FoodArtCategory] = [
+            "Sambar rice": .sambar, "Rava upma": .upma, "Kanda poha": .poha, "Aloo paratha": .paratha,
+            "Hyderabadi biryani": .biryani, "Paneer tikka": .paneer, "Chole bhature": .chole, "Rajma chawal": .rajma,
+            "Moong dal khichdi": .khichdi, "Ven pongal": .pongal, "Medu vada": .vada, "Chapati with aloo curry": .chapatiCurry,
+            "Green salad": .salad, "Fruit bowl": .fruit, "Banana": .banana, "Apple": .apple, "Badam milk": .milk,
+            "Masala chai": .chai, "Filter coffee": .coffee, "Mango smoothie": .smoothie, "Greek yogurt with granola": .yogurtBowl,
+            "Veg sandwich": .sandwich, "Penne pasta": .pasta, "Margherita pizza": .pizza, "Chicken burger": .burger,
+            "Hakka noodles": .noodles, "Tomato soup": .soup, "Gulab jamun": .sweets, "Mixed nuts": .nuts,
+            "Whey protein shake": .proteinShake, "Masala dosa": .dosa, "Steamed rice": .rice,
+        ]
+        for (name, category) in expected {
+            #expect(FoodArtCategory.category(name: name) == category, "\(name)")
+        }
+        // Word starts only: "tea" is not inside "steamed".
+        #expect(FoodArtCategory.category(name: "Steamed veg") != .chai)
+    }
+
+    @Test func newArtFallsBackToAnOriginalDish() {
+        for category in FoodArtCategory.allCases {
+            if let fallback = category.fallback { #expect(fallback.fallback == nil, "\(category)") }
+        }
+        #expect(FoodArtCategory.chapatiCurry.assetName == "Food/chapati-curry")
+        #expect(FoodArtCategory.biryani.fallback == .rice)
     }
 }
 

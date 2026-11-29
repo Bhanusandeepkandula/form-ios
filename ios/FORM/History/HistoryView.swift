@@ -34,7 +34,7 @@ struct HistoryView: View {
             weights: weights, profileWeightKg: model.profile?.weightKg, overrideMl: waterOverride))
         let series = data.series(metric, range: range)
 
-        ScreenScroll {
+        ScreenScroll(funFact: .you) {
             VStack(alignment: .leading, spacing: Space.m) {
                 DemoBanner()
                 metricPicker
@@ -93,10 +93,10 @@ struct HistoryView: View {
                             .symbolRenderingMode(.hierarchical)
                             .textStyle(.callout)
                             .fontWeight(.semibold)
-                            .foregroundStyle(isSelected ? Palette.onVolt : Palette.onCanvas)
+                            .foregroundStyle(isSelected ? canvas.onAccent : canvas.ink)
                             .padding(.horizontal, Space.m)
                             .frame(minHeight: Size.minTouch)
-                            .background(Capsule().fill(isSelected ? Palette.volt : Palette.onCanvas.opacity(0.14)))
+                            .background(Capsule().fill(isSelected ? canvas.accent : canvas.unselected))
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -121,11 +121,11 @@ struct HistoryView: View {
                     Text(item.shortTitle)
                         .textStyle(.callout)
                         .fontWeight(.semibold)
-                        .foregroundStyle(isSelected ? Palette.onVolt : Palette.onCanvas)
+                        .foregroundStyle(isSelected ? canvas.onAccent : canvas.ink)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background {
                             if isSelected {
-                                Capsule().fill(Palette.volt).matchedGeometryEffect(id: "range", in: rangeSelection)
+                                Capsule().fill(canvas.accent).matchedGeometryEffect(id: "range", in: rangeSelection)
                             }
                         }
                         .contentShape(Capsule())
@@ -138,7 +138,7 @@ struct HistoryView: View {
         }
         .padding(Space.xxs)
         .frame(minHeight: Size.minTouch)
-        .background(Capsule().fill(Palette.onCanvas.opacity(0.14)))
+        .background(Capsule().fill(canvas.unselected))
         .sensoryFeedback(.selection, trigger: range)
     }
 

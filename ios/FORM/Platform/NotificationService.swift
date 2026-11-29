@@ -41,9 +41,9 @@ enum NotificationScheduler {
     /// "form.start") are left alone.
     static let prefix = "form.reminder."
     static let snoozePrefix = "form.snooze."
-    /// The hydration reminder's "Add 250 ml" action. Not a `ReminderAction`, so it is matched first.
-    static let addWaterAction = "form.water.add250"
-    static let addWaterMl = 250.0
+    /// Water actions on the hydration and streak reminders. Not `ReminderAction`s, so they are
+    /// matched first. They log in the background, without opening the app.
+    static let addWaterActions: [String: Double] = ["form.water.add250": 250, "form.water.add500": 500]
 
     static func categoryID(_ kind: ReminderKind) -> String { "form.\(kind.rawValue)" }
 
@@ -63,7 +63,7 @@ enum NotificationScheduler {
     static func registerCategories() {
         let categories = ReminderKind.allCases.map { kind in
             UNNotificationCategory(identifier: categoryID(kind),
-                                   actions: (kind == .hydration ? [addWaterNotificationAction] : [])
+                                   actions: (kind == .hydration || kind == .streak ? addWaterNotificationActions : [])
                                        + kind.actions.map { action(for: $0, kind: kind) },
                                    intentIdentifiers: [],
                                    hiddenPreviewsBodyPlaceholder: "Reminder",
@@ -85,10 +85,12 @@ enum NotificationScheduler {
                                     icon: UNNotificationActionIcon(systemImageName: label.symbol))
     }
 
-    /// Logs a glass without opening the app. It changes a health record, so it asks for unlock.
-    static var addWaterNotificationAction: UNNotificationAction {
-        UNNotificationAction(identifier: addWaterAction, title: "Add 250 ml", options: [.authenticationRequired],
-                             icon: UNNotificationActionIcon(systemImageName: "drop.fill"))
+    /// Logs a drink without opening the app. It changes a health record, so it asks for unlock.
+    static var addWaterNotificationActions: [UNNotificationAction] {
+        addWaterActions.sorted { $0.value < $1.value }.map { id, ml in
+            UNNotificationAction(identifier: id, title: "+\(Int(ml)) ml", options: [.authenticationRequired],
+                                 icon: UNNotificationActionIcon(systemImageName: "drop.fill"))
+        }
     }
 
     static func actionLabel(_ action: ReminderAction, kind: ReminderKind) -> (title: String, symbol: String) {
@@ -99,6 +101,8 @@ enum NotificationScheduler {
         case (_, .skip): ("Skip", "forward")
         case (_, .snooze): ("Snooze", "clock.arrow.circlepath")
         case (.prep, .start): ("Start", "frying.pan")
+        case (.move, .start): ("Start walk", "figure.walk")
+        case (.sleep, .start): ("Wind down", "moon.fill")
         case (_, .start): ("Start", "play.fill")
         case (_, .complete): ("Done", "checkmark")
         case (_, .reschedule): ("Reschedule", "calendar")
@@ -118,8 +122,10 @@ enum NotificationScheduler {
         let plan = ReminderScheduler.plan(rules: settings.rules, policy: settings.policy, from: now, days: 7, calendar: calendar)
         let details = Dictionary(settings.rules.map { ($0.id, $0.detail) }, uniquingKeysWith: { a, _ in a })
         let snapshot = SnapshotStore.shared.read()
+        let streakOpen = isStreakOpen(WaterSnapshotStore.shared.read(), now: now, calendar: calendar)
         var added = 0
-        for item in plan {
+        // A streak nudge is only true today, and only while the goal is still open.
+        for item in plan where item.kind != .streak || (streakOpen && calendar.isDate(item.fireDate, inSameDayAs: now)) {
             let text = NotificationCopy.text(for: item.kind, detail: details[item.ruleID] ?? nil, policy: settings.policy,
                                              snapshot: snapshot, fireDate: item.fireDate, calendar: calendar)
             let request = UNNotificationRequest(identifier: prefix + item.id,
@@ -144,6 +150,21 @@ enum NotificationScheduler {
         try? await UNUserNotificationCenter.current().add(request)
     }
 
+    static func isStreakOpen(_ water: WaterSnapshot?, now: Date, calendar: Calendar) -> Bool {
+        guard let water, water.isCurrent(at: now, calendar: calendar) else { return false }
+        return water.currentStreak > 0 && water.consumedMl < water.goalMl
+    }
+
+    /// Called when today's water goal is reached.
+    static func cancelStreakNudge() {
+        let center = UNUserNotificationCenter.current()
+        Task {
+            let ids = await center.pendingNotificationRequests().map(\.identifier)
+                .filter { $0.hasPrefix(prefix + "streak@") || $0 == snoozePrefix + "streak" }
+            center.removePendingNotificationRequests(withIdentifiers: ids)
+        }
+    }
+
     /// Removes every FORM notification, pending and delivered (delete all data).
     static func removeAll() {
         let center = UNUserNotificationCenter.current()
@@ -157,68 +178,48 @@ enum NotificationScheduler {
         content.body = text.body
         content.sound = .default
         content.categoryIdentifier = categoryID(kind)
-        content.threadIdentifier = "form.\(kind.rawValue)"
+        content.threadIdentifier = threadID(for: kind)
         content.interruptionLevel = interruptionLevel(for: kind)
         content.relevanceScore = Double(kind.priority) / 10
         content.userInfo = ["kind": kind.rawValue, "ruleID": ruleID, "targetID": targetID ?? ""]
         return content
     }
 
-    /// Only the workout start window breaks through Focus (needs the Time Sensitive capability;
-    /// without it iOS delivers it as active). Water is passive; everything else active.
+    /// Only an appointment the person set for a fixed time breaks through Focus (needs the Time
+    /// Sensitive capability; without it iOS delivers it as active). Nudges that can wait are
+    /// passive, so they land quietly in the list.
     static func interruptionLevel(for kind: ReminderKind) -> UNNotificationInterruptionLevel {
         switch kind {
-        case .workout: .timeSensitive
-        case .hydration: .passive
+        case .appointment: .timeSensitive
+        case .hydration, .move, .grocery, .weeklyReport: .passive
         default: .active
+        }
+    }
+
+    /// One thread per tracker, so Notification Center groups water with water, food with food.
+    static func threadID(for kind: ReminderKind) -> String {
+        switch kind {
+        case .hydration, .streak: "form.water"
+        case .meal, .prep, .grocery, .expiry: "form.food"
+        case .workout: "form.exercise"
+        case .move: "form.steps"
+        case .sleep: "form.sleep"
+        case .weighIn, .weeklyReport, .appointment: "form.you"
         }
     }
 }
 
-/// Notification words: titles of four words or fewer, bodies on one line. Numbers appear only
-/// when the person allowed details on the Lock Screen and the number belongs to that day.
+/// Notification words come from FormCore's `ReminderCopy`. The app adds the one detail it alone
+/// knows: today's workout length, only when the person allowed details on the Lock Screen.
 enum NotificationCopy {
     static func text(for kind: ReminderKind, detail: String?, policy: ReminderPolicy, snapshot: WidgetSnapshot?,
                      fireDate: Date, calendar: Calendar) -> ReminderText {
-        let base = ReminderCopy.text(for: kind, detail: detail, policy: policy)
-        let shown = policy.showsDetailOnLockScreen ? detail?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
-        let name = (shown?.isEmpty ?? true) ? nil : shown
-        let sameDay = snapshot.map { calendar.isDate($0.day, inSameDayAs: fireDate) } ?? false
-        // ReminderText has no public initialiser, so start from FormCore's copy and replace it.
-        func make(_ title: String, _ body: String) -> ReminderText {
-            var t = base
-            t.title = title
-            t.body = body
-            return t
+        var text = ReminderCopy.text(for: kind, detail: detail, policy: policy)
+        if kind == .workout, policy.showsDetailOnLockScreen, let w = snapshot?.nextWorkout,
+           let date = w.date, calendar.isDate(date, inSameDayAs: fireDate), let minutes = w.durationMinutes, minutes > 0 {
+            text.body = "\(w.name), \(minutes) min. Ready when you are."
         }
-        switch kind {
-        case .meal:
-            return make("Meal time", name.map { "\($0) is next" } ?? "Your next meal is planned")
-        case .prep:
-            return make("Prep time", name.map { "\($0) is ready to start" } ?? "Your prep is ready to start")
-        case .hydration:
-            return make("Water break", "Time for a glass of water")
-        case .workout:
-            if policy.showsDetailOnLockScreen, sameDay, let w = snapshot?.nextWorkout,
-               let date = w.date, calendar.isDate(date, inSameDayAs: fireDate), let minutes = w.durationMinutes, minutes > 0 {
-                return make("Workout time", "\(w.name), \(minutes) min")
-            }
-            return make("Workout time", name.map { "\($0) is ready" } ?? "Your session is ready")
-        case .grocery:
-            return make("Grocery list", "Your list is ready")
-        case .weighIn:
-            return policy.showsDetailOnLockScreen
-                ? make("Weigh-in", "Same time as usual")
-                : make("Check-in", "A quick check-in is ready")
-        case .sleep:
-            return make("Wind down", "Bedtime is coming up")
-        case .expiry:
-            return make("Use it soon", name.map { "\($0) needs using" } ?? "Something needs using soon")
-        case .weeklyReport:
-            return make("Your week", "Your review is ready")
-        case .appointment:
-            return base
-        }
+        return text
     }
 }
 
@@ -258,8 +259,8 @@ struct NotificationRoute: Sendable, Equatable {
         guard let kind = route.kind else { return }
         let now = Date.now
 
-        if route.action == NotificationScheduler.addWaterAction {
-            WaterShared.add(ml: NotificationScheduler.addWaterMl, origin: "notification", now: now)
+        if let ml = NotificationScheduler.addWaterActions[route.action] {
+            WaterShared.add(ml: ml, origin: "notification", now: now)
             await reloadWidgets()
             await queued()
             return
@@ -290,6 +291,11 @@ struct NotificationRoute: Sendable, Equatable {
             await open(.training, request: .startWorkout(id: route.targetID))
         case (.prep, ReminderAction.start.rawValue):
             await open(.nutrition, request: .mealPrep)
+        case (.move, ReminderAction.start.rawValue):
+            await open(.today, request: .startWalk)
+        case (.sleep, ReminderAction.start.rawValue):
+            let quiet = (ReminderSettingsStore.live.load() ?? .defaults(wakeMinutes: 9 * 60, bedtimeMinutes: 2 * 60)).policy.quietHours
+            await windDown(bedtime: quiet.start, wake: quiet.end, now: now)
         case (.weighIn, ReminderAction.log.rawValue):
             await open(.journey, request: .weighIn)
         case (.appointment, ReminderAction.reschedule.rawValue):
@@ -298,7 +304,7 @@ struct NotificationRoute: Sendable, Equatable {
             // Nothing to record: skipping a workout never schedules a make-up session.
             PendingActionStore.shared.enqueue(SnapshotPendingAction(kind: .completeReminder(ruleID: route.ruleID), createdAt: now, origin: "notification"))
         case (_, UNNotificationDefaultActionIdentifier):
-            await open(defaultDestination(for: kind), request: kind == .weeklyReport ? .weeklyReview : nil)
+            await open(defaultDestination(for: kind), request: defaultRequest(for: kind))
         default:
             break
         }
@@ -306,11 +312,32 @@ struct NotificationRoute: Sendable, Equatable {
 
     static func defaultDestination(for kind: ReminderKind) -> PlatformRouter.Destination {
         switch kind {
-        case .meal, .hydration, .sleep, .appointment: .today
+        case .meal, .hydration, .sleep, .appointment, .move, .streak: .today
         case .prep, .grocery, .expiry: .nutrition
         case .workout: .training
         case .weighIn, .weeklyReport: .journey
         }
+    }
+
+    static func defaultRequest(for kind: ReminderKind) -> PlatformRouter.Request? {
+        switch kind {
+        case .weeklyReport: .weeklyReview
+        case .hydration, .streak: .water
+        case .sleep: .sleep
+        default: nil
+        }
+    }
+
+    /// Opens Sleep and starts the bedtime countdown. Quiet hours follow the sleep window, so
+    /// their start and end are bedtime and wake.
+    @MainActor
+    private static func windDown(bedtime: ReminderTime, wake: ReminderTime, now: Date) {
+        let calendar = Calendar.current
+        let start = calendar.date(byAdding: .minute, value: -60, to: now) ?? now
+        guard let bed = ReminderScheduler.nextOccurrence(of: bedtime, after: start, calendar: calendar),
+              let up = ReminderScheduler.nextOccurrence(of: wake, after: bed, calendar: calendar) else { return }
+        BedtimeActivityDriver.shared.start(bedtime: bed, wake: up)
+        PlatformRouter.shared.open(.today, request: .sleep)
     }
 
     @MainActor

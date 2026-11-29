@@ -2,14 +2,14 @@ import Foundation
 import Observation
 import FormCore
 
-/// One case per screen; each maps to one decision (onboarding-generator skill).
+/// Seven screens, one decision each (onboarding-generator skill).
 enum OnboardingPhase: Int, CaseIterable, Comparable {
-    case welcome, body, activity, health, food, sleep, connect, reveal, start
+    case welcome, health, body, goal, reminders, theme, reveal
 
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 
     /// Steps that show the capsule progress header.
-    static let questionSteps: [OnboardingPhase] = [.body, .activity, .health, .food, .sleep, .connect]
+    static let questionSteps: [OnboardingPhase] = [.health, .body, .goal, .reminders, .theme]
 }
 
 /// Business state for onboarding. Plain object, no navigation or view types inside.
@@ -24,6 +24,10 @@ final class OnboardingStore {
     var heightInches = 0.0
     var weightText = ""
     var ageText = ""
+    /// Reminder kinds to switch on. Asked for permission only when the person taps Continue.
+    var reminders: Set<ReminderKind> = [.meal, .hydration]
+    /// Applied when onboarding finishes, so the root view's theme `.id` cannot reset this flow.
+    var theme: ThemeID = .current
     private(set) var startedAt: Date?
     private(set) var valueMomentAt: Date?
 
@@ -34,8 +38,7 @@ final class OnboardingStore {
     /// Whether the primary button is enabled. Optional questions never block.
     var canContinue: Bool {
         switch phase {
-        case .body: draft.ageYears != nil && draft.heightCm != nil && draft.weightKg != nil
-        case .activity: draft.activity != nil
+        case .body: draft.ageYears != nil && draft.heightCm != nil && draft.weightKg != nil && draft.activity != nil
         default: true
         }
     }
@@ -75,6 +78,25 @@ final class OnboardingStore {
     func commitHeight(cm: Double? = nil) {
         let value = cm ?? Units.centimeters(feet: heightFeet, inches: heightInches)
         draft.heightCm = (100...250).contains(value) ? value : nil
+    }
+
+    /// Fills only what the person has not typed yet.
+    func apply(_ health: HealthConnect.Prefill) {
+        if draft.ageYears == nil, let age = health.ageYears {
+            ageText = "\(age)"
+            commitAge()
+        }
+        if draft.weightKg == nil, let kg = health.weightKg {
+            weightText = Format.number(draft.prefersMetric ? kg : Units.pounds(kilograms: kg), decimals: 1)
+            commitWeight()
+        }
+        if let cm = health.heightCm, (100...250).contains(cm) {
+            let inches = Int((cm / Units.cmPerInch).rounded())
+            heightFeet = inches / 12
+            heightInches = Double(inches % 12)
+            commitHeight(cm: cm)
+        }
+        if draft.sex == .unspecified, let sex = health.sex { draft.sex = sex }
     }
 
     func toggle(_ value: String, in keyPath: WritableKeyPath<Profile, [String]>) {

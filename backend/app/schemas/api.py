@@ -172,6 +172,8 @@ class DailySummaryIn(Strict):
     sleep_minutes: int | None = Field(default=None, ge=0, le=1440)
     weight_kg: float | None = Field(default=None, ge=25, le=400)
     workouts_completed: int | None = Field(default=None, ge=0, le=20)
+    water_ml: float | None = Field(default=None, ge=0, le=20000)
+    exercise_minutes: int | None = Field(default=None, ge=0, le=1440, description="Completed workout minutes.")
     provenance: dict[str, Literal["measured", "estimated", "manual", "healthkit"]] = Field(
         default_factory=dict, description="Per field provenance, for example {\"weight_kg\": \"measured\"}.")
 
@@ -243,6 +245,7 @@ class CoachMessageIn(Strict):
     text: str = Field(min_length=1, max_length=4000)
     conversation_id: uuid.UUID | None = None
     deep: bool = Field(default=False, description="Route to the reasoning model (costs more).")
+    lite: bool = Field(default=False, description="Route to the lite model (faster, lower cost). Ignored when deep is true.")
 
 
 class MessageOut(BaseModel):
@@ -254,6 +257,7 @@ class MessageOut(BaseModel):
     status: str
     model: str | None
     prompt_version: str | None
+    blocks: list[dict[str, Any]] = Field(default_factory=list, description="Cards after the text (coach reply schema v1).")
     created_at: datetime
 
 
@@ -277,6 +281,8 @@ class CoachReplyOut(BaseModel):
     usage: dict[str, Any]
     prompt_version: str
     model: str
+    reply: dict[str, Any] = Field(default_factory=dict,
+                                  description="Structured reply {version, blocks}: the text first, then cards. See docs/revamp/AI_COACH.md.")
 
 
 class MemoryOut(BaseModel):

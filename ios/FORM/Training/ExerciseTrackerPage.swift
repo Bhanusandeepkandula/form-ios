@@ -1,0 +1,305 @@
+import SwiftUI
+import SwiftData
+import FormCore
+
+/// The Exercise page: minutes per day, week or month as capsule bars, the weekly goal and
+/// sessions as chips, today's minutes with Log workout, energy, sessions and streak, up to three
+/// insights, today's workouts (FORM's and Apple Health's), and links to the program and history.
+struct ExerciseTrackerPage: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
+    @Query(sort: \WorkoutSessionRecord.startedAt, order: .reverse) private var sessions: [WorkoutSessionRecord]
+    @Query(sort: \WeightLog.date) private var weights: [WeightLog]
+
+    @State private var period: TrackerPeriod = .day
+    @State private var health = ExerciseHealth()
+    @State private var training = TrainingModel()
+    @State private var healthEntries: [ExerciseEntry] = []
+    @State private var activeKcal: Double?
+    @State private var canConnectHealth = false
+    @State private var sheet: ExerciseSheet?
+    @State private var activeSession: WorkoutSessionRecord?
+    @State private var savedTick = 0
+
+    private var calendar: Calendar { .current }
+    private var goal: Double { ExerciseTracker.weeklyGoalMinutes }
+    private var inProgress: WorkoutSessionRecord? { sessions.first { $0.status == .inProgress } }
+    private var completed: [WorkoutSessionRecord] { sessions.filter { $0.status == .completed } }
+    private var entries: [ExerciseEntry] { completed.map(\.exerciseEntry) + healthEntries }
+
+    var body: some View {
+        let now = Date.now
+        let all = entries
+        let today = all.filter { calendar.isDate($0.start, inSameDayAs: now) }.sorted { $0.start > $1.start }
+        let week = ExerciseTracker.buckets(all, by: .weekOfYear, count: 1, now: now, calendar: calendar).first
+        TrackerPage(tracker: .exercise, period: $period, onTrends: { sheet = .history }) {
+            hero(all, week: week, now: now)
+        } sheet: {
+            TrackerHeadline(value: Format.number(today.map(\.minutes).reduce(0, +)), unit: "min", label: "Exercise · Today",
+                            action: TrackerAction(title: "Log workout", systemImage: "plus", accessibilityID: "exercise.log") {
+                                sheet = .log
+                            })
+            TrackerStats([
+                TrackerStatItem(value: activeKcal.map { Format.number($0) } ?? "–", unit: "kcal", label: "Active energy"),
+                TrackerStatItem(value: "\(today.count)", label: today.count == 1 ? "Session" : "Sessions"),
+                TrackerStatItem(value: "\(ExerciseTracker.streakDays(all, now: now, calendar: calendar))", unit: "days", label: "Streak"),
+            ])
+            insights(all, now: now)
+            todayList(today)
+            links
+        }
+        .sensoryFeedback(.success, trigger: savedTick)
+        .sheet(item: $sheet, onDismiss: { Task { await load() } }) { item in sheetContent(item) }
+        .fullScreenCover(item: $activeSession) { session in
+            ActiveWorkoutView(session: session, injuries: training.settings.injuries,
+                              environment: training.settings.environment) { activeSession = nil }
+        }
+        .modifier(bridge)
+        .task(id: model.isDemo) {
+            training.load(isDemo: model.isDemo)
+            if model.isDemo { TrainingDemo.seedIfNeeded(in: context) }
+            await load()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await load() } }
+        }
+        .accessibilityIdentifier("exercise.page")
+    }
+
+    // MARK: Hero
+
+    @ViewBuilder
+    private func hero(_ all: [ExerciseEntry], week: ExerciseBucket?, now: Date) -> some View {
+        let bars = ExerciseTracker.buckets(all, by: bucket.component, count: bucket.count, now: now, calendar: calendar)
+        CapsuleBarChart(values: bars.map(\.minutes), labels: bars.map { label($0.start) },
+                        highlightIndex: bars.indices.last, goal: period == .week ? goal : nil,
+                        unit: "min", format: { Format.number($0) })
+            .accessibilityIdentifier("exercise.chart")
+        HeroChips([
+            HeroChip(symbol: "flag.fill", value: "\(Format.number(week?.minutes ?? 0)) of \(Format.number(goal))", label: "Weekly goal"),
+            HeroChip(symbol: "figure.run", value: "\(week?.sessions ?? 0)", label: "Sessions this week"),
+        ])
+    }
+
+    /// Day shows the last 7 days, week the last 8 weeks, month the last 6 months.
+    private var bucket: (component: Calendar.Component, count: Int) {
+        switch period {
+        case .day: (.day, 7)
+        case .week: (.weekOfYear, 8)
+        case .month: (.month, 6)
+        }
+    }
+
+    private func label(_ start: Date) -> String {
+        switch period {
+        case .day: start.formatted(.dateTime.weekday(.abbreviated))
+        case .week: start.formatted(.dateTime.day())
+        case .month: start.formatted(.dateTime.month(.abbreviated))
+        }
+    }
+
+    // MARK: Sheet
+
+    @ViewBuilder
+    private func insights(_ all: [ExerciseEntry], now: Date) -> some View {
+        let lines = ExerciseTracker.insights(all, now: now, calendar: calendar)
+        if all.isEmpty {
+            VStack(spacing: Space.s) {
+                Image("Scenes/empty-exercise")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 220)
+                    .accessibilityHidden(true)
+                Text("No workouts yet. Log one, start a session, or let Apple Health share your Strava and Watch workouts.")
+                    .textStyle(.callout)
+                    .foregroundStyle(Palette.inkSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("exercise.empty")
+        } else {
+            ForEach(lines) { line in
+                PastelCard(line.kind.pastel) {
+                    Label {
+                        Text(line.text).textStyle(.headline)
+                    } icon: {
+                        Image(systemName: line.kind.symbol).accessibilityHidden(true)
+                    }
+                }
+                .accessibilityIdentifier("exercise.insight.\(line.id)")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func todayList(_ today: [ExerciseEntry]) -> some View {
+        if !today.isEmpty {
+            GroupedPanel("Today") {
+                ForEach(today) { entry in
+                    WorkoutEntryRow(entry: entry)
+                }
+            }
+            .accessibilityIdentifier("exercise.today")
+        }
+    }
+
+    private var links: some View {
+        GroupedPanel(nil) {
+            Button { startLive() } label: {
+                SettingsRow(symbol: inProgress == nil ? "play.fill" : "arrow.clockwise",
+                            title: inProgress == nil ? "Start live workout" : "Resume workout") { Chevron() }
+            }
+            .accessibilityIdentifier("exercise.live")
+            Button { sheet = .program(startsNext: false) } label: {
+                SettingsRow(symbol: "calendar", title: "Program") { Chevron() }
+            }
+            .accessibilityIdentifier("exercise.program")
+            Button { sheet = .library } label: {
+                SettingsRow(symbol: "books.vertical", title: "Exercise library") { Chevron() }
+            }
+            .accessibilityIdentifier("exercise.library")
+            Button { sheet = .history } label: {
+                SettingsRow(symbol: "clock.arrow.circlepath", title: "History") { Chevron() }
+            }
+            .accessibilityIdentifier("exercise.history")
+            if canConnectHealth {
+                Button {
+                    Task { await health.requestAccess(); await load() }
+                } label: {
+                    SettingsRow(symbol: "heart.text.square", title: "Show Apple Health workouts") { Chevron() }
+                }
+                .accessibilityIdentifier("exercise.connectHealth")
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ item: ExerciseSheet) -> some View {
+        switch item {
+        case .log:
+            ExerciseLogSheet(weightKg: weights.last { $0.supersededBy == nil }?.kg ?? model.profile?.weightKg,
+                             isDemo: model.isDemo, health: health) {
+                savedTick += 1
+                PlatformSync.writeSnapshot(context: context, model: model, settings: ReminderSettingsStore.live.load())
+            }
+            .formSheetStyle()
+        case .program(let startsNext):
+            TrainingHomeView(startsNext: startsNext)
+                .formSheetStyle()
+        case .library:
+            TrainingSheetHost { ExerciseLibraryView() }
+                .formSheetStyle()
+        case .history:
+            TrainingSheetHost { WorkoutHistoryView() }
+                .formSheetStyle()
+        }
+    }
+
+    // MARK: Live workout
+
+    /// Resume what's open, otherwise open the program on the next session.
+    private func startLive() {
+        if let running = inProgress { activeSession = running } else { sheet = .program(startsNext: true) }
+    }
+
+    /// Widgets, Siri and the weekly review read the next session and the week's counts from here.
+    private var bridge: TrainingPlatformBridge {
+        let weekStart = TrainingModel.monday(of: .now, calendar: calendar)
+        let done = completed.filter { $0.startedAt >= weekStart && $0.plannedSessionID != nil }
+        let ids = Set(done.compactMap(\.plannedSessionID))
+        let week = training.week(profile: model.profile, completedIDs: ids).week
+        let today = TrainingWeekday(date: .now, calendar: calendar)
+        let next = week.sessions.first { $0.weekday >= today && $0.isTrainingDay && !ids.contains($0.id) }
+        return TrainingPlatformBridge(next: next, planned: week.sessions.filter(\.isTrainingDay).count,
+                                      completed: done.count) { _ in startLive() }
+    }
+
+    // MARK: Data
+
+    private func load() async {
+        guard !model.isDemo else { healthEntries = []; activeKcal = nil; return }
+        let now = Date.now
+        let since = calendar.date(byAdding: .month, value: -6, to: calendar.startOfDay(for: now)) ?? now
+        healthEntries = await health.workouts(since: since)
+        let activity = await model.health.activity(from: calendar.startOfDay(for: now), through: now)
+        activeKcal = StepsHistory.value(activity.activeKcal, on: now, calendar: calendar)
+        canConnectHealth = await health.shouldRequestAccess()
+    }
+}
+
+enum ExerciseSheet: Identifiable, Hashable {
+    case log, library, history
+    case program(startsNext: Bool)
+
+    var id: String {
+        switch self {
+        case .log: "log"
+        case .library: "library"
+        case .history: "history"
+        case .program(let next): "program.\(next)"
+        }
+    }
+}
+
+private struct Chevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Palette.inkTertiary)
+            .accessibilityHidden(true)
+    }
+}
+
+/// One workout today: symbol, name, minutes, energy and where it came from.
+private struct WorkoutEntryRow: View {
+    let entry: ExerciseEntry
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: entry.activity.symbol)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Palette.panelAccent)
+                .frame(width: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.title).textStyle(.headline).foregroundStyle(Palette.ink)
+                Text(detail).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+            }
+            Spacer(minLength: Space.s)
+            Numeral(value: Format.number(entry.minutes), unit: "min", style: .numeralMedium)
+        }
+        .frame(minHeight: 52)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var detail: String {
+        var parts = [entry.start.formatted(date: .omitted, time: .shortened), entry.sourceName ?? "FORM"]
+        if let kcal = entry.energyKcal {
+            parts.append(entry.energyIsEstimate ? "about \(Format.number(kcal)) kcal, estimate" : "\(Format.number(kcal)) kcal")
+        }
+        return parts.joined(separator: ", ")
+    }
+}
+
+extension ExerciseInsight.Kind {
+    var pastel: Pastel {
+        switch self {
+        case .rest: .peach
+        case .goal: .lemon
+        case .trend: .mint
+        case .favourite: .lilac
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .rest: "figure.walk"
+        case .goal: "flag.fill"
+        case .trend: "chart.line.uptrend.xyaxis"
+        case .favourite: "heart.fill"
+        }
+    }
+}

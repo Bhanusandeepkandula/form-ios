@@ -32,13 +32,15 @@ enum NutritionSheet: Identifiable, Hashable {
 }
 
 extension View {
-    /// Bottom sheet on the blue canvas (Nutrition). `formSheet(detents:)` is the system-background variant: detents, grabber, panel corners, blue canvas.
+    /// Bottom sheet on the theme canvas for the deeper kitchen screens (recipes, plan, groceries).
+    /// Logging sheets use `formSheetStyle()` (white) instead.
     func canvasSheet(_ detents: Set<PresentationDetent> = [.large]) -> some View {
         presentationDetents(detents)
             .presentationDragIndicator(.visible)
-            .presentationCornerRadius(Radius.panel)
+            .presentationCornerRadius(Radius.sheet)
             .presentationBackground(Palette.canvas)
             .presentationContentInteraction(.scrolls)
+            .tint(Palette.panelAccent)
     }
 }
 
@@ -68,18 +70,26 @@ struct SheetStack<Content: View>: View {
 extension FoodArtCategory {
     /// Soft backdrop tint that matches the dish.
     var tint: Color {
+        if let fallback { return fallback.tint }
         switch self {
-        case .rice, .dal, .oats, .roti: Color(hex: 0xF2B63C)
-        case .curry, .chicken, .fish: Color(hex: 0xE2532A)
-        case .egg, .dosa: Color(hex: 0xF2A93B)
-        case .idli, .greens: Color(hex: 0x43A047)
-        case .curd: Color(hex: 0xD59E5E)
-        case .snack: Color(hex: 0x8CC152)
+        case .rice, .dal, .oats, .roti: return Color(hex: 0xF2B63C)
+        case .curry, .chicken, .fish: return Color(hex: 0xE2532A)
+        case .egg, .dosa: return Color(hex: 0xF2A93B)
+        case .idli, .greens: return Color(hex: 0x43A047)
+        case .curd: return Color(hex: 0xD59E5E)
+        default: return Color(hex: 0x8CC152)
         }
+    }
+
+    /// The asset to draw: this dish, or its original stand-in while the new art is not bundled.
+    var availableAsset: String? {
+        if UIImage(named: assetName) != nil { return assetName }
+        if let fallback, UIImage(named: fallback.assetName) != nil { return fallback.assetName }
+        return nil
     }
 }
 
-/// Flat dish illustration on a soft tinted circle. Illustrative only. Falls back to an SF Symbol.
+/// Flat dish illustration, optionally on a soft tinted circle. Illustrative only. Falls back to an SF Symbol.
 struct FoodArt: View {
     @Environment(\.surfaceTone) private var tone
     let category: FoodArtCategory?
@@ -101,10 +111,10 @@ struct FoodArt: View {
     var body: some View {
         ZStack {
             if backdrop {
-                Circle().fill(tone == .canvas ? Palette.onCanvas.opacity(0.12) : tint.opacity(0.14))
+                Circle().fill(tone == .panel ? tint.opacity(0.14) : Palette.onCanvas.opacity(0.12))
             }
-            if let category, UIImage(named: category.assetName) != nil {
-                Image(category.assetName)
+            if let asset = category?.availableAsset {
+                Image(asset)
                     .resizable()
                     .scaledToFit()
                     .padding(backdrop ? size * 0.07 : 0)
@@ -112,11 +122,73 @@ struct FoodArt: View {
                 Image(systemName: "fork.knife")
                     .font(.system(size: size * 0.34, weight: .semibold))
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(tint)
+                    .foregroundStyle(tone == .panel ? tint : tone.ink)
             }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+}
+
+/// A logging-state illustration (`Logging/scan-plate`, `meal-logged`, `empty-plate`...) with a
+/// symbol stand-in until the art is bundled.
+struct LoggingArt: View {
+    @Environment(\.surfaceTone) private var tone
+    let name: String
+    let symbol: String
+    var size: CGFloat = 120
+
+    var body: some View {
+        Group {
+            if UIImage(named: "Logging/\(name)") != nil {
+                Image("Logging/\(name)").resizable().scaledToFit()
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.36, weight: .semibold))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(tone.accent)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Circle().fill(tone.unselected))
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// White scrolling step inside a logging sheet: panel tone, gutter, keyboard dismissal.
+struct FoodStepScroll<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) { content }
+                .padding(.horizontal, Space.gutter)
+                .padding(.top, Space.xs)
+                .padding(.bottom, Space.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .readableWidth()
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .dismissesKeyboardOnTap()
+        .tone(.panel)
+        .background(Palette.surface)
+    }
+}
+
+/// Step dots and the step's question: "What did you eat?", "How much?", "Look right?".
+struct FoodStepHeader: View {
+    @Environment(\.surfaceTone) private var tone
+    let step: Int
+    let title: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            StepCapsules(current: step, total: 3)
+            Text(title).textStyle(.largeTitle).foregroundStyle(tone.ink)
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 }
 

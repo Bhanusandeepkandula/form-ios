@@ -17,7 +17,7 @@ struct JourneyHero: View {
         VStack(alignment: .leading, spacing: Space.m) {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Numeral(value: currentKg.map { Format.number($0, decimals: 1) } ?? "—",
-                        unit: currentKg == nil ? nil : "kg", style: .numeralDisplay)
+                        unit: currentKg == nil ? nil : "kg", style: .numeralHero)
                 Text("7-day average").textStyle(.footnote).foregroundStyle(tone.ink2)
             }
             .accessibilityElement(children: .combine)
@@ -126,29 +126,5 @@ struct GoalProgress: View {
         if let progress { text += ", \(progress.formatted(.percent.precision(.fractionLength(0)))) of the way" }
         if let weeks { text += ", projected \(Format.number(weeks.lower.rounded())) to \(Format.number(weeks.upper.rounded())) weeks" }
         return text
-    }
-}
-
-/// StatTile that shows a dash when there is no value, never zero, and tags estimates.
-struct ProvenanceStatTile: View {
-    let symbol: String
-    let value: Double?
-    var decimals = 0
-    var unit: String? = nil
-    let label: String
-    var provenance: Provenance = .measured
-
-    var body: some View {
-        StatTile(symbol: symbol, value: value.map { Format.number($0, decimals: decimals) } ?? "—",
-                 unit: value == nil ? nil : unit, label: label)
-            .overlay(alignment: .topTrailing) {
-                // Only estimates carry a tag; a missing value already shows a dash.
-                if value != nil, provenance == .estimated {
-                    ProvenanceTag(provenance: .estimated)
-                        .tone(.panel)
-                        .padding(Space.s)
-                }
-            }
-            .accessibilityElement(children: .combine)
     }
 }

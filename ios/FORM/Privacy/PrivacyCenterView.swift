@@ -84,6 +84,7 @@ struct PrivacyCenterView: View {
                 Text("Apple Health and account")
             }
         }
+        .tint(Palette.panelAccent)
         .navigationTitle("Privacy")
         .navigationBarTitleDisplayMode(.inline)
     }

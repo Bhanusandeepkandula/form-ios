@@ -6,6 +6,8 @@ import Foundation
 
 public enum ReminderKind: String, Codable, Sendable, CaseIterable {
     case meal, prep, hydration, workout, grocery, weighIn, sleep, expiry, weeklyReport, appointment
+    /// v4: an afternoon walk nudge, and an evening nudge when the water streak is still open.
+    case move, streak
 
     /// Higher wins when a daily cap or the minimum gap forces a choice.
     public var priority: Int {
@@ -14,9 +16,10 @@ public enum ReminderKind: String, Codable, Sendable, CaseIterable {
         case .meal: 8
         case .workout: 7
         case .weighIn: 6
-        case .prep, .expiry: 5
+        case .prep, .expiry, .streak: 5
         case .sleep: 4
         case .grocery, .weeklyReport: 3
+        case .move: 2
         case .hydration: 1
         }
     }
@@ -28,7 +31,8 @@ public enum ReminderKind: String, Codable, Sendable, CaseIterable {
         case .workout: [.start, .skip, .snooze]
         case .prep: [.start, .snooze]
         case .weighIn: [.log, .snooze]
-        case .hydration, .grocery, .sleep, .expiry: [.complete, .snooze]
+        case .move, .sleep: [.start, .snooze]
+        case .hydration, .streak, .grocery, .expiry: [.complete, .snooze]
         case .weeklyReport: [.complete]
         case .appointment: [.complete, .reschedule, .snooze]
         }
@@ -41,7 +45,7 @@ public enum ReminderKind: String, Codable, Sendable, CaseIterable {
     /// make no sense later and are dropped; the rest move to the end of quiet hours.
     public var quietHoursBehavior: QuietHoursBehavior {
         switch self {
-        case .meal, .hydration, .sleep, .workout, .weighIn: .skip
+        case .meal, .hydration, .sleep, .workout, .weighIn, .move, .streak: .skip
         case .prep, .grocery, .expiry, .weeklyReport, .appointment: .deferToEnd
         }
     }
@@ -58,6 +62,8 @@ public enum ReminderKind: String, Codable, Sendable, CaseIterable {
         case .expiry: "Pantry expiry"
         case .weeklyReport: "Weekly review"
         case .appointment: "Appointments"
+        case .move: "Walk nudge"
+        case .streak: "Streak saver"
         }
     }
 }
@@ -269,7 +275,7 @@ public enum ReminderScheduler {
         return date
     }
 
-    static func nextOccurrence(of time: ReminderTime, after date: Date, calendar: Calendar) -> Date? {
+    public static func nextOccurrence(of time: ReminderTime, after date: Date, calendar: Calendar) -> Date? {
         calendar.nextDate(after: date, matching: time.components, matchingPolicy: .nextTimePreservingSmallerComponents,
                           repeatedTimePolicy: .first, direction: .forward)
     }
@@ -331,34 +337,39 @@ public struct ReminderText: Sendable, Equatable {
     public var body: String
 }
 
+/// Short, warm, a little cheeky, never shaming. Titles of four words or fewer.
 public enum ReminderCopy {
     public static func text(for kind: ReminderKind, detail: String?, policy: ReminderPolicy) -> ReminderText {
         let detail = policy.showsDetailOnLockScreen ? detail?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
-        let hasDetail = !(detail ?? "").isEmpty
+        let named = (detail ?? "").isEmpty ? nil : detail
         switch kind {
         case .meal:
-            return ReminderText(title: "Meal time", body: hasDetail ? "\(detail!) is up next." : "Your next meal is planned.")
+            return ReminderText(title: "Meal time", body: named.map { "\($0) is up next." } ?? "Your next meal is ready when you are.")
         case .prep:
-            return ReminderText(title: "Prep time", body: hasDetail ? "\(detail!) is ready to start." : "Your prep session is ready to start.")
+            return ReminderText(title: "Prep time", body: named.map { "\($0) is ready to start." } ?? "Twenty minutes now, easy meals all week.")
         case .hydration:
-            return ReminderText(title: "Water break", body: "Time for a glass of water.")
+            return ReminderText(title: "Water break", body: "A glass now. Your afternoon self says thanks.")
         case .workout:
-            return ReminderText(title: "Workout", body: hasDetail ? "\(detail!) is ready when you are." : "Your session is ready when you are.")
+            return ReminderText(title: "Workout time", body: named.map { "\($0) is ready when you are." } ?? "Your session is warmed up and waiting.")
         case .grocery:
-            return ReminderText(title: "Groceries", body: "Your list is ready.")
+            return ReminderText(title: "Grocery list", body: "Your list is ready for the shop.")
         case .weighIn:
             // A weigh-in title reveals weight tracking, so the generic version says check-in.
             return policy.showsDetailOnLockScreen
                 ? ReminderText(title: "Weigh-in", body: "Same time as usual. Your plan follows the 7-day average.")
                 : ReminderText(title: "Check-in", body: "A quick check-in is ready.")
         case .sleep:
-            return ReminderText(title: "Wind down", body: "Bedtime is coming up.")
+            return ReminderText(title: "Wind down", body: "Bedtime is coming up. Lights low, screens down.")
         case .expiry:
-            return ReminderText(title: "Kitchen", body: hasDetail ? "\(detail!) needs using soon." : "Something in your pantry needs using soon.")
+            return ReminderText(title: "Use it soon", body: named.map { "\($0) needs using soon." } ?? "Something in your kitchen needs using soon.")
         case .weeklyReport:
-            return ReminderText(title: "Weekly review", body: "Your week in review is ready.")
+            return ReminderText(title: "Your week", body: "Seven days, one quick recap. It's ready.")
         case .appointment:
-            return ReminderText(title: "Reminder", body: hasDetail ? detail! : "You have something scheduled.")
+            return ReminderText(title: "Reminder", body: named ?? "You have something scheduled.")
+        case .move:
+            return ReminderText(title: "Walk break", body: "Your legs are asking for ten minutes outside.")
+        case .streak:
+            return ReminderText(title: "Streak check", body: "Your water streak is still in play. A few glasses keep it going.")
         }
     }
 }
@@ -382,6 +393,8 @@ public enum ReminderDefaults {
             ReminderRule(id: "prep", kind: .prep, schedule: .weekly(weekdays: [1, 4], time: after(3 * 60)), isEnabled: false),
             ReminderRule(id: "grocery", kind: .grocery, schedule: .weekly(weekdays: [7], time: after(2 * 60)), isEnabled: false),
             ReminderRule(id: "sleep", kind: .sleep, schedule: .daily(ReminderTime(minutesSinceMidnight: bedtimeMinutes - 30)), isEnabled: false),
+            ReminderRule(id: "move", kind: .move, schedule: .daily(after(7 * 60)), isEnabled: false),
+            ReminderRule(id: "streak", kind: .streak, schedule: .daily(ReminderTime(minutesSinceMidnight: bedtimeMinutes - 3 * 60)), isEnabled: false),
             ReminderRule(id: "weeklyReport", kind: .weeklyReport, schedule: .weekly(weekdays: [1], time: ReminderTime(minutesSinceMidnight: wake.minutesSinceMidnight + 120)), isEnabled: false),
         ]
     }
@@ -405,4 +418,12 @@ public struct ReminderSettings: Codable, Sendable, Equatable {
     }
 
     public var hasEnabledRules: Bool { rules.contains(where: \.isEnabled) }
+
+    /// Settings saved before a release added new default rules gain them, switched off.
+    public func addingMissingRules(wakeMinutes: Int, bedtimeMinutes: Int) -> ReminderSettings {
+        let known = Set(rules.map(\.id))
+        var copy = self
+        copy.rules += ReminderDefaults.rules(wakeMinutes: wakeMinutes, bedtimeMinutes: bedtimeMinutes).filter { !known.contains($0.id) }
+        return copy
+    }
 }

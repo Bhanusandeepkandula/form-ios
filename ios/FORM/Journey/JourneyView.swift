@@ -2,17 +2,14 @@ import SwiftUI
 import SwiftData
 import FormCore
 
+/// Weight trend, pushed from You. Hero on the canvas, one insight, the chart. It does not own
+/// a NavigationStack; `YouView` does, and handles the weigh-in and weekly-review requests.
 struct JourneyView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \WeightLog.date) private var logs: [WeightLog]
     @Query(sort: \MealLog.day) private var meals: [MealLog]
-    @AppStorage("body.lengthUnit") private var unitRaw = BodyLengthUnit.centimeters.rawValue
     @State private var range: TimeRange = .month
     @State private var showAddWeight = false
-    @State private var showMeasure = false
-    @State private var showPhotos = false
-    @State private var showReview = false
-    @State private var showHistory = false
 
     enum TimeRange: String, CaseIterable, Identifiable {
         case month = "4W", quarter = "3M", all = "All"
@@ -27,7 +24,6 @@ struct JourneyView: View {
     }
 
     private var calendar: Calendar { .current }
-    private var unit: BodyLengthUnit { BodyLengthUnit(rawValue: unitRaw) ?? .centimeters }
 
     private var weights: [DatedValue] {
         logs.filter { $0.supersededBy == nil }.map { DatedValue(date: $0.date, value: $0.kg) }
@@ -44,88 +40,41 @@ struct JourneyView: View {
         model.plan?.milestones.first { $0.percent == model.profile?.milestonePercent } ?? model.plan?.milestones.first
     }
 
-    /// Daily food totals. Demo mode uses the labelled sample series; real days without logs are absent.
-    private var intake: [IntakeDay] {
-        if model.isDemo {
-            return DemoSeries.dailyKcal(calendar: calendar).map { IntakeDay(date: $0.date, kcal: $0.value, proteinG: nil) }
-        }
-        let eaten = meals.filter { [.eaten, .partial, .replaced].contains($0.status) }
-        let grouped = Dictionary(grouping: eaten) { calendar.startOfDay(for: $0.day) }
-        return grouped.map { day, entries in
-            let ledger = DayLedger(entries: entries.map(\.entry))
-            return IntakeDay(date: day, kcal: ledger.eatenKcal, proteinG: ledger.eatenProteinG)
-        }
-        .sorted { $0.date < $1.date }
+    /// Days with food logs (the insight checks logging consistency). Demo uses the sample series.
+    private var loggedDays: [Date] {
+        if model.isDemo { return DemoSeries.dailyKcal(calendar: calendar).map(\.date) }
+        return meals.filter { [.eaten, .partial, .replaced].contains($0.status) }.map(\.day)
     }
 
     var body: some View {
         let trend = self.trend
-        let intake = self.intake
-        NavigationStack {
-            ScreenScroll {
-                summary(trend)
-            } content: {
-                VStack(alignment: .leading, spacing: Space.xl) {
-                    insightList(trend, intake: intake)
-                    weightPanel(trend)
-                    BodyJourneySection(intake: intake)
-                }
-            }
-            .navigationTitle("Journey")
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { showHistory = true } label: { Image(systemName: "calendar") }
-                        .accessibilityLabel("History")
-                        .accessibilityIdentifier("journey.history")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showAddWeight = true } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Add a weigh-in")
-                        .accessibilityIdentifier("journey.addWeight")
-                }
-            }
-            .navigationDestination(isPresented: $showReview) { WeeklyReviewView() }
-            .navigationDestination(isPresented: $showHistory) { HistoryView() }
-            .onChange(of: PlatformRouter.shared.request, initial: true) { _, request in
-                switch request {
-                case .weighIn:
-                    _ = PlatformRouter.shared.consumeRequest()
-                    showAddWeight = true
-                case .weeklyReview:
-                    _ = PlatformRouter.shared.consumeRequest()
-                    showReview = true
-                default:
-                    break
-                }
-            }
-            .sheet(isPresented: $showAddWeight) {
-                AddWeightSheet(lastKg: weights.last?.value ?? model.profile?.weightKg, isDemo: model.isDemo)
-                    .formSheet()
-            }
-            .sheet(isPresented: $showMeasure) {
-                AddMeasurementSheet(unit: unit, isDemo: model.isDemo).formSheet()
-            }
-            .sheet(isPresented: $showPhotos) {
-                NavigationStack {
-                    ProgressPhotosView()
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Done") { showPhotos = false }
-                            }
-                        }
-                }
-                .formSheet(detents: [.large])
+        ScreenScroll(funFact: .you) {
+            summary(trend)
+        } content: {
+            VStack(alignment: .leading, spacing: Space.l) {
+                insight(trend)
+                weightPanel(trend)
             }
         }
+        .navigationTitle("Weight")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Add a weigh-in", systemImage: "plus") { showAddWeight = true }
+                    .accessibilityIdentifier("journey.addWeight")
+            }
+        }
+        .sheet(isPresented: $showAddWeight) {
+            AddWeightSheet(lastKg: weights.last?.value ?? model.profile?.weightKg, isDemo: model.isDemo)
+                .formSheetStyle(detents: [.medium, .large])
+        }
     }
-
-    // MARK: Hero
 
     private func summary(_ trend: WeightTrend) -> some View {
         let current = trend.latestAverageKg
         let start = model.profile?.weightKg
-        return VStack(alignment: .leading, spacing: Space.xl) {
+        return VStack(alignment: .leading, spacing: Space.l) {
             DemoBanner()
             JourneyHero(
                 currentKg: current,
@@ -137,38 +86,24 @@ struct JourneyView: View {
                     milestone.flatMap { Trends.weeksToTarget(currentKg: c, targetKg: $0.targetKg, weeklyChangeKg: trend.weeklyChangeKg) }
                 })
                 .accessibilityIdentifier("journey.hero")
-            QuickActionRow(actions: [
-                QuickAction("Weigh", symbol: "scalemass") { showAddWeight = true },
-                QuickAction("Measure", symbol: "ruler") { showMeasure = true },
-                QuickAction("Photo", symbol: "camera") { showPhotos = true },
-                QuickAction("Review", symbol: "calendar.badge.checkmark") { showReview = true },
-            ])
         }
     }
 
-    // MARK: Insights
-
-    /// The top insight; the rest open on a sheet.
-    private func insightList(_ trend: WeightTrend, intake: [IntakeDay]) -> some View {
-        let insights = DailyInsights.journey(JourneyInsightInput(
+    /// The single most useful insight, as a pastel card.
+    @ViewBuilder
+    private func insight(_ trend: WeightTrend) -> some View {
+        let top = DailyInsights.journey(JourneyInsightInput(
             trend: trend, expectedWeeklyLossKg: model.plan?.expectedWeeklyLossKg, weights: weights,
-            loggedDays: intake.filter(\.isLogged).map(\.date), now: .now, calendar: calendar))
-        let items = insights.map { insight -> InsightItem in
-            switch insight.topic {
-            case .weighIns, .trend where trend.confidence == .insufficient:
-                return InsightItem(insight, actionTitle: "Weigh in") { showAddWeight = true }
-            case .trend where trend.isRapidLoss || trend.isPlateau:
-                return InsightItem(insight, actionTitle: "Open review") { showReview = true }
-            default:
-                return InsightItem(insight)
+            loggedDays: loggedDays, now: .now, calendar: calendar)).first
+        PastelCard(top?.kind == .watch ? .peach : .lemon) {
+            Text(top?.headline ?? "Weigh in for 2 weeks to see your trend").textStyle(.headline)
+            if let evidence = top?.evidence {
+                Text(evidence).textStyle(.footnote).foregroundStyle(.secondary)
             }
         }
-        return InsightStack(items: items, emptyHeadline: "Weigh in 2 weeks to see this")
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("journey.insights")
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("journey.insights")
     }
-
-    // MARK: Weight chart
 
     private var projection: [WeightTrendChart.ProjectionPoint] {
         let trend = self.trend
@@ -181,7 +116,7 @@ struct JourneyView: View {
     }
 
     private func weightPanel(_ trend: WeightTrend) -> some View {
-        Panel(title: "Weight") {
+        Panel(title: "Trend") {
             Picker("Range", selection: $range.animation(Motion.step)) {
                 ForEach(TimeRange.allCases) { Text($0.rawValue).tag($0) }
             }

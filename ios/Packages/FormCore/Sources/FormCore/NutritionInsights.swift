@@ -268,43 +268,104 @@ public enum NutritionInsights {
 /// Which flat illustration stands in for a dish. Illustrative only, never evidence of a meal.
 public enum FoodArtCategory: String, CaseIterable, Sendable, Hashable {
     case rice, dal, curry, dosa, idli, egg, chicken, fish, greens, curd, roti, oats, snack
+    case sambar, upma, poha, paratha, biryani, paneer, chole, rajma, khichdi, pongal, vada
+    case chapatiCurry = "chapati-curry"
+    case salad, fruit, banana, apple, milk, chai, coffee, smoothie
+    case yogurtBowl = "yogurt-bowl"
+    case sandwich, pasta, pizza, burger, noodles, soup, sweets, nuts
+    case proteinShake = "protein-shake"
 
     /// Asset catalog path (the Food folder provides a namespace).
     public var assetName: String { "Food/\(rawValue)" }
+
+    /// The closest original dish, drawn while a newer illustration is not in the catalog yet.
+    public var fallback: FoodArtCategory? {
+        switch self {
+        case .sambar, .khichdi, .soup: .dal
+        case .upma, .pongal, .vada: .idli
+        case .poha, .biryani, .noodles: .rice
+        case .paratha, .chapatiCurry, .sandwich, .pizza, .burger: .roti
+        case .paneer, .chole, .rajma, .pasta: .curry
+        case .salad: .greens
+        case .fruit, .banana, .apple, .sweets, .nuts: .snack
+        case .milk, .chai, .coffee, .smoothie, .yogurtBowl, .proteinShake: .curd
+        case .rice, .dal, .curry, .dosa, .idli, .egg, .chicken, .fish, .greens, .curd, .roti, .oats, .snack: nil
+        }
+    }
 
     public static func category(for recipe: Recipe) -> FoodArtCategory? {
         if let name = recipe.imageName, let named = FoodArtCategory(rawValue: name) { return named }
         return category(name: "\(recipe.id) \(recipe.name)", role: recipe.role, foodIDs: recipe.ingredients.map(\.foodID))
     }
 
-    /// Keyword rules on the dish name, most specific first. Meat, fish and egg art is used only
+    /// Keyword rules on the dish name, most specific first. A keyword matches the start of a word,
+    /// so "egg" finds "eggs" and "tea" never matches "steamed". Meat, fish and egg art is used only
     /// when the ingredients contain them, so an adapted vegetarian recipe never shows chicken.
     public static func category(name: String, role: RecipeRole? = nil, foodIDs: [String]? = nil) -> FoodArtCategory? {
-        let text = name.lowercased().replacingOccurrences(of: "-", with: " ")
-        func has(_ words: String...) -> Bool { words.contains { text.contains($0) } }
+        var text = " " + name.lowercased()
+        for mark in ["-", "_", ",", "&", "(", ")", "/", "+"] { text = text.replacingOccurrences(of: mark, with: " ") }
+        func has(_ words: String...) -> Bool { words.contains { text.contains(" " + $0) } }
         func uses(_ words: String...) -> Bool {
             guard let foodIDs else { return true }
             return foodIDs.contains { id in words.contains { id.contains($0) } }
         }
-        if has("dosa", "pesarattu", "uttapam", "attu") { return .dosa }
-        if has("idli", "upma", "pongal", "vada") { return .idli }
+        // Named dishes first: they win over any ingredient word in the name.
+        if has("protein shake", "whey") { return .proteinShake }
+        if has("dosa", "pesarattu", "uttapam") { return .dosa }
+        if has("idli") { return .idli }
+        if has("upma", "uppittu", "rava") { return .upma }
+        if has("poha", "atukulu", "aval") { return .poha }
+        if has("pongal") { return .pongal }
+        if has("vada", "vadai") { return .vada }
+        if has("khichdi", "khichadi", "kichdi") { return .khichdi }
+        if has("biryani", "biriyani", "pulao", "pulav") { return .biryani }
         if has("curd rice", "daddojanam", "perugu annam") { return .curd }
-        if has("biryani", "pulao", "pulihora", "fried rice", "lemon rice", "steamed rice", "rice"), !has("curd") { return .rice }
-        if has("roti", "chapati", "phulka", "paratha", "naan") { return .roti }
+        if has("sambar", "sambhar") { return .sambar }
+        if has("rajma", "kidney bean") { return .rajma }
+        if has("chole", "chhole", "chana masala", "pindi chana", "chickpea curry") { return .chole }
+        if has("oats", "porridge", "muesli") { return .oats }
+        // Dish shapes.
+        if has("pizza") { return .pizza }
+        if has("burger") { return .burger }
+        if has("sandwich", "toast", "wrap", "frankie") { return .sandwich }
+        if has("pasta", "spaghetti", "macaroni", "penne") { return .pasta }
+        if has("noodle", "hakka", "chow mein", "ramen", "maggi") { return .noodles }
+        if has("soup", "shorba") { return .soup }
+        if has("smoothie", "shake", "milkshake") { return .smoothie }
+        if has("chai", "tea") { return .chai }
+        if has("coffee", "latte", "cappuccino", "espresso") { return .coffee }
+        if has("fruit salad", "fruit bowl") { return .fruit }
+        if has("salad", "kosambari", "sprouts") { return .salad }
+        if has("yogurt bowl", "yoghurt bowl", "greek yogurt", "parfait", "granola") { return .yogurtBowl }
+        if has("pulihora", "fried rice", "lemon rice", "jeera rice", "steamed rice", "rice") { return .rice }
+        if has("paratha", "parotta", "thepla") { return .paratha }
+        if has("roti", "chapati", "phulka", "naan", "kulcha") {
+            return has("curry", "sabzi", "kura", "masala", "dal") ? .chapatiCurry : .roti
+        }
+        // Proteins.
         if has("fish", "prawn", "shrimp", "chepala", "royyala"), uses("fish", "prawn", "shrimp", "tilapia", "salmon") {
             return .fish
         }
         if has("egg", "guddu", "omelette"), uses("egg") { return .egg }
+        if has("paneer") { return .paneer }
         if has("pepper chicken", "chicken fry", "chicken 65", "tikka", "kebab", "roast chicken", "grilled chicken"),
            uses("chicken") {
             return .chicken
         }
-        if has("dal", "pappu", "sambar", "rasam") { return .dal }
-        if has("curry", "kura", "masala", "bhurji", "korma", "chicken", "mutton", "paneer") { return .curry }
-        if has("poriyal", "salad", "greens", "palak", "spinach", "cabbage", "beans", "vegetable", "kosambari") { return .greens }
-        if has("oats", "porridge", "muesli") { return .oats }
+        if has("dal", "pappu", "rasam") { return .dal }
+        if has("curry", "kura", "masala", "bhurji", "korma", "chicken", "mutton", "kofta", "sabzi") { return .curry }
+        if has("poriyal", "greens", "palak", "spinach", "cabbage", "beans", "vegetable", "thoran") { return .greens }
         if has("curd", "perugu", "yogurt", "yoghurt", "raita", "buttermilk", "lassi", "majjiga") { return .curd }
-        if has("chana", "banana", "guava", "fruit", "apple", "peanut", "sundal", "nuts") { return .snack }
+        if has("milk", "doodh") { return .milk }
+        if has("laddu", "ladoo", "halwa", "kheer", "payasam", "jamun", "jalebi", "barfi", "mysore pak", "sweet",
+               "dessert", "cake", "cookie", "chocolate") { return .sweets }
+        if has("chana", "sundal", "murukku", "chakli", "namkeen", "bhel", "samosa") { return .snack }
+        if has("almond", "cashew", "walnut", "peanut", "pistachio", "makhana", "trail mix", "nut") { return .nuts }
+        if has("banana") { return .banana }
+        if has("apple") { return .apple }
+        if has("fruit", "guava", "papaya", "mango", "orange", "grape", "watermelon", "berries", "pomegranate") {
+            return .fruit
+        }
         switch role {
         case .snack: return .snack
         case .side: return .greens

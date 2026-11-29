@@ -1,0 +1,130 @@
+import SwiftUI
+import FormCore
+
+/// A settings row inside a `GroupedPanel`: symbol, title, optional value and a chevron.
+/// With no action it is a plain read-only row.
+struct YouLinkRow: View {
+    let symbol: String
+    let title: String
+    var value: String? = nil
+    var isDestructive = false
+    var showsChevron = true
+    let action: (@MainActor () -> Void)?
+
+    var body: some View {
+        if let action {
+            Button(action: action) { row }
+                .buttonStyle(.plain)
+        } else {
+            row.accessibilityElement(children: .combine)
+        }
+    }
+
+    private var row: some View {
+        SettingsRow(symbol: symbol, title: title) {
+            HStack(spacing: Space.xs) {
+                if let value {
+                    Text(value).textStyle(.callout).foregroundStyle(Palette.inkSecondary).lineLimit(1)
+                }
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.inkTertiary)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .foregroundStyle(isDestructive ? Palette.attention : Palette.ink)
+        .contentShape(Rectangle())
+    }
+}
+
+/// One control, so it changes in place.
+struct UnitsRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        SettingsRow(symbol: "ruler", title: "Units") {
+            Picker("Units", selection: Binding(get: { model.profile?.prefersMetric ?? true },
+                                               set: { metric in model.update { $0.prefersMetric = metric } })) {
+                Text("cm · kg").tag(true)
+                Text("ft · lb").tag(false)
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .tint(Palette.panelAccent)
+            .disabled(model.profile == nil)
+        }
+        .accessibilityIdentifier("profile.units")
+    }
+}
+
+/// Apple Health: connect, the apps and devices that wrote the data FORM reads, and how to
+/// change permissions (iOS asks only once).
+struct HealthSourcesView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @State private var sources: [String]?
+    @State private var connecting = false
+
+    var body: some View {
+        ScreenScroll(funFact: .you) {
+            Text("FORM reads Apple Health and never writes to it. Everything stays on this iPhone.")
+                .textStyle(.body)
+                .foregroundStyle(Palette.onCanvas)
+                .fixedSize(horizontal: false, vertical: true)
+        } content: {
+            VStack(alignment: .leading, spacing: Space.l) {
+                GroupedPanel("Connection") {
+                    YouLinkRow(symbol: "heart", title: model.profile?.healthKitRequested == true ? "Ask again" : "Connect Apple Health",
+                               showsChevron: false) { connect() }
+                        .disabled(connecting || model.isDemo)
+                        .accessibilityIdentifier("health.connect")
+                    YouLinkRow(symbol: "arrow.up.forward.app", title: "Open the Health app", showsChevron: false) {
+                        if let url = URL(string: "x-apple-health://") { openURL(url) }
+                    }
+                    .accessibilityIdentifier("health.openHealth")
+                    Text("To change what FORM reads, open Health, tap your picture, then Privacy, Apps, FORM.")
+                        .textStyle(.footnote)
+                        .foregroundStyle(Palette.inkSecondary)
+                        .padding(.vertical, Space.s)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                GroupedPanel("Sources") {
+                    if model.isDemo {
+                        Text("Sample data, no apps connected.").textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                            .padding(.vertical, Space.s)
+                    } else if let sources {
+                        if sources.isEmpty {
+                            Text("No apps have shared data with FORM yet.").textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                                .padding(.vertical, Space.s)
+                        } else {
+                            ForEach(sources, id: \.self) { name in
+                                YouLinkRow(symbol: "app.connected.to.app.below.fill", title: name, showsChevron: false, action: nil)
+                            }
+                        }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 52)
+                    }
+                }
+                .accessibilityIdentifier("health.sources")
+            }
+        }
+        .navigationTitle("Apple Health")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .task { if !model.isDemo { sources = await HealthConnect.sourceNames() } }
+    }
+
+    private func connect() {
+        connecting = true
+        Task {
+            await HealthConnect.authorize()
+            model.update { $0.healthKitRequested = true }
+            sources = await HealthConnect.sourceNames()
+            await model.refreshActivity()
+            connecting = false
+        }
+    }
+}

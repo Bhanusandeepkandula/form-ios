@@ -17,7 +17,6 @@ enum TrainingSheet: Identifiable, Hashable {
     /// Library with a starting search (a muscle name from an insight), or "" for everything.
     case library(String)
     case history
-    case recovery
     case settings
     case exercise(String)
 
@@ -26,7 +25,6 @@ enum TrainingSheet: Identifiable, Hashable {
         case .preview(let s): "preview.\(s.id)"
         case .library(let q): "library.\(q)"
         case .history: "history"
-        case .recovery: "recovery"
         case .settings: "settings"
         case .exercise(let id): "exercise.\(id)"
         }

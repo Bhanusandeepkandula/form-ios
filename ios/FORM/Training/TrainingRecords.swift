@@ -21,6 +21,10 @@ final class WorkoutSessionRecord {
     var notes: String
     var isDemo: Bool
     var createdAt: Date
+    /// Set for a workout logged by hand (`ExerciseActivity` raw value); nil for live sessions.
+    var activityRaw: String?
+    /// Estimated energy for a logged workout, kcal. Always an estimate.
+    var energyKcal: Double?
     @Relationship(deleteRule: .cascade, inverse: \WorkoutSetRecord.session)
     var sets: [WorkoutSetRecord] = []
 
@@ -176,8 +180,33 @@ extension WorkoutSessionRecord {
     }
 
     var activeMinutes: Int {
+        if activity != nil { return Int(elapsed() / 60) }
         let timed = sets.filter { $0.status == .done && $0.exercise?.kind == .cardio }
             .compactMap(\.actualDurationSeconds).reduce(0, +)
         return timed / 60
+    }
+}
+
+extension WorkoutSessionRecord {
+    var activity: ExerciseActivity? { activityRaw.flatMap(ExerciseActivity.init(rawValue:)) }
+    var symbol: String { activity?.symbol ?? focus.symbol }
+
+    /// A finished workout as the Exercise page counts it: the whole session time, not only cardio sets.
+    var exerciseEntry: ExerciseEntry {
+        let kind = activity ?? (focus.isStrength ? .strength : (focus == .walk ? .walk : .other))
+        return ExerciseEntry(id: id.uuidString, title: title, activity: kind, start: startedAt, minutes: elapsed() / 60,
+                             energyKcal: energyKcal, energyIsEstimate: energyKcal != nil)
+    }
+
+    /// A workout logged by hand: already finished, no sets.
+    static func logged(_ activity: ExerciseActivity, start: Date, minutes: Int, energyKcal: Double?, isDemo: Bool) -> WorkoutSessionRecord {
+        let record = WorkoutSessionRecord(plannedSessionID: nil, title: activity.title,
+                                          focus: activity == .strength ? .fullBody : (activity == .walk ? .walk : .easyCardio),
+                                          startedAt: start, isDemo: isDemo)
+        record.activityRaw = activity.rawValue
+        record.energyKcal = energyKcal
+        record.endedAt = start.addingTimeInterval(Double(minutes) * 60)
+        record.status = .completed
+        return record
     }
 }

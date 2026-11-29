@@ -11,8 +11,22 @@ import FormCore
 @MainActor
 enum PlatformActionBridge {
     static var onActionQueued: (@MainActor () -> Void)?
+    /// Set by the app's platform host to route `formcoach://` links. A link that arrives before
+    /// the host is up (a control cold-launching the app) waits in `pendingURL`.
+    static var onOpenURL: (@MainActor (URL) -> Void)? {
+        didSet {
+            guard let onOpenURL, let url = pendingURL else { return }
+            pendingURL = nil
+            onOpenURL(url)
+        }
+    }
+    private static var pendingURL: URL?
 
     static func notify() { onActionQueued?() }
+
+    static func open(_ url: URL) {
+        if let onOpenURL { onOpenURL(url) } else { pendingURL = url }
+    }
 }
 
 struct LogMealSkippedIntent: AppIntent {

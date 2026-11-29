@@ -411,7 +411,7 @@ struct PhotoComparison: View {
                         .offset(x: width * split - 1)
                     Circle().fill(Color.white)
                         .frame(width: Size.minTouch, height: Size.minTouch)
-                        .overlay { Image(systemName: "arrow.left.and.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.onVolt) }
+                        .overlay { Image(systemName: "arrow.left.and.right").font(.footnote.weight(.bold)).foregroundStyle(Color.black) }
                         .offset(x: width * split - Size.minTouch / 2)
                         .shadow(radius: 2)
                 }

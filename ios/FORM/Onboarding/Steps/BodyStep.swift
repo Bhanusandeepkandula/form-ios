@@ -1,14 +1,19 @@
 import SwiftUI
 import FormCore
 
+/// About you: the energy equation inputs, the usual day and food rules. Apple Health may have
+/// filled some of it already.
 struct BodyStep: View {
+    @Environment(\.surfaceTone) private var tone
     @Bindable var store: OnboardingStore
     @FocusState private var focus: Field?
 
-    enum Field { case age, weight }
+    enum Field: Hashable { case age, weight }
+
+    private let allergens = ["Peanut", "Tree nuts", "Milk", "Egg", "Wheat / gluten", "Soy", "Fish", "Shellfish", "Sesame"]
 
     var body: some View {
-        OnboardingScaffold(store: store, title: "About you",
+        OnboardingScaffold(store: store, scene: "onboard-body", title: "About you",
                            subtitle: "Used only for your energy estimate.") {
             VStack(alignment: .leading, spacing: Space.l) {
                 Picker("Units", selection: unitsBinding) {
@@ -17,13 +22,33 @@ struct BodyStep: View {
                 }
                 .pickerStyle(.segmented)
 
-                BigField(label: "Age", text: $store.ageText, unit: "years", keyboard: .numberPad)
-                    .focused($focus, equals: .age)
-                    .onChange(of: store.ageText) { _, _ in store.commitAge() }
-                    .accessibilityIdentifier("onboarding.age")
+                section("Energy equation") {
+                    HStack(spacing: Space.xs) {
+                        ForEach(EquationSex.allCases, id: \.self) { sex in
+                            ChoiceChip(title: title(sex), isSelected: store.draft.sex == sex) {
+                                store.draft.sex = sex
+                                if sex != .female { store.draft.isPregnantOrBreastfeeding = false }
+                            }
+                        }
+                    }
+                }
 
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    FieldLabel(text: "Height")
+                HStack(alignment: .top, spacing: Space.l) {
+                    BigField(label: "Age", text: $store.ageText, unit: "years", keyboard: .numberPad)
+                        .focused($focus, equals: .age)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .weight }
+                        .onChange(of: store.ageText) { _, _ in store.commitAge() }
+                        .accessibilityIdentifier("onboarding.age")
+                    BigField(label: "Weight", text: $store.weightText, unit: store.draft.prefersMetric ? "kg" : "lb",
+                             keyboard: .decimalPad)
+                        .focused($focus, equals: .weight)
+                        .submitLabel(.done)
+                        .onChange(of: store.weightText) { _, _ in store.commitWeight() }
+                        .accessibilityIdentifier("onboarding.weight")
+                }
+
+                section("Height") {
                     if store.draft.prefersMetric {
                         Stepper(value: Binding(get: { store.draft.heightCm ?? 170 }, set: { store.commitHeight(cm: $0) }),
                                 in: 100...250, step: 1) {
@@ -44,34 +69,56 @@ struct BodyStep: View {
                 }
                 .accessibilityIdentifier("onboarding.height")
 
-                BigField(label: "Weight", text: $store.weightText, unit: store.draft.prefersMetric ? "kg" : "lb", keyboard: .decimalPad)
-                    .focused($focus, equals: .weight)
-                    .onChange(of: store.weightText) { _, _ in store.commitWeight() }
-                    .accessibilityIdentifier("onboarding.weight")
+                section("A normal day") {
+                    ForEach(ActivityLevel.allCases, id: \.self) { level in
+                        ChoiceRow(title: Self.title(level), detail: Self.detail(level), isSelected: store.draft.activity == level) {
+                            store.draft.activity = level
+                        }
+                        .accessibilityIdentifier("onboarding.activity.\(level.rawValue)")
+                    }
+                }
 
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    FieldLabel(text: "Energy equation")
-                    ForEach(EquationSex.allCases, id: \.self) { sex in
-                        ChoiceRow(title: title(sex), detail: detail(sex), isSelected: store.draft.sex == sex) {
-                            store.draft.sex = sex
-                            if sex != .female { store.draft.isPregnantOrBreastfeeding = false }
+                section("Diet") {
+                    FlowLayout {
+                        ForEach(Profile.Diet.allCases, id: \.self) { d in
+                            ChoiceChip(title: d.title, isSelected: store.draft.diet == d) { store.draft.diet = d }
+                        }
+                    }
+                }
+
+                section("Allergies") {
+                    FlowLayout {
+                        ForEach(allergens, id: \.self) { a in
+                            ChoiceChip(title: a, isSelected: store.draft.allergies.contains(a)) { store.toggle(a, in: \.allergies) }
                         }
                     }
                 }
 
                 if let bmi = store.plan.bmi {
                     Notice(text: "BMI \(Format.number(bmi, decimals: 1)), a screening number only.")
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .transition(.opacity)
                 }
             }
             .animation(Motion.step, value: store.plan.bmi != nil)
         }
-        .onAppear { store.commitHeight() }
+        .onAppear { store.commitHeight(cm: store.draft.prefersMetric ? store.draft.heightCm : nil) }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
+                Button("Previous", systemImage: "chevron.up") { focus = .age }
+                    .disabled(focus != .weight)
+                Button("Next", systemImage: "chevron.down") { focus = .weight }
+                    .disabled(focus != .age)
                 Spacer()
                 Button("Done") { focus = nil }
+                    .fontWeight(.semibold)
             }
+        }
+    }
+
+    private func section<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            FieldLabel(text: label)
+            content()
         }
     }
 
@@ -87,14 +134,30 @@ struct BodyStep: View {
 
     private func title(_ sex: EquationSex) -> String {
         switch sex {
-        case .male: "Male equation"
-        case .female: "Female equation"
-        case .unspecified: "Skip and show a range"
+        case .male: "Male"
+        case .female: "Female"
+        case .unspecified: "Skip"
         }
     }
 
-    private func detail(_ sex: EquationSex) -> String? {
-        sex == .unspecified ? "Shows a wider estimate" : nil
+    static func title(_ level: ActivityLevel) -> String {
+        switch level {
+        case .sedentary: "Mostly sitting"
+        case .light: "On my feet sometimes"
+        case .moderate: "Active most days"
+        case .active: "Hard training or physical job"
+        case .veryActive: "Athlete level"
+        }
+    }
+
+    static func detail(_ level: ActivityLevel) -> String {
+        switch level {
+        case .sedentary: "Desk job, few walks"
+        case .light: "Some walking, light chores"
+        case .moderate: "Exercise 3–5 days a week"
+        case .active: "Hard exercise most days"
+        case .veryActive: "Two sessions a day or heavy labour"
+        }
     }
 }
 
@@ -110,16 +173,16 @@ struct BigField: View {
         VStack(alignment: .leading, spacing: Space.xxs) {
             FieldLabel(text: label)
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-                TextField("", text: $text, prompt: Text("—").foregroundStyle(tone.ink3))
+                TextField("", text: $text, prompt: Text("–").foregroundStyle(tone.ink2))
                     .keyboardType(keyboard)
                     .textStyle(.numeralLarge)
                     .foregroundStyle(tone.ink)
-                    .fixedSize()
-                    .frame(minWidth: 60, alignment: .leading)
+                    .frame(minWidth: 60, maxWidth: 140, alignment: .leading)
                 Text(unit).textStyle(TextStyle.numeralLarge.unit()).foregroundStyle(tone.ink2)
             }
-            Rectangle().fill(tone.hairline).frame(height: 1)
+            Rectangle().fill(tone.ink2).frame(height: 1)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
     }

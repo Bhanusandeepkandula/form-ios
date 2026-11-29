@@ -9,6 +9,18 @@ import FormCore
 /// notifications, and writes the widget snapshot after data changes.
 @MainActor
 enum PlatformSync {
+    /// Steps, distance, exercise and sleep as last reported by their trackers. Steps fall back
+    /// to `AppModel.stepsWeek`; anything unreported stays nil and widgets show a dash.
+    private(set) static var trackers = SnapshotTrackers()
+
+    /// For tracker pages: report what you know, then the platform host rewrites the snapshot.
+    /// `PlatformSync.updateTrackers { $0.sleepMinutesLastNight = 431 }`
+    static func updateTrackers(_ change: (inout SnapshotTrackers) -> Void) {
+        let before = trackers
+        change(&trackers)
+        if trackers != before { PlatformRouter.shared.actionQueued() }
+    }
+
     /// Applies queued actions exactly once. Returns true when a record changed.
     @discardableResult
     static func applyPendingActions(in context: ModelContext, isDemo: Bool) -> Bool {
@@ -71,7 +83,9 @@ enum PlatformSync {
     }
 
     /// Rebuilds the snapshot from SwiftData and the plan. Reloads widgets only when it changed.
-    static func writeSnapshot(context: ModelContext, model: AppModel, settings: ReminderSettings?, now: Date = .now) {
+    static func writeSnapshot(context: ModelContext, model: AppModel, settings: ReminderSettings?, now: Date = .now,
+                              trackers reported: SnapshotTrackers? = nil) {
+        if let reported { trackers = reported }
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: now)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start),
@@ -83,6 +97,7 @@ enum PlatformSync {
         let weights = (try? context.fetch(weightDescriptor)) ?? []
         let plan = model.plan
         let milestone = plan?.milestones.first { $0.percent == model.profile?.milestonePercent } ?? plan?.milestones.first
+        let weekTrackers = widgetTrackers(context: context, model: model, now: now, calendar: calendar)
 
         let snapshot = SnapshotBuilder.make(
             meals: meals.map { (entry: $0.entry, slot: $0.slot) },
@@ -92,7 +107,7 @@ enum PlatformSync {
             nextWorkout: PlatformRouter.shared.nextWorkout,
             prefersMetric: model.profile?.prefersMetric ?? true,
             showsDetailOnLockScreen: settings?.policy.showsDetailOnLockScreen ?? false,
-            isDemo: model.isDemo, now: now, calendar: calendar)
+            isDemo: model.isDemo, trackers: weekTrackers, now: now, calendar: calendar)
 
         let waterChanged = writeWaterSnapshot(context: context, model: model, settings: settings,
                                               latestWeightKg: weights.last?.kg, now: now)
@@ -107,6 +122,32 @@ enum PlatformSync {
         }
         try? store.write(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Reported trackers plus what the app can see itself: steps from Health, and the week's
+    /// water and eaten energy from the logs. Planned meals never count.
+    private static func widgetTrackers(context: ModelContext, model: AppModel, now: Date, calendar: Calendar) -> SnapshotTrackers {
+        var t = trackers
+        let today = calendar.startOfDay(for: now)
+        guard let since = calendar.date(byAdding: .day, value: -6, to: today) else { return t }
+        let demo = model.isDemo
+        let water = (try? context.fetch(FetchDescriptor<WaterLog>(predicate: #Predicate { $0.date >= since && $0.isDemo == demo }))) ?? []
+        let meals = (try? context.fetch(FetchDescriptor<MealLog>(predicate: #Predicate { $0.day >= since }))) ?? []
+        let kcal = Dictionary(grouping: meals) { calendar.startOfDay(for: $0.day) }.compactMap { day, logs -> DatedValue? in
+            let entries = logs.map(\.entry).filter { $0.status == .eaten }
+            return entries.isEmpty ? nil : DatedValue(date: day, value: DayLedger(entries: entries).eatenKcal)
+        }
+        let reported = t.week
+        func series(_ value: (SnapshotDay) -> Double?) -> [DatedValue] {
+            reported.compactMap { day in value(day).map { DatedValue(date: day.date, value: $0) } }
+        }
+        let steps = model.stepsWeek.filter { $0.date >= since }
+        if t.steps == nil { t.steps = steps.last { calendar.isDate($0.date, inSameDayAs: now) }?.value }
+        if t.stepGoal == nil { t.stepGoal = DailyInsights.defaultStepGoal }
+        t.week = SnapshotTrackers.week(endingAt: now, calendar: calendar, steps: steps,
+                                       waterMl: water.map { DatedValue(date: $0.date, value: $0.ml) }, kcal: kcal,
+                                       exerciseMinutes: series(\.exerciseMinutes), sleepMinutes: series(\.sleepMinutes))
+        return t
     }
 
     /// Today's water for the water widgets. Drinks still in the queue are counted, so a write
@@ -141,6 +182,8 @@ enum PlatformSync {
             if old == snapshot { return false }
         }
         try? store.write(snapshot)
+        // Goal reached: tonight's "streak check" has nothing left to say.
+        if consumed >= goal { NotificationScheduler.cancelStreakNudge() }
         return true
     }
 
@@ -155,6 +198,9 @@ enum PlatformSync {
         WidgetCenter.shared.reloadAllTimelines()
         Task { await LiveWorkoutActivityDriver.shared.endAll() }
         Task { await LiveMealPrepActivityDriver.shared.endAll() }
+        Task { await WalkActivityDriver.shared.endAll() }
+        Task { await BedtimeActivityDriver.shared.endAll() }
+        trackers = SnapshotTrackers()
         WatchBridge.shared.pushFromSharedStores()
     }
 
@@ -230,6 +276,7 @@ struct PlatformHost<Content: View>: View {
     private func activate() {
         NotificationDelegate.activate()
         PlatformActionBridge.onActionQueued = { PlatformRouter.shared.actionQueued() }
+        PlatformActionBridge.onOpenURL = { _ = PlatformRouter.shared.handle(url: $0) }
         refresh(reschedule: true)
     }
 

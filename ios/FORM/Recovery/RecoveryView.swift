@@ -3,9 +3,9 @@ import SwiftData
 import Charts
 import FormCore
 
-/// Readiness ring with today's decision and its main reason, four numbers, one insight, then
-/// sleep, reasons, heart data and nights you logged. How you feel opens as a bottom sheet. Needs a `RecoveryModel` in the
-/// environment (TrainingHomeView provides one).
+/// Readiness ring with today's decision and its main reason, three numbers, one insight, then
+/// sleep, reasons, heart data and nights you logged. How you feel opens as a bottom sheet.
+/// Needs a `RecoveryModel` in the environment (the Sleep page and the program provide one).
 struct RecoveryView: View {
     @Environment(AppModel.self) private var model
     @Environment(RecoveryModel.self) private var recovery
@@ -25,7 +25,7 @@ struct RecoveryView: View {
 
     var body: some View {
         let r = snapshot
-        ScreenScroll {
+        ScreenScroll(funFact: .sleep) {
             summary(r)
         } content: {
             VStack(alignment: .leading, spacing: Space.xl) {
@@ -48,12 +48,12 @@ struct RecoveryView: View {
         .refreshable { await recovery.refresh(context: context, isDemo: model.isDemo, force: true) }
         .task { await recovery.refresh(context: context, isDemo: model.isDemo) }
         .sheet(isPresented: $showLogSleep) {
-            ManualSleepSheet(profile: model.profile, isDemo: model.isDemo)
-                .formSheet()
+            SleepLogSheet(profile: model.profile, isDemo: model.isDemo)
+                .formSheetStyle()
         }
         .sheet(isPresented: $showCheckIn) {
             CheckInSheet(today: r.todayCheckIn, isDemo: model.isDemo)
-                .formSheet()
+                .formSheetStyle()
         }
     }
 
@@ -78,43 +78,19 @@ struct RecoveryView: View {
                 }
                 Spacer(minLength: 0)
             }
-            QuickActionRow(actions: quickActions)
-            TileGrid {
-                StatTile(symbol: "bed.double.fill", value: hours(r.lastNight?.asleepSeconds), unit: r.lastNight?.asleepSeconds == nil ? nil : "h",
-                         label: "Last night",
-                         progress: r.lastNight?.asleepSeconds.map { $0 / Readiness.enoughSleepSeconds })
-                StatTile(symbol: "calendar", value: hours(r.week.averageAsleepSeconds),
-                         unit: r.week.averageAsleepSeconds == nil ? nil : "h", label: "7-day sleep")
-                heartTile
-                StatTile(symbol: "bandage.fill", value: r.todayCheckIn.map { "\($0.soreness)" } ?? "—",
-                         unit: r.todayCheckIn == nil ? nil : "/ 5", label: "Soreness",
-                         tint: (r.todayCheckIn?.soreness ?? 0) >= 4 ? Palette.attention : nil)
-            }
+            TrackerStats([
+                TrackerStatItem(value: hours(r.lastNight?.asleepSeconds), unit: "h", label: "Last night"),
+                TrackerStatItem(value: hours(r.week.averageAsleepSeconds), unit: "h", label: "7-day sleep"),
+                heartStat,
+            ])
         }
-    }
-
-    private var quickActions: [QuickAction] {
-        var actions = [
-            QuickAction("Check-in", symbol: "face.smiling") { showCheckIn = true },
-            QuickAction("Sleep", symbol: "bed.double.fill") { showLogSleep = true },
-        ]
-        if !model.isDemo, recovery.healthAvailable {
-            actions.append(QuickAction("Health", symbol: "heart.text.square.fill") {
-                Task { await recovery.connectHealth(context: context, isDemo: model.isDemo) }
-            })
-        }
-        return actions
     }
 
     /// HRV when Apple Health has it, else resting heart rate, else a dash.
-    @ViewBuilder private var heartTile: some View {
-        if let hrv = recovery.hrv.last?.value {
-            StatTile(symbol: "waveform.path.ecg", value: Format.number(hrv), unit: "ms", label: "HRV")
-        } else if let hr = recovery.restingHeartRate.last?.value {
-            StatTile(symbol: "heart.fill", value: Format.number(hr), unit: "bpm", label: "Resting HR")
-        } else {
-            StatTile(symbol: "heart.fill", value: "—", label: "Heart")
-        }
+    private var heartStat: TrackerStatItem {
+        if let hrv = recovery.hrv.last?.value { return TrackerStatItem(value: Format.number(hrv), unit: "ms", label: "HRV") }
+        if let hr = recovery.restingHeartRate.last?.value { return TrackerStatItem(value: Format.number(hr), unit: "bpm", label: "Resting HR") }
+        return TrackerStatItem(value: "–", label: "Heart")
     }
 
     private func hours(_ seconds: Double?) -> String {
@@ -141,13 +117,19 @@ struct RecoveryView: View {
     private func insight(_ r: RecoverySnapshot.Result) -> some View {
         Group {
             if r.todayCheckIn == nil {
-                InsightCard(kind: .info, symbol: "face.smiling", headline: "Add how you feel",
-                            evidence: "Shapes today's plan", actionTitle: "Check in") { showCheckIn = true }
+                PastelCard(.lemon) {
+                    Text("How do you feel today? It shapes the plan.").textStyle(.headline)
+                    Button("Check in") { showCheckIn = true }
+                        .textStyle(.headline)
+                        .frame(minHeight: Size.minTouch)
+                        .accessibilityIdentifier("recovery.checkIn")
+                }
             } else if let change = r.week.changeVsPriorWeekSeconds, abs(change) >= 600 {
-                InsightCard(kind: change > 0 ? .good : .watch, symbol: change > 0 ? "moon.stars.fill" : "moon.haze.fill",
-                            headline: change > 0 ? "Sleep is up, keep going" : "Aim for an earlier night",
-                            evidence: "\(SleepAnalysis.durationText(abs(change))) \(change > 0 ? "more" : "less") a night",
-                            series: r.nights.suffix(7).compactMap(\.asleepHours))
+                PastelCard(change > 0 ? .mint : .peach) {
+                    Text(change > 0 ? "Sleep is up, keep going" : "Aim for an earlier night").textStyle(.headline)
+                    Text("\(SleepAnalysis.durationText(abs(change))) \(change > 0 ? "more" : "less") a night than last week")
+                        .textStyle(.footnote).foregroundStyle(.secondary)
+                }
             }
         }
         .accessibilityIdentifier("recovery.insight")
@@ -194,12 +176,6 @@ struct RecoveryView: View {
                     ForEach(sources, id: \.id) { Text($0.name).tag($0.id) }
                 }
                 .accessibilityIdentifier("recovery.sourcePicker")
-            }
-            if !model.isDemo, recovery.healthAvailable {
-                SecondaryButton(title: "Connect Health", systemImage: "heart.text.square") {
-                    Task { await recovery.connectHealth(context: context, isDemo: model.isDemo) }
-                }
-                .accessibilityIdentifier("recovery.connectHealth")
             }
         }
     }
@@ -436,86 +412,5 @@ private struct ScaleRow: View {
                 }
             }
         }
-    }
-}
-
-// MARK: - Manual sleep
-
-struct ManualSleepSheet: View {
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    let profile: Profile?
-    let isDemo: Bool
-
-    @State private var bedtime = Date.now
-    @State private var wake = Date.now
-    @State private var awakeMinutes = 0
-    @State private var prepared = false
-
-    private var night: SleepNight? {
-        SleepAnalysis.manualNight(bedtime: bedtime, wakeTime: wake, awakeMinutes: Double(awakeMinutes), calendar: .current)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Numeral(value: night.map { Format.number(($0.asleepSeconds ?? 0) / 3600, decimals: 1) } ?? "—", unit: "hours asleep",
-                            style: .numeralLarge)
-                        .animation(Motion.number, value: awakeMinutes)
-                        .listRowBackground(Color.clear)
-                }
-                Section {
-                    DatePicker("Went to sleep", selection: $bedtime, in: ...Date.now)
-                    DatePicker("Woke up", selection: $wake, in: ...Date.now)
-                    Stepper(value: $awakeMinutes, in: 0...240, step: 5) {
-                        LabeledContent("Awake in the night", value: "\(awakeMinutes) min")
-                    }
-                } footer: {
-                    if night == nil {
-                        Text("Wake time needs to be after bedtime, within 20 hours.")
-                    } else {
-                        Text("Replaces any night you logged for the same date. Apple Health nights stay as they are.")
-                    }
-                }
-            }
-            .navigationTitle("Log a night")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
-                        .disabled(night == nil)
-                        .accessibilityIdentifier("sleep.save")
-                }
-            }
-        }
-        .onAppear(perform: prepare)
-    }
-
-    /// Defaults to last night at your usual times (2:00 to 9:00 for the fixture).
-    private func prepare() {
-        guard !prepared else { return }
-        prepared = true
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: .now)
-        let bedMinutes = profile?.bedtimeMinutes ?? 23 * 60
-        let wakeMinutes = profile?.wakeMinutes ?? 7 * 60
-        var bed = today.addingTimeInterval(Double(bedMinutes) * 60)
-        if bedMinutes >= 12 * 60 { bed = bed.addingTimeInterval(-86_400) }
-        let wakeTime = today.addingTimeInterval(Double(wakeMinutes) * 60)
-        bedtime = min(bed, .now)
-        wake = min(wakeTime, .now)
-    }
-
-    private func save() {
-        guard let night else { return }
-        let manual = SleepEntry.Origin.manual.rawValue
-        let key = night.night
-        let descriptor = FetchDescriptor<SleepEntry>(predicate: #Predicate { $0.originRaw == manual && $0.night == key })
-        for old in (try? context.fetch(descriptor)) ?? [] { context.delete(old) }
-        context.insert(SleepEntry(night: night, origin: .manual, isDemo: isDemo))
-        try? context.save()
-        dismiss()
     }
 }

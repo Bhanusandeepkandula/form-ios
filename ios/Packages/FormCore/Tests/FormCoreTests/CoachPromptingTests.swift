@@ -59,7 +59,9 @@ struct CoachPromptingTests {
 
     @Test func modelResolvesToOfferedIDs() {
         #expect(OpenAIModelChoice.resolve(nil) == OpenAIModelChoice.defaultID)
-        #expect(OpenAIModelChoice.resolve("gpt-6-luna") == "gpt-6-luna")
+        #expect(OpenAIModelChoice.resolve("gpt-6-luna") == OpenAIModelChoice.liteID)
+        #expect(OpenAIModelChoice.resolve("gpt-6.2-astra") == OpenAIModelChoice.defaultID) // v1 choice, no longer offered
+        #expect(OpenAIModelChoice.options.map(\.title) == ["Standard", "Lite"])
         #expect(OpenAIModelChoice.resolve("made-up") == OpenAIModelChoice.defaultID)
         #expect(OpenAIModelChoice.options.contains { $0.id == OpenAIModelChoice.defaultID })
     }
@@ -96,8 +98,13 @@ struct CoachPromptingTests {
         CoachContext(sharing: sharing, today: day(29), ageYears: 26, sex: "male", heightCm: 183, weightKg: 68,
                      activity: "light", diet: "nonVegetarian", allergies: ["peanut"], constraints: ["kidney disease, clinician sets protein"],
                      calories: ValueRange(2100, 2300), protein: ValueRange(110, 140), milestoneKg: 64.6,
+                     stepGoal: 8000, waterGoalMl: 2400, plannedToday: ["Workout planned: Upper body, 40 min"],
                      eatenKcal: 1240.4, estimatedKcal: 300, plannedKcal: 600, eatenProteinG: 81.6, mealsLogged: 2,
+                     kcalDays: [DatedValue(date: day(28), value: 2150), DatedValue(date: day(29), value: 1240)],
+                     waterDays: [DatedValue(date: day(29), value: 750)],
                      steps: [DatedValue(date: day(28), value: 8200), DatedValue(date: day(29), value: 4100)],
+                     exerciseMinutes: [DatedValue(date: day(27), value: 35)],
+                     sleepHours: [DatedValue(date: day(29), value: 6.75)],
                      weightsKg: [DatedValue(date: day(27), value: 68.4)])
     }
 
@@ -109,28 +116,39 @@ struct CoachPromptingTests {
         #expect(text.contains("age 26"))
         #expect(text.contains("energy 2100-2300 kcal a day"))
         #expect(text.contains("protein 110-140 g a day"))
+        #expect(text.contains("Goals: steps 8000 a day, water 2400 ml a day"))
+        #expect(text.contains("Planned today (not done yet): Workout planned: Upper body, 40 min"))
         #expect(text.contains("Safety: kidney disease"))
         #expect(text.contains("Allergies: peanut"))
-        #expect(text.contains("eaten 1240 kcal (300 of it estimated), protein 82 g, still planned 600 kcal"))
-        #expect(text.contains("2026-11-28 8200"))
+        #expect(text.contains("eaten 1240 kcal (300 of it estimated), protein 82 g, 2 meals logged, still planned 600 kcal"))
+        #expect(text.contains("Steps (Apple Health, measured): today 4100; last 7 days 2026-11-23 -;"))
+        #expect(text.contains("2026-11-28 8200; 2026-11-29 4100"))
+        #expect(text.contains("Steps (Apple Health, measured), last 28 days: average 6150 on 2 days with data"))
+        #expect(text.contains("Water ml (logged in FORM, measured): today 750"))
+        #expect(text.contains("Exercise minutes (completed workouts logged in FORM): today -"))
+        #expect(text.contains("total 35 over 1 days with data"))
+        #expect(text.contains("Sleep hours (Apple Health, measured, by wake day): today 6.8"))
         #expect(text.contains("2026-11-27 68.4"))
+        #expect(text.contains("Weight trend: not enough weigh-ins yet"))
     }
 
     @Test func contextDropsEverythingNotShared() {
         let text = fullContext(.none).rendered(calendar: utc)
-        for leaked in ["age", "2100", "peanut", "kidney", "1240", "8200", "68.4", "183"] {
+        for leaked in ["age", "2100", "peanut", "kidney", "1240", "8200", "68.4", "183", "750", "6.8", "Upper body", "8000"] {
             #expect(!text.contains(leaked), "\(leaked) leaked without consent")
         }
-        #expect(text.contains("Profile and targets: not shared"))
-        #expect(text.contains("Nutrition logs: not shared"))
-        #expect(text.contains("Steps and weight: not shared"))
+        #expect(text.contains("Profile, targets and goals: not shared"))
+        #expect(text.contains("Food and water logs: not shared"))
+        #expect(text.contains("Steps, exercise, sleep and weight: not shared"))
     }
 
     @Test func contextGatesEachCategoryOnItsOwn() {
         let nutritionOnly = fullContext(.init(profile: false, nutrition: true, health: false)).rendered(calendar: utc)
         #expect(nutritionOnly.contains("eaten 1240 kcal"))
-        #expect(!nutritionOnly.contains("2100"))
+        #expect(nutritionOnly.contains("Water ml"))
+        #expect(!nutritionOnly.contains("2100-2300"))
         #expect(!nutritionOnly.contains("8200"))
+        #expect(!nutritionOnly.contains("Sleep hours"))
 
         let healthOnly = fullContext(.init(profile: false, nutrition: false, health: true)).rendered(calendar: utc)
         #expect(healthOnly.contains("8200"))
@@ -141,10 +159,26 @@ struct CoachPromptingTests {
     @Test func contextSaysWhenNothingIsLogged() {
         let empty = CoachContext(sharing: .init(profile: true, nutrition: true, health: true), today: day(29), isSampleData: true)
         let text = empty.rendered(calendar: utc)
-        #expect(text.contains("Today's log: nothing logged yet"))
+        #expect(text.contains("Food today (logged in FORM): nothing logged yet"))
         #expect(text.contains("not available, profile incomplete"))
-        #expect(text.contains("Steps, last 7 days (Apple Health): no data"))
+        #expect(text.contains("Steps (Apple Health, measured): no data in the last 28 days"))
         #expect(text.contains("Sample data: yes"))
+        #expect(!text.contains("Goals:"))
+    }
+
+    @Test func contextWeightTrendNeedsEnoughWeighIns() {
+        let weights = (2...29).map { DatedValue(date: day($0), value: 80 - Double($0) * 0.05) }
+        let text = CoachContext(sharing: .init(profile: false, nutrition: false, health: true), today: day(29), weightsKg: weights)
+            .rendered(calendar: utc)
+        #expect(text.contains("Weight trend (estimate): 7-day average"))
+        #expect(text.contains("-0.35 kg a week over 28 days"))
+    }
+
+    @Test func dailyTotalsSumPerDay() {
+        let entries = [DatedValue(date: day(28), value: 250), DatedValue(date: day(29), value: 250),
+                       DatedValue(date: day(29).addingTimeInterval(3600), value: 500)]
+        let totals = CoachContext.dailyTotals(entries, calendar: utc)
+        #expect(totals.map(\.value) == [250, 750])
     }
 
     @Test func lastDaysKeepsAWeekEndingToday() {
@@ -174,6 +208,9 @@ struct CoachPromptingTests {
         #expect(input.count == OpenAIResponses.maxHistory)
         #expect((input.last?["content"] as? String)?.count == OpenAIResponses.maxTurnCharacters)
         #expect(input.last?["role"] as? String == "user")
+        let tools = try #require(body["tools"] as? [[String: Any]])
+        #expect(tools.first?["name"] as? String == "show_blocks")
+        #expect(tools.first?["strict"] as? Bool == true)
     }
 
     @Test func streamEventsDecode() {
@@ -188,6 +225,10 @@ struct CoachPromptingTests {
         #expect(ResponsesStreamEvent.decode(event: "response.failed",
                                             data: #"{"response":{"error":{"code":"server_error"}}}"#) == .failed(code: "server_error"))
         #expect(ResponsesStreamEvent.decode(event: "response.created", data: "{}") == .ignored)
+        let call = #"{"type":"response.output_item.done","item":{"type":"function_call","name":"show_blocks","call_id":"c1","arguments":"{\"blocks\":[{\"type\":\"text\",\"markdown\":\"Hi\"}]}"}}"#
+        #expect(ResponsesStreamEvent.decode(event: "response.output_item.done", data: call) == .blocks([.text("Hi")]))
+        let other = #"{"type":"response.output_item.done","item":{"type":"function_call","name":"other","arguments":"{}"}}"#
+        #expect(ResponsesStreamEvent.decode(event: "response.output_item.done", data: other) == .ignored)
         #expect(ResponsesStreamEvent.decode(event: "message", data: "[DONE]") == .ignored)
     }
 

@@ -21,6 +21,10 @@ final class PlatformRouter {
         case weeklyReview
         case notificationSettings
         case water
+        /// Today's Sleep page.
+        case sleep
+        /// Today's Steps page, starting a walk (move nudge, Control Center).
+        case startWalk
     }
 
     private(set) var destination: Destination?
@@ -63,7 +67,13 @@ final class PlatformRouter {
         guard url.scheme == FormLink.scheme, let host = url.host() else { return false }
         let path = url.pathComponents.filter { $0 != "/" }
         switch host {
-        case "today": open(.today, request: path.first == "water" ? .water : nil)
+        case "today":
+            switch path.first {
+            case "water": open(.today, request: .water)
+            case "sleep": open(.today, request: .sleep)
+            case "walk": open(.today, request: .startWalk)
+            default: open(.today)
+            }
         case "nutrition": open(.nutrition, request: path.first == "prep" ? .mealPrep : nil)
         case "training": open(.training)
         case "journey":

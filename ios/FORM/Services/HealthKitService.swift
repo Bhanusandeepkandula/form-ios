@@ -14,7 +14,7 @@ final class HealthKitService {
         var set: Set<HKObjectType> = [HKCategoryType(.sleepAnalysis)]
         let quantities: [HKQuantityTypeIdentifier] = [
             .bodyMass, .height, .bodyFatPercentage, .leanBodyMass, .waistCircumference,
-            .stepCount, .distanceWalkingRunning, .activeEnergyBurned, .basalEnergyBurned, .appleExerciseTime,
+            .stepCount, .distanceWalkingRunning, .flightsClimbed, .activeEnergyBurned, .basalEnergyBurned, .appleExerciseTime,
             .heartRate, .restingHeartRate, .heartRateVariabilitySDNN, .respiratoryRate, .oxygenSaturation,
             .bloodPressureSystolic, .bloodPressureDiastolic, .bloodGlucose,
             .dietaryEnergyConsumed, .dietaryProtein, .dietaryWater,
@@ -24,47 +24,75 @@ final class HealthKitService {
         return set
     }()
 
+    /// FORM writes only the water you log, so Apple Health and other apps see it too.
+    static let shareTypes: Set<HKSampleType> = [HKQuantityType(.dietaryWater)]
+
     /// Shows the system sheet. Returns normally whether or not the user granted access.
     func requestAuthorization() async throws {
         guard isAvailable else { return }
-        try await store.requestAuthorization(toShare: [], read: Self.readTypes)
+        try await store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes)
     }
 
     /// Daily step totals for the last `days` days (deduplicated by HealthKit's statistics query).
     func dailySteps(days: Int = 7, now: Date = .now) async -> [DatedValue] {
-        guard isAvailable else { return [] }
-        let calendar = Calendar.current
-        let end = calendar.startOfDay(for: now).addingTimeInterval(86_400)
-        guard let start = calendar.date(byAdding: .day, value: -days, to: end) else { return [] }
-        let predicate = HKSamplePredicate.quantitySample(
-            type: HKQuantityType(.stepCount),
-            predicate: HKQuery.predicateForSamples(withStart: start, end: end))
-        let query = HKStatisticsCollectionQueryDescriptor(
-            predicate: predicate, options: .cumulativeSum, anchorDate: start,
-            intervalComponents: DateComponents(day: 1))
-        guard let collection = try? await query.result(for: store) else { return [] }
-        return collection.statistics().compactMap { stats in
-            stats.sumQuantity().map { DatedValue(date: stats.startDate, value: $0.doubleValue(for: .count())) }
-        }
+        let start = Calendar.current.date(byAdding: .day, value: -(days - 1), to: now) ?? now
+        return await dailySteps(from: start, through: now)
     }
 
     /// Daily step totals for every day from `start` through `end` (inclusive, local days). Days
     /// without samples are left out, never returned as 0.
     func dailySteps(from start: Date, through end: Date) async -> [DatedValue] {
+        await dailySums(.stepCount, unit: .count(), from: start, through: end)
+    }
+
+    /// Daily sums of a cumulative quantity, one HKStatisticsCollectionQuery for the whole range
+    /// (HealthKit deduplicates iPhone and Watch). Days without samples are left out; a denied
+    /// read looks the same as no data.
+    func dailySums(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from start: Date, through end: Date) async -> [DatedValue] {
         guard isAvailable else { return [] }
         let calendar = Calendar.current
         let from = calendar.startOfDay(for: min(start, end))
         let to = calendar.startOfDay(for: max(start, end)).addingTimeInterval(86_400)
         let predicate = HKSamplePredicate.quantitySample(
-            type: HKQuantityType(.stepCount),
+            type: HKQuantityType(id),
             predicate: HKQuery.predicateForSamples(withStart: from, end: to))
         let query = HKStatisticsCollectionQueryDescriptor(
             predicate: predicate, options: .cumulativeSum, anchorDate: from,
             intervalComponents: DateComponents(day: 1))
         guard let collection = try? await query.result(for: store) else { return [] }
         return collection.statistics().compactMap { stats in
-            stats.sumQuantity().map { DatedValue(date: stats.startDate, value: $0.doubleValue(for: .count())) }
+            stats.sumQuantity().map { DatedValue(date: stats.startDate, value: $0.doubleValue(for: unit)) }
         }
+    }
+
+    /// Steps, walking + running distance (m), active energy (kcal) and flights, daily.
+    func activity(from start: Date, through end: Date) async -> ActivityHistory {
+        ActivityHistory(
+            steps: await dailySums(.stepCount, unit: .count(), from: start, through: end),
+            distanceMeters: await dailySums(.distanceWalkingRunning, unit: .meter(), from: start, through: end),
+            activeKcal: await dailySums(.activeEnergyBurned, unit: .kilocalorie(), from: start, through: end),
+            flights: await dailySums(.flightsClimbed, unit: .count(), from: start, through: end))
+    }
+
+    // MARK: Water
+
+    /// Saves one drink to Apple Health, tagged with the log's id so undo can remove it.
+    /// Fails quietly when sharing is off: the drink is still in FORM.
+    func saveWater(ml: Double, at date: Date, id: UUID) async {
+        guard isAvailable, store.authorizationStatus(for: HKQuantityType(.dietaryWater)) == .sharingAuthorized else { return }
+        let sample = HKQuantitySample(
+            type: HKQuantityType(.dietaryWater), quantity: HKQuantity(unit: .literUnit(with: .milli), doubleValue: ml),
+            start: date, end: date,
+            metadata: [HKMetadataKeySyncIdentifier: id.uuidString, HKMetadataKeySyncVersion: 1])
+        try? await store.save(sample)
+    }
+
+    /// Removes the drink FORM saved for this log, if any.
+    func deleteWater(id: UUID) async {
+        guard isAvailable, store.authorizationStatus(for: HKQuantityType(.dietaryWater)) == .sharingAuthorized else { return }
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier,
+                                                    allowedValues: [id.uuidString])
+        _ = try? await store.deleteObjects(of: HKQuantityType(.dietaryWater), predicate: predicate)
     }
 
     /// Body-mass samples in kg, newest last.
@@ -77,4 +105,12 @@ final class HealthKitService {
         guard let samples = try? await descriptor.result(for: store) else { return [] }
         return samples.map { DatedValue(date: $0.startDate, value: $0.quantity.doubleValue(for: .gramUnit(with: .kilo))) }
     }
+}
+
+/// Daily activity from Apple Health. Each series leaves out days without data.
+struct ActivityHistory: Sendable {
+    var steps: [DatedValue] = []
+    var distanceMeters: [DatedValue] = []
+    var activeKcal: [DatedValue] = []
+    var flights: [DatedValue] = []
 }

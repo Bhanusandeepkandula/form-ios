@@ -23,6 +23,20 @@ final class SleepService {
         try? await store.requestAuthorization(toShare: [], read: Self.readTypes)
     }
 
+    /// Saves a night you logged as one "asleep" sample. Asks for write access the first time.
+    /// Returns whether Health has it.
+    func saveSleep(bedtime: Date, wake: Date) async -> Bool {
+        guard isAvailable, wake > bedtime else { return false }
+        let type = HKCategoryType(.sleepAnalysis)
+        if store.authorizationStatus(for: type) == .notDetermined {
+            try? await store.requestAuthorization(toShare: [type], read: Self.readTypes)
+        }
+        guard store.authorizationStatus(for: type) == .sharingAuthorized else { return false }
+        let sample = HKCategorySample(type: type, value: HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue,
+                                      start: bedtime, end: wake)
+        return (try? await store.save(sample)) != nil
+    }
+
     // MARK: Sleep
 
     /// Sleep samples (asleep stages, in bed, awake) that start in the window, oldest first.
@@ -68,6 +82,8 @@ final class SleepService {
             stage = .asleepUnspecified
         }
         let source = sample.sourceRevision.source
+        // Nights FORM wrote are already local manual entries.
+        if source.bundleIdentifier == Bundle.main.bundleIdentifier { return nil }
         return SleepSample(id: sample.uuid, start: sample.startDate, end: sample.endDate, stage: stage,
                            source: SleepSource(id: source.bundleIdentifier, name: source.name))
     }

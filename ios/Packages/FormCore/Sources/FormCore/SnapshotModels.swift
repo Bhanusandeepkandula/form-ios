@@ -37,6 +37,63 @@ public struct SnapshotMilestone: Codable, Sendable, Equatable {
     }
 }
 
+/// One day of the week chart. nil means nothing was recorded that day, never zero.
+public struct SnapshotDay: Codable, Sendable, Equatable {
+    public var date: Date
+    public var steps: Double?
+    public var waterMl: Double?
+    public var kcal: Double?
+    public var exerciseMinutes: Double?
+    public var sleepMinutes: Double?
+
+    public init(date: Date, steps: Double? = nil, waterMl: Double? = nil, kcal: Double? = nil,
+                exerciseMinutes: Double? = nil, sleepMinutes: Double? = nil) {
+        self.date = date; self.steps = steps; self.waterMl = waterMl; self.kcal = kcal
+        self.exerciseMinutes = exerciseMinutes; self.sleepMinutes = sleepMinutes
+    }
+}
+
+/// Steps, exercise and sleep for widgets, reported by the trackers that own them. nil is
+/// unknown (no Health access, nothing logged), so widgets show a dash, never zero.
+public struct SnapshotTrackers: Codable, Sendable, Equatable {
+    public var steps: Double?
+    public var stepGoal: Double?
+    public var distanceMeters: Double?
+    public var exerciseMinutes: Double?
+    public var exerciseGoalMinutes: Double?
+    /// The night that ended this morning.
+    public var sleepMinutesLastNight: Double?
+    public var sleepGoalMinutes: Double?
+    /// Seven local days ending today, oldest first.
+    public var week: [SnapshotDay]
+
+    public init(steps: Double? = nil, stepGoal: Double? = nil, distanceMeters: Double? = nil,
+                exerciseMinutes: Double? = nil, exerciseGoalMinutes: Double? = nil,
+                sleepMinutesLastNight: Double? = nil, sleepGoalMinutes: Double? = nil, week: [SnapshotDay] = []) {
+        self.steps = steps; self.stepGoal = stepGoal; self.distanceMeters = distanceMeters
+        self.exerciseMinutes = exerciseMinutes; self.exerciseGoalMinutes = exerciseGoalMinutes
+        self.sleepMinutesLastNight = sleepMinutesLastNight; self.sleepGoalMinutes = sleepGoalMinutes; self.week = week
+    }
+
+    /// Seven local days ending on `now`'s day. Samples are summed per day; a day without a
+    /// sample stays nil. Sleep is dated by the morning it ended.
+    public static func week(endingAt now: Date, calendar: Calendar, steps: [DatedValue] = [], waterMl: [DatedValue] = [],
+                            kcal: [DatedValue] = [], exerciseMinutes: [DatedValue] = [],
+                            sleepMinutes: [DatedValue] = []) -> [SnapshotDay] {
+        let today = calendar.startOfDay(for: now)
+        func sum(_ series: [DatedValue], _ day: Date) -> Double? {
+            let values = series.filter { calendar.isDate($0.date, inSameDayAs: day) }.map { max($0.value, 0) }
+            return values.isEmpty ? nil : values.reduce(0, +)
+        }
+        return (0..<7).reversed().compactMap { back in
+            calendar.date(byAdding: .day, value: -back, to: today).map { day in
+                SnapshotDay(date: day, steps: sum(steps, day), waterMl: sum(waterMl, day), kcal: sum(kcal, day),
+                            exerciseMinutes: sum(exerciseMinutes, day), sleepMinutes: sum(sleepMinutes, day))
+            }
+        }
+    }
+}
+
 public struct WidgetSnapshot: Codable, Sendable, Equatable {
     public static let currentSchema = 1
 
@@ -67,6 +124,8 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     /// Off by default: lock-screen widgets redact numbers while the iPhone is locked.
     public var showsDetailOnLockScreen: Bool
     public var isDemo: Bool
+    /// Added in v4 as an optional, so snapshots written by older builds still decode.
+    public var trackers: SnapshotTrackers?
 
     public init(schemaVersion: Int = WidgetSnapshot.currentSchema, generatedAt: Date, day: Date,
                 eatenKcal: Double = 0, estimatedKcal: Double = 0, plannedRemainingKcal: Double = 0,
@@ -74,7 +133,8 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
                 upcomingMeals: [SnapshotMeal] = [], nextWorkout: SnapshotWorkout? = nil,
                 weightAverageKg: Double? = nil, weightAverages: [DatedValue] = [], weeklyChangeKg: Double? = nil,
                 trendConfidence: WeightTrend.Confidence = .insufficient, milestone: SnapshotMilestone? = nil,
-                prefersMetric: Bool = true, showsDetailOnLockScreen: Bool = false, isDemo: Bool = false) {
+                prefersMetric: Bool = true, showsDetailOnLockScreen: Bool = false, isDemo: Bool = false,
+                trackers: SnapshotTrackers? = nil) {
         self.schemaVersion = schemaVersion; self.generatedAt = generatedAt; self.day = day
         self.eatenKcal = eatenKcal; self.estimatedKcal = estimatedKcal; self.plannedRemainingKcal = plannedRemainingKcal
         self.calorieTarget = calorieTarget; self.eatenProteinG = eatenProteinG; self.proteinTarget = proteinTarget
@@ -82,7 +142,11 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         self.weightAverageKg = weightAverageKg; self.weightAverages = weightAverages; self.weeklyChangeKg = weeklyChangeKg
         self.trendConfidence = trendConfidence; self.milestone = milestone
         self.prefersMetric = prefersMetric; self.showsDetailOnLockScreen = showsDetailOnLockScreen; self.isDemo = isDemo
+        self.trackers = trackers
     }
+
+    /// Energy left under the top of the range; negative is over. nil without a plan.
+    public var kcalLeft: Double? { calorieTarget.map { $0.upper - eatenKcal } }
 
     public var nextMeal: SnapshotMeal? { upcomingMeals.first }
 
@@ -109,7 +173,7 @@ public enum SnapshotBuilder {
     public static func make(meals: [(entry: MealEntry, slot: Int)], calorieTarget: ValueRange?, proteinTarget: ValueRange?,
                             weights: [DatedValue], startWeightKg: Double?, milestone: Milestone?,
                             nextWorkout: SnapshotWorkout?, prefersMetric: Bool, showsDetailOnLockScreen: Bool,
-                            isDemo: Bool, now: Date, calendar: Calendar) -> WidgetSnapshot {
+                            isDemo: Bool, trackers: SnapshotTrackers? = nil, now: Date, calendar: Calendar) -> WidgetSnapshot {
         let ledger = DayLedger(entries: meals.map { $0.entry })
         let upcoming = meals.filter { $0.entry.status == .planned }
             .sorted { $0.slot < $1.slot }
@@ -129,7 +193,7 @@ public enum SnapshotBuilder {
                               weightAverageKg: trend.latestAverageKg, weightAverages: averages,
                               weeklyChangeKg: trend.weeklyChangeKg, trendConfidence: trend.confidence,
                               milestone: snapshotMilestone, prefersMetric: prefersMetric,
-                              showsDetailOnLockScreen: showsDetailOnLockScreen, isDemo: isDemo)
+                              showsDetailOnLockScreen: showsDetailOnLockScreen, isDemo: isDemo, trackers: trackers)
     }
 
     /// Placeholder for widget galleries: clearly sample data.
@@ -145,7 +209,23 @@ public enum SnapshotBuilder {
                               trendConfidence: .moderate,
                               milestone: SnapshotMilestone(percent: 5, targetKg: 142.5, startKg: 152,
                                                            progress: BodyMath.milestoneProgress(startKg: 152, currentKg: ma.last?.value, targetKg: 142.5)),
-                              prefersMetric: true, showsDetailOnLockScreen: true, isDemo: true)
+                              prefersMetric: true, showsDetailOnLockScreen: true, isDemo: true,
+                              trackers: SnapshotTrackers(steps: 6214, stepGoal: 8000, distanceMeters: 4630,
+                                                         exerciseMinutes: 32, exerciseGoalMinutes: 30,
+                                                         sleepMinutesLastNight: 442, sleepGoalMinutes: 480,
+                                                         week: sampleWeek(now: now, calendar: calendar)))
+    }
+
+    static func sampleWeek(now: Date, calendar: Calendar) -> [SnapshotDay] {
+        let steps: [Double] = [7420, 5310, 9120, 4870, 8030, 10240, 6214]
+        let sleep: [Double] = [431, 402, 468, 455, 390, 512, 442]
+        let today = calendar.startOfDay(for: now)
+        return steps.indices.compactMap { i in
+            calendar.date(byAdding: .day, value: i - 6, to: today).map {
+                SnapshotDay(date: $0, steps: steps[i], waterMl: 1800 + Double(i % 3) * 300, kcal: 2100 + Double(i % 4) * 90,
+                            exerciseMinutes: i % 2 == 0 ? 35 : nil, sleepMinutes: sleep[i])
+            }
+        }
     }
 }
 

@@ -2,8 +2,8 @@ import SwiftUI
 import SwiftData
 import FormCore
 
-/// The account page. Push it (NavigationLink or navigationDestination); it does not create its
-/// own NavigationStack. Rows with one control act in place; rows with more open a bottom sheet.
+/// The account page, pushed from You: profile, goals, FORM account and your data. Rows with one
+/// control act in place; rows with more open a bottom sheet. It does not create a NavigationStack.
 struct AccountView: View {
     @Environment(AppModel.self) private var model
     @Environment(AIServices.self) private var ai
@@ -11,85 +11,51 @@ struct AccountView: View {
     @State private var sheet: AccountSheet?
 
     enum AccountSheet: String, Identifiable {
-        case editProfile, goals, openAIKey, signIn, reminders, privacy, export, delete
+        case editProfile, goals, signIn, openAIKey, export, delete
         var id: String { rawValue }
     }
 
     var body: some View {
-        ScrollView {
+        ScreenScroll(funFact: .you) {
+            DemoBanner()
+        } content: {
             VStack(alignment: .leading, spacing: Space.l) {
-                AccountHeader(onEdit: { sheet = .editProfile })
-
-                AccountGroup(title: "Profile") {
-                    AccountRow(symbol: "person.text.rectangle", title: "Edit profile") { sheet = .editProfile }
+                GroupedPanel("Profile") {
+                    YouLinkRow(symbol: "person.text.rectangle", title: "Edit profile", value: model.profile?.name) { sheet = .editProfile }
                         .accessibilityIdentifier("profile.edit")
-                    AccountRow(symbol: "target", title: "Goals and plan", value: goalValue) { sheet = .goals }
+                    YouLinkRow(symbol: "target", title: "Goals and plan", value: goalValue) { sheet = .goals }
                         .accessibilityIdentifier("profile.goals")
-                    UnitsRow()
                 }
 
-                AccountGroup(title: "Account") {
-                    AccountRow(symbol: "key.fill", title: "OpenAI API key", value: ai.openAI.maskedKey ?? "Add") {
-                        sheet = .openAIKey
-                    }
-                    .accessibilityIdentifier("profile.openAIKey")
-                    if ai.isConfigured {
-                        AccountRow(symbol: "person.crop.circle.badge.checkmark", title: "FORM account",
+                if ai.isConfigured {
+                    GroupedPanel("FORM account") {
+                        YouLinkRow(symbol: "person.crop.circle.badge.checkmark", title: "Sign in",
                                    value: ai.auth.isSignedIn ? "Signed in" : "Signed out") { sheet = .signIn }
                             .accessibilityIdentifier("profile.signIn")
                     }
                 }
 
-                AccountGroup(title: "App") {
-                    AccountRow(symbol: "bell.badge", title: "Reminders") { sheet = .reminders }
-                        .accessibilityIdentifier("profile.reminders")
-                    AccountRow(symbol: "heart.text.square", tint: Palette.attention, title: "Apple Health access",
-                               showsChevron: false) {
-                        Task { try? await model.health.requestAuthorization() }
-                    }
-                    .accessibilityHint("Asks iOS for Apple Health access. Change it later in the Health app.")
-                    .accessibilityIdentifier("profile.health")
-                }
-
-                AccountGroup(title: "Privacy") {
-                    AccountRow(symbol: "hand.raised.fill", title: "Privacy and AI sharing",
-                               value: ai.consent.allowsAI ? "On" : "Off") { sheet = .privacy }
-                        .accessibilityIdentifier("profile.privacy")
-                    AccountRow(symbol: "square.and.arrow.up", title: "Export your data") { sheet = .export }
+                GroupedPanel("Your data") {
+                    YouLinkRow(symbol: "square.and.arrow.up", title: "Export your data") { sheet = .export }
                         .accessibilityIdentifier("profile.export")
-                    AccountRow(symbol: "trash", title: "Delete account and data", isDestructive: true) { sheet = .delete }
+                    YouLinkRow(symbol: "trash", title: ai.auth.isSignedIn ? "Delete account and data" : "Delete my data",
+                               isDestructive: true) { sheet = .delete }
                         .accessibilityIdentifier("profile.deleteAll")
-                }
-
-                if model.isDemo {
-                    AccountGroup(title: "Sample data") {
-                        AccountRow(symbol: "arrow.uturn.backward", title: "Leave sample data", showsChevron: false) {
+                    if model.isDemo {
+                        YouLinkRow(symbol: "arrow.uturn.backward", title: "Leave sample data", showsChevron: false) {
                             leaveSampleData()
                         }
                         .accessibilityIdentifier("profile.leaveDemo")
                     }
                 }
-
-                AccountGroup(title: "About") {
-                    AccountRow(symbol: "info.circle", title: "Version", value: Self.version, showsChevron: false, action: nil)
-                        .accessibilityIdentifier("profile.version")
-                }
             }
-            .padding(.horizontal, Space.gutter)
-            .padding(.top, Space.xs)
-            .padding(.bottom, Space.xxl * 2)
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.always)
-        .tone(.canvas)
-        .background(Palette.canvas)
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .sheet(item: $sheet) { item in
             sheetContent(item)
-                .formSheet(detents: [.large])
+                .formSheetStyle(detents: [.large])
         }
     }
 
@@ -108,9 +74,9 @@ struct AccountView: View {
                 NavigationStack { EditProfileSheet(profile: profile) }
             }
         case .goals:
-            NavigationStack { GoalsSheet().doneButton { sheet = nil } }
+            NavigationStack { GoalsSheet().youDoneButton { sheet = nil } }
         case .openAIKey:
-            NavigationStack { OpenAIKeySettingsView().doneButton { sheet = nil } }
+            NavigationStack { OpenAIKeySettingsView().youDoneButton { sheet = nil } }
         case .signIn:
             NavigationStack {
                 Group {
@@ -130,16 +96,12 @@ struct AccountView: View {
                 }
                 .navigationTitle("FORM account")
                 .navigationBarTitleDisplayMode(.inline)
-                .doneButton { sheet = nil }
+                .youDoneButton { sheet = nil }
             }
-        case .reminders:
-            NavigationStack { NotificationPreferencesView().doneButton { sheet = nil } }
-        case .privacy:
-            NavigationStack { PrivacyCenterView(host: .live(model: model, context: context)).doneButton { sheet = nil } }
         case .export:
-            NavigationStack { DataExportView(host: .live(model: model, context: context)).doneButton { sheet = nil } }
+            NavigationStack { DataExportView(host: .live(model: model, context: context)).youDoneButton { sheet = nil } }
         case .delete:
-            NavigationStack { AccountDeletionView(host: .live(model: model, context: context)).doneButton { sheet = nil } }
+            NavigationStack { AccountDeletionView(host: .live(model: model, context: context)).youDoneButton { sheet = nil } }
         }
     }
 
@@ -156,13 +118,9 @@ struct AccountView: View {
     }
 }
 
-private extension AccountView.AccountSheet {
-    /// Long screens open straight to the large detent.
-    var isTall: Bool { [.editProfile, .privacy, .export, .delete].contains(self) }
-}
-
-private extension View {
-    func doneButton(_ action: @escaping @MainActor () -> Void) -> some View {
+extension View {
+    /// A Done button in the sheet's toolbar.
+    func youDoneButton(_ action: @escaping @MainActor () -> Void) -> some View {
         toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Done", action: action) }
         }
@@ -178,169 +136,6 @@ enum AccountFormat {
         if metric { return "\(Format.number(cm)) cm" }
         let inches = Int((cm / Units.cmPerInch).rounded())
         return "\(inches / 12) ft \(inches % 12) in"
-    }
-}
-
-// MARK: - Header
-
-private struct AccountHeader: View {
-    @Environment(AppModel.self) private var model
-    let onEdit: @MainActor () -> Void
-
-    private var summary: String {
-        guard let profile = model.profile else { return "Finish your profile to see your plan" }
-        guard let plan = model.plan, let calories = plan.calories else {
-            return model.plan?.blockers.first?.message ?? "Add age, height and weight to see your plan"
-        }
-        let milestone = plan.milestones.first { $0.percent == profile.milestonePercent } ?? plan.milestones.first
-        let energy = "\(Format.range(calories.lower, calories.upper)) kcal a day"
-        guard let milestone else { return energy }
-        return "Goal \(AccountFormat.weight(milestone.targetKg, metric: profile.prefersMetric)), \(energy)"
-    }
-
-    /// The name from the profile, or "You" until one is set.
-    private var displayName: String {
-        let name = model.profile?.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return name.isEmpty ? "You" : name
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: Space.m) {
-                Image(systemName: "person.fill")
-                    .font(.system(size: 30, weight: .semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(Palette.volt)
-                    .frame(width: 68, height: 68)
-                    .background(Circle().fill(Palette.canvasTrack))
-                    .overlay(Circle().strokeBorder(Palette.volt.opacity(0.5), lineWidth: 2))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(displayName).textStyle(.title).foregroundStyle(Palette.onCanvas)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(summary).textStyle(.callout).foregroundStyle(Palette.onCanvas.opacity(0.8))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("account.summary")
-                }
-                Spacer(minLength: 0)
-            }
-            DemoBanner()
-            if model.profile != nil {
-                Button(action: onEdit) {
-                    Label("Edit profile", systemImage: "pencil")
-                        .textStyle(.headline)
-                        .foregroundStyle(Palette.onVolt)
-                        .padding(.horizontal, Space.m)
-                        .frame(minHeight: Size.minTouch)
-                        .background(Capsule().fill(Palette.volt))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("account.editProfile")
-            }
-        }
-    }
-}
-
-// MARK: - Groups and rows
-
-/// A titled white group of rows, iOS Settings style.
-private struct AccountGroup<Content: View>: View {
-    let title: String
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text(title)
-                .textStyle(.headline)
-                .foregroundStyle(Palette.onCanvas)
-                .padding(.leading, Space.xxs)
-                .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                Group(subviews: content) { subviews in
-                    ForEach(Array(subviews.enumerated()), id: \.element.id) { index, subview in
-                        if index > 0 {
-                            Divider().overlay(Palette.hairline).padding(.leading, 60)
-                        }
-                        subview
-                    }
-                }
-            }
-            .tone(.panel)
-            .background(RoundedRectangle(cornerRadius: Radius.well + 8, style: .continuous).fill(Palette.surface))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.well + 8, style: .continuous))
-        }
-    }
-}
-
-private struct AccountRow: View {
-    let symbol: String
-    var tint: Color? = nil
-    let title: String
-    var value: String? = nil
-    var isDestructive = false
-    var showsChevron = true
-    let action: (@MainActor () -> Void)?
-
-    var body: some View {
-        if let action {
-            Button(action: action) { label }
-                .buttonStyle(.plain)
-        } else {
-            label.accessibilityElement(children: .combine)
-        }
-    }
-
-    private var label: some View {
-        HStack(spacing: Space.s) {
-            SymbolTile(symbol: symbol, tint: isDestructive ? Palette.attention : tint, size: 32)
-            Text(title)
-                .textStyle(.body)
-                .foregroundStyle(isDestructive ? Palette.attention : Palette.ink)
-            Spacer(minLength: Space.xs)
-            if let value {
-                Text(value)
-                    .textStyle(.callout)
-                    .foregroundStyle(Palette.inkSecondary)
-                    .lineLimit(1)
-            }
-            if showsChevron {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Palette.inkTertiary)
-                    .accessibilityHidden(true)
-            }
-        }
-        .padding(.horizontal, Space.m)
-        .frame(minHeight: 54)
-        .contentShape(Rectangle())
-    }
-}
-
-/// One control, so it changes in place.
-private struct UnitsRow: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        HStack(spacing: Space.s) {
-            SymbolTile(symbol: "ruler", size: 32)
-            Text("Units").textStyle(.body).foregroundStyle(Palette.ink)
-            Spacer(minLength: Space.xs)
-            Picker("Units", selection: Binding(get: { model.profile?.prefersMetric ?? true },
-                                               set: { metric in model.update { $0.prefersMetric = metric } })) {
-                Text("cm · kg").tag(true)
-                Text("ft · lb").tag(false)
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .tint(Palette.panelAccent)
-            .disabled(model.profile == nil)
-        }
-        .padding(.leading, Space.m)
-        .padding(.trailing, Space.xs)
-        .frame(minHeight: 54)
-        .accessibilityIdentifier("profile.units")
     }
 }
 
@@ -465,6 +260,8 @@ struct EditProfileSheet: View {
                 Text("These keep your plan safe. They stay on this iPhone unless you share your profile.")
             }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneButton()
         .navigationTitle("Edit profile")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

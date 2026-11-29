@@ -5,6 +5,7 @@ import FormCore
 struct PlanRevealView: View {
     @Environment(\.surfaceTone) private var tone
     @Bindable var store: OnboardingStore
+    let onFinish: @MainActor () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage = 0          // 0 building · 1 number · 2 gauges · 3 details
     @State private var shownCalories: Double = 0
@@ -14,22 +15,31 @@ struct PlanRevealView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
+                Image("Scenes/onboard-ready")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: 160)
+                    .accessibilityHidden(true)
                 hero
-                if stage >= 2 { targets.transition(rise) }
-                if stage >= 3 {
-                    whereYouAre.transition(rise)
-                    milestones.transition(rise)
-                    firstWeek.transition(rise)
-                    notes.transition(rise)
+                if stage >= 2 {
+                    sheet.transition(rise)
                 }
             }
-            .padding(.horizontal, Space.gutter)
-            .padding(.top, Space.xl)
-            .padding(.bottom, Space.l)
+            .padding(.top, Space.l)
+            .readableWidth()
         }
         .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                GlassIconButton(systemImage: "chevron.left", accessibilityLabel: "Back") { store.back() }
+                    .accessibilityIdentifier("onboarding.back")
+                Spacer()
+            }
+            .padding(.horizontal, Space.gutter)
+            .padding(.vertical, Space.xs)
+        }
         .bottomBar {
-            PrimaryButton(title: "Looks good", isEnabled: stage >= 3) { store.advance() }
+            PrimaryButton(title: "Start my plan", isEnabled: stage >= 3, action: onFinish)
                 .opacity(stage >= 3 ? 1 : 0)
                 .accessibilityIdentifier("onboarding.reveal.continue")
         }
@@ -62,7 +72,8 @@ struct PlanRevealView: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text(stage == 0 ? "Building your plan" : "Your plan")
-                .textStyle(.largeTitle)
+                .textStyle(.display)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(tone.ink)
                 .contentTransition(.opacity)
                 .accessibilityAddTraits(.isHeader)
@@ -102,6 +113,27 @@ struct PlanRevealView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.gutter)
+    }
+
+    /// The white sheet: targets, where you are, week one and the engine's notes.
+    private var sheet: some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            targets
+            if stage >= 3 {
+                DashedHairline()
+                whereYouAre.transition(rise)
+                firstWeek.transition(rise)
+                notes.transition(rise)
+            }
+        }
+        .padding(Space.gutter)
+        .padding(.bottom, Space.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tone(.panel)
+        .background(UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet, style: .continuous)
+            .fill(Palette.surface)
+            .ignoresSafeArea(edges: .bottom))
     }
 
     private var targets: some View {
@@ -109,9 +141,6 @@ struct PlanRevealView: View {
             if let c = plan.calories { RulerGauge(title: "Energy", value: 0, target: c, unit: "kcal") }
             if let p = plan.protein { RulerGauge(title: "Protein", value: 0, target: p, unit: "g") }
         }
-        .padding(Space.m)
-        .tone(.panel)
-        .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
     }
 
     private var whereYouAre: some View {
@@ -127,39 +156,12 @@ struct PlanRevealView: View {
         }
     }
 
-    private var milestones: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text("First milestone").textStyle(.sectionTitle).foregroundStyle(tone.ink)
-            ForEach(plan.milestones) { m in
-                let selected = m.percent == store.draft.milestonePercent
-                Button {
-                    withAnimation(Motion.tap) { store.draft.milestonePercent = m.percent }
-                } label: {
-                    HStack {
-                        Text("−\(Format.number(m.percent, decimals: m.percent == m.percent.rounded() ? 0 : 1))%")
-                            .textStyle(.headline)
-                        Spacer()
-                        Text("\(Format.number(m.targetKg, decimals: 1)) kg")
-                            .textStyle(.numeralMedium)
-                    }
-                    .foregroundStyle(selected ? tone.onAccent : tone.ink)
-                    .padding(.horizontal, Space.m)
-                    .frame(minHeight: 56)
-                    .background(Capsule().fill(selected ? tone.accent : tone.unselected))
-                }
-                .buttonStyle(.plain)
-                .sensoryFeedback(.selection, trigger: selected)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-    }
-
     private var firstWeek: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text("Week one").textStyle(.sectionTitle).foregroundStyle(tone.ink)
             VStack(spacing: 0) {
                 ForEach(Array(WeekOne.plan(cleared: store.draft.clearance == .cleared).enumerated()), id: \.offset) { i, item in
-                    if i > 0 { Divider().overlay(Palette.hairline) }
+                    if i > 0 { DashedHairline() }
                     HStack(alignment: .firstTextBaseline) {
                         Text(item.day).textStyle(.headline).frame(width: 52, alignment: .leading)
                         Text(item.plan).textStyle(.body).foregroundStyle(.secondary)
@@ -168,9 +170,6 @@ struct PlanRevealView: View {
                     .frame(minHeight: 44)
                 }
             }
-            .padding(.horizontal, Space.m)
-            .tone(.panel)
-            .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
         }
     }
 

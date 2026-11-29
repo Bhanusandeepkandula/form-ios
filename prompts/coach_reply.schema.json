@@ -1,0 +1,541 @@
+{
+  "name": "show_blocks",
+  "version": 1,
+  "description": "Show native cards under your reply: numbers, charts, meals, a plan, quick replies, buttons, warnings, next questions. Call it at most once, after your text. Only use numbers that are in the app data or tool results.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "blocks": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "text"
+                  ]
+                },
+                "markdown": {
+                  "type": "string",
+                  "description": "Short Markdown: bold and bullet lists only"
+                }
+              },
+              "required": [
+                "type",
+                "markdown"
+              ],
+              "additionalProperties": false,
+              "description": "A short paragraph."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "metric"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "description": "What it is, for example Steps today"
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "The number from app data, null when missing"
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "steps, ml, kcal, g, min, h, kg"
+                },
+                "goal": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "Goal from app data, or null"
+                },
+                "caption": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "One short line of context"
+                },
+                "provenance": {
+                  "type": "string",
+                  "enum": [
+                    "measured",
+                    "estimated",
+                    "planned",
+                    "projected",
+                    "missing"
+                  ]
+                },
+                "pastel": {
+                  "type": "string",
+                  "enum": [
+                    "lemon",
+                    "pistachio",
+                    "mint",
+                    "blush",
+                    "lilac",
+                    "sky",
+                    "peach"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "title",
+                "value",
+                "unit",
+                "goal",
+                "caption",
+                "provenance",
+                "pastel"
+              ],
+              "additionalProperties": false,
+              "description": "One number on a pastel card."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "chart"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "bar",
+                    "line"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "description": "Short label, for example Mon or 24 Nov"
+                      },
+                      "value": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "null when that day has no data"
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 31
+                },
+                "goal": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "caption": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "provenance": {
+                  "type": "string",
+                  "enum": [
+                    "measured",
+                    "estimated",
+                    "planned",
+                    "projected",
+                    "missing"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "title",
+                "kind",
+                "unit",
+                "points",
+                "goal",
+                "caption",
+                "provenance"
+              ],
+              "additionalProperties": false,
+              "description": "A small chart of daily values from app data."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "meal"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Meal name"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "food_key": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "roti",
+                          "chicken",
+                          "egg",
+                          "dosa",
+                          "dal",
+                          "fish",
+                          "rice",
+                          "curry",
+                          "oats",
+                          "idli",
+                          "snack",
+                          "greens",
+                          "curd",
+                          "sambar",
+                          "upma",
+                          "poha",
+                          "paratha",
+                          "biryani",
+                          "paneer",
+                          "chole",
+                          "rajma",
+                          "khichdi",
+                          "pongal",
+                          "vada",
+                          "chapati-curry",
+                          "salad",
+                          "fruit",
+                          "banana",
+                          "apple",
+                          "milk",
+                          "chai",
+                          "coffee",
+                          "smoothie",
+                          "yogurt-bowl",
+                          "sandwich",
+                          "pasta",
+                          "pizza",
+                          "burger",
+                          "noodles",
+                          "soup",
+                          "sweets",
+                          "nuts",
+                          "protein-shake",
+                          null
+                        ],
+                        "description": "Illustration key, or null"
+                      },
+                      "grams_low": {
+                        "type": "number"
+                      },
+                      "grams_high": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "food_key",
+                      "grams_low",
+                      "grams_high"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 12
+                },
+                "kcal_low": {
+                  "type": "number"
+                },
+                "kcal_high": {
+                  "type": "number"
+                },
+                "protein_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "carbs_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fat_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "confidence": {
+                  "type": "number",
+                  "description": "0 to 1"
+                },
+                "questions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 3,
+                  "description": "What to check before logging"
+                }
+              },
+              "required": [
+                "type",
+                "title",
+                "items",
+                "kcal_low",
+                "kcal_high",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "confidence",
+                "questions"
+              ],
+              "additionalProperties": false,
+              "description": "A meal estimate the person reviews before logging."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "plan"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "detail"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 8
+                }
+              },
+              "required": [
+                "type",
+                "title",
+                "steps"
+              ],
+              "additionalProperties": false,
+              "description": "A short ordered plan. Advice only."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "choices"
+                  ]
+                },
+                "prompt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The one question you are asking"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "description": "Two to five words"
+                      },
+                      "reply": {
+                        "type": "string",
+                        "description": "What the person sends if they tap it"
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "reply"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 4
+                }
+              },
+              "required": [
+                "type",
+                "prompt",
+                "options"
+              ],
+              "additionalProperties": false,
+              "description": "Quick replies for the one question you asked."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "action"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "log_water",
+                    "log_meal",
+                    "start_walk",
+                    "open_tracker",
+                    "set_goal"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Button label"
+                },
+                "tracker": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "steps",
+                    "water",
+                    "food",
+                    "exercise",
+                    "sleep",
+                    null
+                  ]
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "ml for log_water, steps for start_walk, the goal for set_goal"
+                }
+              },
+              "required": [
+                "type",
+                "kind",
+                "title",
+                "tracker",
+                "amount"
+              ],
+              "additionalProperties": false,
+              "description": "A button the person can tap. The app always asks them to confirm."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "warning"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "urgent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "text",
+                "urgent"
+              ],
+              "additionalProperties": false,
+              "description": "A safety note. urgent is true only for emergency symptoms."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "follow_ups"
+                  ]
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "A next question the person might ask"
+                  },
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "type",
+                "items"
+              ],
+              "additionalProperties": false,
+              "description": "Up to three next questions."
+            }
+          ]
+        },
+        "maxItems": 8
+      }
+    },
+    "required": [
+      "blocks"
+    ],
+    "additionalProperties": false
+  }
+}
