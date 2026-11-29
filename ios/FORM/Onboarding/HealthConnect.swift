@@ -17,10 +17,11 @@ enum HealthConnect {
         [HKCharacteristicType(.dateOfBirth), HKCharacteristicType(.biologicalSex)]
     }
 
-    /// The system sheet, with birth date and sex added to the app's usual read types.
+    /// The system sheet: the app's usual share and read types, plus birth date and sex.
     static func authorize() async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        try? await HKHealthStore().requestAuthorization(toShare: [], read: HealthKitService.readTypes.union(characteristics))
+        try? await HKHealthStore().requestAuthorization(toShare: HealthKitService.shareTypes,
+                                                          read: HealthKitService.readTypes.union(characteristics))
     }
 
     static func prefill(now: Date = .now) async -> Prefill {

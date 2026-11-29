@@ -26,7 +26,8 @@ public enum CoachReplySchema {
 /// Food illustrations (`Food/<key>` in the asset catalog, V4_BRIEF §4.5). A meal block names
 /// one per item; scan results get one by matching the food's name.
 public enum CoachFoodArt {
-    public static let keys: [String] = ["roti", "chicken", "egg", "dosa", "dal", "fish", "rice", "curry", "oats", "idli", "snack", "greens", "curd", "sambar", "upma", "poha", "paratha", "biryani", "paneer", "chole", "rajma", "khichdi", "pongal", "vada", "chapati-curry", "salad", "fruit", "banana", "apple", "milk", "chai", "coffee", "smoothie", "yogurt-bowl", "sandwich", "pasta", "pizza", "burger", "noodles", "soup", "sweets", "nuts", "protein-shake"]
+    /// The Food/ asset names, one per `FoodArtCategory`.
+    public static let keys: [String] = FoodArtCategory.allCases.map(\.rawValue)
 
     /// Words that point at an illustration when the key itself isn't in the name.
     static let synonyms: [(String, String)] = [

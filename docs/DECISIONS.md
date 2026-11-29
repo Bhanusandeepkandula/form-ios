@@ -34,4 +34,4 @@ Researched 2026-11-29. Each decision lists the evidence and what would change it
 
 ## 5. Food data (phase 4)
 - USDA FoodData Central (CC0) is the base. IFCT 2017 and INDB have no clear commercial licence → use only with written permission. Open Food Facts is ODbL (share-alike), keep in a separate table.
-- OpenAI models current in SDK 3.60 (2026-11-26): `gpt-6.2-sol` (coach), `gpt-6.2-astra` (reasoning), `gpt-6-luna` (cheap), `gpt-image-2.6-*`, `gpt-transcribe`. `gpt-5`, `o3` shut down 2026-12-11. Prices must be re-checked on the live pricing page before launch.
+- OpenAI models current in SDK 3.60 (2026-11-26): `gpt-6.2-sol` (coach), `gpt-6.2-astra` (reasoning), `gpt-6-luna` (cheap), `gpt-image-2.6-*`, `gpt-transcribe`. `gpt-5`, `o3` shut down 2026-12-11. Prices must be re-checked on the live pricing page before launch. Re-verified 2026-11-29 against openai-python 3.60.0; Lite = gpt-6-luna (OPENAI_CHEAP_MODEL). Structured coach replies and model costs: docs/revamp/AI_COACH.md.

@@ -37,11 +37,14 @@ weight, steps, sleep and heart rate. iOS does not tell FORM whether you said no,
 "no data" and "not allowed" the same way.
 
 - Raw HealthKit records stay on your iPhone.
+- FORM writes to Apple Health only what you log in FORM (water, meals' energy and protein,
+  workouts, sleep), and only for the types you allow.
 - HealthKit data is never used for advertising, marketing, data mining or profiling unrelated to
   your health and fitness, and is never sold or given to data brokers.
 - HealthKit data is never stored in iCloud.
 - With your explicit permission (section 4), FORM may send **daily summaries** derived from it
-  (for example total steps for the day, or a weigh-in) to FORM's server so the coach can use them.
+  (for example total steps, water, completed exercise minutes or last night's sleep for the day, or a weigh-in)
+  to FORM's server so the coach can use them.
   This is shared only to provide FORM's own health and fitness coaching.
 - You can change access at any time in Settings, Health, Data access and devices, FORM.
 
@@ -61,6 +64,8 @@ When you are signed in, FORM's server stores:
 - your AI sharing choices and when you made them (to prove consent);
 - your coach conversations, what the coach remembers about you (you can view, edit and delete
   this), and suggested plan changes with your decisions;
+- coach replies can include cards (numbers, charts, meal estimates); they are stored with the
+  conversation on FORM's server and deleted with it;
 - the profile fields you allow under **Profile**, and daily summaries you allow under
   **Nutrition logs** or **Health summaries**;
 - audit records of security-relevant actions (sign-in, consent changes, deletions), which

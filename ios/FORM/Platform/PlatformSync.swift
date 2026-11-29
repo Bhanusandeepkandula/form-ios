@@ -51,7 +51,13 @@ enum PlatformSync {
                 descriptor.fetchLimit = 1
                 if let count = try? context.fetchCount(descriptor), count > 0 { return true }
                 context.insert(WaterLog(id: id, date: add.date, ml: add.ml, isDemo: isDemo))
-                return save(context)
+                guard save(context) else { return false }
+                // Same Health write as WaterActions.add, keyed by the queued id so undo finds it.
+                if !isDemo {
+                    let (ml, date) = (add.ml, add.date)
+                    Task { await HealthKitService.shared.saveWater(ml: ml, at: date, id: id) }
+                }
+                return true
             }
         }
         return !applied.isEmpty

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Today and Journey landing pages with demo data. Screenshots are kept as attachments.
+/// Today's tracker pages and the You tab with demo data. Screenshots are kept as attachments.
 @MainActor
 final class TodayJourneyScreensTests: XCTestCase {
     override func setUp() {
@@ -47,106 +47,66 @@ final class TodayJourneyScreensTests: XCTestCase {
         return element.exists && element.isHittable
     }
 
-    func testTodayLanding() {
+    /// Today is a pager of five tracker pages; each page has its id, headline and action.
+    func testTodayPages() {
         let app = launch()
-        XCTAssertTrue(element(app, "today.energy").waitForExistence(timeout: 5))
-        XCTAssertTrue(element(app, "today.greeting").exists)
-        XCTAssertTrue(element(app, "today.nextMeal").exists)
-        XCTAssertTrue(element(app, "today.date").exists)
-        XCTAssertTrue(app.buttons["today.scan"].exists)
-        XCTAssertTrue(app.buttons["today.addMeal"].exists)
-        XCTAssertTrue(app.buttons["today.history"].exists)
-        sleep(1) // bars fill
-        snap("today-landing", app)
-
-        // The paged hero: energy, water, training.
-        let pages = ["today.energy", "today.waterPage", "today.trainingPage"]
-        for (index, id) in pages.enumerated().dropFirst() {
-            let previous = element(app, pages[index - 1])
-            guard previous.waitForExistence(timeout: 3) else { break }
-            previous.swipeLeft()
-            if element(app, id).waitForExistence(timeout: 3) {
-                sleep(1)
-                snap("today-card-\(id.replacingOccurrences(of: "today.", with: ""))", app)
-            }
+        let pager = element(app, "today.pager")
+        XCTAssertTrue(pager.waitForExistence(timeout: 5))
+        let pages: [(id: String, action: String)] = [("steps.page", "steps.walk"), ("water.screen", "water.add"),
+                                                     ("nutrition.page", "nutrition.addFood"),
+                                                     ("exercise.page", "exercise.log"), ("sleep.page", "sleep.log")]
+        for (index, page) in pages.enumerated() {
+            if index > 0 { pager.swipeLeft() }
+            XCTAssertTrue(element(app, page.id).waitForExistence(timeout: 5), "\(page.id) not reached")
+            XCTAssertTrue(element(app, "tracker.headline").exists)
+            XCTAssertTrue(element(app, page.action).exists, "\(page.action) missing")
+            sleep(1)
+            snap("today-\(page.id.split(separator: ".")[0])", app)
         }
-
-        XCTAssertTrue(reveal(element(app, "today.goal"), in: app))
-        sleep(1)
-        snap("today-goal-week", app)
-        app.swipeUp(); sleep(1)
-        snap("today-sections", app)
-
-        // One insight on the landing; the rest open on a sheet.
-        let more = element(app, "insights.more")
-        if reveal(more, in: app, swipes: 3) {
-            more.tap()
-            if app.buttons["sheet.close"].waitForExistence(timeout: 3) {
-                sleep(1)
-                snap("today-insights-sheet", app)
-                app.buttons["sheet.close"].tap()
-                sleep(1)
-            }
-        }
-        app.swipeDown(); app.swipeDown(); app.swipeDown(); sleep(1)
-
-        let next = element(app, "today.nextMeal")
-        if next.waitForExistence(timeout: 3), next.isHittable {
-            next.tap()
-            if element(app, "meal.status.eaten").waitForExistence(timeout: 3) {
-                sleep(1)
-                snap("today-meal-sheet", app)
-                dismissSheet(app)
-            }
-        }
-
-        let weigh = element(app, "action.weigh")
-        XCTAssertTrue(reveal(weigh, in: app))
-        weigh.tap()
-        XCTAssertTrue(app.buttons["weight.save"].waitForExistence(timeout: 5))
-        sleep(1)
-        snap("today-weigh-sheet", app)
-        dismissSheet(app)
+        XCTAssertTrue(element(app, "tracker.switcher").exists)
+        XCTAssertTrue(element(app, "tracker.period").exists)
     }
 
-    func testJourneyLanding() {
-        let app = launch()
-        app.tabBars.buttons["Journey"].tap()
-        XCTAssertTrue(element(app, "journey.hero").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["journey.addWeight"].exists)
-        sleep(1)
-        snap("journey-landing", app)
-
-        app.swipeUp(); sleep(1)
-        snap("journey-chart", app)
-        app.swipeUp(); sleep(1)
-        snap("journey-body", app)
-
-        // Energy and logging moved off the landing to their own page.
-        let energy = element(app, "journey.body.energy")
-        if reveal(energy, in: app, swipes: 3) {
-            energy.tap()
-            if app.navigationBars["Energy"].waitForExistence(timeout: 5) {
-                sleep(1)
-                snap("journey-energy", app)
-                app.navigationBars["Energy"].buttons.firstMatch.tap()
-                sleep(1)
-            }
+    /// `-tab` names from v3 and the tracker names land on the right page.
+    func testTabArgumentOpensTrackerPage() {
+        for (tab, id) in [("food", "nutrition.page"), ("training", "exercise.page"), ("sleep", "sleep.page")] {
+            let app = launch(["-demo", "-tab", tab])
+            XCTAssertTrue(element(app, id).waitForExistence(timeout: 5), "-tab \(tab) should open \(id)")
+            app.terminate()
         }
-        app.swipeDown(); app.swipeDown(); app.swipeDown(); sleep(1)
+    }
 
-        let measure = element(app, "action.measure")
-        XCTAssertTrue(measure.waitForExistence(timeout: 3))
-        measure.tap()
+    func testYouLanding() {
+        let app = launch()
+        app.tabBars.buttons["You"].tap()
+        XCTAssertTrue(element(app, "you.screen").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "you.header").exists)
         sleep(1)
-        snap("journey-measure-sheet", app)
-        dismissSheet(app)
+        snap("you-landing", app)
 
-        let review = element(app, "action.review")
-        XCTAssertTrue(review.waitForExistence(timeout: 3))
+        let weight = element(app, "you.journey.weight")
+        XCTAssertTrue(reveal(weight, in: app))
+        snap("you-journey", app)
+        weight.tap()
+        XCTAssertTrue(element(app, "journey.hero").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "journey.addWeight").exists)
+        sleep(1)
+        snap("journey-weight", app)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+
+        let review = element(app, "journey.body.review")
+        XCTAssertTrue(reveal(review, in: app))
         review.tap()
         XCTAssertTrue(app.navigationBars["Weekly review"].waitForExistence(timeout: 5))
         sleep(1)
         snap("journey-review", app)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+
+        let theme = element(app, "you.theme")
+        XCTAssertTrue(reveal(theme, in: app))
+        sleep(1)
+        snap("you-settings", app)
     }
 }

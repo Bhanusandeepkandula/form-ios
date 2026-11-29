@@ -40,7 +40,8 @@ struct CoachReplyTests {
         let meal = try #require(variants.first { ((($0["properties"] as? [String: Any])?["type"] as? [String: Any])?["enum"] as? [String]) == ["meal"] })
         let item = (((meal["properties"] as? [String: Any])?["items"] as? [String: Any])?["items"] as? [String: Any])?["properties"] as? [String: Any]
         let keys = ((item?["food_key"] as? [String: Any])?["enum"] as? [Any])?.compactMap { $0 as? String }
-        #expect(keys == CoachFoodArt.keys)
+        #expect(Set(keys ?? []) == Set(CoachFoodArt.keys))
+        #expect(keys?.count == CoachFoodArt.keys.count)
         #expect(CoachFoodArt.keys.count == 43)
     }
 

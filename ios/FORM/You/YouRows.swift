@@ -69,7 +69,7 @@ struct HealthSourcesView: View {
 
     var body: some View {
         ScreenScroll(funFact: .you) {
-            Text("FORM reads Apple Health and never writes to it. Everything stays on this iPhone.")
+            Text("FORM reads Apple Health and saves only what you log (water, meals, workouts, sleep), if you allow it. Everything stays on this iPhone.")
                 .textStyle(.body)
                 .foregroundStyle(Palette.onCanvas)
                 .fixedSize(horizontal: false, vertical: true)
