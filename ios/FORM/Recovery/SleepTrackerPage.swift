@@ -3,8 +3,9 @@ import SwiftData
 import FormCore
 
 /// The Sleep page on the night canvas: last night's stages (or nights as bars), the goal and the
-/// week's average as chips, last night's duration with Log sleep, bedtime, wake and consistency,
-/// a wind-down Live Activity, up to three insights, and the way into recovery and readiness.
+/// week's average as chips, last night's duration with Log sleep, then ONE content block (bedtime,
+/// wake and consistency). Below the fold: the wind-down Live Activity, up to three insights, and
+/// the way into recovery and readiness.
 struct SleepTrackerPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -43,6 +44,7 @@ struct SleepTrackerPage: View {
                 TrackerStatItem(value: time(r.lastNight?.wakeTime), label: "Wake"),
                 TrackerStatItem(value: r.week.consistency?.shortTitle ?? "–", label: "Consistency"),
             ])
+        } extras: {
             windDown
             insights(r)
             links(r)
@@ -153,7 +155,6 @@ struct SleepTrackerPage: View {
             }
             windingDown.toggle()
         }
-        .sensoryFeedback(.selection, trigger: windingDown)
         .accessibilityIdentifier("sleep.windDown")
     }
 
@@ -181,7 +182,7 @@ struct SleepTrackerPage: View {
                     .frame(maxWidth: 220)
                     .accessibilityHidden(true)
                 Text("No nights yet. Log last night, or let Apple Health share your Watch or sleep app.")
-                    .textStyle(.callout)
+                    .textStyle(.subheadline)
                     .foregroundStyle(Palette.inkSecondary)
                     .multilineTextAlignment(.center)
             }
@@ -208,10 +209,13 @@ struct SleepTrackerPage: View {
 
     private func links(_ r: RecoverySnapshot.Result) -> some View {
         GroupedPanel(nil) {
-            Button { sheet = .recovery } label: {
+            Button {
+                Haptics.tap()
+                sheet = .recovery
+            } label: {
                 SettingsRow(symbol: "heart.fill", title: "Recovery and readiness") {
                     HStack(spacing: Space.xs) {
-                        Text(r.assessment.level.title).textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                        Text(r.assessment.level.title).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Palette.inkTertiary)
@@ -222,7 +226,11 @@ struct SleepTrackerPage: View {
             .accessibilityIdentifier("sleep.recovery")
             if !model.isDemo, recovery.healthAvailable {
                 Button {
-                    Task { await recovery.connectHealth(context: context, isDemo: model.isDemo) }
+                    Haptics.tap()
+                    Task {
+                        await recovery.connectHealth(context: context, isDemo: model.isDemo)
+                        if recovery.syncState == .synced { Haptics.success() } else { Haptics.error() }
+                    }
                 } label: {
                     SettingsRow(symbol: "heart.text.square", title: "Sync Apple Health") {
                         if recovery.syncState == .syncing { ProgressView() }
