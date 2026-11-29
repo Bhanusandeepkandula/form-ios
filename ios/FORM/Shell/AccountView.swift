@@ -42,7 +42,8 @@ struct AccountView: View {
                     YouLinkRow(symbol: "trash", title: ai.auth.isSignedIn ? "Delete account and data" : "Delete my data",
                                isDestructive: true) { sheet = .delete }
                         .accessibilityIdentifier("profile.deleteAll")
-                    if model.isDemo {
+                    // With their own profile, the person turns sample data off in Settings instead.
+                    if model.isDemo, model.usesSampleProfile {
                         YouLinkRow(symbol: "arrow.uturn.backward", title: "Leave sample data", showsChevron: false) {
                             confirmLeaveDemo = true
                         }

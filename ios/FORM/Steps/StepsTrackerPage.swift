@@ -158,12 +158,7 @@ struct StepsTrackerPage: View {
         let now = Date.now
         let start = StepsHistory.rangeStart(now: now, calendar: calendar)
         if model.isDemo {
-            let steps = HistoryDemo.steps(endingAt: now, days: (calendar.dateComponents([.day], from: start, to: now).day ?? 180) + 1)
-            // Sample data only: rough per-step conversions so the stats are not blank.
-            history = ActivityHistory(steps: steps,
-                                      distanceMeters: steps.map { DatedValue(date: $0.date, value: $0.value * 0.75) },
-                                      activeKcal: steps.map { DatedValue(date: $0.date, value: $0.value * 0.04) },
-                                      flights: steps.map { DatedValue(date: $0.date, value: ($0.value / 1_000).rounded()) })
+            history = HistoryDemo.activity(from: start, through: now, calendar: calendar)
         } else {
             history = await model.health.activity(from: start, through: now)
         }

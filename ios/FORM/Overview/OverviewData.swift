@@ -47,11 +47,12 @@ enum OverviewContextBuilder {
         var context = OverviewContext(now: now, person: person(model: model, weighIns: weighIns), isSampleData: mode)
 
         if mode {
-            let days = (calendar.dateComponents([.day], from: yearStart, to: today).day ?? 365) + 1
-            context.steps = HistoryDemo.steps(endingAt: now, days: days, calendar: calendar)
-            // Sample data only: rough per-step conversions, as on the Steps page.
-            context.distanceMeters = context.steps.map { DatedValue(date: $0.date, value: $0.value * 0.75) }
-            context.activeKcal = context.steps.map { DatedValue(date: $0.date, value: $0.value * 0.04) }
+            let activity = HistoryDemo.activity(from: yearStart, through: now, calendar: calendar)
+            context.steps = activity.steps
+            context.distanceMeters = activity.distanceMeters.filter { $0.date >= recent }
+            context.activeKcal = activity.activeKcal.filter { $0.date >= recent }
+            context.hourlySteps = SampleActivity.hourlySteps(
+                from: calendar.date(byAdding: .day, value: -14, to: today) ?? today, now: now, calendar: calendar)
         } else {
             let activity = await model.health.activity(from: yearStart, through: now)
             context.steps = activity.steps
@@ -108,6 +109,8 @@ enum OverviewContextBuilder {
 @Observable
 final class OverviewPlanStore {
     static let shared = OverviewPlanStore()
+    /// Sample mode's plan, kept apart so it never replaces the person's own.
+    static let sample = OverviewPlanStore(url: FileManager.default.temporaryDirectory.appending(path: "overview-plan-sample.json"))
 
     private(set) var plan: OverviewWeekPlan?
     private(set) var isWriting = false

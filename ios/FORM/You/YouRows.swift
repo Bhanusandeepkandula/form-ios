@@ -66,6 +66,51 @@ struct UnitsRow: View {
     }
 }
 
+/// Sample data on or off, in place. Turning it off asks first, since it removes the sample logs.
+struct SampleDataRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.surfaceTone) private var tone
+    @State private var confirmOff = false
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { model.isDemo }, set: { on in
+            Haptics.selection()
+            if on { model.setSampleData(true) } else { confirmOff = true }
+        })) {
+            HStack(spacing: Space.s) {
+                Image(systemName: "testtube.2")
+                    .font(.body)
+                    .foregroundStyle(tone.ink)
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Sample data").textStyle(.body).foregroundStyle(tone.ink)
+                    Text("Two months of example data to explore every screen. Your own data is kept and comes back when you turn it off.")
+                        .textStyle(.footnote)
+                        .foregroundStyle(tone.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .tint(Palette.panelAccent)
+        .padding(.vertical, Space.s)
+        .frame(minHeight: 52)
+        .accessibilityIdentifier("you.sampleData")
+        .confirmationDialog("Remove sample data?", isPresented: $confirmOff, titleVisibility: .visible) {
+            Button("Remove sample data", role: .destructive) {
+                Haptics.warning()
+                model.setSampleData(false)
+            }
+            .accessibilityIdentifier("you.sampleData.confirmOff")
+            Button("Keep it on", role: .cancel) { Haptics.tap() }
+        } message: {
+            Text(model.usesSampleProfile
+                 ? "The sample logs are removed and you set up your own profile."
+                 : "The sample logs are removed and your own data shows again.")
+        }
+    }
+}
+
 /// Apple Health: connect, the apps and devices that wrote the data FORM reads, and how to
 /// change permissions (iOS asks only once).
 struct HealthSourcesView: View {

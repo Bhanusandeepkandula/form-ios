@@ -25,7 +25,7 @@ struct OverviewView: View {
     @State private var summary: OverviewCard.StepCapsules?
     @State private var headerPage: OverviewMainProgressPage.Kind?
 
-    private var store: OverviewPlanStore { .shared }
+    private var store: OverviewPlanStore { model.isDemo ? .sample : .shared }
     private var calendar: Calendar { .current }
     private var metric: Bool { model.profile?.prefersMetric ?? true }
 

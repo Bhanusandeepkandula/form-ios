@@ -60,7 +60,7 @@ struct SampleActivityTests {
     @Test func hoursAddUpToTheDay() {
         let hourly = SampleActivity.hourlySteps(from: daysAgo(13), now: now, calendar: cal)
         #expect(hourly.allSatisfy { $0.date < now })
-        for d in [0, 3, 17] {
+        for d in [0, 3, 12] {
             let day = daysAgo(d)
             let sum = hourly.filter { cal.isDate($0.date, inSameDayAs: day) }.map(\.value).reduce(0, +)
             #expect(abs(sum - (steps(d) ?? 0)) <= 24) // each hour rounds on its own

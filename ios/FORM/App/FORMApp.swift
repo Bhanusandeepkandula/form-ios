@@ -4,7 +4,7 @@ import UIKit
 
 @main
 struct FORMApp: App {
-    @State private var model = AppModel()
+    @State private var model: AppModel
     @State private var ai = AIServices()
     /// App-level state lives for the process, so the splash shows on cold launch only.
     @State private var showSplash = !LaunchOptions.current.skipsSplash
@@ -12,10 +12,13 @@ struct FORMApp: App {
 
     init() {
         let launch = LaunchOptions.current
+        // The person's own store. Sample data lives in its own in-memory store (`AppModel`), so
+        // rows an older version seeded here are removed. -demo runs keep this store in memory too.
         container = Store.container(inMemory: launch.demo)
-        if launch.demo, !launch.showOnboarding {
-            Store.seedDemo(in: container.mainContext)
-        }
+        if !launch.demo { Store.clearDemo(in: container.mainContext) }
+        let model = AppModel(launch: launch)
+        model.personalContainer = container
+        _model = State(initialValue: model)
         // Scrolling: the native elastic edges stay, with a quicker, tighter glide.
         UIScrollView.appearance().decelerationRate = .fast
         NotificationDelegate.activate()
@@ -37,9 +40,11 @@ struct FORMApp: App {
         WindowGroup {
             RootView()
                 .formPlatform()
+                // Turning sample data on or off rebuilds every page on the matching store.
+                .id(model.isDemo)
                 .environment(model)
                 .environment(ai)
-                .modelContainer(container)
+                .modelContainer(model.sampleContainer ?? container)
                 .task { await ai.start() }
                 // Steps, sleep and workouts come from Apple Health: ask once the person is in the
                 // app (onboarding may have been skipped, and updates add new data types).
@@ -58,7 +63,6 @@ struct FORMApp: App {
 /// A theme change repaints in place (`Palette` is observed) under `ThemeStore`'s crossfade.
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -68,7 +72,6 @@ struct RootView: View {
                     .transition(.opacity.combined(with: .scale(scale: 1.02)))
             } else {
                 OnboardingRootView { profile, demo in
-                    if demo { Store.seedDemo(in: context) }
                     withAnimation(Motion.resolve(.smooth(duration: 0.6), reduceMotion: reduceMotion)) {
                         model.completeOnboarding(with: profile, demo: demo)
                     }

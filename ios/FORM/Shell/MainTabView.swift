@@ -20,18 +20,18 @@ struct MainTabView: View {
     var body: some View {
         TabView(selection: $selection) {
             Tab("Today", systemImage: TabID.today.symbol, value: TabID.today) {
-                TodayView().toolbar(.hidden, for: .tabBar).tabBarSpace(!keyboardShown)
+                TodayView().toolbar(.hidden, for: .tabBar).tabBarSpace(!keyboardShown, banner: model.isDemo)
             }
             Tab("Overview", systemImage: TabID.overview.symbol, value: TabID.overview) {
                 NavigationStack { OverviewView(onAskCoach: { openCoach() }) }
                     .toolbar(.hidden, for: .tabBar)
-                    .tabBarSpace(!keyboardShown)
+                    .tabBarSpace(!keyboardShown, banner: model.isDemo)
             }
             Tab("Recipes", systemImage: TabID.recipes.symbol, value: TabID.recipes) {
-                RecipesTab().toolbar(.hidden, for: .tabBar).tabBarSpace(!keyboardShown)
+                RecipesTab().toolbar(.hidden, for: .tabBar).tabBarSpace(!keyboardShown, banner: model.isDemo)
             }
             Tab("You", systemImage: TabID.you.symbol, value: TabID.you) {
-                YouView().toolbar(.hidden, for: .tabBar).tabBarSpace(!keyboardShown)
+                YouView().toolbar(.hidden, for: .tabBar).tabBarSpace(!keyboardShown, banner: model.isDemo)
             }
         }
         .tint(Palette.panelAccent)
@@ -39,8 +39,12 @@ struct MainTabView: View {
         // safe-area inset on the TabView itself does not reach the tabs' scroll views.
         .overlay(alignment: .bottom) {
             if !keyboardShown {
-                FormTabBar(selection: tabSelection, onCoach: { Haptics.press(); openCoach() })
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                VStack(spacing: Space.xs) {
+                    // Sample data is labelled on every tab and every page pushed inside one.
+                    DemoBanner().allowsHitTesting(false)
+                    FormTabBar(selection: tabSelection, onCoach: { Haptics.press(); openCoach() })
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.snappy(duration: 0.25), value: keyboardShown)
@@ -227,11 +231,12 @@ private struct BarGlass: ViewModifier {
 }
 
 private extension View {
-    /// Room at the bottom of a tab for the floating bar (62 pt plus its 4 pt gap), so every
-    /// scroll view in the tab can scroll its last content clear of the bar. Gone with the keyboard.
-    func tabBarSpace(_ shown: Bool) -> some View {
+    /// Room at the bottom of a tab for the floating bar (62 pt plus its 4 pt gap), and for the
+    /// sample data label above it, so every scroll view in the tab can scroll its last content
+    /// clear of them. Gone with the keyboard.
+    func tabBarSpace(_ shown: Bool, banner: Bool) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: shown ? 70 : 0).allowsHitTesting(false)
+            Color.clear.frame(height: shown ? (banner ? 104 : 70) : 0).allowsHitTesting(false)
         }
     }
 }

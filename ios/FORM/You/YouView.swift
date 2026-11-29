@@ -155,6 +155,7 @@ struct YouView: View {
                 YouLinkRow(symbol: "bell", title: "Reminders") { path.append(.reminders) }
                     .accessibilityIdentifier("profile.reminders")
                 UnitsRow()
+                SampleDataRow()
             }
 
             GroupedPanel("Coach") {

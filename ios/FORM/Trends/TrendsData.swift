@@ -74,9 +74,12 @@ enum TrendsLoader {
         var steps: [DatedValue] = [], metres: [DatedValue] = [], floors: [DatedValue] = []
         var kcal: [DatedValue] = [], speed: [DatedValue] = []
         if model.isDemo {
-            // Sample steps only; the other rows stay empty rather than invented.
-            let days = (calendar.dateComponents([.day], from: start, to: now).day ?? 365) + 1
-            steps = HistoryDemo.steps(endingAt: now, days: days, calendar: calendar)
+            let days = SampleActivity.days(from: start, through: now, calendar: calendar)
+            steps = days.map { DatedValue(date: $0.date, value: $0.steps) }
+            metres = days.map { DatedValue(date: $0.date, value: $0.distanceMeters) }
+            floors = days.map { DatedValue(date: $0.date, value: $0.floors) }
+            kcal = days.map { DatedValue(date: $0.date, value: $0.activeKcal) }
+            speed = days.compactMap { d in d.walkingSpeed.map { DatedValue(date: d.date, value: $0) } }
         } else {
             steps = await health.dailySums(.stepCount, unit: .count(), from: start, through: now)
             metres = await health.dailySums(.distanceWalkingRunning, unit: .meter(), from: start, through: now)
@@ -113,7 +116,7 @@ enum TrendsLoader {
             metrics.append(nights)
             extras.append("sleep")
         }
-        let base = model.isDemo ? "Sample steps." : "From Apple Health."
+        let base = model.isDemo ? "Sample data." : "From Apple Health."
         let source = extras.isEmpty ? base : base + " " + (extras.count == 2 ? "Water and sleep" : extras[0].capitalized) + " from FORM."
         return TrendsData(metrics: metrics, source: source)
     }
@@ -181,7 +184,9 @@ enum TrendsLoader {
             predicate: #Predicate { $0.startedAt >= start && $0.isDemo == isDemo && $0.statusRaw == done }))) ?? [])
             .map(\.exerciseEntry)
         var others: [ExerciseEntry] = [], kcal: [DatedValue] = []
-        if !isDemo {
+        if isDemo {
+            kcal = HistoryDemo.activity(from: start, through: now, calendar: calendar).activeKcal
+        } else {
             others = await ExerciseHealth().workouts(since: start)
             kcal = await model.health.dailySums(.activeEnergyBurned, unit: .kilocalorie(), from: start, through: now)
         }

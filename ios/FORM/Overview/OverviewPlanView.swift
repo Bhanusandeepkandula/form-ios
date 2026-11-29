@@ -16,7 +16,7 @@ struct OverviewPlanView: View {
     @State private var rewriteFailed = false
     @AppStorage(WaterUnit.storageKey) private var waterUnitRaw = WaterUnit.ml.rawValue
 
-    private var store: OverviewPlanStore { .shared }
+    private var store: OverviewPlanStore { model.isDemo ? .sample : .shared }
     private var calendar: Calendar { .current }
     private var metric: Bool { model.profile?.prefersMetric ?? true }
 

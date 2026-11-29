@@ -59,7 +59,8 @@ struct Profile: Codable, Equatable, Sendable {
         p.ageYears = f.ageYears; p.heightCm = f.heightCm; p.weightKg = f.weightKg
         p.sex = f.sex; p.activity = f.activity; p.useAsianThresholds = true
         p.cuisines = ["Andhra", "Telugu", "South Indian"]
-        p.startDate = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 30))
+        // Started when the two months of sample data begin.
+        p.startDate = Calendar.current.date(byAdding: .day, value: -HistoryDemo.pastDays, to: Calendar.current.startOfDay(for: .now))
         return p
     }
 }

@@ -7,9 +7,14 @@ import FormCore
 enum NightStore {
     static let clipDays = 30
 
+    /// Sample mode keeps its nights in a folder of its own (Night-Sample), so sample nights never
+    /// mix with real ones and go when sample data is turned off. Set by `AppModel` on the main
+    /// actor before anything reads the store.
+    nonisolated(unsafe) static var usesSampleFolder = false
+
     static var root: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appending(path: "Night", directoryHint: .isDirectory)
+        return base.appending(path: usesSampleFolder ? "Night-Sample" : "Night", directoryHint: .isDirectory)
     }
 
     static func nightsFolder(in root: URL = root) -> URL { prepared(root.appending(path: "nights", directoryHint: .isDirectory), root: root) }

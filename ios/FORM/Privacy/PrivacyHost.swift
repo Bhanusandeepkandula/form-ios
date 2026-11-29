@@ -85,7 +85,10 @@ struct PrivacyHost {
                 return LocalExport.make(profile: model.profile, isDemo: model.isDemo, weights: weights, meals: meals)
             },
             deleteLocalData: {
-                Store.deleteAll(in: context)
+                // In sample mode `context` is the sample store: turn it off first, then delete
+                // the person's own records from the store that holds them.
+                model.setSampleData(false)
+                Store.deleteAll(in: model.personalContext ?? context)
                 LocalExport.removeTemporaryFiles()
                 if let domain = Bundle.main.bundleIdentifier {
                     UserDefaults.standard.removePersistentDomain(forName: domain)

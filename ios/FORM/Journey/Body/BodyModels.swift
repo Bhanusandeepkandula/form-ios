@@ -158,16 +158,28 @@ enum BodyStore {
     /// Register these in `Store.models`.
     static var models: [any PersistentModel.Type] { [BodyMeasurement.self, ProgressPhoto.self, JournalEntry.self] }
 
-    /// Sample tape measurements for demo mode, labelled as demo. No sample photos or labs:
-    /// FORM never fabricates images or lab values, even as samples.
+    /// Sample tape measurements for sample mode, labelled as demo: every two weeks for two months
+    /// (waist, chest, hips, upper arm, and body fat from a smart scale), so the figure has a
+    /// start to compare with. Sized from the person's weight. No sample photos or labs: FORM
+    /// never fabricates images or lab values, even as samples.
     @MainActor
-    static func seedDemo(in context: ModelContext, now: Date = .now) {
+    static func seedDemo(in context: ModelContext, now: Date = .now, startKg: Double = 150) {
         let calendar = Calendar.current
-        let waists: [Double] = [142.0, 141.2, 140.5, 139.6, 139.0, 138.1]
-        for (i, waist) in waists.enumerated() {
-            guard let date = calendar.date(byAdding: .day, value: (i - waists.count + 1) * 7, to: now) else { continue }
-            context.insert(BodyMeasurement(date: date, waistCm: waist, chestCm: i == 0 ? 136 : (i == waists.count - 1 ? 134.5 : nil),
-                                           hipsCm: i == 0 ? 138 : (i == waists.count - 1 ? 136.8 : nil),
+        // Circumferences grow roughly with the square root of weight; the fixture is 150 kg.
+        let k = (max(startKg, 40) / 150).squareRoot()
+        // (days ago, waist, chest, hips, arm, body fat %)
+        let rows: [(Int, Double, Double, Double, Double, Double)] = [
+            (56, 142.0, 136.0, 138.0, 44.0, 41.6),
+            (42, 141.1, 135.6, 137.5, 43.8, 41.2),
+            (28, 140.6, 135.1, 137.2, 43.7, 41.0),
+            (14, 139.4, 134.4, 136.4, 43.4, 40.4),
+            (0, 138.3, 133.8, 135.7, 43.1, 39.9),
+        ]
+        for row in rows {
+            guard let date = calendar.date(byAdding: .day, value: -row.0, to: now) else { continue }
+            context.insert(BodyMeasurement(date: date, waistCm: (row.1 * k * 10).rounded() / 10, chestCm: (row.2 * k * 10).rounded() / 10,
+                                           armCm: (row.4 * k * 10).rounded() / 10, hipsCm: (row.3 * k * 10).rounded() / 10,
+                                           bodyFatPercent: row.5, bodyFatMethod: .bioimpedanceScale,
                                            source: .demo, isDemo: true))
         }
         try? context.save()

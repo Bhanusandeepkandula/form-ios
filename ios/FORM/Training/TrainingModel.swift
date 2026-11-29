@@ -117,7 +117,15 @@ final class TrainingModel {
         let index = weekIndex(profile: profile, now: now)
         var plan = ProgramGenerator.week(input(profile: profile, weekIndex: index, bodyWeightKg: bodyWeightKg))
         var adjustments: [TrainingAdjustment] = []
-        for event in settings.missed where event.weekIndex == index {
+        var events = settings.missed.filter { $0.weekIndex == index }
+        // Sample data shows a missed session too: the week's first earlier training day not done.
+        if isDemo, events.isEmpty {
+            let today = TrainingWeekday(date: now, calendar: .current)
+            if let missed = plan.sessions.first(where: { $0.isTrainingDay && $0.weekday < today && !completedIDs.contains($0.id) }) {
+                events = [.init(sessionID: missed.id, weekIndex: index, markedOn: today, resolution: .reschedule, at: now)]
+            }
+        }
+        for event in events {
             let result = WeekRebalancer.apply(missed: event.sessionID, resolution: event.resolution, to: plan,
                                               today: event.markedOn, completedIDs: completedIDs)
             plan = result.week

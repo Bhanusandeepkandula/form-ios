@@ -248,8 +248,13 @@ struct ExerciseTrackerPage: View {
 
     private func load() async {
         defer { reportToWidgets() }
-        guard !model.isDemo else { healthEntries = []; activeKcal = nil; return }
         let now = Date.now
+        guard !model.isDemo else {
+            healthEntries = []
+            activeKcal = StepsHistory.value(HistoryDemo.activity(from: now, through: now, calendar: calendar).activeKcal,
+                                            on: now, calendar: calendar)
+            return
+        }
         let since = calendar.date(byAdding: .month, value: -6, to: calendar.startOfDay(for: now)) ?? now
         healthEntries = await health.workouts(since: since)
         let activity = await model.health.activity(from: calendar.startOfDay(for: now), through: now)
