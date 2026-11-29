@@ -89,6 +89,130 @@ enum RecipeTileStyle {
     }
 }
 
+// MARK: - Recipe page
+
+/// The page a recipe tile opens, shared by built-in and own recipes: the tile's pastel as a header
+/// holding the art, a white sheet rising over it, and a round glass close button. The caller adds
+/// the "Log it" bottom bar, which the scroll content clears.
+struct RecipePageFrame<Hero: View, Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    let pastel: Pastel
+    let closeID: String
+    let onClose: @MainActor () -> Void
+    @ViewBuilder let hero: Hero
+    @ViewBuilder let content: Content
+    /// Light glass with ink while the close button sits on the pastel, the page's own scheme below it.
+    @State private var closeOnPastel = true
+
+    private let heroHeight: CGFloat = 320
+
+    var body: some View {
+        let pastelEnd = heroHeight - Radius.sheet - Size.glassControl - Space.m
+        ScrollView {
+            VStack(spacing: 0) {
+                ZStack {
+                    pastel.color
+                    hero
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: heroHeight)
+                .clipped()
+                .visualEffect { content, proxy in
+                    // Stretches when pulled down.
+                    let pull = max(0, proxy.frame(in: .scrollView).minY)
+                    return content.scaleEffect(1 + pull / 500, anchor: .bottom)
+                }
+                .tone(.panel)
+                .environment(\.colorScheme, .light)
+                VStack(alignment: .leading, spacing: Space.l) { content }
+                    .padding(.horizontal, Space.gutter)
+                    .padding(.top, Space.l)
+                    .padding(.bottom, Space.xl)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .readableWidth()
+                    .background(UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet,
+                                                       style: .continuous).fill(Palette.surface))
+                    .padding(.top, -Radius.sheet)
+            }
+        }
+        .scrollIndicators(.hidden)
+        // Pastel above the header when pulled down, white below the last row.
+        .background {
+            VStack(spacing: 0) {
+                pastel.color
+                Palette.surface
+            }
+            .ignoresSafeArea()
+        }
+        .solidBottomScrollEdge()
+        .onScrollGeometryChange(for: Bool.self) { geo in
+            geo.contentOffset.y + geo.contentInsets.top < pastelEnd
+        } action: { _, onPastel in
+            closeOnPastel = onPastel
+        }
+        .overlay(alignment: .topTrailing) {
+            GlassIconButton(systemImage: "xmark", accessibilityLabel: "Close", action: onClose)
+                .tone(.panel)
+                .environment(\.colorScheme, closeOnPastel ? .light : scheme)
+                .padding(Space.m)
+                .accessibilityIdentifier(closeID)
+        }
+        .tone(.panel)
+    }
+}
+
+private extension View {
+    /// iOS 26: a solid scroll edge under the bottom bar, so rows never show through "Log it".
+    @ViewBuilder
+    func solidBottomScrollEdge() -> some View {
+        if #available(iOS 26.0, *) { scrollEdgeEffectStyle(.hard, for: .bottom) } else { self }
+    }
+}
+
+/// A round neutral glass button over a small label, for the recipe page's action row. Each caller
+/// plays its own haptic (tap, selection for Save, success for Shop), so a tap never plays two.
+struct ActionTile: View {
+    let symbol: String
+    let title: String
+    var isOn = false
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ActionTileLabel(symbol: symbol, title: title, isOn: isOn)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct ActionTileLabel: View {
+    @Environment(\.surfaceTone) private var tone
+    let symbol: String
+    let title: String
+    var isOn = false
+
+    var body: some View {
+        VStack(spacing: Space.xs) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(tone.ink)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: isOn)
+                .frame(width: Size.glassControl, height: Size.glassControl)
+                .glassBackground(Circle())
+                .accessibilityHidden(true)
+            Text(title)
+                .textStyle(.caption)
+                .foregroundStyle(tone.ink2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(minWidth: Size.minTouch, minHeight: Size.minTouch)
+        .contentShape(Rectangle())
+    }
+}
+
 struct CompactLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 2) {
@@ -337,49 +461,43 @@ struct RecipeListRow: View {
 }
 
 /// Servings picker as a small sheet.
-struct ServingsSheet: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
+/// Inline servings counter: a capsule with minus, the count and plus, 1 to 20. Each change
+/// plays the stepper haptic and the ingredient amounts update in place.
+struct ServingsCounter: View {
     @Binding var servings: Double
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            Text("Servings").textStyle(.sectionTitle)
-            HStack(spacing: Space.m) {
-                Button {
-                    Haptics.selection()
-                    servings = max(1, servings - 1)
-                } label: {
-                    Image(systemName: "minus").font(.title2.weight(.semibold))
-                        .frame(width: Size.minTouch, height: Size.minTouch)
-                }
-                .disabled(servings <= 1)
-                .accessibilityLabel("Fewer servings")
-                Text(Format.number(servings)).textStyle(.numeralLarge)
-                    .contentTransition(.numericText())
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel("\(Format.number(servings)) servings")
-                Button {
-                    Haptics.selection()
-                    servings = min(20, servings + 1)
-                } label: {
-                    Image(systemName: "plus").font(.title2.weight(.semibold))
-                        .frame(width: Size.minTouch, height: Size.minTouch)
-                }
-                .disabled(servings >= 20)
-                .accessibilityLabel("More servings")
-                .accessibilityIdentifier("servings.more")
+        HStack(spacing: 0) {
+            Button {
+                servings = max(1, servings - 1)
+            } label: {
+                Image(systemName: "minus").font(.body.weight(.semibold))
+                    .frame(width: Size.minTouch, height: Size.minTouch)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .tint(Palette.panelAccent)
+            .disabled(servings <= 1)
+            .accessibilityLabel("Fewer servings")
+            Text(Format.number(servings))
+                .textStyle(.headline)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .frame(minWidth: 28)
+                .accessibilityHidden(true)
+            Button {
+                servings = min(20, servings + 1)
+            } label: {
+                Image(systemName: "plus").font(.body.weight(.semibold))
+                    .frame(width: Size.minTouch, height: Size.minTouch)
+            }
+            .disabled(servings >= 20)
+            .accessibilityLabel("More servings")
+            .accessibilityIdentifier("servings.more")
         }
+        .buttonStyle(.plain)
+        .foregroundStyle(Palette.ink)
+        .background(Capsule().fill(Palette.elevated))
         .animation(Motion.number, value: servings)
-        .padding(Space.gutter)
-        .tone(.panel)
-        // Large text needs more room than the fixed height.
-        .presentationDetents(typeSize.isAccessibilitySize ? [.medium, .large] : [.height(220)])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(Radius.panel)
-        .presentationBackground(Palette.surface)
+        .stepperFeedback(servings)
+        .accessibilityElement(children: .contain)
+        .accessibilityValue("\(Format.number(servings)) servings")
     }
 }

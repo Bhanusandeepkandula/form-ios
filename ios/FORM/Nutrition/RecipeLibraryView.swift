@@ -293,19 +293,20 @@ struct RecipeFilterSheet: View {
     }
 }
 
-/// One recipe as a bottom sheet. Medium shows art, numbers and the main action; large adds
-/// ingredients, steps and storage.
+/// One recipe as a large sheet, continuing its grid tile: the tile's pastel and art up top, then
+/// the name, the actions, the numbers, ingredients, steps and storage on white, and "Log it" in
+/// the bottom bar.
 struct RecipeDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(NutritionStore.self) private var store
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query private var pantryItems: [PantryItem]
     @Query private var saved: [SavedMeal]
     @State private var currentID: String
     @State private var servings: Double = 0
     @State private var sheet: RecipeActionSheet?
-    @State private var showServings = false
     @State private var confirmCooked = false
     @State private var addedToGroceries = false
     @State private var cooked = false
@@ -343,34 +344,24 @@ struct RecipeDetailView: View {
         let evaluation = RecipeEngine.evaluate(recipe, catalog: store.catalog)
         let count = servings > 0 ? servings : recipe.servings
         let scaled = recipe.scaled(toServings: count)
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.m) {
-                hero(recipe)
-                header(recipe)
-                actionRow(recipe, scaled: scaled)
-                numbersPanel(recipe, evaluation)
-                ingredientsPanel(scaled)
-                stepsPanel(recipe)
-                storagePanel(recipe)
-                infoPanel(recipe, evaluation)
-            }
-            .padding(.horizontal, Space.gutter)
-        }
-        .scrollIndicators(.hidden)
-        .tone(.canvas)
-        .background(Palette.canvas)
-        .overlay(alignment: .topTrailing) {
-            GlassIconButton(systemImage: "xmark", accessibilityLabel: "Close") { dismiss() }
-                .tone(.canvas)
-                .padding(Space.m)
-                .accessibilityIdentifier("recipe.close")
+        RecipePageFrame(pastel: RecipeTileStyle.pastel(for: recipe.name), closeID: "recipe.close",
+                        onClose: { dismiss() }) {
+            hero(recipe)
+        } content: {
+            header(recipe, servings: scaled.servings)
+            actionRow(recipe, scaled: scaled)
+            numbersPanel(recipe, evaluation)
+            ingredientsPanel(scaled)
+            stepsPanel(recipe)
+            storagePanel(recipe)
+            infoPanel(recipe, evaluation)
         }
         .bottomBar {
             PrimaryButton(title: "Log it", isEnabled: evaluation.isValid && blockReason == nil) { sheet = .log }
-                .tone(.canvas)
+                .tone(.panel)
                 .accessibilityIdentifier("recipe.log")
         }
-        .tone(.canvas)
+        .tone(.panel)
         .onAppear { if servings == 0 { servings = recipe.servings } }
         .sheet(item: $sheet) { which in
             RecipeActionSheetContent(which: which, recipe: recipe) { id in
@@ -379,7 +370,6 @@ struct RecipeDetailView: View {
             }
             .environment(store)
         }
-        .sheet(isPresented: $showServings) { ServingsSheet(servings: $servings).formSheet() }
         .confirmationDialog("Take \(NutritionText.servings(scaled.servings)) of ingredients out of the pantry?",
                             isPresented: $confirmCooked, titleVisibility: .visible) {
             Button("Update pantry") {
@@ -394,57 +384,62 @@ struct RecipeDetailView: View {
 
     // MARK: Top
 
+    /// The dish art large on the tile's pastel, clear of the white sheet's rounded top.
     private func hero(_ recipe: Recipe) -> some View {
-        FoodArt(recipe: recipe, size: 140)
-            .frame(maxWidth: .infinity)
-            .padding(.top, Space.s)
-            .visualEffect { content, proxy in
-                // Stretches when pulled down.
-                let pull = max(0, proxy.frame(in: .scrollView).minY)
-                return content.scaleEffect(1 + pull / 500, anchor: .bottom)
-            }
-            .overlay(alignment: .bottomLeading) { IllustrationTag() }
+        FoodArt(recipe: recipe, size: 220, backdrop: false)
+            .padding(.top, Space.l)
+            .padding(.bottom, Radius.sheet)
             .id(recipe.id)
             .transition(.opacity.combined(with: .scale(scale: 0.9)))
     }
 
-    private func header(_ recipe: Recipe) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text(recipe.name).textStyle(.title).foregroundStyle(Palette.onCanvas)
+    private func header(_ recipe: Recipe, servings: Double) -> some View {
+        let minutes = "\(recipe.totalMinutes) min"
+        let meals = recipe.slots.map(\.title).joined(separator: ", ")
+        let portions = NutritionText.servings(servings)
+        return VStack(alignment: .leading, spacing: Space.xs) {
+            Text(recipe.name).textStyle(.largeTitle).foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
-            HStack(spacing: Space.xs) {
-                MetaChip(symbol: "clock", text: "\(recipe.totalMinutes) min")
-                MetaChip(symbol: "sun.horizon", text: recipe.slots.map(\.title).joined(separator: ", "))
-            }
+            Text([minutes, meals, portions].filter { !$0.isEmpty }.joined(separator: " · "))
+                .textStyle(.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(Palette.inkSecondary)
+                .contentTransition(.numericText())
+                .accessibilityLabel("\(recipe.totalMinutes) minutes, \(meals), \(portions)")
             if let reason = blockReason {
                 Notice(text: reason, isAttention: true)
+                    .padding(.top, Space.xs)
             }
         }
     }
 
     private func numbersPanel(_ recipe: Recipe, _ evaluation: RecipeEvaluation) -> some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            if let n = evaluation.nutrition {
-                HStack(alignment: .firstTextBaseline) {
-                    Numeral(value: Format.number(n.perServing.kcal), unit: "kcal", style: .numeralLarge)
-                    Spacer()
-                    ProvenanceTag(provenance: n.provenance)
+        GroupedPanel("Per serving") {
+            VStack(alignment: .leading, spacing: Space.m) {
+                if let n = evaluation.nutrition {
+                    HStack(alignment: .firstTextBaseline) {
+                        Numeral(value: Format.number(n.perServing.kcal), unit: "kcal", style: .numeralLarge)
+                        Spacer(minLength: Space.xs)
+                        ProvenanceTag(provenance: n.provenance)
+                    }
+                    MacroBars(nutrients: n.perServing)
+                } else {
+                    Notice(text: evaluation.issues.first?.message ?? "Nutrition check failed.", isAttention: true)
                 }
-                MacroBars(nutrients: n.perServing)
-            } else {
-                Notice(text: evaluation.issues.first?.message ?? "Nutrition check failed.", isAttention: true)
             }
+            .padding(.vertical, Space.m)
         }
-        .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
-        .tone(.panel)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("recipe.numbers")
     }
 
     private func actionRow(_ recipe: Recipe, scaled: Recipe) -> some View {
         let favourite = store.isFavourite(recipe.id, saved: saved, isDemo: model.isDemo)
-        return HStack(alignment: .top, spacing: 0) {
+        // Wraps at accessibility text sizes instead of squeezing six labels into one row.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(FlowLayout(spacing: Space.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        return layout {
             if store.plan != nil {
                 ActionTile(symbol: "calendar.badge.plus", title: "Plan") {
                     Haptics.tap()
@@ -457,8 +452,7 @@ struct RecipeDetailView: View {
                 sheet = .swap
             }
                 .accessibilityIdentifier("recipe.swap")
-            ActionTile(symbol: favourite ? "heart.fill" : "heart", title: "Save",
-                       tint: favourite ? Palette.attentionOnCanvas : nil, isOn: favourite) {
+            ActionTile(symbol: favourite ? "heart.fill" : "heart", title: "Save", isOn: favourite) {
                 Haptics.selection()
                 store.toggleFavourite(recipe, saved: saved, context: context, isDemo: model.isDemo)
             }
@@ -490,69 +484,60 @@ struct RecipeDetailView: View {
     // MARK: Detail
 
     private func ingredientsPanel(_ scaled: Recipe) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack {
-                Text("Ingredients").textStyle(.sectionTitle).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button {
-                    Haptics.tap()
-                    showServings = true
-                } label: {
-                    MetaChip(symbol: "person.2.fill", text: NutritionText.servings(scaled.servings))
+        GroupedPanel("Ingredients") {
+            HStack(spacing: Space.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Servings").textStyle(.body).foregroundStyle(Palette.ink)
+                    Text(scaled.servingLabel).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                 }
-                .buttonStyle(.plain)
-                .frame(minHeight: Size.minTouch)
-                .accessibilityLabel("\(NutritionText.servings(scaled.servings)), change")
-                .accessibilityIdentifier("recipe.servings")
+                Spacer(minLength: Space.s)
+                ServingsCounter(servings: $servings)
+                    .accessibilityIdentifier("recipe.servings")
             }
-            Label(scaled.servingLabel, systemImage: "scalemass")
-                .textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
-            VStack(spacing: 0) {
-                ForEach(Array(scaled.ingredients.enumerated()), id: \.offset) { i, item in
-                    let food = store.catalog.food(item.foodID)
-                    HStack(spacing: Space.s) {
-                        SymbolTile(symbol: food?.category.symbol ?? "fork.knife", size: 32)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(food?.plainName ?? item.foodID).textStyle(.body).foregroundStyle(Palette.ink)
-                            if let note = item.note {
-                                Text(note).textStyle(.footnote).foregroundStyle(Palette.inkSecondary).lineLimit(1)
-                            }
+            .padding(.vertical, Space.xs)
+            .frame(minHeight: Size.minTouch)
+            ForEach(Array(scaled.ingredients.enumerated()), id: \.offset) { _, item in
+                let food = store.catalog.food(item.foodID)
+                HStack(spacing: Space.s) {
+                    SymbolTile(symbol: food?.category.symbol ?? "fork.knife", tint: Palette.inkSecondary, size: 28)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(food?.plainName ?? item.foodID).textStyle(.body).foregroundStyle(Palette.ink)
+                        if let note = item.note {
+                            Text(note).textStyle(.footnote).foregroundStyle(Palette.inkSecondary).lineLimit(1)
                         }
-                        Spacer(minLength: Space.s)
-                        Text("\(Format.number(item.rawGrams)) g")
-                            .textStyle(.headline)
-                            .monospacedDigit()
-                            .foregroundStyle(Palette.ink)
-                            .contentTransition(.numericText())
                     }
-                    .frame(minHeight: Size.minTouch)
-                    .accessibilityElement(children: .combine)
-                    if i < scaled.ingredients.count - 1 { NutritionDivider() }
+                    Spacer(minLength: Space.s)
+                    Text("\(Format.number(item.rawGrams)) g")
+                        .textStyle(.headline)
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.ink)
+                        .contentTransition(.numericText())
                 }
+                .padding(.vertical, Space.xs)
+                .frame(minHeight: Size.minTouch)
+                .accessibilityElement(children: .combine)
             }
-            .padding(.horizontal, Space.m).padding(.vertical, Space.xs)
-            .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
-            .tone(.panel)
-            .animation(Motion.number, value: scaled.servings)
         }
+        .animation(Motion.number, value: scaled.servings)
     }
 
     private func stepsPanel(_ recipe: Recipe) -> some View {
-        Panel(title: "Steps") {
+        GroupedPanel("Steps") {
             ForEach(Array(recipe.steps.enumerated()), id: \.offset) { i, step in
-                HStack(alignment: .top, spacing: Space.s) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                     Text("\(i + 1)")
-                        .textStyle(.numeralMedium)
+                        .textStyle(.headline)
+                        .monospacedDigit()
                         .foregroundStyle(Palette.inkSecondary)
-                        .frame(width: 44, alignment: .leading)
+                        .frame(minWidth: Space.gutter, alignment: .leading)
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         Text(step.text).textStyle(.body).foregroundStyle(Palette.ink)
                             .fixedSize(horizontal: false, vertical: true)
-                        Label("\(step.minutes) min", systemImage: "clock")
-                            .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                        Text("\(step.minutes) min").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                     }
+                    Spacer(minLength: 0)
                 }
-                .padding(.vertical, Space.xxs)
+                .padding(.vertical, Space.s)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Step \(i + 1). \(step.text) \(step.minutes) minutes")
             }
@@ -561,85 +546,42 @@ struct RecipeDetailView: View {
 
     private func storagePanel(_ recipe: Recipe) -> some View {
         let s = recipe.storage
-        return Panel(title: "Storage") {
-            VStack(spacing: 0) {
-                FactRow(symbol: "refrigerator", label: "Fridge", value: "\(s.fridgeDaysMin)–\(s.fridgeDaysMax) days")
-                NutritionDivider()
-                FactRow(symbol: "snowflake", label: "Freezer",
-                        value: s.freezerMonths.map { "\($0) \($0 == 1 ? "month" : "months")" } ?? "No")
-                if let f = s.cookToF, let c = s.cookToC {
-                    NutritionDivider()
-                    FactRow(symbol: "thermometer.medium", label: "Cook to", value: "\(f) °F (\(c) °C)")
-                }
-                NutritionDivider()
-                FactRow(symbol: "flame", label: "Reheat to", value: "\(NutritionRules.reheatF) °F (\(NutritionRules.reheatC) °C)")
+        return GroupedPanel("Storage") {
+            FactRow(symbol: "refrigerator", label: "Fridge", value: "\(s.fridgeDaysMin)–\(s.fridgeDaysMax) days")
+            FactRow(symbol: "snowflake", label: "Freezer",
+                    value: s.freezerMonths.map { "\($0) \($0 == 1 ? "month" : "months")" } ?? "No")
+            if let f = s.cookToF, let c = s.cookToC {
+                FactRow(symbol: "thermometer.medium", label: "Cook to", value: "\(f) °F (\(c) °C)")
             }
-            Text(s.source).textStyle(.footnote).foregroundStyle(Palette.inkTertiary)
+            FactRow(symbol: "flame", label: "Reheat to", value: "\(NutritionRules.reheatF) °F (\(NutritionRules.reheatC) °C)")
+            Text(s.source)
+                .textStyle(.footnote)
+                .foregroundStyle(Palette.inkTertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, Space.s)
         }
     }
 
-    @ViewBuilder
     private func infoPanel(_ recipe: Recipe, _ evaluation: RecipeEvaluation) -> some View {
-        Panel(title: "Good to know") {
-            VStack(spacing: 0) {
-                if let n = evaluation.nutrition {
-                    FactRow(symbol: "allergens", label: "Allergens",
-                            value: n.allergens.isEmpty ? "None" : n.allergens.sorted().map(\.title).joined(separator: ", "))
-                    NutritionDivider()
-                    FactRow(symbol: "leaf", label: "Diet", value: n.diet.title)
-                }
-                if let cost = RecipeEngine.costPerServing(recipe, prices: store.prices(context: context, isDemo: model.isDemo)) {
-                    NutritionDivider()
-                    FactRow(symbol: "dollarsign", label: "Per serving", value: "~\(NutritionText.usd(cost))")
-                }
-                if !recipe.equipment.isEmpty {
-                    NutritionDivider()
-                    FactRow(symbol: "frying.pan", label: "Equipment", value: recipe.equipment.joined(separator: ", "))
-                }
+        GroupedPanel("Good to know") {
+            if let n = evaluation.nutrition {
+                FactRow(symbol: "allergens", label: "Allergens",
+                        value: n.allergens.isEmpty ? "None" : n.allergens.sorted().map(\.title).joined(separator: ", "))
+                FactRow(symbol: "leaf", label: "Diet", value: n.diet.title)
             }
-            if !recipe.substitutions.isEmpty {
-                ForEach(recipe.substitutions, id: \.self) { swap in
-                    Label(swap, systemImage: "arrow.left.arrow.right")
-                        .textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
-                }
+            if let cost = RecipeEngine.costPerServing(recipe, prices: store.prices(context: context, isDemo: model.isDemo)) {
+                FactRow(symbol: "dollarsign", label: "Per serving", value: "~\(NutritionText.usd(cost))")
+            }
+            if !recipe.equipment.isEmpty {
+                FactRow(symbol: "frying.pan", label: "Equipment", value: recipe.equipment.joined(separator: ", "))
+            }
+            ForEach(recipe.substitutions, id: \.self) { swap in
+                Label(swap, systemImage: "arrow.left.arrow.right")
+                    .textStyle(.subheadline)
+                    .foregroundStyle(Palette.inkSecondary)
+                    .frame(maxWidth: .infinity, minHeight: Size.minTouch, alignment: .leading)
             }
         }
-    }
-}
-
-/// Symbol tile over a one-word label, for the recipe action row. Each caller plays its own haptic
-/// (tap, selection for Save, success for Shop), so a tap never plays two.
-struct ActionTile: View {
-    let symbol: String
-    let title: String
-    var tint: Color? = nil
-    var isOn = false
-    let action: @MainActor () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            ActionTileLabel(symbol: symbol, title: title, tint: tint, isOn: isOn)
-        }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
-    }
-}
-
-struct ActionTileLabel: View {
-    let symbol: String
-    let title: String
-    var tint: Color? = nil
-    var isOn = false
-
-    var body: some View {
-        VStack(spacing: Space.xxs) {
-            SymbolTile(symbol: symbol, tint: tint, size: 46)
-                .contentTransition(.symbolEffect(.replace))
-                .symbolEffect(.bounce, value: isOn)
-            Text(title).textStyle(.caption).foregroundStyle(Palette.onCanvas).lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .frame(minWidth: Size.minTouch, minHeight: Size.minTouch)
-        .contentShape(Rectangle())
     }
 }
 
@@ -654,7 +596,7 @@ struct FactRow: View {
         HStack(spacing: Space.s) {
             Image(systemName: symbol)
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(tone.accent)
+                .foregroundStyle(tone.ink2)
                 .frame(width: 24)
                 .accessibilityHidden(true)
             Text(label).textStyle(.body).foregroundStyle(tone.ink)

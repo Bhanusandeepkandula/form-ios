@@ -43,8 +43,10 @@ enum UserRecipeText {
     }
 }
 
-/// One saved recipe as a white sheet. The name and servings can change; servings scale the
-/// ingredients, the per-serving numbers stay. Delete asks first; the presenter deletes on dismiss.
+/// One saved recipe, laid out like the built-in recipe page: the tile's pastel with the AI photo
+/// or the illustration, then the name, numbers, ingredients and steps on white. The name and
+/// servings can change; servings scale the ingredients, the per-serving numbers stay. Delete asks
+/// first; the presenter deletes on dismiss.
 struct UserRecipeDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(AIServices.self) private var ai
@@ -63,75 +65,38 @@ struct UserRecipeDetailView: View {
     var body: some View {
         let maker = RecipePhotoMaker.shared
         let conflict = RecipeDrafting.conflict(recipe.draft, diet: store.diet(model), allergies: store.allergies(model))
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.l) {
-                UserRecipeArt(recipe: recipe, size: 180)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, Space.m)
-                VStack(alignment: .leading, spacing: Space.s) {
-                    HStack(spacing: Space.xs) {
-                        TextField("Recipe name", text: $name)
-                            .textStyle(.title)
-                            .foregroundStyle(Palette.ink)
-                            .focused($nameFocused)
-                            .submitLabel(.done)
-                            .onSubmit(commitName)
-                            .onChange(of: nameFocused) { _, focused in if !focused { commitName() } }
-                            .accessibilityLabel("Recipe name")
-                            .accessibilityHint("Edit to rename")
-                            .accessibilityIdentifier("userRecipe.name")
-                        VoiceInputButton(text: $name)
-                            .accessibilityIdentifier("userRecipe.name.mic")
-                    }
-                    // Dictation without the keyboard up saves as it lands.
-                    .onChange(of: name) { if !nameFocused { commitName() } }
-                    HStack(spacing: Space.xs) {
-                        MetaChip(symbol: "clock", text: "\(recipe.cookMinutes) min")
-                        MetaChip(symbol: "sun.horizon", text: recipe.mealType.title)
-                        if !recipe.cuisine.isEmpty { MetaChip(symbol: "globe", text: recipe.cuisine) }
-                    }
-                    if !recipe.summary.isEmpty {
-                        Text(recipe.summary).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
-                    }
-                    if let conflict { Notice(text: conflict, isAttention: true) }
-                }
-                nutrition
-                servingsRow
-                ingredients
-                steps
-                photoRow(maker)
-                Label(recipe.source.title + ", " + recipe.createdAt.formatted(date: .abbreviated, time: .omitted),
-                      systemImage: "sparkles")
-                    .textStyle(.footnote).foregroundStyle(Palette.inkTertiary)
-                Button(role: .destructive) {
-                    Haptics.tap()
-                    confirmDelete = true
-                } label: {
-                    Label("Delete recipe", systemImage: "trash").textStyle(.headline).frame(maxWidth: .infinity, minHeight: Size.minTouch)
-                }
-                .tint(Palette.attention)
-                .accessibilityIdentifier("userRecipe.delete")
+        RecipePageFrame(pastel: RecipeTileStyle.pastel(for: recipe.name), closeID: "userRecipe.close",
+                        onClose: {
+                            commitName()
+                            dismiss()
+                        }) {
+            hero(making: maker.pending.contains(recipe.id))
+        } content: {
+            header(conflict: conflict)
+            nutrition
+            ingredients
+            steps
+            photoRow(maker)
+            Label(recipe.source.title + ", " + recipe.createdAt.formatted(date: .abbreviated, time: .omitted),
+                  systemImage: "sparkles")
+                .textStyle(.footnote).foregroundStyle(Palette.inkTertiary)
+            Button(role: .destructive) {
+                Haptics.tap()
+                confirmDelete = true
+            } label: {
+                Label("Delete recipe", systemImage: "trash").textStyle(.headline).frame(maxWidth: .infinity, minHeight: Size.minTouch)
             }
-            .padding(.horizontal, Space.gutter)
-            .padding(.bottom, Space.xxl)
-            .readableWidth()
+            .tint(Palette.attention)
+            .accessibilityIdentifier("userRecipe.delete")
         }
-        .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .dismissesKeyboardOnTap()
-        // Same close as the built-in recipe page.
-        .overlay(alignment: .topTrailing) {
-            GlassIconButton(systemImage: "xmark", accessibilityLabel: "Close") {
-                commitName()
-                dismiss()
-            }
-            .padding(Space.m)
-            .accessibilityIdentifier("userRecipe.close")
-        }
         .bottomBar {
             PrimaryButton(title: "Log it") { logging = true }
+                .tone(.panel)
                 .accessibilityIdentifier("userRecipe.log")
         }
+        .tone(.panel)
         .onAppear { name = recipe.name }
         .stepperFeedback(recipe.servings)
         .confirmationDialog("Delete \(recipe.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -161,43 +126,118 @@ struct UserRecipeDetailView: View {
         }
     }
 
-    private var nutrition: some View {
-        PastelCard(.lemon) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Per serving").textStyle(.headline)
-                Spacer(minLength: Space.xs)
-                ProvenanceTag(provenance: .estimated)
+    /// The AI photo full-bleed with its "AI image" tag, or the illustration large on the pastel.
+    @ViewBuilder
+    private func hero(making: Bool) -> some View {
+        if let photo = RecipePhotoCache.image(recipe.imageFileName) {
+            Color.clear
+                .overlay {
+                    Image(uiImage: photo)
+                        .resizable()
+                        .scaledToFill()
+                        .accessibilityHidden(true)
+                }
+                .clipped()
+                .overlay(alignment: .bottomLeading) {
+                    AIImageTag()
+                        .padding(.leading, Space.gutter)
+                        .padding(.bottom, Radius.sheet + Space.xs)
+                }
+        } else {
+            FoodArt(category: FoodArtCategory(rawValue: recipe.draft.artKey), size: 220, backdrop: false)
+                .overlay {
+                    if making {
+                        ProgressView()
+                            .padding(Space.xs)
+                            .background(Circle().fill(Palette.surface.opacity(0.9)))
+                            .accessibilityLabel("Making the photo")
+                    }
+                }
+                .padding(.top, Space.l)
+                .padding(.bottom, Radius.sheet)
+        }
+    }
+
+    private func header(conflict: String?) -> some View {
+        let portions = NutritionText.servings(Double(recipe.servings))
+        var meta = ["\(recipe.cookMinutes) min", recipe.mealType.title]
+        if !recipe.cuisine.isEmpty { meta.append(recipe.cuisine) }
+        meta.append(portions)
+        let spoken = (["\(recipe.cookMinutes) minutes"] + meta.dropFirst()).joined(separator: ", ")
+        return VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.xs) {
+                TextField("Recipe name", text: $name)
+                    .textStyle(.largeTitle)
+                    .foregroundStyle(Palette.ink)
+                    .focused($nameFocused)
+                    .submitLabel(.done)
+                    .onSubmit(commitName)
+                    .onChange(of: nameFocused) { _, focused in if !focused { commitName() } }
+                    .accessibilityLabel("Recipe name")
+                    .accessibilityHint("Edit to rename")
+                    .accessibilityIdentifier("userRecipe.name")
+                VoiceInputButton(text: $name)
+                    .accessibilityIdentifier("userRecipe.name.mic")
             }
-            Numeral(value: Format.number(recipe.kcal), unit: "kcal", style: .numeralLarge)
-            Text(UserRecipeText.macros(recipe.perServing)).textStyle(.footnote).foregroundStyle(.secondary)
-            Text("AI estimate from typical ingredients, not measured.").textStyle(.footnote).foregroundStyle(.secondary)
+            // Dictation without the keyboard up saves as it lands.
+            .onChange(of: name) { if !nameFocused { commitName() } }
+            Text(meta.joined(separator: " · "))
+                .textStyle(.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(Palette.inkSecondary)
+                .contentTransition(.numericText())
+                .accessibilityLabel(spoken)
+            if !recipe.summary.isEmpty {
+                Text(recipe.summary).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
+                    .padding(.top, Space.xs)
+            }
+            if let conflict {
+                Notice(text: conflict, isAttention: true)
+                    .padding(.top, Space.xs)
+            }
+        }
+    }
+
+    private var nutrition: some View {
+        GroupedPanel("Per serving") {
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack(alignment: .firstTextBaseline) {
+                    Numeral(value: Format.number(recipe.kcal), unit: "kcal", style: .numeralLarge)
+                    Spacer(minLength: Space.xs)
+                    ProvenanceTag(provenance: .estimated)
+                }
+                MacroBars(nutrients: recipe.perServing)
+                Text("AI estimate from typical ingredients, not measured.")
+                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+            }
+            .padding(.vertical, Space.m)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("userRecipe.numbers")
     }
 
-    private var servingsRow: some View {
-        HStack(spacing: Space.m) {
-            Text("Servings").textStyle(.headline).foregroundStyle(Palette.ink)
-            Spacer()
-            Stepper(value: Binding(get: { recipe.servings }, set: { recipe.setServings($0); try? context.save() }), in: 1...12) {
-                Text(NutritionText.servings(Double(recipe.servings)))
-                    .textStyle(.headline)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .foregroundStyle(Palette.ink)
-            }
-            .fixedSize()
-            .accessibilityIdentifier("userRecipe.servings")
-        }
-    }
-
     private var ingredients: some View {
         GroupedPanel("Ingredients") {
+            HStack(spacing: Space.m) {
+                Text("Servings").textStyle(.body).foregroundStyle(Palette.ink)
+                Spacer()
+                Stepper(value: Binding(get: { recipe.servings }, set: { recipe.setServings($0); try? context.save() }), in: 1...12) {
+                    Text(NutritionText.servings(Double(recipe.servings)))
+                        .textStyle(.headline)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .foregroundStyle(Palette.ink)
+                }
+                .fixedSize()
+                .accessibilityIdentifier("userRecipe.servings")
+            }
+            .padding(.vertical, Space.xs)
+            .frame(minHeight: Size.minTouch)
             ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { _, item in
                 Text(item.line)
                     .textStyle(.body)
                     .foregroundStyle(Palette.ink)
+                    .padding(.vertical, Space.xs)
                     .frame(maxWidth: .infinity, minHeight: Size.minTouch, alignment: .leading)
                     .contentTransition(.numericText())
             }
@@ -213,10 +253,11 @@ struct UserRecipeDetailView: View {
                         .textStyle(.headline)
                         .monospacedDigit()
                         .foregroundStyle(Palette.inkSecondary)
+                        .frame(minWidth: Space.gutter, alignment: .leading)
                     Text(step).textStyle(.body).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                .padding(.vertical, Space.xs)
+                .padding(.vertical, Space.s)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Step \(i + 1). \(step)")
             }
