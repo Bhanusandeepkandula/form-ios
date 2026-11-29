@@ -350,7 +350,7 @@ struct EditProfileSheet: View {
 
     init(profile: Profile) {
         _draft = State(initialValue: profile)
-        _ageText = State(initialValue: profile.ageYears.map(String.init) ?? "")
+        _ageText = State(initialValue: profile.ageYears.map { "\($0)" } ?? "")
         let weight = profile.weightKg.map { profile.prefersMetric ? $0 : Units.pounds(kilograms: $0) }
         _weightText = State(initialValue: weight.map { Format.number($0, decimals: 1) } ?? "")
     }

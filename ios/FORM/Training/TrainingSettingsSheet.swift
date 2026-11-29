@@ -10,8 +10,10 @@ struct TrainingSettingsSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Experience", selection: binding(\.experience)) {
+                    Picker(selection: binding(\.experience)) {
                         ForEach(TrainingExperience.allCases, id: \.self) { Text($0.title).tag($0) }
+                    } label: {
+                        SettingLabel(symbol: "figure.strengthtraining.traditional", title: "Experience")
                     }
                     Picker("Where you train", selection: binding(\.environment)) {
                         ForEach(TrainingEnvironment.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -19,7 +21,13 @@ struct TrainingSettingsSheet: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("training.settings.place")
                     Stepper(value: binding(\.minutesPerSession), in: 15...90, step: 5) {
-                        LabeledContent("Time per session", value: "\(training.settings.minutesPerSession) min")
+                        HStack {
+                            SettingLabel(symbol: "timer", title: "Per session")
+                            Spacer(minLength: Space.xs)
+                            Text("\(training.settings.minutesPerSession) min")
+                                .textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))
+                                .contentTransition(.numericText())
+                        }
                     }
                 }
 
@@ -34,7 +42,7 @@ struct TrainingSettingsSheet: View {
                 } header: {
                     Text("Days you can train")
                 } footer: {
-                    Text("Strength never lands on two days in a row.")
+                    Text("Never strength two days in a row.")
                 }
 
                 Section {
@@ -48,15 +56,15 @@ struct TrainingSettingsSheet: View {
                 } header: {
                     Text("Sore or injured areas")
                 } footer: {
-                    Text("Exercises that load these areas are swapped out. Sharp or lasting pain needs a clinician.")
+                    Text("Exercises that load these are swapped. Sharp or lasting pain needs a clinician.")
                 }
 
                 Section {
-                    Text("Exercise clearance is set in your profile.")
+                    Label("Clearance is set in your profile", systemImage: "stethoscope")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Training preferences")
+            .navigationTitle("Preferences")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -67,5 +75,17 @@ struct TrainingSettingsSheet: View {
     private func binding<Value>(_ keyPath: WritableKeyPath<TrainingSettings, Value>) -> Binding<Value> {
         Binding(get: { training.settings[keyPath: keyPath] },
                 set: { value in training.update { $0[keyPath: keyPath] = value } })
+    }
+}
+
+private struct SettingLabel: View {
+    let symbol: String
+    let title: String
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            SymbolTile(symbol: symbol, size: 30)
+            Text(title)
+        }
     }
 }

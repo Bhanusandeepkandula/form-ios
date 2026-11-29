@@ -26,7 +26,7 @@ struct CoachView: View {
 
     private var phase: Phase {
         switch ai.route {
-        case .none:
+        case .needsKey:
             return .keySetup
         case .backend:
             if !ai.auth.isSignedIn { return .signedOut }

@@ -155,6 +155,8 @@ struct PlannedMealRow: View {
                 .foregroundStyle(tone.ink2)
                 .contentTransition(.numericText())
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(components)
             Spacer(minLength: Space.s)
             if canSwap {
                 Button(action: onSwap) {
@@ -168,8 +170,6 @@ struct PlannedMealRow: View {
             }
         }
         .padding(.vertical, Space.xs)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(components)
     }
 
     private var art: FoodArtCategory? {

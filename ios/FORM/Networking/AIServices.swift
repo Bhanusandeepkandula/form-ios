@@ -77,7 +77,7 @@ final class AIServices {
         /// The person's own OpenAI key, straight from this iPhone. Advice only, no proposals.
         case direct
         /// No server in this build and no key yet.
-        case none
+        case needsKey
     }
 
     /// Which path the coach and scans take. FORM's server wins when it's configured and signed
@@ -86,7 +86,7 @@ final class AIServices {
     var route: Route {
         let backendReady = isConfigured && auth.isSignedIn
         if openAI.hasKey && (!backendReady || openAI.preferDirect) { return .direct }
-        return isConfigured ? .backend : .none
+        return isConfigured ? .backend : .needsKey
     }
 
     /// Checks a pasted key with OpenAI and saves it when it's accepted. `saveIfUnchecked`

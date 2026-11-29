@@ -82,7 +82,7 @@ struct ScanFlowView: View {
 
     @ViewBuilder
     private var content: some View {
-        if ai.route == .none {
+        if ai.route == .needsKey {
             ScreenScroll {
                 VStack(alignment: .leading, spacing: Space.m) {
                     SymbolTile(symbol: "camera.viewfinder", size: 72)

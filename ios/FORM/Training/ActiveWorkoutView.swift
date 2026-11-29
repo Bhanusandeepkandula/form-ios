@@ -19,6 +19,7 @@ struct ActiveWorkoutView: View {
     @State private var draft = SetDraft()
     @State private var draftSetID: UUID?
     @State private var restEndsAt: Date?
+    @State private var restStartedAt: Date?
     @State private var restDoneTick = 0
     @State private var loggedTick = 0
     @State private var showFinish = false
@@ -69,7 +70,7 @@ struct ActiveWorkoutView: View {
                 pausedPanel
             }
             if let end = restEndsAt {
-                RestPanel(endsAt: end,
+                RestPanel(startedAt: min(restStartedAt ?? end.addingTimeInterval(-60), end), endsAt: end,
                           addTime: { restEndsAt = end.addingTimeInterval(15); pushUpdate() },
                           skip: { restEndsAt = nil; pushUpdate() })
             }
@@ -85,6 +86,7 @@ struct ActiveWorkoutView: View {
                     PrimaryButton(title: "Finish workout") { finish() }
                         .accessibilityIdentifier("workout.finishAll")
                 }
+                .transition(.scale(scale: 0.96).combined(with: .opacity))
             }
             exercisesPanel
             Notice(text: TrainingSafety.urgentCareLine, isAttention: true)
@@ -106,10 +108,10 @@ struct ActiveWorkoutView: View {
             }
         }
         .confirmationDialog("Finish workout?", isPresented: $showFinish, titleVisibility: .visible) {
-            Button("Finish and skip the rest") { finish() }
+            Button("Finish, skip the rest") { finish() }
             Button("Discard workout", role: .destructive) { discard() }
         } message: {
-            Text("\(pendingCount) sets not done yet.")
+            Text("\(pendingCount) sets left.")
         }
         .sheet(item: $substitute) { target in
             SubstituteSheet(current: session.setRecords(forOrder: target.order).first?.exercise,
@@ -136,22 +138,27 @@ struct ActiveWorkoutView: View {
     // MARK: Pieces
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.s) {
             DemoBanner()
-            TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                Numeral(value: WorkoutClock.text(session.elapsed(at: timeline.date)),
-                        unit: session.isPaused ? "paused" : "elapsed", style: .numeralHero)
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Image(systemName: session.isPaused ? "pause.circle.fill" : "timer")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Palette.volt)
+                    .contentTransition(.symbolEffect(.replace))
+                    .accessibilityHidden(true)
+                TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                    Numeral(value: WorkoutClock.text(session.elapsed(at: timeline.date)),
+                            unit: session.isPaused ? "paused" : nil, style: .numeralHero)
+                }
+                .accessibilityLabel(session.isPaused ? "Paused" : "Elapsed")
+                .accessibilityIdentifier("workout.elapsed")
             }
-            .accessibilityIdentifier("workout.elapsed")
-            Text("\(doneCount) of \(session.sets.count) sets done")
-                .textStyle(.callout).foregroundStyle(.secondary)
-                .contentTransition(.numericText())
+            SetProgress(done: doneCount, total: session.sets.count)
         }
     }
 
     private var pausedPanel: some View {
         Panel(title: "Paused") {
-            Text("The clock is stopped.").textStyle(.body).foregroundStyle(.secondary)
             PrimaryButton(title: "Resume") { togglePause() }
                 .accessibilityIdentifier("workout.resume")
         }
@@ -221,6 +228,7 @@ struct ActiveWorkoutView: View {
             restEndsAt = nil
             if response.endSession { emergency = draft.painKind }
         } else if set.restSeconds > 0, pendingCount > 0 {
+            restStartedAt = .now
             restEndsAt = Date.now.addingTimeInterval(Double(set.restSeconds))
         }
         try? context.save()
@@ -358,26 +366,30 @@ private struct SetCard: View {
 
     var body: some View {
         Panel(title: exercise.name, subtitle: "Set \(setNumber) of \(setCount), \(record.prescribedText)") {
+            SetDots(current: setNumber, total: setCount)
             if let previous {
-                Text("Last time \(previous)").textStyle(.callout).foregroundStyle(.secondary)
+                Label(previous, systemImage: "clock.arrow.circlepath")
+                    .textStyle(.callout).foregroundStyle(.secondary)
+                    .accessibilityLabel("Last time \(previous)")
             } else if exercise.kind == .strength {
-                Text("First time. Pick a load you could lift 3 more times.").textStyle(.callout).foregroundStyle(.secondary)
+                Label("First time, stop with 3 reps left", systemImage: "sparkles")
+                    .textStyle(.callout).foregroundStyle(.secondary)
             }
             if exercise.isLoadTracked {
-                StepperRow(label: "Load", value: TrainingFormat.kgNumber(draft.loadKg), unit: "kg") {
+                StepperRow(symbol: "scalemass.fill", label: "Load", value: TrainingFormat.kgNumber(draft.loadKg), unit: "kg") {
                     Stepper("Load", value: $draft.loadKg, in: 0...400, step: exercise.loadIncrementKg ?? 2.5)
                 }
                 .accessibilityIdentifier("workout.load")
             }
             if hasReps {
-                StepperRow(label: "Reps", value: "\(draft.reps)", unit: "reps") {
+                StepperRow(symbol: "repeat", label: "Reps", value: "\(draft.reps)", unit: "reps") {
                     Stepper("Reps", value: $draft.reps, in: 0...50)
                 }
                 .accessibilityIdentifier("workout.reps")
             }
             if exercise.loadType == .timed {
                 let long = (record.prescribedDurationSeconds ?? 60) >= 120
-                StepperRow(label: "Time", value: long ? "\(draft.durationSeconds / 60)" : "\(draft.durationSeconds)",
+                StepperRow(symbol: "timer", label: "Time", value: long ? "\(draft.durationSeconds / 60)" : "\(draft.durationSeconds)",
                            unit: long ? "min" : "s") {
                     Stepper("Time", value: $draft.durationSeconds, in: 0...7200, step: long ? 60 : 5)
                 }
@@ -386,7 +398,9 @@ private struct SetCard: View {
             if exercise.kind == .strength {
                 EffortPicker(value: $draft.rpe)
             }
-            Toggle("Pain during this set", isOn: $draft.pain.animation(Motion.step))
+            Toggle(isOn: $draft.pain.animation(Motion.step)) {
+                Label("Pain this set", systemImage: "bandage.fill")
+            }
                 .textStyle(.body)
                 .tint(tone.accent)
                 .frame(minHeight: Size.minTouch)
@@ -406,12 +420,12 @@ private struct SetCard: View {
                 .lineLimit(1...3)
                 .frame(minHeight: Size.minTouch)
                 .accessibilityIdentifier("workout.notes")
-            PrimaryButton(title: draft.pain ? "Log and stop this exercise" : "Log set", isEnabled: !isPaused, action: log)
+            PrimaryButton(title: draft.pain ? "Log and stop" : "Set done", isEnabled: !isPaused, action: log)
                 .accessibilityIdentifier("workout.logSet")
             HStack(spacing: Space.s) {
-                SecondaryButton(title: "Skip set", action: skip)
+                SecondaryButton(title: "Skip", systemImage: "forward.fill", action: skip)
                     .accessibilityIdentifier("workout.skipSet")
-                SecondaryButton(title: "Swap", action: swap)
+                SecondaryButton(title: "Swap", systemImage: "arrow.left.arrow.right", action: swap)
                     .accessibilityIdentifier("workout.swap")
             }
         }
@@ -420,6 +434,7 @@ private struct SetCard: View {
 
 private struct StepperRow<Control: View>: View {
     @Environment(\.surfaceTone) private var tone
+    let symbol: String
     let label: String
     let value: String
     let unit: String
@@ -427,7 +442,8 @@ private struct StepperRow<Control: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 2) {
+            SymbolTile(symbol: symbol, size: 40)
+            VStack(alignment: .leading, spacing: 0) {
                 FieldLabel(text: label)
                 Numeral(value: value, unit: unit, style: .numeralLarge)
                     .animation(Motion.number, value: value)
@@ -455,30 +471,119 @@ private struct EffortPicker: View {
                         .accessibilityLabel("Effort \(n) of 10")
                 }
             }
-            Text("8 means you could have done 2 more.").textStyle(.footnote).foregroundStyle(tone.ink2)
+            Text("8 means 2 reps left").textStyle(.footnote).foregroundStyle(tone.ink2)
         }
         .accessibilityIdentifier("workout.effort")
     }
 }
 
+/// Rest as a ring that empties, with a live system countdown in the middle.
 private struct RestPanel: View {
+    let startedAt: Date
     let endsAt: Date
     let addTime: @MainActor () -> Void
     let skip: @MainActor () -> Void
 
     var body: some View {
         Panel(title: "Rest") {
-            TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                Numeral(value: WorkoutClock.text(max(0, endsAt.timeIntervalSince(timeline.date)).rounded(.up)),
-                        unit: "left", style: .numeralLarge)
-            }
-            .accessibilityIdentifier("workout.rest")
-            HStack(spacing: Space.s) {
-                SecondaryButton(title: "Add 15 s", action: addTime)
-                SecondaryButton(title: "Skip rest", action: skip)
-                    .accessibilityIdentifier("workout.skipRest")
+            HStack(spacing: Space.l) {
+                RestRing(interval: startedAt...endsAt)
+                    .frame(width: 136, height: 136)
+                    .accessibilityIdentifier("workout.rest")
+                VStack(spacing: Space.s) {
+                    SecondaryButton(title: "15 s", systemImage: "plus", action: addTime)
+                        .accessibilityLabel("Add 15 seconds")
+                    SecondaryButton(title: "Skip", systemImage: "forward.fill", action: skip)
+                        .accessibilityLabel("Skip rest")
+                        .accessibilityIdentifier("workout.skipRest")
+                }
             }
         }
+        .transition(.scale(scale: 0.96).combined(with: .opacity))
+    }
+}
+
+private struct RestRing: View {
+    @Environment(\.surfaceTone) private var tone
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let interval: ClosedRange<Date>
+
+    var body: some View {
+        ZStack {
+            TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                let total = max(1, interval.upperBound.timeIntervalSince(interval.lowerBound))
+                let left = max(0, interval.upperBound.timeIntervalSince(timeline.date))
+                ZStack {
+                    Circle().stroke(tone.track, lineWidth: 12)
+                    Circle()
+                        .trim(from: 0, to: CGFloat(left / total))
+                        .stroke(tone.accent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(reduceMotion ? nil : .linear(duration: 1), value: left)
+                }
+            }
+            VStack(spacing: 2) {
+                Image(systemName: "timer")
+                    .font(.headline)
+                    .foregroundStyle(tone.accent)
+                    .accessibilityHidden(true)
+                Text(timerInterval: interval, countsDown: true)
+                    .textStyle(.numeralLarge)
+                    .foregroundStyle(tone.ink)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .padding(Space.l)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Rest")
+    }
+}
+
+/// Sets done in the workout as a thin bar with "4/12".
+private struct SetProgress: View {
+    let done: Int
+    let total: Int
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Palette.canvasTrack)
+                    Capsule().fill(Palette.volt)
+                        .frame(width: total > 0 ? geo.size.width * CGFloat(done) / CGFloat(total) : 0)
+                }
+            }
+            .frame(height: 8)
+            .animation(Motion.fill, value: done)
+            Label("\(done)/\(total)", systemImage: "checkmark.circle.fill")
+                .textStyle(TextStyle(textStyle: .subheadline, weight: .semibold, design: .rounded, monospacedDigits: true))
+                .foregroundStyle(Palette.onCanvas)
+                .contentTransition(.numericText())
+                .fixedSize()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(done) of \(total) sets done")
+    }
+}
+
+/// One dot per set of the current exercise; the current set is the wide one.
+private struct SetDots: View {
+    @Environment(\.surfaceTone) private var tone
+    let current: Int
+    let total: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(1...max(total, 1), id: \.self) { n in
+                Capsule()
+                    .fill(n <= current ? tone.accent : tone.track)
+                    .frame(width: n == current ? 28 : 12, height: 6)
+            }
+        }
+        .animation(Motion.step, value: current)
+        .accessibilityHidden(true)
     }
 }
 
@@ -525,12 +630,7 @@ private struct ExerciseProgressRow: View {
             .accessibilityElement(children: .combine)
 
             Menu {
-                if canMoveUp { Button("Move up", systemImage: "arrow.up") { moveUp() } }
-                if canMoveDown { Button("Move down", systemImage: "arrow.down") { moveDown() } }
-                if pendingCount > 0 {
-                    Button("Swap exercise", systemImage: "arrow.left.arrow.right") { swap() }
-                    Button("Skip exercise", systemImage: "forward") { skip() }
-                }
+                actions
             } label: {
                 Image(systemName: "ellipsis")
                     .frame(width: Size.minTouch, height: Size.minTouch)
@@ -538,10 +638,20 @@ private struct ExerciseProgressRow: View {
             }
             .accessibilityLabel("Change \(exercise?.name ?? "exercise")")
         }
+        .contextMenu { actions }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if pendingCount > 0 {
+            Button("Swap", systemImage: "arrow.left.arrow.right") { swap() }
+            Button("Skip", systemImage: "forward") { skip() }
+        }
+        if canMoveUp { Button("Move up", systemImage: "arrow.up") { moveUp() } }
+        if canMoveDown { Button("Move down", systemImage: "arrow.down") { moveDown() } }
     }
 
     private var detail: String {
-        var parts = ["\(done) of \(sets.count) sets"]
+        var parts = ["\(done)/\(sets.count) sets"]
         if sets.contains(where: { $0.status == .skipped }) { parts.append("some skipped") }
         if let swappedFrom { parts.append("instead of \(swappedFrom.lowercased())") }
         return parts.joined(separator: ", ")
