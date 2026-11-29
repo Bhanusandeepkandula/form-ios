@@ -24,7 +24,7 @@ struct MainTabView: View {
                 TodayView().toolbar(.hidden, for: .tabBar)
             }
             Tab("Overview", systemImage: TabID.overview.symbol, value: TabID.overview) {
-                NavigationStack { OverviewView(onAskCoach: { openCoach() }) }
+                NavigationStack { OverviewView() }
                     .toolbar(.hidden, for: .tabBar)
                     .tabBarSpace(!keyboardShown, banner: model.isDemo)
             }

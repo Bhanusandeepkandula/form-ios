@@ -4,7 +4,7 @@ Owner: overview agent. Researched and verified 2026-11-29.
 
 ## What it is
 
-`OverviewView(onAskCoach:)` (ios/FORM/Overview) is a canvas page: greeting by time of day and name, this week's plan progress (percent done, distance, active energy and steps so far, a tick track, "View plan"), a paged row of pastel insight cards, streaks with a month dot calendar, and short research reads that open with their sources. `OverviewPlanView` shows the plan: progress ring, week goal, each day (targets, a progress bar from real data, today highlighted, past days "Done", "Lighter day" or "No data"), a note about next week, three diet tips and the disclaimer.
+`OverviewView` (ios/FORM/Overview) is a canvas page: greeting by time of day and name, this week's plan progress (percent done, distance, active energy and steps so far, a tick track, "View plan"), a paged row of pastel insight cards, streaks with a month dot calendar, and short research reads that open with their sources. `OverviewPlanView` shows the plan: progress ring, week goal, each day (targets, a progress bar from real data, today highlighted, past days "Done", "Lighter day" or "No data"), a note about next week, three diet tips and the disclaimer.
 
 Engine (FormCore, pure, tested in `OverviewTests.swift`): `OverviewContext`, `OverviewPlanner` (guardrails), `OverviewWeekProgress`, `OverviewPlanWriter` (AI request, schema, validation, templates), `OverviewInsights` (cards), `OverviewStreak`, `OverviewTips`.
 

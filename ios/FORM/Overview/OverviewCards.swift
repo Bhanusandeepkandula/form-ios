@@ -65,20 +65,12 @@ private struct TodayVsUsualCard: View {
     let card: OverviewCard.TodayVsUsual
 
     var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Today").textStyle(.subheadline).foregroundStyle(Palette.success)
-                Text(Format.number(card.today.last ?? 0)).textStyle(.numeralLarge)
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                    .foregroundStyle(Palette.success)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("Average").textStyle(.subheadline).foregroundStyle(Palette.ink)
-                Text(Format.number(card.usual[card.hour])).textStyle(.numeralLarge)
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                    .foregroundStyle(Palette.ink)
-            }
+        // One number (today); the usual is the dashed line and the sentence.
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            Text(Format.number(card.today.last ?? 0)).textStyle(.numeralLarge)
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .foregroundStyle(Palette.success)
+            Text("steps today").textStyle(.subheadline).foregroundStyle(Palette.ink)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Today \(Format.number(card.today.last ?? 0)) steps, average by this hour \(Format.number(card.usual[card.hour]))")
@@ -222,7 +214,8 @@ private struct YearStepsCard: View {
     private func yearRow(year: Int, value: Double, top: Double, emphasised: Bool) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                Text(Format.number(value)).textStyle(.numeralLarge)
+                // One big number: this year. Last year is a quiet headline.
+                Text(Format.number(value)).textStyle(emphasised ? .numeralLarge : .headline)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .foregroundStyle(emphasised ? Palette.attention : Palette.ink)
                 Text("steps a day").textStyle(.subheadline).foregroundStyle(emphasised ? Palette.attention : Palette.ink)
@@ -252,7 +245,7 @@ private struct WaterWeekCard: View {
         let oz = WaterUnit(rawValue: unitRaw) == .oz
         let shown: @Sendable (Double) -> Double = { ml in oz ? ml / WaterUnit.mlPerOz : ml / 1000 }
         CardNumber(value: Format.number(shown(card.average), decimals: oz ? 0 : 1), unit: oz ? "oz a day" : "L a day")
-        Text("Your average water on the days you logged this week.").textStyle(.headline).foregroundStyle(Palette.ink)
+        Text("Average on the days you logged this week.").textStyle(.callout).foregroundStyle(Palette.ink)
             .fixedSize(horizontal: false, vertical: true)
         CapsuleBarChart(values: card.days.map { $0.map(shown) }, labels: weekdayLabels(card.dates),
                         highlightIndex: card.days.indices.last, unit: oz ? "ounces" : "litres",

@@ -92,7 +92,7 @@ struct OverviewTipCard: View {
 
     var body: some View {
         // Owner-approved article card: pale card, title top-left, art fills ~70% bottom-aligned.
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: Space.l - Space.xxs) {
             Text(tip.title).textStyle(.sectionTitle).foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.leading)
                 .lineLimit(3)
@@ -103,7 +103,7 @@ struct OverviewTipCard: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .accessibilityHidden(true)
         }
-        .padding(20)
+        .padding(Space.l - Space.xxs)
         .frame(width: 256, height: height, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(tip.pastel))
         .environment(\.colorScheme, .light)

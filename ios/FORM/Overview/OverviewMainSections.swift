@@ -8,7 +8,8 @@ import FormCore
 
 // MARK: - Progress pager
 
-/// One page of the header pager: today's share of the plan, the step goal or the water goal.
+/// One page of the header pager: today's plan day, the step goal or the water goal. GO-style:
+/// a Regular title with the pill, one bold line, small chips and the track.
 struct OverviewMainProgressPage: Identifiable {
     enum Kind: Hashable { case plan, steps, water }
 
@@ -21,13 +22,16 @@ struct OverviewMainProgressPage: Identifiable {
     }
 
     let kind: Kind
+    /// Regular title beside the pill ("Today's plan").
+    let title: String
+    /// The one bold line under it ("Steady walk").
+    let headline: String
     let fraction: Double
     let action: String
-    let subtitle: String
     let chips: [Chip]
+    /// What the track's percent is of, read by VoiceOver.
+    let trackLabel: String
     var id: Kind { kind }
-
-    var percentText: String { Self.percentText(fraction) }
 
     /// "0.9" under 10 %, whole numbers above, always rounded down.
     static func percentText(_ fraction: Double) -> String {
@@ -35,38 +39,51 @@ struct OverviewMainProgressPage: Identifiable {
         return p < 10 && p != p.rounded(.down) ? Format.number(p, decimals: 1) : Format.number(p.rounded(.down))
     }
 
-    var title: String {
-        switch kind {
-        case .plan: "\(percentText)% completed"
-        case .steps: "\(percentText)% of step goal"
-        case .water: "\(percentText)% of water goal"
-        }
-    }
-
-    static func pages(context: OverviewContext, progress: OverviewWeekProgress?, metric: Bool, calendar: Calendar) -> [Self] {
+    static func pages(context: OverviewContext, plan: OverviewWeekPlan?, progress: OverviewWeekProgress?, metric: Bool,
+                      calendar: Calendar) -> [Self] {
         var pages: [Self] = []
         let today = calendar.startOfDay(for: context.now)
         func distance(_ m: Double) -> String { Format.number(metric ? m / 1_000 : m / 1_609.344, decimals: 1) }
         let km = metric ? "km" : "mi"
+        let route = "point.bottomleft.forward.to.point.topright.scurvepath"
 
-        if let p = progress {
-            var chips: [Chip] = []
-            if let m = p.distanceMetersSoFar { chips.append(Chip(symbol: "point.bottomleft.forward.to.point.topright.scurvepath", value: distance(m), unit: km, label: "Distance this week")) }
-            if let k = p.activeKcalSoFar { chips.append(Chip(symbol: "flame.fill", value: Format.number(k), unit: "kcal", label: "Active energy this week")) }
-            if let s = p.stepsSoFar { chips.append(Chip(symbol: "shoeprints.fill", value: Format.number(s), unit: nil, label: "Steps this week")) }
-            pages.append(Self(kind: .plan, fraction: p.fraction, action: "View plan", subtitle: "Plan progress so far", chips: chips))
+        if let plan, let p = progress {
+            if let i = p.todayIndex, p.days.indices.contains(i) {
+                // Today's day of the plan: its name from the plan's words, its targets as chips.
+                let day = p.days[i]
+                let words = plan.text.days.indices.contains(i) ? plan.text.days : OverviewPlanWriter.template(plan.targets).days
+                var chips = [Chip(symbol: route, value: distance(day.target.distanceMeters), unit: km, label: "Distance target")]
+                if day.target.minutes > 0 {
+                    chips.append(Chip(symbol: "clock.fill", value: Format.number(day.target.minutes), unit: "min", label: "Active minutes target"))
+                }
+                chips.append(Chip(symbol: "shoeprints.fill", value: Format.number(day.target.steps), unit: nil, label: "Step target"))
+                pages.append(Self(kind: .plan, title: "Today's plan", headline: words.indices.contains(i) ? words[i].title : "Plan day",
+                                  fraction: day.fraction ?? 0, action: "View plan", chips: chips,
+                                  trackLabel: "Today's plan, steps done"))
+            } else {
+                var chips: [Chip] = []
+                if let m = p.distanceMetersSoFar { chips.append(Chip(symbol: route, value: distance(m), unit: km, label: "Distance this week")) }
+                if let k = p.activeKcalSoFar { chips.append(Chip(symbol: "flame.fill", value: Format.number(k), unit: "kcal", label: "Active energy this week")) }
+                if let s = p.stepsSoFar { chips.append(Chip(symbol: "shoeprints.fill", value: Format.number(s), unit: nil, label: "Steps this week")) }
+                pages.append(Self(kind: .plan, title: "This week's plan", headline: plan.text.weekTitle, fraction: p.fraction,
+                                  action: "View plan", chips: chips, trackLabel: "This week's plan, done"))
+            }
         }
 
         if context.stepGoal > 0, let steps = OverviewDates.byDay(context.steps, calendar: calendar)[today] {
-            var chips = [Chip(symbol: "shoeprints.fill", value: Format.number(steps), unit: nil, label: "Steps today")]
+            var chips: [Chip] = []
             if let m = OverviewDates.byDay(context.distanceMeters, calendar: calendar)[today] {
-                chips.append(Chip(symbol: "point.bottomleft.forward.to.point.topright.scurvepath", value: distance(m), unit: km, label: "Distance today"))
+                chips.append(Chip(symbol: route, value: distance(m), unit: km, label: "Distance today"))
+            }
+            if let minutes = OverviewDates.byDay(context.activeMinutes, calendar: calendar)[today] {
+                chips.append(Chip(symbol: "clock.fill", value: Format.number(minutes), unit: "min", label: "Active minutes today"))
             }
             if let k = OverviewDates.byDay(context.activeKcal, calendar: calendar)[today] {
                 chips.append(Chip(symbol: "flame.fill", value: Format.number(k), unit: "kcal", label: "Active energy today"))
             }
-            pages.append(Self(kind: .steps, fraction: steps / context.stepGoal, action: "View steps",
-                              subtitle: "Goal \(Format.number(context.stepGoal)) steps", chips: chips))
+            pages.append(Self(kind: .steps, title: "Steps today",
+                              headline: "\(Format.number(steps)) of \(Format.number(context.stepGoal)) steps",
+                              fraction: steps / context.stepGoal, action: "View steps", chips: chips, trackLabel: "Step goal"))
         }
 
         // Only for people who log water at all; nothing logged today is then a real 0.
@@ -74,13 +91,11 @@ struct OverviewMainProgressPage: Identifiable {
             let unit = WaterUnit(rawValue: UserDefaults.standard.string(forKey: WaterUnit.storageKey) ?? "") ?? .ml
             let todayDrinks = context.waterMl.filter { calendar.isDate($0.date, inSameDayAs: today) }
             let total = todayDrinks.reduce(0) { $0 + $1.value }
-            let drunk = unit.totalParts(total), target = unit.totalParts(goal)
             let chips = [
-                Chip(symbol: "drop.fill", value: drunk.value, unit: drunk.unit, label: "Water today"),
-                Chip(symbol: "flag.fill", value: target.value, unit: target.unit, label: "Water goal"),
                 Chip(symbol: "cup.and.saucer.fill", value: "\(todayDrinks.count)", unit: todayDrinks.count == 1 ? "drink" : "drinks", label: "Drinks today"),
             ]
-            pages.append(Self(kind: .water, fraction: total / goal, action: "View water", subtitle: "Water today", chips: chips))
+            pages.append(Self(kind: .water, title: "Water today", headline: "\(unit.total(total)) of \(unit.total(goal))",
+                              fraction: total / goal, action: "View water", chips: chips, trackLabel: "Water goal"))
         }
         return pages
     }
@@ -103,14 +118,16 @@ struct OverviewMainProgressView: View {
                     pill
                 }
             }
-            Text(page.subtitle).textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
+            Text(page.headline).textStyle(.headline).foregroundStyle(Palette.onCanvas)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, Space.xs)
             if !page.chips.isEmpty {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Space.l) { chips }
+                    HStack(spacing: Space.m) { chips }
                     VStack(alignment: .leading, spacing: Space.xs) { chips }
                 }
             }
-            OverviewTickTrack(fraction: page.fraction, showsKnob: true, label: page.title)
+            OverviewTickTrack(fraction: page.fraction, solidDone: true, label: page.trackLabel)
                 .padding(.top, Space.xs)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -118,8 +135,8 @@ struct OverviewMainProgressView: View {
     }
 
     private var titleText: some View {
-        Text(page.title).textStyle(.title)
-            .contentTransition(.numericText())
+        Text(page.title).textStyle(TextStyle.title.regular())
+            .foregroundStyle(Palette.onCanvas)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
@@ -145,13 +162,23 @@ struct OverviewMainProgressView: View {
     private var chips: some View {
         ForEach(page.chips) { chip in
             HStack(spacing: Space.xs) {
-                Image(systemName: chip.symbol).font(.headline).foregroundStyle(Palette.onCanvas).accessibilityHidden(true)
-                Text(chip.value).textStyle(.headline).monospacedDigit()
-                if let unit = chip.unit { Text(unit).textStyle(.caption).foregroundStyle(Palette.onCanvasSecondary) }
+                Image(systemName: chip.symbol).font(.subheadline).accessibilityHidden(true)
+                Text(chip.unit.map { "\(chip.value) \($0)" } ?? chip.value).textStyle(.subheadline).monospacedDigit()
             }
+            .foregroundStyle(Palette.onCanvas)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(chip.label), \(chip.value) \(chip.unit ?? "")")
         }
+    }
+}
+
+extension TextStyle {
+    /// The same role in Regular (one of the ramp's three weights). The Overview's calm greeting
+    /// and pager titles use Title 1 this way, GO-style, without a new role.
+    func regular() -> TextStyle {
+        var style = self
+        style.weight = .regular
+        return style
     }
 }
 
@@ -176,7 +203,7 @@ enum OverviewMainCarouselItem: Identifiable {
     }
 }
 
-/// White card: the week's plan percent, huge, in the panel accent. Tapping opens the plan.
+/// White card: the week's plan percent, huge, in the panel accent, and one line. Tapping opens the plan.
 struct OverviewMainPlanCard: View {
     let fraction: Double
 
@@ -190,11 +217,8 @@ struct OverviewMainPlanCard: View {
             Text("\(percent)%").textStyle(.numeralHero)
                 .lineLimit(1).minimumScaleFactor(0.5)
                 .foregroundStyle(Palette.panelAccent)
-            Text("Completed").textStyle(.sectionTitle).foregroundStyle(Palette.panelAccent)
-            Text("Everything about this week's plan. What's done, what's in progress and what's next.")
-                .textStyle(.body).foregroundStyle(Palette.ink)
+            Text("of this week's plan done").textStyle(.sectionTitle).foregroundStyle(Palette.panelAccent)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, Space.xs)
         }
         .padding(Space.l - Space.xxs)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -211,6 +235,8 @@ struct OverviewMainPlanCard: View {
 
 // MARK: - Best time to walk
 
+/// GO-style: lemon (the strongest yellow pastel), a bold two-line title, one short line and a
+/// black pill. The answer replaces the line; the reason goes to VoiceOver.
 struct WalkTimeCard: View {
     let metric: Bool
     @Environment(\.openURL) private var openURL
@@ -220,7 +246,7 @@ struct WalkTimeCard: View {
         PastelCard(.lemon) {
             HStack(alignment: .top, spacing: Space.s) {
                 VStack(alignment: .leading, spacing: Space.s) {
-                    Text("Find the best time to walk").textStyle(.sectionTitle)
+                    Text("Find the best time to walk").textStyle(.title)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     message
@@ -242,22 +268,22 @@ struct WalkTimeCard: View {
     private var message: some View {
         switch advisor.state {
         case .idle:
-            line("Turn on location to see the best hour for a walk today.")
+            line("Turn on location to see the best hour today.")
         case .working:
             line("Checking the forecast near you.")
         case .ready(let a):
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text("Best time today: \(a.start.formatted(.dateTime.hour())), \(temperature(a.temperatureC)), \(a.rainChance)% rain")
+                Text("Best today: \(a.start.formatted(.dateTime.hour())), \(temperature(a.temperatureC)), \(rain(a.rainChance))")
                     .textStyle(.headline)
                     .fixedSize(horizontal: false, vertical: true)
-                line(a.reason.sentence)
                 Text("Forecast from Open-Meteo").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             }
             .accessibilityElement(children: .combine)
+            .accessibilityHint(a.reason.sentence)
         case .noDaylight:
             line("No daylight left today. Check back tomorrow morning.")
         case .denied:
-            line("Location is off for FORM. Turn it on in Settings to see the best hour.")
+            line("Location is off for FORM. Turn it on in Settings.")
         case .offline:
             line("You're offline. Try again once you're connected.")
         case .failed:
@@ -307,6 +333,11 @@ struct WalkTimeCard: View {
         } else if advisor.state != .denied {
             Haptics.error()
         }
+    }
+
+    /// "dry" under a 10 % chance, else the chance itself.
+    private func rain(_ chance: Int) -> String {
+        chance < 10 ? "dry" : "\(chance)% rain"
     }
 
     private func temperature(_ c: Double) -> String {

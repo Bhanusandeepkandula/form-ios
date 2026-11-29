@@ -2,10 +2,10 @@ import SwiftUI
 import SwiftData
 import FormCore
 
-/// The Overview, top to bottom: greeting with the streaks button, a pager of today's progress
+/// The Overview, top to bottom: the streaks button, a calm greeting, a pager of today's progress
 /// (plan, steps, water), the best time to walk, the insight carousel, streaks, invite, rating
 /// and short research reads. Push it inside a `NavigationStack` (plan and streaks push).
-/// `onAskCoach` adds a quiet round coach button next to the streaks button.
+/// Coach has its own button beside the tab bar, so there is none here.
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
     @Environment(AIServices.self) private var ai
@@ -15,8 +15,6 @@ struct OverviewView: View {
     @Query private var workouts: [WorkoutSessionRecord]
     @Query private var sleep: [SleepEntry]
     @Query(sort: \WeightLog.date) private var weighIns: [WeightLog]
-
-    private let onAskCoach: (@MainActor () -> Void)?
 
     @State private var context: OverviewContext?
     @State private var showPlan = false
@@ -29,8 +27,7 @@ struct OverviewView: View {
     private var calendar: Calendar { .current }
     private var metric: Bool { model.profile?.prefersMetric ?? true }
 
-    init(onAskCoach: (@MainActor () -> Void)? = nil) {
-        self.onAskCoach = onAskCoach
+    init() {
         let since = Calendar.current.date(byAdding: .day, value: -36, to: .now) ?? .distantPast
         _meals = Query(filter: #Predicate<MealLog> { $0.day >= since })
         _water = Query(filter: #Predicate<WaterLog> { $0.date >= since })
@@ -72,44 +69,39 @@ struct OverviewView: View {
 
     // MARK: Header
 
+    /// GO-style: one round streaks button on its own row, then the greeting and one cheer line,
+    /// both Title 1 in Regular so the page stays calm.
     private var header: some View {
-        HStack(alignment: .top, spacing: Space.s) {
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                // Greeting on one line, the name on the next and never split across two.
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(greetingPart).textStyle(.largeTitle)
-                    if let name = greetingName {
-                        Text(name + ".").textStyle(.largeTitle)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-                Label(subline, systemImage: "figure.walk")
-                    .textStyle(.subheadline)
-                    .foregroundStyle(Palette.onCanvasSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: Space.xs) {
-                if let onAskCoach {
-                    GlassIconButton(systemImage: "sparkles", accessibilityLabel: "Ask coach", action: onAskCoach)
-                        .accessibilityIdentifier("overview.askCoach")
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Spacer(minLength: 0)
                 GlassIconButton(systemImage: "flame.fill", accessibilityLabel: "Streaks") { showStreak = true }
                     .disabled(context == nil)
                     .accessibilityIdentifier("overview.streakButton")
             }
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(greeting)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                    Image(systemName: cheer.symbol).accessibilityHidden(true)
+                    Text(cheer.text)
+                }
+            }
+            .textStyle(TextStyle.title.regular())
+            .foregroundStyle(Palette.onCanvas)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private var greetingName: String? {
-        guard let name = model.profile?.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
-        return name
+    /// First name only, so the greeting stays on one line when it can.
+    private var firstName: String? {
+        guard let name = model.profile?.name?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let first = name.split(separator: " ").first else { return nil }
+        return String(first)
     }
 
-    /// "Good afternoon," when a name follows on the next line, else "Good afternoon."
-    private var greetingPart: String {
+    /// "Good afternoon, Sandeep." or "Good afternoon." without a name.
+    private var greeting: String {
         let hour = calendar.component(.hour, from: .now)
         let part = switch hour {
         case 5..<12: "Good morning"
@@ -117,15 +109,23 @@ struct OverviewView: View {
         case 17..<22: "Good evening"
         default: "Still up"
         }
-        if greetingName != nil { return part + "," }
-        return part + (part == "Still up" ? "?" : ".")
+        let mark = part == "Still up" ? "?" : "."
+        return firstName.map { "\(part), \($0)\(mark)" } ?? part + mark
     }
 
-    private var subline: String {
-        guard let context else { return "Let's see how the week is going." }
-        let today = OverviewDates.byDay(context.steps, calendar: calendar)[calendar.startOfDay(for: context.now)]
-        guard let today, today > 0 else { return "Ready to start strong?" }
-        return "\(Format.number(today)) steps so far today."
+    /// The one line under the greeting: today's steps against the goal first, else the time of day.
+    private var cheer: (text: String, symbol: String) {
+        if let context, context.stepGoal > 0,
+           let today = OverviewDates.byDay(context.steps, calendar: calendar)[calendar.startOfDay(for: context.now)] {
+            if today >= context.stepGoal { return ("Goal done. Nicely walked.", "checkmark.seal.fill") }
+            if today >= context.stepGoal / 2 { return ("Past halfway, keep going.", "figure.walk") }
+        }
+        return switch calendar.component(.hour, from: .now) {
+        case 5..<12: ("A fresh day to move.", "sunrise.fill")
+        case 12..<17: ("Let's keep moving.", "figure.walk")
+        case 17..<22: ("An easy evening stroll?", "sunset.fill")
+        default: ("Rest counts too.", "moon.fill")
+        }
     }
 
     // MARK: Content
@@ -134,7 +134,7 @@ struct OverviewView: View {
     private func content(_ context: OverviewContext) -> some View {
         let plan = store.plan
         let progress = plan.map { OverviewWeekProgress.make($0.targets, context: context, calendar: calendar) }
-        let pages = OverviewMainProgressPage.pages(context: context, progress: progress, metric: metric, calendar: calendar)
+        let pages = OverviewMainProgressPage.pages(context: context, plan: plan, progress: progress, metric: metric, calendar: calendar)
         if !pages.isEmpty { progressPager(pages) }
         WalkTimeCard(metric: metric)
         let cards = OverviewInsights.cards(context, sleepRange: plan?.targets.sleepHours ?? OverviewPlanner.sleepRange(ageYears: context.person.ageYears),
@@ -173,11 +173,12 @@ struct OverviewView: View {
                 if old != nil, new != nil, old != new { Haptics.selection() }
             }
             if pages.count > 1 {
+                // Tiny, faint dots like GO's; the current one a little brighter.
                 HStack(spacing: Space.xs) {
                     ForEach(pages) { page in
-                        Capsule()
-                            .fill(current == page.kind ? Palette.onCanvas : Palette.canvasTrack)
-                            .frame(width: current == page.kind ? 22 : 7, height: 7)
+                        Circle()
+                            .fill(Palette.onCanvasSecondary.opacity(current == page.kind ? 0.9 : 0.35))
+                            .frame(width: 5, height: 5)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -205,7 +206,7 @@ struct OverviewView: View {
 
     private func insightCarousel(_ items: [OverviewMainCarouselItem]) -> some View {
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: Space.s) {
+            HStack(alignment: .top, spacing: Space.m) {
                 ForEach(items) { item in
                     carouselCard(item)
                         .frame(minHeight: 340, maxHeight: .infinity)
@@ -252,7 +253,7 @@ struct OverviewView: View {
 
     private var tips: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: Space.s) {
+            HStack(spacing: Space.m) {
                 ForEach(OverviewTips.all) { item in
                     Button {
                         Haptics.tap()
@@ -280,17 +281,32 @@ struct OverviewView: View {
     }
 }
 
-/// GO-style progress: a row of thin capsule ticks, filled with the accent up to the fraction,
-/// with a rounded knob at the head when `showsKnob` is on.
+/// GO-style progress: a row of thin capsule ticks filled with the accent up to the fraction, or,
+/// with `solidDone`, a thick solid accent capsule for the done part and thin ticks for the rest.
 struct OverviewTickTrack: View {
     let fraction: Double
-    var showsKnob = false
+    var solidDone = false
     var label = "Plan progress"
 
     var body: some View {
         let accent = Palette.volt, track = Palette.canvasTrack
         let f = min(max(fraction, 0), 1)
         Canvas { context, size in
+            if solidDone {
+                let tick: CGFloat = 2, gap: CGFloat = 5
+                let done = f > 0 ? max(size.height, CGFloat(f) * size.width) : 0
+                if done > 0 {
+                    let rect = CGRect(x: 0, y: 0, width: done, height: size.height)
+                    context.fill(Path(roundedRect: rect, cornerRadius: size.height / 2), with: .color(accent))
+                }
+                var x = done > 0 ? done + gap : 0
+                while x + tick <= size.width {
+                    let rect = CGRect(x: x, y: 0, width: tick, height: size.height)
+                    context.fill(Path(roundedRect: rect, cornerRadius: tick / 2), with: .color(track))
+                    x += tick + gap
+                }
+                return
+            }
             let tick: CGFloat = 3, gap: CGFloat = 5
             let count = max(1, Int((size.width + gap) / (tick + gap)))
             let filled = Int((Double(count) * f).rounded())
@@ -298,14 +314,8 @@ struct OverviewTickTrack: View {
                 let rect = CGRect(x: CGFloat(i) * (tick + gap), y: 0, width: tick, height: size.height)
                 context.fill(Path(roundedRect: rect, cornerRadius: tick / 2), with: .color(i < filled ? accent : track))
             }
-            if showsKnob {
-                let knob: CGFloat = 14
-                let x = min(max(CGFloat(f) * size.width - knob / 2, 0), size.width - knob)
-                let rect = CGRect(x: x, y: 0, width: knob, height: size.height)
-                context.fill(Path(roundedRect: rect, cornerRadius: knob / 2), with: .color(accent))
-            }
         }
-        .frame(height: 56)
+        .frame(height: solidDone ? 40 : 56)
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityValue("\(Int((f * 100).rounded(.down))) percent")
