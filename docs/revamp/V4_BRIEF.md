@@ -23,7 +23,7 @@ IP rule (DESIGN.md "Never" list still applies): take GO Club's *language* (layou
 
 ## 1. Information architecture v4
 
-**Tabs (3, system `TabView`, glass on iOS 26+):** `Today` (`sun.max`), `Coach` (`sparkles`), `You` (`person.crop.circle`). Tab bar tint must not leak into sheets (see §3.1).
+**Tabs (4, system `TabView`, glass on iOS 26+):** `Today` (`sun.max`), `Recipes` (`book.closed`, added at the owner's request), `Coach` (`sparkles`), `You` (`person.crop.circle`); `-tab` also accepts `recipes`. Tab bar tint must not leak into sheets (see §3.1).
 
 **Today** is a horizontal pager of five tracker pages, in this order: **Steps → Water → Food → Exercise → Sleep**. Swipe between them; a tiny tracker switcher at the top shows where you are and jumps on tap. Each page follows the same `TrackerPage` anatomy (§4.2), modelled on GO Club's steps screen:
 - Canvas (theme colour; Sleep uses the theme's night canvas) with a top bar: period pill (`Day / Week / Month` menu) on the left, tracker switcher in the middle, a round glass "trends" button on the right.

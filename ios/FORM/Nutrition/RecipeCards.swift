@@ -28,10 +28,13 @@ struct RecipeGridCard: View {
                     Label(Format.number(n.perServing.kcal), systemImage: "flame.fill")
                     Label("\(Format.number(n.perServing.proteinG))g", systemImage: "bolt.fill")
                 }
+                Label("\(recipe.totalMinutes)m", systemImage: "clock")
             }
             .labelStyle(CompactLabelStyle())
             .textStyle(.caption)
             .foregroundStyle(Palette.inkSecondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
         .padding(Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)

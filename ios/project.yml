@@ -70,7 +70,7 @@ targets:
         NSMotionUsageDescription: "FORM counts your steps live while a walk you started is running."
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
-        NSCameraUsageDescription: "FORM uses the camera when you scan a meal or take a progress photo. Progress photos stay on this iPhone; a meal photo is sent for an estimate only when you scan."
+        NSCameraUsageDescription: "FORM uses the camera when you scan a meal or take a progress or profile photo. Progress and profile photos stay on this iPhone; a meal photo is sent for an estimate only when you scan."
         NSPhotoLibraryUsageDescription: "FORM opens your library only to import a photo you choose."
         NSFaceIDUsageDescription: "FORM can use Face ID to lock your progress photos."
         NSAppTransportSecurity:

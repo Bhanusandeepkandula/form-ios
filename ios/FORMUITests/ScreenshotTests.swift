@@ -80,13 +80,13 @@ final class ScreenshotTests: XCTestCase {
             sleep(2)
             snap("\(prefix)-\(i + 1)-today-\(page)", app)
         }
-        for (i, tab) in ["Coach", "You"].enumerated() {
+        for (i, tab) in ["Recipes", "Coach", "You"].enumerated() {
             app.tabBars.buttons[tab].tap()
             sleep(2)
             snap("\(prefix)-\(i + 6)-\(tab.lowercased())", app)
         }
         app.swipeUp(); sleep(1)
-        snap("\(prefix)-8-you-settings", app)
+        snap("\(prefix)-9-you-settings", app)
     }
 
     /// Records Apple's accessibility audit findings as attachments without failing the run,
@@ -95,7 +95,7 @@ final class ScreenshotTests: XCTestCase {
         let app = launch(["-demo"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
         var findings: [String] = []
-        for tab in ["Today", "Coach", "You"] {
+        for tab in ["Today", "Recipes", "Coach", "You"] {
             app.tabBars.buttons[tab].tap()
             sleep(1)
             try app.performAccessibilityAudit { issue in

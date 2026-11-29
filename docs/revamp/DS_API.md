@@ -74,7 +74,7 @@ extension Color {
     func select(_ theme: ThemeID) async   // persists, sets the alternate icon, reloads widgets
 }
 ```
-`RootView` applies `.id(ThemeStore.shared.theme)` to `MainTabView`, so the main UI rebuilds on a theme change (navigation stacks pop to root; the selected tab survives through `@SceneStorage("form.tab")`). Onboarding is **not** re-identified (it would lose its step): preview a theme there with `theme.colors.*` directly. Widgets can read `ThemeID.current.colors` too (the file is compiled into the extension). Theme picker: `ForEach(ThemeID.allCases) { t in Button { Task { await ThemeStore.shared.select(t) } } label: { Image(t.previewImageName) ... } }`.
+`Palette` reads `ThemeStore.shared.theme`, so every view body that draws a token is observed and repaints in place on a theme change (no root re-identification; tabs, navigation and scroll positions are kept). `ThemeStore.select` crossfades from a window snapshot. Read theme colours in view bodies, not in cached state. In onboarding, preview a theme with `theme.colors.*` directly. Widgets can read `ThemeID.current.colors` too (the file is compiled into the extension). Theme picker: `ForEach(ThemeID.allCases) { t in Button { Task { await ThemeStore.shared.select(t) } } label: { Image(t.previewImageName) ... } }`.
 
 **Reading colours.** In views prefer the surface tone: `@Environment(\.surfaceTone) private var tone` then `tone.ink`, `tone.ink2`, `tone.ink3`, `tone.accent`, `tone.onAccent`, `tone.attention`, `tone.track`, `tone.hairline`, `tone.unselected`, `tone.muted`, `tone.background`. Static tokens: `Palette.*` (computed from `ThemeID.current`, every v3 name kept: `canvas canvasTrack onCanvas volt onVolt attentionOnCanvas surface elevated hairline ink inkSecondary inkTertiary panelAccent onPanelAccent attention success seriesEnergy seriesProtein seriesMove seriesSleep`, plus new `onCanvasSecondary canvasNight onNight onNightSecondary nightTrack nightAccent glowWarm`). `Palette.volt` now means "the theme's accent on canvas" (volt on Cobalt, ink on Ember...). Never draw `volt` on white.
 
@@ -211,6 +211,6 @@ There is no app-wide volt tint. `FORMApp` tints the app `Palette.panelAccent`; `
 
 ## 8. Shell
 
-`MainTabView`: three tabs `Today` (`sun.max`), `Coach` (`sparkles`), `You` (`person.crop.circle`), tab IDs `today`, `coach`, `you` (`-tab` launch argument accepts these plus v3 `nutrition`, `training`, `journey`). It owns `TrackerSelection` (`.environment(selection)`). Deep links: `today` → Today/Steps (`request .water` → Water), `nutrition` → Today/Food, `training` → Today/Exercise, `journey` → You, `coach` → Coach. Requests (`PlatformRouter.consumeRequest()`) are left for the destination screen to consume.
+`MainTabView`: four tabs `Today` (`sun.max`), `Recipes` (`book.closed`), `Coach` (`sparkles`), `You` (`person.crop.circle`), tab IDs `today`, `recipes`, `coach`, `you` (`-tab` launch argument accepts these plus v3 `nutrition`, `training`, `journey`). It owns `TrackerSelection` (`.environment(selection)`). Deep links: `today` → Today/Steps (`request .water` → Water), `nutrition` → Today/Food, `training` → Today/Exercise, `journey` → You, `coach` → Coach, `recipes` → Recipes. Requests (`PlatformRouter.consumeRequest()`) are left for the destination screen to consume.
 
-Tab accessibility identifiers are the system ones ("Today", "Coach", "You").
+Tab accessibility identifiers are the system ones ("Today", "Recipes", "Coach", "You").

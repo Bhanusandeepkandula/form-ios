@@ -188,7 +188,7 @@ private struct CanvasNavigationBar: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let lightText = scheme == .dark || ThemeID.current.colors.canvasUsesLightText
+        let lightText = scheme == .dark || ThemeStore.shared.theme.colors.canvasUsesLightText
         content.toolbarColorScheme(lightText ? .dark : .light, for: .navigationBar)
     }
 }

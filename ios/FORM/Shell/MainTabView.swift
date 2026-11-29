@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Three tabs (V4_BRIEF §1). On iOS 26+ the system tab bar is Liquid Glass automatically.
+/// Four tabs (V4_BRIEF §1, plus Recipes at the owner's request). On iOS 26+ the system tab bar
+/// is Liquid Glass automatically.
 /// The tab bar is tinted with the panel accent locally; nothing app-wide uses the canvas accent.
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
@@ -8,11 +9,12 @@ struct MainTabView: View {
     @SceneStorage("form.tab") private var selection: TabID = .today
     @State private var trackers = TrackerSelection()
 
-    enum TabID: String { case today, coach, you }
+    enum TabID: String { case today, recipes, coach, you }
 
     var body: some View {
         TabView(selection: $selection) {
             Tab("Today", systemImage: "sun.max", value: TabID.today) { TodayView() }
+            Tab("Recipes", systemImage: "book.closed", value: TabID.recipes) { RecipesTab() }
             Tab("Coach", systemImage: "sparkles", value: TabID.coach) { CoachView(host: .live(model: model, context: context)) }
             Tab("You", systemImage: "person.crop.circle", value: TabID.you) { YouView() }
         }
@@ -42,6 +44,7 @@ struct MainTabView: View {
         case "nutrition", "food": selection = .today; trackers.current = .food
         case "training", "exercise": selection = .today; trackers.current = .exercise
         case "sleep": selection = .today; trackers.current = .sleep
+        case "recipes": selection = .recipes
         case "journey", "you": selection = .you
         case "coach": selection = .coach
         default: break

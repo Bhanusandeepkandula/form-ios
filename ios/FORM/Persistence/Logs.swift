@@ -115,6 +115,7 @@ enum Store {
         for model in NutritionModels.all { deleteAll(model, in: context) }
         TrainingDemo.deleteAll(in: context)
         BodyStore.deleteAll(in: context)
+        ProfilePhoto.delete()
         PlatformSync.eraseShared()
         try? context.save()
     }

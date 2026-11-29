@@ -43,9 +43,8 @@ struct OnboardingRootView: View {
     private func finish() {
         store.draft.startDate = .now
         let theme = store.theme
-        onFinish(store.draft, isDemo)
-        // After onboarding is done: a theme change re-identifies the root view.
         Task { await ThemeStore.shared.select(theme) }
+        onFinish(store.draft, isDemo)
     }
 }
 
