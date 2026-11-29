@@ -88,6 +88,7 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
 
     @State private var isWide = false
     @State private var viewport: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var pageTypeSize
     @State private var scroll = ScrollPosition(edge: .top)
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
 
@@ -132,7 +133,9 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     /// Top bar, then the hero pushed down to the sheet. A flexible hero (a chart or bottle with
     /// `maxHeight: .infinity`) takes all the free height; a fixed one sits at the foot.
     private func header(minHeight: CGFloat) -> some View {
-        FillHeight(minHeight: minHeight) {
+        // Every tracker's hero is exactly the same height (so the white card starts at the same
+        // place on all five pages); at accessibility text sizes it may grow instead of clipping.
+        FillHeight(minHeight: minHeight, maxHeight: pageTypeSize.isAccessibilitySize || minHeight == 0 ? nil : minHeight) {
             VStack(spacing: Space.m) {
                 TrackerTopBar(tracker: tracker, period: period, onTrends: onTrends)
                 // A flexible hero (chart, bottle) takes all the free height; a fixed one sits at
@@ -235,9 +238,14 @@ extension TrackerPage where Extras == EmptyView {
 /// content needs more (accessibility text sizes).
 private struct FillHeight: Layout {
     var minHeight: CGFloat
+    /// When set, the height is exactly `minHeight...maxHeight` clamped, never taller.
+    var maxHeight: CGFloat? = nil
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let content = subviews.first else { return .zero }
+        if let maxHeight {
+            return CGSize(width: proposal.width ?? 0, height: maxHeight)
+        }
         let ideal = content.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
         return CGSize(width: proposal.width ?? ideal.width, height: max(ideal.height, minHeight))
     }
