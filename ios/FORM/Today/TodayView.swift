@@ -9,10 +9,21 @@ struct TodayView: View {
     @Query(sort: \WeightLog.date) private var weights: [WeightLog]
     @State private var showAccount = false
     @State private var showScan = false
-    @State private var showLog = false
     @State private var showWeighIn = false
+    @State private var showHistory = false
+    @State private var showWater = false
+    @State private var logRequest: LogRequest?
     @State private var actionMeal: MealLog?
+    /// Today's own store: the log sheet only needs the catalog and recipe library from it, so
+    /// it never loads the week plan. Planned meals come from `MealLog`.
     @State private var nutrition = NutritionStore()
+
+    /// What opened the log sheet: a slot, and the planned meal when one was tapped.
+    struct LogRequest: Identifiable {
+        let id = UUID()
+        var slot: MealSlot? = nil
+        var plannedID: UUID? = nil
+    }
 
     private var calendar: Calendar { .current }
 
@@ -59,18 +70,24 @@ struct TodayView: View {
                 summary
             } content: {
                 nextUp
+                WaterTodayCard()
                 insightList
                 mealsPanel
                 movementPanel
             }
+            .logToastHost()
             .navigationTitle("Today")
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .formNavigationSubtitle(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showAccount = true } label: { Image(systemName: "person") }
                         .accessibilityLabel("Account and settings")
                         .accessibilityIdentifier("today.account")
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showHistory = true } label: { Image(systemName: "calendar") }
+                        .accessibilityLabel("History")
+                        .accessibilityIdentifier("today.history")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showScan = true } label: { Image(systemName: "camera") }
@@ -78,14 +95,21 @@ struct TodayView: View {
                         .accessibilityIdentifier("today.scan")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showLog = true } label: { Image(systemName: "plus") }
+                    Button { logRequest = LogRequest() } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Log a meal")
                         .accessibilityIdentifier("today.addMeal")
                 }
             }
             .navigationDestination(isPresented: $showAccount) { AccountView() }
-            .sheet(isPresented: $showLog) { FoodLogSheet().environment(nutrition).formSheet() }
-            .sheet(isPresented: $showScan) { ScanFlowView(host: .live(model: model, context: context)).formSheet(detents: [.large]) }
+            .navigationDestination(isPresented: $showHistory) { HistoryView() }
+            .sheet(item: $logRequest) { request in
+                FoodLogSheet(initialSlot: request.slot, plannedMealID: request.plannedID)
+                    .environment(nutrition)
+                    .formSheet(detents: [.large])
+            }
+            .sheet(isPresented: $showScan) {
+                ScanFlowView(host: .mealLog(model: model, context: context)).formSheet(detents: [.large])
+            }
             .sheet(isPresented: $showWeighIn) {
                 AddWeightSheet(lastKg: weights.last(where: { $0.supersededBy == nil })?.kg ?? model.profile?.weightKg, isDemo: model.isDemo)
                     .formSheet()
@@ -95,7 +119,13 @@ struct TodayView: View {
                 if request == .notificationSettings {
                     _ = PlatformRouter.shared.consumeRequest()
                     showAccount = true
+                } else if request == .water {
+                    _ = PlatformRouter.shared.consumeRequest()
+                    showWater = true
                 }
+            }
+            .sheet(isPresented: $showWater) {
+                NavigationStack { WaterView() }.formSheet(detents: [.large])
             }
         }
     }
@@ -104,19 +134,49 @@ struct TodayView: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            DemoBanner()
+            HStack(spacing: Space.xs) {
+                dateButton
+                Spacer(minLength: 0)
+                DemoBanner()
+            }
             TodayRingHero(ledger: ledger, calorieTarget: model.plan?.calories, proteinTarget: model.plan?.protein,
                           stepsToday: stepsToday)
                 .accessibilityIdentifier("today.energy")
             if model.plan?.calories == nil {
                 Notice(text: model.plan?.blockers.first?.message ?? "Finish your profile to see targets.")
             }
+            // Scan lives in the toolbar, so the row keeps Log, Water, Weigh and Workout.
             QuickActionRow(actions: [
-                QuickAction("Log", symbol: "plus.circle") { showLog = true },
-                QuickAction("Scan", symbol: "camera.viewfinder") { showScan = true },
+                QuickAction("Log", symbol: "fork.knife") { logRequest = LogRequest() },
+                QuickAction("Water", symbol: "drop.fill") { showWater = true },
                 QuickAction("Weigh", symbol: "scalemass") { showWeighIn = true },
                 QuickAction("Workout", symbol: "figure.strengthtraining.traditional") { PlatformRouter.shared.open(.training) },
             ])
+        }
+    }
+
+    /// Today's date. Tapping it opens history.
+    private var dateButton: some View {
+        Button { showHistory = true } label: {
+            HStack(spacing: Space.xxs) {
+                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                    .textStyle(.callout).fontWeight(.semibold)
+                Image(systemName: "chevron.right").font(.caption.weight(.bold))
+            }
+            .foregroundStyle(Palette.onCanvas.opacity(0.85))
+            .frame(minHeight: Size.minTouch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens history")
+        .accessibilityIdentifier("today.date")
+    }
+
+    private func openLog(for meal: MealLog) {
+        if meal.status == .planned {
+            logRequest = LogRequest(slot: MealLogging.slot(order: meal.slot), plannedID: meal.id)
+        } else {
+            actionMeal = meal
         }
     }
 
@@ -125,7 +185,7 @@ struct TodayView: View {
     @ViewBuilder
     private var nextUp: some View {
         if let meal = nextMeal {
-            Button { actionMeal = meal } label: {
+            Button { openLog(for: meal) } label: {
                 HeroCard(symbol: MealSymbols.symbol(slot: meal.slot), title: meal.name,
                          subtitle: MealSymbols.slot(meal.slot)?.title ?? "Next meal") {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
@@ -136,10 +196,10 @@ struct TodayView: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Mark it eaten or skipped")
+            .accessibilityHint("Log it as planned or something else")
             .accessibilityIdentifier("today.nextMeal")
         } else if todaysMeals.isEmpty {
-            Button { showLog = true } label: {
+            Button { logRequest = LogRequest() } label: {
                 HeroCard(symbol: "fork.knife", title: "Log your first meal", subtitle: "Estimates are fine")
             }
             .buttonStyle(.plain)
@@ -171,16 +231,30 @@ struct TodayView: View {
     // MARK: Meals
 
     private var mealsPanel: some View {
-        Panel(title: "Meals") {
-            ContentStateView(state: todaysMeals.isEmpty ? .empty : .loaded(todaysMeals),
-                             emptyTitle: "No meals yet") { meals in
-                VStack(spacing: 0) {
-                    ForEach(meals) { meal in
-                        MealRow(meal: meal) { actionMeal = meal }
-                        if meal.id != meals.last?.id { Divider().overlay(Palette.hairline) }
+        VStack(alignment: .trailing, spacing: Space.xs) {
+            Panel(title: "Meals") {
+                ContentStateView(state: todaysMeals.isEmpty ? .empty : .loaded(todaysMeals),
+                                 emptyTitle: "No meals yet") { meals in
+                    VStack(spacing: 0) {
+                        ForEach(meals) { meal in
+                            MealRow(meal: meal) { openLog(for: meal) }
+                            if meal.id != meals.last?.id { Divider().overlay(Palette.hairline) }
+                        }
                     }
                 }
             }
+            Button { showHistory = true } label: {
+                HStack(spacing: 2) {
+                    Text("See history")
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                }
+                .textStyle(.callout)
+                .foregroundStyle(Palette.volt)
+                .frame(minHeight: Size.minTouch)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("today.seeHistory")
         }
     }
 
@@ -198,7 +272,8 @@ struct TodayView: View {
     }
 }
 
-/// A logged or planned meal. Tap for the action sheet; long-press or the ellipsis for quick status.
+/// A logged or planned meal. Tap a planned meal to log it; tap a logged one to change its status.
+/// Long-press or the ellipsis for quick status.
 struct MealRow: View {
     @Environment(\.surfaceTone) private var tone
     @Bindable var meal: MealLog
@@ -231,7 +306,7 @@ struct MealRow: View {
             }
             .buttonStyle(.plain)
             .disabled(open == nil)
-            .accessibilityHint(open == nil ? "" : "Shows actions")
+            .accessibilityHint(open == nil ? "" : (meal.status == .planned ? "Log it" : "Change status"))
             Menu {
                 actions
             } label: {
@@ -244,7 +319,7 @@ struct MealRow: View {
         .padding(.vertical, Space.xxs)
         .opacity(meal.status == .skipped ? 0.55 : 1)
         .contextMenu { actions }
-        .sensoryFeedback(.success, trigger: meal.status == .eaten)
+        .sensoryFeedback(.success, trigger: meal.statusRaw) { _, new in new == MealEntry.Status.eaten.rawValue }
     }
 
     @ViewBuilder

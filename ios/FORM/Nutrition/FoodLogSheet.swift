@@ -67,7 +67,7 @@ struct FoodLogSheet: View {
     /// The slot's still-planned meal, preferring the one that opened the sheet.
     private var planned: MealLog? {
         if let id = plannedMealID, let meal = todays.first(where: { $0.id == id }),
-           meal.status == .planned, meal.slot == slot.order { return meal }
+           meal.status == .planned, meal.slot == slot.order || MealLogging.slot(order: meal.slot) == nil { return meal }
         return todays.first { $0.slot == slot.order && $0.status == .planned }
     }
 

@@ -31,7 +31,6 @@ struct LogReceipt: Identifiable, Equatable, Sendable {
     enum Change: Equatable, Sendable {
         /// `inserted` is a new `MealLog`; `restore` is the planned meal it replaced or adjusted.
         case meal(inserted: UUID?, entry: UUID?, restore: MealSnapshot?)
-        case water(UUID)
     }
 
     let id = UUID()
@@ -142,10 +141,6 @@ enum MealLogWriter {
                     m.statusRaw = s.statusRaw
                     m.updatedAt = .now
                 }
-            }
-        case .water(let id):
-            for w in (try? context.fetch(FetchDescriptor<WaterLog>(predicate: #Predicate { $0.id == id }))) ?? [] {
-                context.delete(w)
             }
         }
         try? context.save()

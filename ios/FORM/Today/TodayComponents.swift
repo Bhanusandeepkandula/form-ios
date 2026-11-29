@@ -12,6 +12,7 @@ struct TodayRingHero: View {
     let stepsToday: Double?
     var stepGoal: Double = DailyInsights.defaultStepGoal
     @ScaledMetric(relativeTo: .largeTitle) private var ringSize: CGFloat = 170
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var rings: [RingStack.Ring] {
         [
@@ -40,6 +41,9 @@ struct TodayRingHero: View {
     private var ring: some View {
         RingStack(rings: rings, lineWidth: 16, gap: 4)
             .frame(width: min(ringSize, 220), height: min(ringSize, 220))
+            // A log made in the sheet fills the rings as soon as it closes.
+            .animation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion), value: ledger.eatenKcal)
+            .animation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion), value: ledger.eatenProteinG)
     }
 
     private var legend: some View {
@@ -55,6 +59,7 @@ struct TodayRingHero: View {
             }
         }
         .fixedSize(horizontal: true, vertical: false)
+        .animation(Motion.number, value: ledger.eatenKcal)
     }
 
     private func fraction(_ value: Double, of target: Double?) -> Double {
@@ -94,17 +99,11 @@ extension InsightCard {
 /// SF Symbol for a meal slot (`MealLog.slot` follows `MealSlot` order).
 enum MealSymbols {
     static func slot(_ index: Int) -> MealSlot? {
-        MealSlot.allCases.indices.contains(index) ? MealSlot.allCases[index] : nil
+        MealLogging.slot(order: index)
     }
 
     static func symbol(slot index: Int) -> String {
-        switch slot(index) {
-        case .breakfast: "sunrise"
-        case .lunch: "sun.max"
-        case .snack: "carrot"
-        case .dinner: "moon.stars"
-        case nil: "fork.knife"
-        }
+        slot(index)?.symbol ?? "fork.knife"
     }
 }
 
