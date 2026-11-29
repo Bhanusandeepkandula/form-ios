@@ -78,7 +78,11 @@ struct MealPrepView: View {
         VStack(alignment: .leading, spacing: Space.m) {
             DemoBanner()
             if sessions.count > 1 {
-                Picker("Session", selection: $selectedID) {
+                // The haptic plays for the person's pick only, not when loading selects a session.
+                Picker("Session", selection: Binding(get: { selectedID }, set: { id in
+                    Haptics.selection()
+                    selectedID = id
+                })) {
                     ForEach(sessions) { s in
                         Text("\(s.title.replacingOccurrences(of: " prep", with: "")) \(s.date.formatted(.dateTime.day().month()))")
                             .tag(Optional(s.id))
@@ -94,11 +98,15 @@ struct MealPrepView: View {
                         .animation(Motion.number, value: doneCount(session))
                     HStack(spacing: Space.xs) {
                         Text("\(session.totalMinutes) min in all, \(session.handsOnMinutes) hands-on")
-                            .textStyle(.callout).foregroundStyle(Palette.onCanvasSecondary)
+                            .textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
                         ProvenanceTag(provenance: .planned)
                     }
                 }
-                Toggle("Keep screen awake", isOn: $keepAwake)
+                // Leaving the screen turns it off without a haptic.
+                Toggle("Keep screen awake", isOn: Binding(get: { keepAwake }, set: { on in
+                    Haptics.selection()
+                    keepAwake = on
+                }))
                     .textStyle(.body)
                     .tint(Palette.volt)
                     .frame(minHeight: Size.minTouch)
@@ -163,7 +171,8 @@ struct MealPrepView: View {
                             Text(c.label).textStyle(.headline)
                             Spacer(minLength: Space.s)
                             Text("\(Format.number(c.portionG)) g")
-                                .textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))
+                                .textStyle(.headline)
+                                .monospacedDigit()
                         }
                         Text(useByText(c)).textStyle(.footnote)
                             .foregroundStyle(c.storage == .freezer ? Palette.panelAccent : Color.secondary)
@@ -184,7 +193,7 @@ struct MealPrepView: View {
 
     private func safetyPanel(_ session: MealPrepSession) -> some View {
         Panel(title: "Food safety") {
-            ForEach(session.notes, id: \.self) { Text($0).textStyle(.callout) }
+            ForEach(session.notes, id: \.self) { Text($0).textStyle(.subheadline) }
             Text(NutritionRules.foodSafetySource).textStyle(.footnote).foregroundStyle(.tertiary)
         }
     }
@@ -197,6 +206,8 @@ struct MealPrepView: View {
     // MARK: Actions
 
     private func toggle(_ step: MealPrepStep, in session: MealPrepSession) {
+        // Checking a step off is a completion; unchecking is a plain tap.
+        if done.contains(key(step, session)) { Haptics.tap() } else { Haptics.success() }
         withAnimation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion)) {
             let k = key(step, session)
             if done.contains(k) { done.remove(k) } else { done.insert(k) }
@@ -207,6 +218,7 @@ struct MealPrepView: View {
     }
 
     private func timer(_ step: MealPrepStep, in session: MealPrepSession) {
+        Haptics.press()
         if runner.activeStepID == step.id {
             runner.stop(session, done: doneSteps(session))
         } else {
@@ -235,7 +247,6 @@ struct PrepStepRow: View {
                     .frame(width: Size.minTouch, height: Size.minTouch)
             }
             .buttonStyle(.plain)
-            .sensoryFeedback(.success, trigger: isDone)
             .accessibilityLabel(isDone ? "Done" : "Mark done")
             .accessibilityValue(step.text)
 

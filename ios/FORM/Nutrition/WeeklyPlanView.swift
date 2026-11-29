@@ -51,7 +51,11 @@ struct WeeklyPlanView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    Task { await store.regenerate(context: context, model: model) }
+                    Haptics.tap()
+                    Task {
+                        await store.regenerate(context: context, model: model)
+                        if store.planState == .ready { Haptics.success() } else if store.planState == .failed { Haptics.error() }
+                    }
                 } label: { Image(systemName: "arrow.clockwise") }
                 .canvasBarButton()
                 .accessibilityLabel("Rebuild the plan")
@@ -113,7 +117,7 @@ struct WeeklyPlanView: View {
                 NutritionDivider()
                 ForEach(plan.request.foodSwaps, id: \.self) { swap in
                     Label("\(name(swap.fromFoodID)) to \(name(swap.toFoodID).lowercased())", systemImage: "arrow.left.arrow.right")
-                        .textStyle(.callout)
+                        .textStyle(.subheadline)
                 }
                 SecondaryButton(title: "Undo swaps") {
                     Task { await store.clearSwaps(context: context, model: model) }
@@ -160,7 +164,10 @@ struct PlannedMealRow: View {
             .accessibilityHint(components)
             Spacer(minLength: Space.s)
             if canSwap {
-                Button(action: onSwap) {
+                Button {
+                    Haptics.tap()
+                    onSwap()
+                } label: {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .frame(width: Size.minTouch, height: Size.minTouch)
                         .foregroundStyle(tone.accent)
@@ -206,6 +213,7 @@ struct MealSwapSheet: View {
                         VStack(spacing: 0) {
                             ForEach(list) { plate in
                                 Button {
+                                    Haptics.selection()
                                     onPick(plate.id)
                                     dismiss()
                                 } label: { row(plate) }

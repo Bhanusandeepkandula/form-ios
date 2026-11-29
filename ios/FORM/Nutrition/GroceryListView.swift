@@ -38,8 +38,9 @@ struct GroceryListView: View {
         .confirmationDialog("Add the checked items to your pantry?", isPresented: $confirmPantry, titleVisibility: .visible) {
             Button("Add to pantry") {
                 store.addCheckedToPantry(items, pantryItems: pantry, context: context, isDemo: model.isDemo)
+                Haptics.success()
             }
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) { Haptics.tap() }
         }
         .sheet(item: $editing) { item in
             PriceEditSheet(item: item)
@@ -98,9 +99,13 @@ struct GroceryListView: View {
         Panel(title: "Cheaper swaps", subtitle: "Each keeps your protein") {
             ForEach(report.swaps.prefix(4)) { swap in
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(swap.message).textStyle(.callout)
+                    Text(swap.message).textStyle(.subheadline)
                     Button("Use this swap") {
-                        Task { await store.accept(swap, context: context, model: model) }
+                        Haptics.tap()
+                        Task {
+                            await store.accept(swap, context: context, model: model)
+                            Haptics.success()
+                        }
                     }
                     .textStyle(.headline)
                     .frame(minHeight: Size.minTouch)
@@ -160,6 +165,7 @@ struct GroceryRow: View {
     var body: some View {
         HStack(spacing: Space.s) {
             Button {
+                Haptics.selection()
                 withAnimation(Motion.tap) { item.isChecked.toggle() }
             } label: {
                 HStack(spacing: Space.s) {
@@ -184,15 +190,18 @@ struct GroceryRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .sensoryFeedback(.selection, trigger: item.isChecked)
             .accessibilityLabel(item.name)
             .accessibilityValue(item.isChecked ? "In the cart" : "Not in the cart")
             .accessibilityAddTraits(item.isChecked ? .isSelected : [])
 
-            Button(action: onEditPrice) {
+            Button {
+                Haptics.tap()
+                onEditPrice()
+            } label: {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(NutritionText.usd(item.checkoutUSD))
-                        .textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))
+                        .textStyle(.headline)
+                        .monospacedDigit()
                         .foregroundStyle(tone.ink)
                     Text(item.isEstimate ? "Estimate" : "Yours").textStyle(.caption).foregroundStyle(tone.ink2)
                 }
@@ -211,8 +220,15 @@ struct PriceEditSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Bindable var item: GroceryItem
-    @State private var price: Double = 0
-    @State private var packageG: Double = 0
+    @State private var price: Double
+    @State private var packageG: Double
+
+    /// Start values are set here, not on appear, so the stepper haptic only plays for the person's taps.
+    init(item: GroceryItem) {
+        _item = Bindable(item)
+        _price = State(initialValue: item.priceUSD)
+        _packageG = State(initialValue: item.packageG)
+    }
 
     var body: some View {
         NavigationStack {
@@ -237,17 +253,21 @@ struct PriceEditSheet: View {
             .navigationTitle(item.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    Button("Save") {
+                        Haptics.press()
+                        save()
+                    }
                         .disabled(price < 0 || packageG <= 0)
                         .accessibilityIdentifier("price.save")
                 }
             }
-        }
-        .onAppear {
-            price = item.priceUSD
-            packageG = item.packageG
         }
     }
 

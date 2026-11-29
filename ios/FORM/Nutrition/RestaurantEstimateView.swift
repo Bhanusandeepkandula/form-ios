@@ -24,6 +24,7 @@ struct RestaurantEstimateView: View {
                                     DishRow(name: dish.name, detail: rangeText(FoodRestaurant.estimate(dish)))
                                 }
                                 .buttonStyle(.plain)
+                                .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
                                 .accessibilityIdentifier("restaurant.dish.\(dish.id)")
                                 if dish.id != list.last?.id { NutritionDivider() }
                             }
@@ -36,7 +37,13 @@ struct RestaurantEstimateView: View {
             .canvasNavigationBar()
             .searchable(text: $query, prompt: "Biryani, dosa, chicken 65")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.canvasBarButton() }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                    .canvasBarButton()
+                }
             }
             .navigationDestination(for: String.self) { id in
                 if let dish = FoodRestaurant.dish(id) {
@@ -86,7 +93,7 @@ struct RestaurantQuestionsView: View {
                     ProvenanceTag(provenance: .estimated)
                 }
                 Text("\(Format.range(estimate.proteinG.lower, estimate.proteinG.upper)) g protein, \(Format.range(estimate.addedFatG.lower, estimate.addedFatG.upper)) g added fat")
-                    .textStyle(.callout).foregroundStyle(.secondary)
+                    .textStyle(.subheadline).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("restaurant.range")
@@ -114,7 +121,12 @@ struct RestaurantQuestionsView: View {
                 }
                 .pickerStyle(.menu)
                 .frame(minHeight: Size.minTouch)
-                Picker("Meal", selection: $slot) {
+                .onChange(of: eaten) { _, _ in Haptics.selection() }
+                // The haptic plays for the person's pick only, not when the sheet picks the current meal.
+                Picker("Meal", selection: Binding(get: { slot }, set: { new in
+                    Haptics.selection()
+                    slot = new
+                })) {
                     ForEach(MealSlot.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -143,7 +155,6 @@ struct RestaurantQuestionsView: View {
                     .accessibilityIdentifier("restaurant.log")
             }
         }
-        .sensoryFeedback(.success, trigger: saved)
         .onAppear {
             guard !didSetUp else { return }
             didSetUp = true
@@ -175,6 +186,7 @@ struct RestaurantQuestionsView: View {
                                  restaurantDishID: dish.id, servings: e.fractionEaten, unit: .serving,
                                  source: .restaurant, provenance: .estimated)
         store.log(draft, context: context, isDemo: model.isDemo)
+        Haptics.success()
         withAnimation(Motion.fill) { saved = true }
     }
 }

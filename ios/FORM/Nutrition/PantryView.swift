@@ -43,6 +43,7 @@ struct PantryView: View {
                         VStack(spacing: 0) {
                             ForEach(list) { item in
                                 PantryRow(item: item, onEdit: { editing = item }, onDelete: {
+                                    Haptics.warning()
                                     context.delete(item)
                                     try? context.save()
                                 })
@@ -57,7 +58,10 @@ struct PantryView: View {
         .canvasNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showAdd = true } label: { Image(systemName: "plus") }
+                Button {
+                    Haptics.tap()
+                    showAdd = true
+                } label: { Image(systemName: "plus") }
                     .canvasBarButton()
                     .accessibilityLabel("Add to pantry")
                     .accessibilityIdentifier("pantry.add")
@@ -81,12 +85,16 @@ struct PantryRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            Button(action: onEdit) {
+            Button {
+                Haptics.tap()
+                onEdit()
+            } label: {
                 HStack {
                     Text(item.name).textStyle(.body).foregroundStyle(tone.ink)
                     Spacer(minLength: Space.s)
                     Text(item.grams >= 1000 ? "\(Format.number(item.grams / 1000, decimals: 1)) kg" : "\(Format.number(item.grams)) g")
-                        .textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))
+                        .textStyle(.headline)
+                        .monospacedDigit()
                         .foregroundStyle(item.grams > 0 ? tone.ink : tone.attention)
                 }
                 .frame(minHeight: Size.minTouch)
@@ -110,7 +118,13 @@ struct PantryEditSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Bindable var item: PantryItem
-    @State private var grams: Double = 0
+    @State private var grams: Double
+
+    /// The start value is set here, not on appear, so the stepper haptic only plays for the person's taps.
+    init(item: PantryItem) {
+        _item = Bindable(item)
+        _grams = State(initialValue: item.grams)
+    }
 
     var body: some View {
         NavigationStack {
@@ -129,9 +143,15 @@ struct PantryEditSheet: View {
             .navigationTitle(item.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
+                        Haptics.press()
                         item.grams = grams
                         item.updatedAt = .now
                         try? context.save()
@@ -140,7 +160,6 @@ struct PantryEditSheet: View {
                 }
             }
         }
-        .onAppear { grams = item.grams }
     }
 }
 
@@ -168,7 +187,10 @@ struct PantryAddSheet: View {
                         NutritionAmountField(title: "Amount", value: $grams, step: 50, range: 1...50_000)
                             .accessibilityIdentifier("pantryAdd.grams")
                         if let price = store.prices(context: context, isDemo: model.isDemo).price(picked.id) {
-                            Button("Use one \(price.packageLabel), \(Format.number(price.packageGrams)) g") { grams = price.packageGrams }
+                            Button("Use one \(price.packageLabel), \(Format.number(price.packageGrams)) g") {
+                                Haptics.tap()
+                                grams = price.packageGrams
+                            }
                                 .buttonStyle(.plain)
                                 .foregroundStyle(Palette.onCanvas)
                                 .textStyle(.headline)
@@ -202,10 +224,17 @@ struct PantryAddSheet: View {
             .canvasNavigationBar()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rice, dal, oil")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.canvasBarButton() }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                    .canvasBarButton()
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
                         guard let picked else { return }
+                        Haptics.press()
                         context.insert(PantryItem(foodID: picked.id, name: picked.name, grams: grams, isDemo: model.isDemo))
                         try? context.save()
                         dismiss()
