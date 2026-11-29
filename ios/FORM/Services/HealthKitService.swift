@@ -18,6 +18,7 @@ final class HealthKitService {
         let quantities: [HKQuantityTypeIdentifier] = [
             .bodyMass, .height, .bodyFatPercentage, .leanBodyMass, .waistCircumference,
             .stepCount, .distanceWalkingRunning, .flightsClimbed, .activeEnergyBurned, .basalEnergyBurned, .appleExerciseTime,
+            .walkingSpeed,
             .heartRate, .restingHeartRate, .heartRateVariabilitySDNN, .respiratoryRate, .oxygenSaturation,
             .bloodPressureSystolic, .bloodPressureDiastolic, .bloodGlucose,
             .dietaryEnergyConsumed, .dietaryProtein, .dietaryWater,
@@ -55,6 +56,17 @@ final class HealthKitService {
     /// (HealthKit deduplicates iPhone and Watch). Days without samples are left out; a denied
     /// read looks the same as no data.
     func dailySums(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from start: Date, through end: Date) async -> [DatedValue] {
+        await daily(id, unit: unit, options: .cumulativeSum, from: start, through: end)
+    }
+
+    /// Daily averages of a discrete quantity (walking speed), one HKStatisticsCollectionQuery for
+    /// the whole range. Days without samples are left out.
+    func dailyAverages(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from start: Date, through end: Date) async -> [DatedValue] {
+        await daily(id, unit: unit, options: .discreteAverage, from: start, through: end)
+    }
+
+    private func daily(_ id: HKQuantityTypeIdentifier, unit: HKUnit, options: HKStatisticsOptions,
+                       from start: Date, through end: Date) async -> [DatedValue] {
         guard isAvailable else { return [] }
         let calendar = Calendar.current
         let from = calendar.startOfDay(for: min(start, end))
@@ -63,11 +75,12 @@ final class HealthKitService {
             type: HKQuantityType(id),
             predicate: HKQuery.predicateForSamples(withStart: from, end: to))
         let query = HKStatisticsCollectionQueryDescriptor(
-            predicate: predicate, options: .cumulativeSum, anchorDate: from,
+            predicate: predicate, options: options, anchorDate: from,
             intervalComponents: DateComponents(day: 1))
         guard let collection = try? await query.result(for: store) else { return [] }
         return collection.statistics().compactMap { stats in
-            stats.sumQuantity().map { DatedValue(date: stats.startDate, value: $0.doubleValue(for: unit)) }
+            let quantity = options.contains(.discreteAverage) ? stats.averageQuantity() : stats.sumQuantity()
+            return quantity.map { DatedValue(date: stats.startDate, value: $0.doubleValue(for: unit)) }
         }
     }
 
