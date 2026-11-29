@@ -4,7 +4,7 @@ import FormCore
 // Landing-page building blocks shared by every tab (DESIGN.md §6).
 // Short words, SF Symbols, one number per tile. Decisions come from data, never filler.
 
-/// An SF Symbol in a rounded square. The only icon container in the app.
+/// An SF Symbol at a fixed size, no background. The only icon container in the app.
 struct SymbolTile: View {
     @Environment(\.surfaceTone) private var tone
     let symbol: String
@@ -13,12 +13,10 @@ struct SymbolTile: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: size * 0.46, weight: .semibold))
+            .font(.system(size: size * 0.62, weight: .semibold))
             .symbolRenderingMode(.hierarchical)
             .foregroundStyle(tint ?? tone.accent)
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                .fill((tint ?? tone.accent).opacity(tone == .canvas ? 0.18 : 0.12)))
             .accessibilityHidden(true)
     }
 }

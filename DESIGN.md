@@ -79,7 +79,7 @@ Case: sentence case everywhere, buttons and menus included. No em dashes; end th
 9. **ProvenanceTag.** Caption, sentence case ("Estimate"), on `elevated`.
 10. **ContentStateView.** Loading, empty, offline and error states for every async section.
 
-11. **SymbolTile.** The only icon container: an SF Symbol (hierarchical) in a rounded square tinted at 12 % (panel) or 18 % (canvas).
+11. **SymbolTile.** The only icon container: an SF Symbol (hierarchical) at a fixed size, tinted, with no background shape.
 12. **StatTile / TileGrid.** Symbol, one rounded numeral, a two-word label, optional thin progress bar. Two columns.
 13. **QuickActionRow.** Three or four actions, one word each, symbol above label, on Liquid Glass (iOS 26) or a canvas track.
 14. **InsightCard.** A decision computed from data: headline says what to do (six words or fewer), evidence gives the number behind it, optional sparkline. Kinds: good (success), watch (attention), info (accent). At most three per screen, ranked by impact. Not enough data shows a short "log 3 days" state, never filler.
