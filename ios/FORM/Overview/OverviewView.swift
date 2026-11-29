@@ -72,24 +72,25 @@ struct OverviewView: View {
     /// GO-style: one round streaks button on its own row, then the greeting and one cheer line,
     /// both Title 1 in Regular so the page stays calm.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Spacer(minLength: 0)
-                GlassIconButton(systemImage: "flame.fill", accessibilityLabel: "Streaks") { showStreak = true }
-                    .disabled(context == nil)
-                    .accessibilityIdentifier("overview.streakButton")
-            }
-            VStack(alignment: .leading, spacing: Space.xs) {
+        // Greeting and the flame button on one row, centred to each other; a calmer size.
+        HStack(alignment: .center, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(greeting)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .accessibilityAddTraits(.isHeader)
                 HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                     Image(systemName: cheer.symbol).accessibilityHidden(true)
                     Text(cheer.text)
                 }
             }
-            .textStyle(TextStyle.title.regular())
+            .textStyle(TextStyle.sectionTitle.regular())
             .foregroundStyle(Palette.onCanvas)
             .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            GlassIconButton(systemImage: "flame.fill", accessibilityLabel: "Streaks") { showStreak = true }
+                .disabled(context == nil)
+                .accessibilityIdentifier("overview.streakButton")
         }
     }
 
