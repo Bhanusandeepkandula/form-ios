@@ -1,29 +1,43 @@
 import SwiftUI
+import SwiftData
+import PhotosUI
 import UIKit
 import FormCore
 
-/// The coach when it can reply. Empty: one hero, today's three numbers and four suggestions.
-/// Then a plain transcript (the person's messages in bubbles, the coach's as text on the
-/// canvas) above a pinned composer. `.backend` talks to FORM's server (proposals included);
-/// `.direct` uses the person's own OpenAI key from this iPhone and gives advice only.
+/// The coach when it can reply. GO Club layout: the canvas carries the hello (illustration,
+/// title, today's three numbers) and a white sheet rises with the conversation. The person's
+/// messages are accent bubbles; the coach's are ink text with native cards (CoachBlockViews).
+/// The composer (text, camera and photo) is pinned under the sheet and rides the keyboard.
+/// `.backend` talks to FORM's server (proposals included); `.direct` uses the person's own
+/// OpenAI key and gives advice only. A meal photo runs the scan and comes back as a meal card.
 struct CoachChatView: View {
     enum Mode {
         case backend
-        /// Carries today's app data, already filtered by the person's sharing choices.
+        /// Carries the context pack, already filtered by the person's sharing choices.
         case direct(CoachContext)
     }
 
     @Environment(AIServices.self) private var ai
+    @Environment(AppModel.self) private var model
+    @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let host: CoachHost
     let snapshot: TodaySnapshot
     var mode: Mode = .backend
-    /// Opens the meal scan from the composer's "+" menu. No menu when nil.
-    var onScan: (@MainActor () -> Void)? = nil
 
     @State private var draft = ""
     @State private var sendCount = 0
+    @State private var showCamera = false
+    @State private var showLibrary = false
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var reviewing: ReviewItem?
+    @State private var loggedCount = 0
     @FocusState private var composerFocused: Bool
+
+    private struct ReviewItem: Identifiable {
+        let id = UUID()
+        let meal: CoachBlock.Meal
+    }
 
     private var session: any CoachConversation {
         if case .direct = mode { return ai.directCoach }
@@ -39,48 +53,117 @@ struct CoachChatView: View {
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        Group {
-            if session.messages.isEmpty {
-                emptyState
-            } else {
-                transcript
+        VStack(spacing: 0) {
+            if session.messages.isEmpty { hello }
+            sheet
+        }
+        .background(Palette.canvas.ignoresSafeArea())
+        .tone(.canvas)
+        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .sensoryFeedback(.impact(weight: .light), trigger: sendCount)
+        .sensoryFeedback(.success, trigger: loggedCount)
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker(onCapture: { data in
+                showCamera = false
+                scan(data)
+            }, onCancel: { showCamera = false })
+            .ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $showLibrary, selection: $pickerItem, matching: .images)
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) { scan(data) }
+                pickerItem = nil
             }
         }
-        .tone(.canvas)
-        .background(Palette.canvas)
-        .bottomBar { composer }
-        .sensoryFeedback(.impact(weight: .light), trigger: sendCount)
+        .sheet(item: $reviewing) { item in
+            NavigationStack {
+                ScanReviewView(result: CoachPhotoScan.scanResult(from: item.meal), preview: nil, onSave: { meal in
+                    ScanHost.live(model: model, context: context).save(meal)
+                    reviewing = nil
+                    loggedCount += 1
+                }, onRetake: { reviewing = nil })
+                .navigationTitle("Review meal")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { reviewing = nil } }
+                }
+            }
+            .formSheetStyle()
+        }
     }
 
-    // MARK: Empty state
+    // MARK: Hello (empty chat)
 
-    private var emptyState: some View {
-        GeometryReader { geo in
+    private var hello: some View {
+        VStack(spacing: Space.s) {
+            if !composerFocused {
+                Image("Scenes/coach-hello")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxHeight: 180)
+                    .accessibilityHidden(true)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
+            Text("Ask your coach")
+                .textStyle(.title)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            CoachTodayStrip(snapshot: snapshot)
+            DemoBanner()
+        }
+        .padding(.horizontal, Space.gutter)
+        .padding(.bottom, Space.l)
+        .readableWidth()
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: composerFocused)
+    }
+
+    // MARK: Sheet
+
+    private var sheet: some View {
+        ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: Space.l) {
-                    Spacer(minLength: Space.l)
-                    VStack(spacing: Space.s) {
-                        CoachHeroSymbol()
-                        Text("Ask your coach")
-                            .textStyle(.title)
-                            .multilineTextAlignment(.center)
-                            .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: Space.l) {
+                    if session.messages.isEmpty {
+                        PromptGrid(prompts: CoachPrompt.all) { send($0.text) }
+                    } else {
+                        transcript
                     }
-                    VStack(spacing: Space.xs) {
-                        CoachTodayStrip(snapshot: snapshot)
-                        DemoBanner()
+                    if unreachable {
+                        CoachTodayStrip(snapshot: snapshot, identifier: "coach.unreachable").tone(.canvas)
+                            .padding(.vertical, Space.xs)
+                            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Palette.canvas))
                     }
-                    Spacer(minLength: Space.l)
-                    PromptGrid(prompts: CoachPrompt.all) { send($0.text) }
+                    Text("FORM's coach can be wrong and isn't medical advice.")
+                        .textStyle(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("coach.disclaimer")
+                    Color.clear.frame(height: 1).id("bottom")
                 }
                 .padding(.horizontal, Space.gutter)
-                .padding(.bottom, Space.s)
-                .frame(maxWidth: .infinity, minHeight: geo.size.height)
+                .padding(.top, Space.l)
+                .padding(.bottom, Space.m)
+                .readableWidth()
             }
             .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(session.messages.isEmpty ? .top : .bottom)
+            .dismissesKeyboardOnTap()
+            .funFactFooter(.coach)
+            .onChange(of: session.messages.last?.text) { scrollToBottom(proxy) }
+            .onChange(of: session.messages.last?.cards.count) { scrollToBottom(proxy) }
+            .onChange(of: session.messages.count) { scrollToBottom(proxy) }
+            .onChange(of: composerFocused) { _, focused in if focused { scrollToBottom(proxy) } }
         }
+        .tone(.panel)
+        .background(
+            UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet, style: .continuous)
+                .fill(Palette.surface)
+                .ignoresSafeArea(edges: .bottom)
+        )
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet, style: .continuous))
     }
 
     // MARK: Transcript
@@ -99,35 +182,20 @@ struct CoachChatView: View {
     }
 
     private var transcript: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: Space.l) {
-                    let lastID = session.messages.last?.id
-                    ForEach(rows) { row in
-                        VStack(alignment: .leading, spacing: Space.m) {
-                            if row.layout.showsDayDivider {
-                                DayDivider(date: row.message.createdAt)
-                            }
-                            MessageRow(message: row.message, host: host, isStreaming: session.isStreaming,
-                                       startsRun: row.layout.startsRun, isLatest: row.id == lastID,
-                                       onRetry: { retry(row.message.id) })
-                        }
-                        .id(row.id)
+        LazyVStack(alignment: .leading, spacing: Space.l) {
+            let lastID = session.messages.last?.id
+            ForEach(rows) { row in
+                VStack(alignment: .leading, spacing: Space.m) {
+                    if row.layout.showsDayDivider {
+                        DayDivider(date: row.message.createdAt)
                     }
-                    if unreachable {
-                        CoachTodayStrip(snapshot: snapshot, identifier: "coach.unreachable")
-                    }
-                    Color.clear.frame(height: 1).id("bottom")
+                    MessageRow(message: row.message, host: host, isStreaming: session.isStreaming,
+                               startsRun: row.layout.startsRun, isLatest: row.id == lastID,
+                               onRetry: { retry(row.message.id) }, onReply: { send($0) },
+                               onReviewMeal: { reviewing = ReviewItem(meal: $0) })
                 }
-                .padding(.horizontal, Space.gutter)
-                .padding(.top, Space.s)
-                .padding(.bottom, Space.m)
+                .id(row.id)
             }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(.bottom)
-            .onChange(of: session.messages.last?.text) { scrollToBottom(proxy) }
-            .onChange(of: session.messages.count) { scrollToBottom(proxy) }
         }
     }
 
@@ -135,21 +203,24 @@ struct CoachChatView: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: Space.xs) {
-            if let onScan {
-                Menu {
-                    Button("Scan a meal", systemImage: "camera.viewfinder", action: onScan)
-                        .accessibilityIdentifier("coach.attach.scan")
-                } label: {
-                    Label("Add", systemImage: "plus")
-                        .labelStyle(.iconOnly)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Palette.onCanvas)
-                        .frame(width: Size.minTouch, height: Size.minTouch)
-                        .modifier(ComposerGlassCircle())
-                        .contentShape(Circle())
-                }
-                .accessibilityIdentifier("coach.attach")
+            Menu {
+                Button("Take a photo", systemImage: "camera") { showCamera = true }
+                    .disabled(!CameraPicker.isAvailable)
+                    .accessibilityIdentifier("coach.attach.camera")
+                Button("Choose a photo", systemImage: "photo.on.rectangle") { showLibrary = true }
+                    .accessibilityIdentifier("coach.attach.library")
+            } label: {
+                Label("Add a meal photo", systemImage: "camera.fill")
+                    .labelStyle(.iconOnly)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Palette.ink)
+                    .frame(width: Size.minTouch, height: Size.minTouch)
+                    .background(Circle().fill(Palette.elevated))
+                    .contentShape(Circle())
             }
+            .disabled(session.isStreaming)
+            .accessibilityHint("Scans the meal and shows an estimate to review")
+            .accessibilityIdentifier("coach.attach")
 
             HStack(alignment: .bottom, spacing: 0) {
                 TextField("Message", text: $draft, axis: .vertical)
@@ -159,7 +230,6 @@ struct CoachChatView: View {
                     .submitLabel(.send)
                     .onSubmit { send(draft) }
                     .foregroundStyle(Palette.ink)
-                    .tint(Palette.panelAccent)
                     .padding(.leading, Space.m)
                     .padding(.vertical, Space.s - 1)
                     .accessibilityLabel("Message the coach")
@@ -167,9 +237,15 @@ struct CoachChatView: View {
                 sendButton
             }
             .frame(minHeight: Size.minTouch)
-            .background(RoundedRectangle(cornerRadius: Size.minTouch / 2, style: .continuous).fill(Palette.surface))
+            .background(RoundedRectangle(cornerRadius: Size.minTouch / 2, style: .continuous).fill(Palette.elevated))
         }
+        .padding(.horizontal, Space.gutter)
         .padding(.vertical, Space.xs)
+        .readableWidth()
+        .frame(maxWidth: .infinity)
+        .background(Palette.surface.ignoresSafeArea(edges: .bottom))
+        .tone(.panel)
+        .tint(Palette.panelAccent)
     }
 
     private static let stopInputLabels: [String] = ["Stop", "Stop reply"]
@@ -188,7 +264,7 @@ struct CoachChatView: View {
                 .foregroundStyle(enabled ? Palette.onPanelAccent : Palette.inkTertiary)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 34, height: 34)
-                .background(Circle().fill(enabled ? Palette.panelAccent : Palette.elevated))
+                .background(Circle().fill(enabled ? Palette.panelAccent : Palette.hairline))
                 .frame(width: Size.minTouch, height: Size.minTouch)
                 .contentShape(Circle())
         }
@@ -209,10 +285,11 @@ struct CoachChatView: View {
         sendCount += 1
         switch mode {
         case .backend:
+            let lite = ai.openAI.isLite
             Task {
                 // A consent given a moment ago must reach the server before the message does.
                 await ai.ensureConsentSynced()
-                ai.coach.send(trimmed)
+                ai.coach.send(trimmed, lite: lite)
             }
         case .direct(let context):
             ai.directCoach.send(trimmed, context: context)
@@ -222,13 +299,20 @@ struct CoachChatView: View {
     private func retry(_ id: UUID) {
         switch mode {
         case .backend:
+            let lite = ai.openAI.isLite
             Task {
                 await ai.ensureConsentSynced()
-                ai.coach.retry(id)
+                ai.coach.retry(id, lite: lite)
             }
         case .direct(let context):
             ai.directCoach.retry(id, context: context)
         }
+    }
+
+    private func scan(_ photo: Data) {
+        sendCount += 1
+        let services = ai
+        session.scanPhoto(photo) { try await services.scanMealPhoto($0) }
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {
@@ -252,10 +336,9 @@ struct CoachPrompt: Identifiable, Sendable {
 
     static let all = [
         CoachPrompt(id: "eat", symbol: "fork.knife", title: "What to eat now", text: "What should I eat now?"),
-        CoachPrompt(id: "workout", symbol: "dumbbell", title: "Adjust my workout",
-                    text: "How should I adjust today's workout?"),
-        CoachPrompt(id: "track", symbol: "chart.line.uptrend.xyaxis", title: "Am I on track", text: "Am I on track?"),
-        CoachPrompt(id: "sleep", symbol: "moon.zzz", title: "Sleep tips", text: "Any sleep tips for tonight?"),
+        CoachPrompt(id: "track", symbol: "chart.bar.fill", title: "How's my week", text: "How did my week go across steps, food, water, exercise and sleep?"),
+        CoachPrompt(id: "workout", symbol: "flame.fill", title: "Adjust my workout", text: "How should I adjust today's workout?"),
+        CoachPrompt(id: "sleep", symbol: "moon.zzz.fill", title: "Sleep tips", text: "Any sleep tips for tonight?"),
     ]
 }
 
@@ -277,20 +360,18 @@ private struct PromptGrid: View {
                     Label {
                         Text(prompt.title)
                             .textStyle(.callout)
-                            .foregroundStyle(Palette.onCanvas)
+                            .foregroundStyle(Palette.ink)
                             .multilineTextAlignment(.leading)
                             .lineLimit(2)
                     } icon: {
                         Image(systemName: prompt.symbol)
                             .font(.body.weight(.semibold))
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(Palette.volt)
+                            .foregroundStyle(Palette.panelAccent)
                     }
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, Space.xs)
                     .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
-                        .fill(Palette.onCanvas.opacity(0.12)))
+                    .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.elevated))
                     .contentShape(RoundedRectangle(cornerRadius: Radius.well, style: .continuous))
                 }
                 .buttonStyle(PressScaleStyle())
@@ -320,14 +401,17 @@ private struct PressScaleStyle: ButtonStyle {
 
 private struct MessageRow: View {
     @Environment(AIServices.self) private var ai
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let message: ChatMessage
     let host: CoachHost
     let isStreaming: Bool
     /// First coach message in a run: shows the avatar.
     let startsRun: Bool
-    /// The newest message: a finished reply shows Copy and Share under it.
+    /// The newest message: a finished reply shows Copy and Share, and its quick replies work.
     let isLatest: Bool
     let onRetry: @MainActor () -> Void
+    let onReply: @MainActor (String) -> Void
+    let onReviewMeal: @MainActor (CoachBlock.Meal) -> Void
 
     var body: some View {
         switch message.role {
@@ -336,30 +420,34 @@ private struct MessageRow: View {
         }
     }
 
-    /// Bubble on the right, at most 80 % of the width.
+    /// Accent bubble on the right, at most 80 % of the width.
     private var userBubble: some View {
         VStack(alignment: .trailing, spacing: Space.xs) {
-            Text(message.text)
-                .textStyle(.body)
-                .foregroundStyle(Palette.onCanvas)
-                .padding(.horizontal, Space.m)
-                .padding(.vertical, Space.s - 2)
-                .background(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).fill(Palette.canvasTrack))
-                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous))
-                .contextMenu { MessageMenu(text: message.text) }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .containerRelativeFrame(.horizontal, alignment: .trailing) { length, _ in length * 0.8 }
+            Label {
+                Text(message.text).textStyle(.body)
+            } icon: {
+                if message.isPhoto == true { Image(systemName: "camera.fill") }
+            }
+            .labelStyle(BubbleLabelStyle(showsIcon: message.isPhoto == true))
+            .foregroundStyle(Palette.onPanelAccent)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.s - 2)
+            .background(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).fill(Palette.panelAccent))
+            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous))
+            .contextMenu { MessageMenu(text: message.text) }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .containerRelativeFrame(.horizontal, alignment: .trailing) { length, _ in length * 0.8 }
             if let notice = message.safetyNotice {
                 Notice(text: notice, isAttention: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("You said, \(message.text)")
+        .accessibilityLabel(message.isPhoto == true ? "You sent a meal photo" : "You said, \(message.text)")
         .accessibilityAction(named: "Copy") { UIPasteboard.general.string = message.text }
     }
 
-    /// Plain text on the canvas with a small avatar, like modern assistant apps.
+    /// Ink text on the white sheet with a small avatar, then the cards.
     private var coachReply: some View {
         HStack(alignment: .top, spacing: Space.s) {
             CoachAvatar()
@@ -367,8 +455,26 @@ private struct MessageRow: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 if !message.text.isEmpty {
                     CoachReplyText(text: message.text)
-                } else if message.status == .streaming {
+                        .contentShape(.contextMenuPreview, Rectangle())
+                        .contextMenu { MessageMenu(text: message.text) }
+                        .accessibilityAction(named: "Copy") { UIPasteboard.general.string = message.text }
+                }
+                if message.status == .streaming, message.text.isEmpty || message.toolStatus != nil {
                     TypingIndicator(status: message.toolStatus)
+                }
+
+                if !message.cards.isEmpty {
+                    CoachBlocksView(blocks: message.cards, isLatest: isLatest && !isStreaming,
+                                    onReply: onReply, onReviewMeal: onReviewMeal)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
+
+                ForEach(message.proposalIDs, id: \.self) { id in
+                    if let record = ai.coach.record(for: id) {
+                        ProposalCardView(record: record,
+                                         onAccept: { accept(id) },
+                                         onReject: { Task { await ai.rejectProposal(id) } })
+                    }
                 }
 
                 switch message.status {
@@ -376,8 +482,8 @@ private struct MessageRow: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Label(message.errorMessage ?? "The coach couldn't reply.", systemImage: "exclamationmark.triangle.fill")
                             .textStyle(.callout)
-                            .foregroundStyle(Palette.attentionOnCanvas)
-                        retryButton
+                            .foregroundStyle(Palette.attention)
+                        if message.isPhoto != true { retryButton }
                     }
                 case .cancelled:
                     HStack(spacing: Space.s) {
@@ -389,19 +495,10 @@ private struct MessageRow: View {
                         ReplyActions(text: message.text)
                     }
                 case .streaming:
-                    if let tool = message.toolStatus, !message.text.isEmpty {
-                        Text(tool).textStyle(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-
-                ForEach(message.proposalIDs, id: \.self) { id in
-                    if let record = ai.coach.record(for: id) {
-                        ProposalCardView(record: record,
-                                         onAccept: { accept(id) },
-                                         onReject: { Task { await ai.rejectProposal(id) } })
-                    }
+                    EmptyView()
                 }
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: message.cards.count)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
@@ -411,7 +508,7 @@ private struct MessageRow: View {
         Button(action: onRetry) {
             Label("Try again", systemImage: "arrow.clockwise")
                 .textStyle(.callout)
-                .foregroundStyle(Palette.volt)
+                .foregroundStyle(Palette.panelAccent)
                 .frame(minHeight: Size.minTouch)
                 .contentShape(Rectangle())
         }
@@ -431,50 +528,27 @@ private struct MessageRow: View {
     }
 }
 
-/// A coach reply as Markdown on the canvas. Its own view so a finished reply isn't re-parsed
-/// while a newer one streams; new text fades in as it arrives.
-private struct CoachReplyText: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let text: String
-
-    var body: some View {
-        Text(CoachText.render(text))
-            .textStyle(.body)
-            .foregroundStyle(Palette.onCanvas)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentTransition(.opacity)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: text)
-            .contentShape(.contextMenuPreview, Rectangle())
-            .contextMenu { MessageMenu(text: text) }
-            .accessibilityAction(named: "Copy", copy)
-    }
-
-    private func copy() { UIPasteboard.general.string = text }
-}
-
-/// The composer's round control: Liquid Glass on iOS 26, a canvas track before.
-private struct ComposerGlassCircle: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: Circle())
-        } else {
-            content.background(Circle().fill(Palette.canvasTrack))
+/// The photo bubble shows a camera symbol before its text; plain bubbles show text only.
+private struct BubbleLabelStyle: LabelStyle {
+    let showsIcon: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Space.xs) {
+            if showsIcon { configuration.icon }
+            configuration.title
         }
     }
 }
 
 /// The coach's small mark beside the first message of a run.
 private struct CoachAvatar: View {
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 26
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 28
 
     var body: some View {
         Image(systemName: "sparkles")
             .font(.system(size: size * 0.5, weight: .bold))
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(Palette.volt)
+            .foregroundStyle(Palette.onPanelAccent)
             .frame(width: size, height: size)
-            .background(Circle().fill(Palette.canvasTrack))
+            .background(Circle().fill(Palette.panelAccent))
             .accessibilityHidden(true)
     }
 }
@@ -489,7 +563,8 @@ private struct MessageMenu: View {
     }
 }
 
-/// Three dots taking turns while the coach thinks; still with Reduce Motion.
+/// Three soft dots breathing in turn while the coach thinks (or what it's checking); still
+/// with Reduce Motion.
 private struct TypingIndicator: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var status: String?
@@ -502,7 +577,7 @@ private struct TypingIndicator: View {
                 PhaseAnimator([0, 1, 2]) { phase in
                     dots(active: phase)
                 } animation: { _ in
-                    .easeInOut(duration: 0.32)
+                    .easeInOut(duration: 0.45)
                 }
             }
             if let status {
@@ -512,16 +587,16 @@ private struct TypingIndicator: View {
         .frame(minHeight: 26, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(status ?? "Coach is typing")
+        .accessibilityIdentifier("coach.typing")
     }
 
     private func dots(active: Int?) -> some View {
         HStack(spacing: 5) {
             ForEach(0..<3, id: \.self) { index in
                 Circle()
-                    .fill(Palette.onCanvas)
+                    .fill(Palette.panelAccent)
                     .frame(width: 7, height: 7)
-                    .opacity(active == nil || active == index ? 0.95 : 0.35)
-                    .scaleEffect(active == index ? 1.2 : 1)
+                    .opacity(active == nil || active == index ? 0.9 : 0.3)
             }
         }
     }
@@ -586,7 +661,7 @@ private struct DayDivider: View {
     var body: some View {
         Text(title)
             .textStyle(.caption)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, Space.xxs)
             .accessibilityAddTraits(.isHeader)

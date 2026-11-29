@@ -4,6 +4,7 @@ import FormCore
 /// A meal photo sent in the chat. It runs the same scan pipeline as Scan (downsample without
 /// metadata, then FORM's server or the person's own key) and comes back as a meal card the
 /// person reviews and logs. The photo is never kept; nothing is logged without the review.
+@MainActor
 enum CoachPhotoScan {
     struct Failure: Error { let message: String }
 

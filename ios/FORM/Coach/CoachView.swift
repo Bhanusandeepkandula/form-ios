@@ -11,8 +11,20 @@ struct CoachView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \MealLog.slot) private var allMeals: [MealLog]
     @Query(sort: \WeightLog.date) private var weightLogs: [WeightLog]
+    // The context pack covers 28 days; older logs are never read here.
+    @Query private var water: [WaterLog]
+    @Query private var workouts: [WorkoutSessionRecord]
+    @Query private var sleep: [SleepEntry]
 
     let host: CoachHost
+
+    init(host: CoachHost) {
+        self.host = host
+        let since = Calendar.current.date(byAdding: .day, value: -29, to: .now) ?? .distantPast
+        _water = Query(filter: #Predicate<WaterLog> { $0.date >= since })
+        _workouts = Query(filter: #Predicate<WorkoutSessionRecord> { $0.startedAt >= since })
+        _sleep = Query(filter: #Predicate<SleepEntry> { $0.night >= since })
+    }
 
     @Environment(\.modelContext) private var context
 
@@ -23,7 +35,7 @@ struct CoachView: View {
     /// One presentation at a time.
     enum CoachSheet: String, Identifiable {
         /// `diagnostics` is reachable only from the debug menu.
-        case keySettings, privacy, scan, diagnostics
+        case keySettings, privacy, diagnostics
         var id: String { rawValue }
     }
 
@@ -104,9 +116,9 @@ struct CoachView: View {
         case .offline:
             CoachFallbackView(snapshot: snapshot, reason: .offline)
         case .ready:
-            CoachChatView(host: host, snapshot: snapshot, mode: .backend, onScan: { sheet = .scan })
+            CoachChatView(host: host, snapshot: snapshot, mode: .backend)
         case .direct:
-            CoachChatView(host: host, snapshot: snapshot, mode: .direct(directContext), onScan: { sheet = .scan })
+            CoachChatView(host: host, snapshot: snapshot, mode: .direct(directContext))
         }
     }
 
@@ -181,8 +193,6 @@ struct CoachView: View {
                     }
             }
             .formSheet()
-        case .scan:
-            ScanFlowView(host: .live(model: model, context: context)).formSheet(detents: [.large])
         case .diagnostics:
             #if DEBUG
             NavigationStack { APIDiagnosticsView() }
@@ -202,14 +212,28 @@ struct CoachView: View {
         var meals: [MealEntry]
         var steps: Double?
         var weightKg: Double?
+        var waterMl: Double
+        var exerciseMinutes: Double
+        var sleepMinutes: Double?
         var consent: AIConsent
         var signedIn: Bool
         var online: Bool
     }
 
-    /// Today's app data for the on-device coach, filtered by the person's sharing choices.
+    /// The context pack for the on-device coach, filtered by the person's sharing choices.
     private var directContext: CoachContext {
-        CoachContext.make(model: model, consent: ai.consent.consent, mealsToday: todaysMeals, weighIns: weightLogs)
+        CoachContext.make(model: model, consent: ai.consent.consent, meals: allMeals, weighIns: weightLogs, water: water,
+                          workouts: workouts, sleep: sleep)
+    }
+
+    /// Today's water, completed exercise and last night's sleep, for the server's daily summary.
+    private var todayTotals: (water: Double, exercise: Double, sleep: Double?) {
+        let calendar = Calendar.current, demo = model.isDemo
+        let drunk = water.filter { $0.isDemo == demo && calendar.isDateInToday($0.date) }.map(\.ml).reduce(0, +)
+        let exercise = workouts.filter { $0.isDemo == demo && $0.status == .completed && calendar.isDateInToday($0.startedAt) }
+            .compactMap { w in w.endedAt.map { max(0, $0.timeIntervalSince(w.startedAt) - w.pausedSeconds) / 60 } }.reduce(0, +)
+        let night = sleep.filter { $0.isDemo == demo && calendar.isDateInToday($0.night) }.compactMap(\.asleepMinutes).max()
+        return (drunk, exercise, night)
     }
 
     private var todaysWeight: WeightLog? {
@@ -217,14 +241,18 @@ struct CoachView: View {
     }
 
     private var syncKey: SyncKey {
-        SyncKey(profile: model.profile, meals: todaysMeals, steps: snapshot.stepsToday, weightKg: todaysWeight?.kg,
-                consent: ai.consent.consent, signedIn: ai.auth.isSignedIn, online: ai.network.isOnline)
+        let totals = todayTotals
+        return SyncKey(profile: model.profile, meals: todaysMeals, steps: snapshot.stepsToday, weightKg: todaysWeight?.kg,
+                       waterMl: totals.water, exerciseMinutes: totals.exercise, sleepMinutes: totals.sleep,
+                       consent: ai.consent.consent, signedIn: ai.auth.isSignedIn, online: ai.network.isOnline)
     }
 
     private func sync() async {
         let weight = todaysWeight.map { (kg: $0.kg, fromHealth: $0.sourceRaw == WeightLog.Source.healthKit.rawValue) }
+        let totals = todayTotals
         await ai.syncCoachData(profile: model.profile, mealsToday: todaysMeals, stepsToday: snapshot.stepsToday,
-                               weightToday: weight, isDemo: model.isDemo)
+                               weightToday: weight, waterMl: totals.water, exerciseMinutes: totals.exercise,
+                               sleepMinutes: totals.sleep, isDemo: model.isDemo)
     }
 }
 

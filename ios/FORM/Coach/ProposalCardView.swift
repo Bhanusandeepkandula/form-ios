@@ -44,13 +44,13 @@ struct ProposalCardView: View {
             if let warning = proposal.warnings.first {
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
                     .textStyle(.footnote)
-                    .foregroundStyle(Palette.attentionOnCanvas)
+                    .foregroundStyle(Palette.attention)
                     .lineLimit(2)
             }
 
             if status == .pending, let onAccept, let onReject {
                 if let note = record.note {
-                    Text(note).textStyle(.footnote).foregroundStyle(Palette.attentionOnCanvas)
+                    Text(note).textStyle(.footnote).foregroundStyle(Palette.attention)
                 }
                 HStack(spacing: Space.xs) {
                     ProposalAcceptButton(action: onAccept)
@@ -77,8 +77,10 @@ struct ProposalCardView: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.well + 4, style: .continuous).fill(Palette.onCanvas.opacity(0.1)))
-        .tone(.canvas)
+        // A lilac card on the chat's white sheet: ink text in light and dark, like every pastel.
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Pastel.lilac.color))
+        .tone(.panel)
+        .environment(\.colorScheme, .light)
         .sheet(isPresented: $showDetails) {
             ProposalDetailSheet(record: record, onAccept: onAccept, onReject: onReject)
                 .formSheet(detents: [.medium, .large])
@@ -89,7 +91,7 @@ struct ProposalCardView: View {
     }
 }
 
-/// Volt capsule, the one primary action on a proposal.
+/// Accent capsule, the one primary action on a proposal (on a pastel, so the panel accent).
 private struct ProposalAcceptButton: View {
     let action: @MainActor () -> Void
 
@@ -97,10 +99,10 @@ private struct ProposalAcceptButton: View {
         Button(action: action) {
             Text("Accept")
                 .textStyle(.headline)
-                .foregroundStyle(Palette.onVolt)
+                .foregroundStyle(Palette.onPanelAccent)
                 .padding(.horizontal, Space.l)
                 .frame(minHeight: Size.minTouch)
-                .background(Capsule().fill(Palette.volt))
+                .background(Capsule().fill(Palette.panelAccent))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
