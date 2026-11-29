@@ -11,22 +11,22 @@ struct UserRecipeGridCard: View {
 
     var body: some View {
         let photo = RecipePhotoCache.image(recipe.imageFileName)
-        RecipeTile<AnyView>(title: recipe.name,
+        RecipeTile(title: recipe.name,
                             meta: RecipeTileStyle.meta(kcal: recipe.kcal, proteinG: recipe.proteinG, minutes: recipe.cookMinutes),
                             pastel: RecipeTileStyle.pastel(for: recipe.name),
                             badge: "sparkles",
                             fillsArt: photo != nil) {
             if let photo {
-                AnyView(Image(uiImage: photo)
+                Image(uiImage: photo)
                     .resizable()
                     .scaledToFill()
                     .frame(height: 120)
                     .frame(maxWidth: .infinity)
                     .clipped()
                     .overlay(alignment: .bottomLeading) { AIImageTag().padding(Space.xs) }
-                    .accessibilityHidden(true))
+                    .accessibilityHidden(true)
             } else {
-                AnyView(UserRecipeArt(recipe: recipe, size: 128, showsLabel: false))
+                UserRecipeArt(recipe: recipe, size: 128, showsLabel: false)
             }
         }
         .accessibilityLabel(UserRecipeText.label(recipe))
@@ -119,6 +119,15 @@ struct UserRecipeDetailView: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .dismissesKeyboardOnTap()
+        // Same close as the built-in recipe page.
+        .overlay(alignment: .topTrailing) {
+            GlassIconButton(systemImage: "xmark", accessibilityLabel: "Close") {
+                commitName()
+                dismiss()
+            }
+            .padding(Space.m)
+            .accessibilityIdentifier("userRecipe.close")
+        }
         .bottomBar {
             PrimaryButton(title: "Log it") { logging = true }
                 .accessibilityIdentifier("userRecipe.log")
