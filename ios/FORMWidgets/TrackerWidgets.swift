@@ -14,6 +14,7 @@ struct FoodWidget: Widget { var body: some WidgetConfiguration { TrackerWidget(t
 struct ExerciseWidget: Widget { var body: some WidgetConfiguration { TrackerWidget(tracker: .exercise).body } }
 struct SleepWidget: Widget { var body: some WidgetConfiguration { TrackerWidget(tracker: .sleep).body } }
 
+@MainActor
 struct TrackerWidget {
     let tracker: WidgetTracker
 

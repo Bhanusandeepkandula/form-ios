@@ -30,7 +30,15 @@ workflows:
             -derivedDataPath build/dd \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             2>&1 | tee build/xcodebuild.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
-          grep -q "BUILD SUCCEEDED" build/xcodebuild.log
+          if grep -q "BUILD SUCCEEDED" build/xcodebuild.log; then exit 0; fi
+          # Xcode stops at the first failing target. Type-check the app and widget sources against the
+          # iOS SDK too, so one run lists every error (diagnostic only, saved as typecheck.log).
+          PROD=build/dd/Build/Products/Release-iphoneos
+          TC="xcrun -sdk iphoneos swiftc -typecheck -target arm64-apple-ios18.0 -swift-version 6 -I $PROD -F $PROD"
+          { echo "== FORM"; $TC $(find FORM -name '*.swift') 2>&1;
+            echo "== FORMWidgets"; $TC -application-extension $(find FORMWidgets FORM/Platform/Shared -name '*.swift') 2>&1; } > build/typecheck.log || true
+          grep -c "error:" build/typecheck.log || true
+          exit 1
       - name: Embed entitlements (ad-hoc) and package IPA
         script: |
           cd ios
@@ -63,3 +71,4 @@ workflows:
       - ios/build/FORM.ipa
       - ios/build/FORM-no-watch.ipa
       - ios/build/xcodebuild.log
+      - ios/build/typecheck.log
