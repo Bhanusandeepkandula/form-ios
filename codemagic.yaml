@@ -1,0 +1,65 @@
+# Codemagic (free plan) build of the Sideloadly IPA, same steps as .github/workflows/sideload-ipa.yml.
+# Runs on every push to revamp/v4, or start it by hand in Codemagic.
+workflows:
+  sideload-ipa:
+    name: Sideload IPA (free Apple ID)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: revamp/v4
+          include: true
+    scripts:
+      - name: Generate project
+        script: |
+          cd ios
+          brew install xcodegen
+          xcodegen generate
+      - name: Build for device (unsigned)
+        script: |
+          cd ios
+          mkdir -p build
+          set -o pipefail
+          xcodebuild build \
+            -project FORM.xcodeproj -scheme FORM -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | tee build/xcodebuild.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build/xcodebuild.log
+      - name: Embed entitlements (ad-hoc) and package IPA
+        script: |
+          cd ios
+          APP=build/dd/Build/Products/Release-iphoneos/FORM.app
+          WIDGET="$APP/PlugIns/FORMWidgets.appex"
+          WATCH="$APP/Watch/FORMWatch.app"
+          COMPLICATIONS="$WATCH/PlugIns/FORMWatchComplications.appex"
+          cat > build/widget.entitlements <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>com.apple.security.application-groups</key><array><string>group.app.form.coach</string></array>
+          </dict></plist>
+          PLIST
+          # Sign inside-out: nested bundles first, the app last.
+          if [ -d "$COMPLICATIONS" ]; then codesign -f -s - --entitlements build/widget.entitlements "$COMPLICATIONS"; fi
+          if [ -d "$WATCH" ]; then codesign -f -s - --entitlements build/widget.entitlements "$WATCH"; fi
+          if [ -d "$WIDGET" ]; then codesign -f -s - --entitlements build/widget.entitlements "$WIDGET"; fi
+          codesign -f -s - --entitlements FORM/Support/FORM-Sideload.entitlements "$APP"
+          codesign --verify --deep --strict "$APP" || echo "codesign --verify failed; Sideloadly re-signs anyway"
+          mkdir -p build/ipa/Payload && cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../FORM.ipa Payload)
+          # Fallback without the watch app, in case a free Apple ID can't install the nested watch app.
+          mkdir -p build/ipa-nowatch/Payload && cp -R "$APP" build/ipa-nowatch/Payload/
+          rm -rf build/ipa-nowatch/Payload/FORM.app/Watch
+          codesign -f -s - --entitlements FORM/Support/FORM-Sideload.entitlements build/ipa-nowatch/Payload/FORM.app
+          (cd build/ipa-nowatch && zip -qry ../FORM-no-watch.ipa Payload)
+          ls -lh build/FORM.ipa build/FORM-no-watch.ipa
+    artifacts:
+      - ios/build/FORM.ipa
+      - ios/build/FORM-no-watch.ipa
+      - ios/build/xcodebuild.log
