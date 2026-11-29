@@ -1,0 +1,96 @@
+[Today] XCUIAccessibilityAuditType(rawValue: 4), Hit area is too small, Attributes: Other, 0x10647c000, {{178.0, 648.7}, {46.0, 6.0}}, identifier: 'today.pages', label: 'Energy card', value: 1 of 3
+Element subtree:
+ →Other, 0x10647c
+[Today] XCUIAccessibilityAuditType(rawValue: 1), Contrast nearly passed, Attributes: StaticText, 0x10735e6c0, {{155.0, 72.0}, {92.0, 24.3}}, identifier: 'demo.banner', label: 'Sample data'
+Element subtree:
+ →StaticText, 0x10735e6c0, 
+[Today] XCUIAccessibilityAuditType(rawValue: 1), Contrast failed, Attributes: StaticText, 0x10647ca00, {{50.1, 814.5}, {21.3, 14.3}}, label: 'Log'
+Element subtree:
+ →StaticText, 0x10647ca00, {{50.1, 814.5}, {21.3, 14.3}}, labe
+[Today] XCUIAccessibilityAuditType(rawValue: 1), Contrast failed, Attributes: StaticText, 0x10647cdc0, {{137.2, 814.5}, {34.3, 14.3}}, label: 'Water'
+Element subtree:
+ →StaticText, 0x10647cdc0, {{137.2, 814.5}, {34.3, 14.3}}, 
+[Today] XCUIAccessibilityAuditType(rawValue: 1), Contrast failed, Attributes: StaticText, 0x10647d180, {{229.6, 814.5}, {36.3, 14.3}}, label: 'Weigh'
+Element subtree:
+ →StaticText, 0x10647d180, {{229.6, 814.5}, {36.3, 14.3}}, 
+[Today] XCUIAccessibilityAuditType(rawValue: 1), Contrast failed, Attributes: StaticText, 0x10647d540, {{317.1, 814.5}, {48.7, 14.3}}, label: 'Workout'
+Element subtree:
+ →StaticText, 0x10647d540, {{317.1, 814.5}, {48.7, 14.3}}
+[Today] XCUIAccessibilityAuditType(rawValue: 65536), Dynamic Type font sizes are partially unsupported, Attributes: StaticText, 0x1073f5a40, {{205.3, 217.2}, {22.7, 18.0}}, label: 'PM'
+Element subtree:
+ →StaticText, 0x1073f5a40, {{205.3, 217.2}, {22.7, 18.0}}, lab
+[Today] XCUIAccessibilityAuditType(rawValue: 65536), Dynamic Type font sizes are partially unsupported, Attributes: StaticText, 0x1073f7e80, {{267.7, 498.7}, {49.7, 20.3}}, label: '3,627'
+Element subtree:
+ →StaticText, 0x1073f7e80, {{267.7, 498.7}, {49.7, 20.3}}, 
+[Today] XCUIAccessibilityAuditType(rawValue: 65536), Dynamic Type font sizes are partially unsupported, Attributes: StaticText, 0x1073f5b80, {{260.0, 210.5}, {63.3, 26.3}}, label: '08:00'
+Element subtree:
+ →StaticText, 0x1073f5b80, {{260.0, 210.5}, {63.3, 26.3}}, 
+[Today] XCUIAccessibilityAuditType(rawValue: 65536), Dynamic Type font sizes are partially unsupported, Attributes: StaticText, 0x1073f5900, {{140.0, 210.5}, {63.3, 26.3}}, label: '07:00'
+Element subtree:
+ →StaticText, 0x1073f5900, {{140.0, 210.5}, {63.3, 26.3}}, 
+[Today] XCUIAccessibilityAuditType(rawValue: 65536), Dynamic Type font sizes are partially unsupported, Attributes: StaticText, 0x1073f75c0, {{93.0, 503.2}, {24.3, 15.7}}, label: 'kcal'
+Element subtree:
+ →StaticText, 0x1073f75c0, {{93.0, 503.2}, {24.3, 15.7}}, lab
+[Today] XCUIAccessibilityAuditType(rawValue: 65536), Dynamic Type font sizes are partially unsupported, Attributes: StaticText, 0x10735d2c0, {{155.0, 72.0}, {92.0, 24.3}}, identifier: 'demo.banner', label: 'Sample data'
+Element subtree:
+ →StaticText, 0x10735d2c0, 
+[Today] XCUIAccessibilityAuditType(rawValue: 65536), Dynamic Type font sizes are partially unsupported, Attributes: StaticText, 0x1073f5cc0, {{325.3, 217.2}, {22.7, 18.0}}, label: 'PM'
+Element subtree:
+ →StaticText, 0x1073f5cc0, {{325.3, 217.2}, {22.7, 18.0}}, lab
+[Today] XCUIAccessibilityAuditType(rawValue: 65536), Dynamic Type font sizes are partially unsupported, Attributes: StaticText, 0x10647c000, {{321.3, 502.7}, {33.3, 15.7}}, label: 'steps'
+Element subtree:
+ →StaticText, 0x10647c000, {{321.3, 502.7}, {33.3, 15.7}}, 
+[Today] XCUIAccessibilityAuditType(rawValue: 65536), Dynamic Type font sizes are partially unsupported, Attributes: StaticText, 0x1073f7ac0, {{178.7, 502.8}, {54.3, 15.7}}, label: 'g protein'
+Element subtree:
+ →StaticText, 0x1073f7ac0, {{178.7, 502.8}, {54.3, 15.7
+[Today] XCUIAccessibilityAuditType(rawValue: 65536), Dynamic Type font sizes are partially unsupported, Attributes: StaticText, 0x1073f7480, {{39.3, 499.2}, {49.7, 20.3}}, label: '1,420'
+Element subtree:
+ →StaticText, 0x1073f7480, {{39.3, 499.2}, {49.7, 20.3}}, la
+[Today] XCUIAccessibilityAuditType(rawValue: 65536), Dynamic Type font sizes are partially unsupported, Attributes: StaticText, 0x1073f7980, {{152.3, 498.8}, {22.3, 20.3}}, label: '89'
+Element subtree:
+ →StaticText, 0x1073f7980, {{152.3, 498.8}, {22.3, 20.3}}, lab
+[Today] XCUIAccessibilityAuditType(rawValue: 131072), Text clipped, Attributes: StaticText, 0x1073f7e80, {{267.7, 498.7}, {49.7, 20.3}}, label: '3,627'
+Element subtree:
+ →StaticText, 0x1073f7e80, {{267.7, 498.7}, {49.7, 20.3}}, 
+[Today] XCUIAccessibilityAuditType(rawValue: 131072), Text clipped, Attributes: StaticText, 0x10735cf00, {{155.0, 72.0}, {92.0, 24.3}}, identifier: 'demo.banner', label: 'Sample data'
+Element subtree:
+ →StaticText, 0x10735cf00, 
+[Today] XCUIAccessibilityAuditType(rawValue: 131072), Text clipped, Attributes: StaticText, 0x1073f7480, {{39.3, 499.2}, {49.7, 20.3}}, label: '1,420'
+Element subtree:
+ →StaticText, 0x1073f7480, {{39.3, 499.2}, {49.7, 20.3}}, la
+[Today] XCUIAccessibilityAuditType(rawValue: 131072), Text clipped, Attributes: StaticText, 0x1073f7ac0, {{178.7, 502.8}, {54.3, 15.7}}, label: 'g protein'
+Element subtree:
+ →StaticText, 0x1073f7ac0, {{178.7, 502.8}, {54.3, 15.7
+[Today] XCUIAccessibilityAuditType(rawValue: 131072), Text clipped, Attributes: StaticText, 0x1073f52c0, {{20.0, 152.0}, {191.7, 25.7}}, label: 'Your next Clear Night dinner is'
+Element subtree:
+ →StaticText, 0x1073f52c0, {{20.0
+[Journey] XCUIAccessibilityAuditType(rawValue: 1), Contrast failed, Attributes: StaticText, 0x10735ed00, {{16.0, 119.7}, {129.3, 40.7}}, label: 'Journey'
+Element subtree:
+ →StaticText, 0x10735ed00, {{16.0, 119.7}, {129.3, 40.7}}
+[Journey] XCUIAccessibilityAuditType(rawValue: 1), Contrast nearly passed, Attributes: StaticText, 0x1073f4500, {{20.0, 176.0}, {92.0, 24.3}}, identifier: 'demo.banner', label: 'Sample data'
+Element subtree:
+ →StaticText, 0x1073f4500, 
+[Journey] XCUIAccessibilityAuditType(rawValue: 1), Contrast failed, Attributes: StaticText, 0x1073f61c0, {{42.6, 530.2}, {36.3, 14.3}}, label: 'Weigh'
+Element subtree:
+ →StaticText, 0x1073f61c0, {{42.6, 530.2}, {36.3, 14.3}}, la
+[Journey] XCUIAccessibilityAuditType(rawValue: 1), Contrast failed, Attributes: StaticText, 0x1073f6580, {{129.4, 530.2}, {50.0, 14.3}}, label: 'Measure'
+Element subtree:
+ →StaticText, 0x1073f6580, {{129.4, 530.2}, {50.0, 14.3}}
+[Journey] XCUIAccessibilityAuditType(rawValue: 1), Contrast failed, Attributes: StaticText, 0x1073f6940, {{230.8, 530.2}, {34.0, 14.3}}, label: 'Photo'
+Element subtree:
+ →StaticText, 0x1073f6940, {{230.8, 530.2}, {34.0, 14.3}}, 
+[Journey] XCUIAccessibilityAuditType(rawValue: 1), Contrast failed, Attributes: StaticText, 0x1073f6d00, {{320.7, 530.2}, {41.3, 14.3}}, label: 'Review'
+Element subtree:
+ →StaticText, 0x1073f6d00, {{320.7, 530.2}, {41.3, 14.3}},
+[Journey] XCUIAccessibilityAuditType(rawValue: 131072), Text clipped, Attributes: StaticText, 0x1073f61c0, {{42.6, 530.2}, {36.3, 14.3}}, label: 'Weigh'
+Element subtree:
+ →StaticText, 0x1073f61c0, {{42.6, 530.2}, {36.3, 14.3}}, la
+[Journey] XCUIAccessibilityAuditType(rawValue: 131072), Text clipped, Attributes: StaticText, 0x1073f6580, {{129.4, 530.2}, {50.0, 14.3}}, label: 'Measure'
+Element subtree:
+ →StaticText, 0x1073f6580, {{129.4, 530.2}, {50.0, 14.3}}
+[Journey] XCUIAccessibilityAuditType(rawValue: 131072), Text clipped, Attributes: StaticText, 0x1073f6940, {{230.8, 530.2}, {34.0, 14.3}}, label: 'Photo'
+Element subtree:
+ →StaticText, 0x1073f6940, {{230.8, 530.2}, {34.0, 14.3}}, 
+[Journey] XCUIAccessibilityAuditType(rawValue: 131072), Text clipped, Attributes: StaticText, 0x1073f6d00, {{320.7, 530.2}, {41.3, 14.3}}, label: 'Review'
+Element subtree:
+ →StaticText, 0x1073f6d00, {{320.7, 530.2}, {41.3, 14.3}},
