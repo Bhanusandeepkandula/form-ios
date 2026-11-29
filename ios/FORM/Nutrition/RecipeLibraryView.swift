@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import FormCore
 
-/// Library filters set in a bottom sheet.
+/// Library filters: the meal and quick chips on the screen, sort and favourites in a bottom sheet.
 struct RecipeFilter: Equatable {
     enum Sort: String, CaseIterable, Identifiable {
         case name = "Name", protein = "Protein", time = "Time"
@@ -13,19 +13,24 @@ struct RecipeFilter: Equatable {
     var sort: Sort = .name
     var favouritesOnly = false
     var highProtein = false
+    var vegetarian = false
     var quick = false
 
-    /// Filters beyond the meal chip, for the badge on the filter button.
-    var extraCount: Int { [favouritesOnly, highProtein, quick, sort != .name].filter { $0 }.count }
+    /// Filters set in the sheet, for the badge on the filter button.
+    var extraCount: Int { [favouritesOnly, sort != .name].filter { $0 }.count }
 
     static let highProteinG: Double = 20
     static let quickMinutes = 30
+    /// Meal chips in the order people eat them.
+    static let slots: [MealSlot] = [.breakfast, .lunch, .dinner, .snack]
 }
 
-/// Recipes that fit the profile's diet and allergies, as a grid of art cards.
+/// The Recipes tab (and the Food page's recipe sheet): a big title on the canvas, search, filter
+/// chips and a grid of art cards for the recipes that fit the profile's diet and allergies.
 struct RecipeLibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(NutritionStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var saved: [SavedMeal]
     @State private var query = ""
     @State private var filter = RecipeFilter()
@@ -36,13 +41,16 @@ struct RecipeLibraryView: View {
 
     private var shown: [Recipe] {
         let catalog = store.catalog
-        let protein: (Recipe) -> Double = { RecipeEngine.nutrition($0, catalog: catalog)?.perServing.proteinG ?? 0 }
+        let nutrition: (Recipe) -> RecipeNutrition? = { RecipeEngine.nutrition($0, catalog: catalog) }
+        let protein: (Recipe) -> Double = { nutrition($0)?.perServing.proteinG ?? 0 }
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
         let list = all.filter { r in
             (filter.slot.map { r.slots.contains($0) } ?? true)
                 && (!filter.favouritesOnly || store.isFavourite(r.id, saved: saved, isDemo: model.isDemo))
                 && (!filter.highProtein || protein(r) >= RecipeFilter.highProteinG)
+                && (!filter.vegetarian || nutrition(r).map { [NutritionDiet.vegetarian, .vegan].contains($0.diet) } == true)
                 && (!filter.quick || r.totalMinutes <= RecipeFilter.quickMinutes)
-                && (query.isEmpty || r.name.localizedStandardContains(query) || r.summary.localizedStandardContains(query))
+                && (trimmed.isEmpty || r.name.localizedStandardContains(trimmed) || r.summary.localizedStandardContains(trimmed))
         }
         switch filter.sort {
         case .name: return list.sorted { $0.name < $1.name }
@@ -55,58 +63,31 @@ struct RecipeLibraryView: View {
     private var hiddenCount: Int { store.recipes.count - all.count }
 
     var body: some View {
+        let list = shown
         ScreenScroll(funFact: .food) {
-            VStack(alignment: .leading, spacing: Space.s) {
-                HStack(alignment: .firstTextBaseline) {
-                    Numeral(value: "\(shown.count)", unit: shown.count == 1 ? "recipe" : "recipes", style: .numeralLarge)
-                    Spacer()
-                    if hiddenCount > 0 {
-                        Label("\(hiddenCount) hidden", systemImage: "eye.slash")
-                            .textStyle(.footnote).foregroundStyle(.secondary)
-                            .accessibilityLabel("\(hiddenCount) hidden for your diet or allergies")
-                    }
-                }
-                ScrollView(.horizontal) {
-                    HStack(spacing: Space.xs) {
-                        ChoiceChip(title: "All", isSelected: filter.slot == nil) { filter.slot = nil }
-                        ForEach(MealSlot.allCases, id: \.self) { s in
-                            ChoiceChip(title: s.title, isSelected: filter.slot == s) { filter.slot = s }
-                        }
-                    }
-                }
-                .scrollIndicators(.hidden)
-            }
+            header(count: list.count)
         } content: {
-            ContentStateView(state: shown.isEmpty ? .empty : .loaded(shown),
+            ContentStateView(state: list.isEmpty ? .empty : .loaded(list),
                              emptyTitle: all.isEmpty ? "No recipes fit yet" : "No recipe matches",
-                             emptyMessage: all.isEmpty ? "Check diet and allergies in your profile." : "") { list in
+                             emptyMessage: all.isEmpty ? "Check diet and allergies in your profile." : "Try fewer filters.") { recipes in
                 TileGrid {
-                    ForEach(list) { recipe in
+                    ForEach(recipes) { recipe in
                         Button { open = .recipe(recipe.id) } label: {
                             RecipeGridCard(recipe: recipe, isFavourite: store.isFavourite(recipe.id, saved: saved, isDemo: model.isDemo))
                         }
                         .buttonStyle(.plain)
                         .recipeActions(recipe) { open = .recipe($0) }
                         .accessibilityIdentifier("recipes.\(recipe.id)")
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
                     }
                 }
             }
         }
-        .navigationTitle("Recipes")
-        .searchable(text: $query, prompt: "Search recipes")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showFilters = true } label: {
-                    Image(systemName: filter.extraCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .accessibilityLabel(filter.extraCount > 0 ? "Filters, \(filter.extraCount) on" : "Filters")
-                .accessibilityIdentifier("recipes.filters")
-            }
-        }
-        .animation(Motion.step, value: filter)
+        .dismissesKeyboardOnTap()
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: filter)
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: query)
         .sheet(isPresented: $showFilters) {
-            RecipeFilterSheet(filter: $filter).canvasSheet([.large])
+            RecipeFilterSheet(filter: $filter).canvasSheet([.medium, .large])
         }
         .sheet(item: $open) { sheet in
             if case .recipe(let id) = sheet {
@@ -116,11 +97,67 @@ struct RecipeLibraryView: View {
             }
         }
     }
+
+    private func header(count: Int) -> some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(alignment: .center) {
+                Text("Recipes").textStyle(.display).foregroundStyle(Palette.onCanvas)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: Space.s)
+                GlassIconButton(systemImage: filter.extraCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease",
+                                accessibilityLabel: LocalizedStringKey(filter.extraCount > 0 ? "Filters, \(filter.extraCount) on" : "Filters")) {
+                    showFilters = true
+                }
+                .contentTransition(.symbolEffect(.replace))
+                .accessibilityIdentifier("recipes.filters")
+            }
+            HStack(spacing: Space.xs) {
+                Text(count == 1 ? "1 recipe" : "\(count) recipes")
+                    .contentTransition(.numericText())
+                if hiddenCount > 0 {
+                    Text("·").accessibilityHidden(true)
+                    Label("\(hiddenCount) hidden", systemImage: "eye.slash")
+                        .accessibilityLabel("\(hiddenCount) hidden for your diet or allergies")
+                }
+            }
+            .textStyle(.callout)
+            .foregroundStyle(Palette.onCanvasSecondary)
+            RecipeSearchField(text: $query)
+            ScrollView(.horizontal) {
+                HStack(spacing: Space.xs) {
+                    chip("All", id: "all", isOn: filter.slot == nil) { filter.slot = nil }
+                    ForEach(RecipeFilter.slots, id: \.self) { s in
+                        chip(s == .snack ? "Snacks" : s.title, id: s.rawValue, isOn: filter.slot == s) {
+                            filter.slot = filter.slot == s ? nil : s
+                        }
+                    }
+                    chip("High protein", id: "highProtein", isOn: filter.highProtein) { filter.highProtein.toggle() }
+                    chip("Vegetarian", id: "vegetarian", isOn: filter.vegetarian) { filter.vegetarian.toggle() }
+                    chip("Quick", id: "quick", isOn: filter.quick) { filter.quick.toggle() }
+                }
+                .padding(.horizontal, Space.gutter)
+            }
+            .scrollIndicators(.hidden)
+            .padding(.horizontal, -Space.gutter)
+        }
+    }
+
+    private func chip(_ title: String, id: String, isOn: Bool, action: @escaping @MainActor () -> Void) -> some View {
+        ChoiceChip(title: title, isSelected: isOn, action: action)
+            .accessibilityIdentifier("recipeFilter.\(id)")
+    }
 }
 
-/// Sort and narrow the library.
+/// Sort and favourites for the library. The meal, protein, diet and time chips sit on the screen.
 struct RecipeFilterSheet: View {
     @Binding var filter: RecipeFilter
+
+    private var sheetDefaults: RecipeFilter {
+        var f = filter
+        f.sort = .name
+        f.favouritesOnly = false
+        return f
+    }
 
     var body: some View {
         SheetStack {
@@ -133,14 +170,9 @@ struct RecipeFilterSheet: View {
             } content: {
                 VStack(spacing: Space.xs) {
                     ChoiceRow(title: "Favourites", isSelected: filter.favouritesOnly) { filter.favouritesOnly.toggle() }
-                    ChoiceRow(title: "High protein", detail: "\(Format.number(RecipeFilter.highProteinG)) g or more",
-                              isSelected: filter.highProtein) { filter.highProtein.toggle() }
-                    ChoiceRow(title: "Quick", detail: "\(RecipeFilter.quickMinutes) min or less", isSelected: filter.quick) {
-                        filter.quick.toggle()
-                    }
                 }
-                if filter != RecipeFilter(slot: filter.slot) {
-                    SecondaryButton(title: "Clear", systemImage: "xmark") { filter = RecipeFilter(slot: filter.slot) }
+                if filter != sheetDefaults {
+                    SecondaryButton(title: "Clear", systemImage: "xmark") { filter = sheetDefaults }
                 }
             }
             .navigationTitle("Filters")
