@@ -56,6 +56,7 @@ struct RecipeLibraryView: View {
     @State private var open: NutritionSheet?
     @State private var openMine: UserRecipe?
     @State private var pendingDelete: UserRecipe?
+    @State private var confirmDelete: UserRecipe?
     @State private var showCreate = false
 
     private var all: [Recipe] { store.library(model) }
@@ -145,6 +146,17 @@ struct RecipeLibraryView: View {
                 .environment(store)
                 .formSheetStyle()
         }
+        .confirmationDialog("Delete \(confirmDelete?.name ?? "this recipe")?",
+                            isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
+                            titleVisibility: .visible, presenting: confirmDelete) { recipe in
+            Button("Delete", role: .destructive) {
+                Haptics.warning()
+                RecipeBook.delete(recipe, context: context)
+            }
+            Button("Keep it", role: .cancel) { Haptics.tap() }
+        } message: { _ in
+            Text("It leaves your recipe book. Meals you already logged stay.")
+        }
         .sheet(item: $open) { sheet in
             if case .recipe(let id) = sheet {
                 RecipeDetailView(recipeID: id)
@@ -175,8 +187,8 @@ struct RecipeLibraryView: View {
                 .buttonStyle(.plain)
                 .contextMenu {
                     Button("Delete", systemImage: "trash", role: .destructive) {
-                        Haptics.warning()
-                        RecipeBook.delete(recipe, context: context)
+                        Haptics.tap()
+                        confirmDelete = recipe
                     }
                 }
                 .accessibilityIdentifier("recipes.mine.\(recipe.id.uuidString)")
@@ -296,6 +308,7 @@ struct RecipeDetailView: View {
     @State private var showServings = false
     @State private var confirmCooked = false
     @State private var addedToGroceries = false
+    @State private var cooked = false
 
     init(recipeID: String) {
         _currentID = State(initialValue: recipeID)
@@ -318,7 +331,11 @@ struct RecipeDetailView: View {
                     .tone(.canvas)
             }
         }
-        .onChange(of: currentID) { _, _ in servings = recipe?.servings ?? 1 }
+        .onChange(of: currentID) { _, _ in
+            servings = recipe?.servings ?? 1
+            addedToGroceries = false
+            cooked = false
+        }
     }
 
     @ViewBuilder
@@ -369,6 +386,7 @@ struct RecipeDetailView: View {
                 Haptics.success()
                 store.useFromPantry(recipe, servings: scaled.servings,
                                     pantryItems: pantryItems.filter { $0.isDemo == model.isDemo }, context: context)
+                cooked = true
             }
             Button("Cancel", role: .cancel) { Haptics.tap() }
         }
@@ -460,11 +478,11 @@ struct RecipeDetailView: View {
             .buttonStyle(.plain)
             .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
             .frame(maxWidth: .infinity)
-            ActionTile(symbol: "frying.pan", title: "Cooked") {
+            ActionTile(symbol: cooked ? "checkmark" : "frying.pan", title: "Cooked") {
                 Haptics.tap()
                 confirmCooked = true
             }
-                .accessibilityLabel("I cooked this")
+                .accessibilityLabel(cooked ? "Pantry updated" : "I cooked this")
                 .accessibilityIdentifier("recipe.cooked")
         }
     }
@@ -576,7 +594,7 @@ struct RecipeDetailView: View {
                 }
                 if !recipe.equipment.isEmpty {
                     NutritionDivider()
-                    FactRow(symbol: "frying.pan", label: "Kit", value: recipe.equipment.joined(separator: ", "))
+                    FactRow(symbol: "frying.pan", label: "Equipment", value: recipe.equipment.joined(separator: ", "))
                 }
             }
             if !recipe.substitutions.isEmpty {

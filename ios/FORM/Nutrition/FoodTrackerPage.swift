@@ -304,6 +304,7 @@ struct FoodMealRow: View {
     let meal: MealLog
     let open: @MainActor () -> Void
     let delete: @MainActor () -> Void
+    @State private var confirmDelete = false
 
     private var slotTitle: String { MealLogging.slot(order: meal.slot)?.title ?? "Meal" }
     private var isPlanned: Bool { meal.status == .planned }
@@ -321,14 +322,23 @@ struct FoodMealRow: View {
                 row
                     .contextMenu {
                         Button("Delete", systemImage: "trash", role: .destructive) {
-                            Haptics.warning()
-                            delete()
+                            Haptics.tap()
+                            confirmDelete = true
                         }
                     }
-                    .accessibilityAction(named: "Delete") { delete() }
+                    .accessibilityAction(named: "Delete") { confirmDelete = true }
             }
         }
         .accessibilityIdentifier("nutrition.meal.\(meal.id.uuidString)")
+        .confirmationDialog("Delete \(meal.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Haptics.warning()
+                delete()
+            }
+            Button("Keep it", role: .cancel) { Haptics.tap() }
+        } message: {
+            Text("It comes off today's total.")
+        }
     }
 
     private var row: some View {

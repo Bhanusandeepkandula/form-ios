@@ -338,6 +338,7 @@ struct RecipeListRow: View {
 
 /// Servings picker as a small sheet.
 struct ServingsSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var servings: Double
 
     var body: some View {
@@ -351,8 +352,9 @@ struct ServingsSheet: View {
                     Image(systemName: "minus").font(.title2.weight(.semibold))
                         .frame(width: Size.minTouch, height: Size.minTouch)
                 }
+                .disabled(servings <= 1)
                 .accessibilityLabel("Fewer servings")
-                Text(Format.number(servings)).textStyle(.numeralHero)
+                Text(Format.number(servings)).textStyle(.numeralLarge)
                     .contentTransition(.numericText())
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel("\(Format.number(servings)) servings")
@@ -363,6 +365,7 @@ struct ServingsSheet: View {
                     Image(systemName: "plus").font(.title2.weight(.semibold))
                         .frame(width: Size.minTouch, height: Size.minTouch)
                 }
+                .disabled(servings >= 20)
                 .accessibilityLabel("More servings")
                 .accessibilityIdentifier("servings.more")
             }
@@ -373,7 +376,8 @@ struct ServingsSheet: View {
         .animation(Motion.number, value: servings)
         .padding(Space.gutter)
         .tone(.panel)
-        .presentationDetents([.height(220)])
+        // Large text needs more room than the fixed height.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.medium, .large] : [.height(220)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(Radius.panel)
         .presentationBackground(Palette.surface)

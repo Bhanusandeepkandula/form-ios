@@ -282,7 +282,7 @@ struct WaterBottlePicker: View {
                 }
             Text(style.title).textStyle(.footnote).foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center).lineLimit(2)
-            Text(unit.total(style.capacityMl)).textStyle(.caption).foregroundStyle(Palette.inkSecondary)
+            Text(unit.total(style.capacityMl)).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Space.m)

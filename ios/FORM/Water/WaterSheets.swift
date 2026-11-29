@@ -72,8 +72,8 @@ struct WaterAmountSlider: View {
 
 /// Today's summary (the round top-right button on the Water page): this week as capsules, the
 /// pace insights, today's total and every drink with Undo for the last one and a delete button
-/// (long-press works too; a deleted drink can be brought back for a few seconds), then
-/// Reminders and Trends.
+/// (long-press works too; an undone or deleted drink can be brought back for a few seconds),
+/// then Reminders and Trends.
 struct WaterSummarySheet<Insights: View>: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(WaterUnit.storageKey) private var unit: WaterUnit = .ml
@@ -83,7 +83,6 @@ struct WaterSummarySheet<Insights: View>: View {
     let goalMl: Double
     let delete: @MainActor (WaterLog) -> Void
     let restore: @MainActor (_ ml: Double, _ date: Date) -> Void
-    let undoLast: @MainActor () -> Void
     @ViewBuilder var insights: Insights
 
     private struct Removed: Equatable { let id = UUID(); let ml: Double; let date: Date }
@@ -137,7 +136,10 @@ struct WaterSummarySheet<Insights: View>: View {
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("Today, \(unit.total(drinks.reduce(0) { $0 + $1.ml }))")
                         Spacer()
-                        Button("Undo", systemImage: "arrow.uturn.backward") { undoLast() }
+                        // Same path as a row delete, so the last drink can be brought back too.
+                        Button("Undo", systemImage: "arrow.uturn.backward") {
+                            if let last = drinks.first { remove(last) }
+                        }
                             .textStyle(.headline)
                             .frame(minHeight: Size.minTouch)
                             .accessibilityLabel("Undo last drink")

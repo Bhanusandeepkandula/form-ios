@@ -77,8 +77,7 @@ struct WaterTrackerPage: View {
                               week: Hydration.dailyTotals(day.entries, days: 7, endingAt: now, calendar: .current),
                               goalMl: day.goal,
                               delete: delete,
-                              restore: { ml, date in add(ml, at: date) },
-                              undoLast: { undo(day) }) {
+                              restore: { ml, date in add(ml, at: date) }) {
                 insights(day, streak: streak, now: now)
             }
             .formSheetStyle()
@@ -90,7 +89,7 @@ struct WaterTrackerPage: View {
             WaterGoalSheet(goalOverride: $goalOverride,
                            automaticMl: WaterGoal.goal(weightKg: weightKg, isTrainingDay: false, overrideMl: 0),
                            isTrainingDay: day.isTrainingDay)
-                .formSheetStyle(detents: [.medium, .large])
+                .formSheetStyle()
         }
         .accessibilityIdentifier("water.screen")
     }
@@ -141,12 +140,6 @@ struct WaterTrackerPage: View {
             _ = WaterActions.add(ml, context: context, model: model, at: date)
         }
         Haptics.success()
-    }
-
-    private func undo(_ day: WaterDay) {
-        guard let last = day.today.first else { return }
-        Haptics.warning()
-        delete(last)
     }
 
     private func delete(_ log: WaterLog) {
@@ -205,7 +198,7 @@ struct WaterHero: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Water")
                 .accessibilityValue("\(day.percent) percent, \(unit.spoken(day.consumed)) of \(unit.total(day.goal))")
-                Text("Completed").textStyle(.body).foregroundStyle(tone.ink2)
+                Text("Completed").textStyle(.subheadline).foregroundStyle(tone.ink2)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }

@@ -883,6 +883,13 @@ struct FoodQuickAddView: View {
         return protein.map { (0...300).contains($0) } ?? true
     }
 
+    /// Why Log is off when a typed number is out of range, so the button never looks broken.
+    private var problem: String? {
+        if let kcal, !(1...5000).contains(kcal) { return "Energy needs to be between 1 and 5,000 kcal." }
+        if let protein, !(0...300).contains(protein) { return "Protein needs to be 300 g or less." }
+        return nil
+    }
+
     var body: some View {
         FoodStepScroll {
             FoodStepHeader(step: 1, title: "Add by hand")
@@ -910,6 +917,10 @@ struct FoodQuickAddView: View {
                     .keyboardType(.decimalPad)
                     .focused($focus, equals: .protein)
                     .accessibilityIdentifier("quickAdd.protein")
+            }
+            if let problem {
+                Text(problem).textStyle(.footnote).foregroundStyle(Palette.attention)
+                    .accessibilityIdentifier("quickAdd.problem")
             }
             Text("Your numbers are saved as an estimate.").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
         }

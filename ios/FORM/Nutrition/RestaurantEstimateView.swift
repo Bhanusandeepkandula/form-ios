@@ -37,11 +37,14 @@ struct RestaurantEstimateView: View {
             .canvasNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    // Same close as the other kitchen sheets.
+                    Button {
                         Haptics.tap()
                         dismiss()
-                    }
+                    } label: { Image(systemName: "xmark") }
                     .canvasBarButton()
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("sheet.close")
                 }
             }
             .navigationDestination(for: String.self) { id in
@@ -82,7 +85,7 @@ struct RestaurantQuestionsView: View {
     }
 
     private var todaysEaten: Double {
-        DayLedger(entries: allMeals.filter { Calendar.current.isDateInToday($0.day) }.map(\.entry)).eatenKcal
+        DayLedger(entries: allMeals.filter { Calendar.current.isDateInToday($0.day) && $0.isDemo == model.isDemo }.map(\.entry)).eatenKcal
     }
 
     var body: some View {
@@ -90,6 +93,8 @@ struct RestaurantQuestionsView: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(alignment: .firstTextBaseline) {
                     Numeral(value: Format.range(estimate.kcal.lower, estimate.kcal.upper), unit: "kcal", style: .numeralHero)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                         .animation(Motion.number, value: estimate.kcal.lower)
                     Spacer()
                     ProvenanceTag(provenance: .estimated)
@@ -100,6 +105,8 @@ struct RestaurantQuestionsView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("restaurant.range")
         } content: {
+            // Once logged, the answers are fixed; Done closes.
+            Group {
             Panel(title: "Plate size") {
                 ForEach(RestaurantPortion.allCases, id: \.self) { p in
                     ChoiceRow(title: p.title, detail: gramsText(p), isSelected: portion == p) {
@@ -134,6 +141,8 @@ struct RestaurantQuestionsView: View {
                 }
                 .pickerStyle(.segmented)
             }
+            }
+            .disabled(saved)
             Panel(title: "Assumptions") {
                 ForEach(estimate.assumptions, id: \.self) { line in
                     Text(line).textStyle(.footnote).foregroundStyle(.secondary)
@@ -177,7 +186,7 @@ struct RestaurantQuestionsView: View {
         let remaining = ValueRange(max(0, target.lower - todaysEaten), max(0, target.upper - todaysEaten))
         let later = MealSlot.allCases.filter { $0 > slot }
         let options = plan.days.flatMap { $0.meals }.filter { later.contains($0.slot) }
-        let proteinLeft = model.plan?.protein.map { max(0, $0.lower - DayLedger(entries: allMeals.filter { Calendar.current.isDateInToday($0.day) }.map(\.entry)).eatenProteinG) }
+        let proteinLeft = model.plan?.protein.map { max(0, $0.lower - DayLedger(entries: allMeals.filter { Calendar.current.isDateInToday($0.day) && $0.isDemo == model.isDemo }.map(\.entry)).eatenProteinG) }
         guard let meal = NutritionLogRules.nextMeal(remainingKcal: remaining, remainingProteinG: proteinLeft, options: options) else { return nil }
         return "\(meal.title), about \(Format.number(meal.nutrition.kcal)) kcal and \(Format.number(meal.nutrition.proteinG)) g protein."
     }

@@ -119,6 +119,15 @@ struct UserRecipeDetailView: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .dismissesKeyboardOnTap()
+        // Same close as the built-in recipe page.
+        .overlay(alignment: .topTrailing) {
+            GlassIconButton(systemImage: "xmark", accessibilityLabel: "Close") {
+                commitName()
+                dismiss()
+            }
+            .padding(Space.m)
+            .accessibilityIdentifier("userRecipe.close")
+        }
         .bottomBar {
             PrimaryButton(title: "Log it") { logging = true }
                 .accessibilityIdentifier("userRecipe.log")
