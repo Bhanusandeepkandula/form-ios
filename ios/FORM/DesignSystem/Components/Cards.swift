@@ -21,6 +21,61 @@ struct PastelCard<Content: View>: View {
     }
 }
 
+extension View {
+    /// A short celebration when `reached` turns true: a pastel banner at the top for a few
+    /// seconds, a medium haptic and a VoiceOver announcement. Fades under Reduce Motion.
+    func goalCelebration(reached: Bool, title: String) -> some View {
+        modifier(GoalCelebration(reached: reached, title: title))
+    }
+}
+
+private struct GoalCelebration: ViewModifier {
+    let reached: Bool
+    let title: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var tick = 0
+    @State private var isShowing = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                if isShowing {
+                    PastelCard(.lemon) {
+                        HStack(spacing: Space.s) {
+                            Image("Scenes/celebrate")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 44, height: 44)
+                                .accessibilityHidden(true)
+                            Text(title).textStyle(.headline)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
+                    .padding(.horizontal, Space.gutter)
+                    .padding(.top, Space.xs)
+                    .onTapGesture { isShowing = false }
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                    .accessibilityIdentifier("goal.celebration")
+                }
+            }
+            .animation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion), value: isShowing)
+            .onChange(of: reached) { old, new in
+                guard !old, new else { return }
+                isShowing = true
+                tick += 1
+                AccessibilityNotification.Announcement(title).post()
+            }
+            .task(id: tick) {
+                guard tick > 0 else { return }
+                try? await Task.sleep(for: .seconds(3.5))
+                guard !Task.isCancelled else { return }
+                isShowing = false
+            }
+            .sensoryFeedback(.impact(weight: .medium), trigger: tick)
+    }
+}
+
 /// Grouped settings: a tinted container holding a title and a white card whose
 /// rows are separated by dashed hairlines. Write rows as direct siblings.
 struct GroupedPanel<Content: View>: View {

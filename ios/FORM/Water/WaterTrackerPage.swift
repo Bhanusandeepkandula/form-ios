@@ -62,7 +62,8 @@ struct WaterTrackerPage: View {
             DemoBanner()
         }
         .sensoryFeedback(.success, trigger: addCount)
-        .sensoryFeedback(.decrease, trigger: undoCount)
+        .sensoryFeedback(.impact(weight: .light), trigger: undoCount)
+        .goalCelebration(reached: day.goal > 0 && day.consumed >= day.goal, title: "Water goal reached. Nicely done.")
         .onChange(of: goalOverride) { _, _ in
             PlatformSync.writeWaterSnapshot(context: context, model: model, settings: ReminderSettingsStore.live.load(),
                                             latestWeightKg: latestWeight.first?.kg)

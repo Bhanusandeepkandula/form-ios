@@ -32,6 +32,7 @@ struct TodayView: View {
             .onScrollPhaseChange { _, phase in
                 if phase == .idle { settle() }
             }
+            .sensoryFeedback(.selection, trigger: selection.settled)
             .onChange(of: selection.current, initial: true) { _, tracker in
                 guard page != tracker else { return }
                 if page == nil || reduceMotion {

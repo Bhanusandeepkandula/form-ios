@@ -1,66 +1,98 @@
 import SwiftUI
 
-/// Primary action. Native Liquid Glass (tinted) on iOS 26+, bordered-prominent before.
-struct PrimaryButton: View {
-    @Environment(\.surfaceTone) private var tone
-    let title: LocalizedStringKey
-    var isEnabled = true
-    let action: @MainActor () -> Void
+/// The colour a filled action takes: the surface accent, or the attention colour for End, Stop
+/// and Delete. Both resolve per surface, so text on the fill always passes contrast.
+enum ActionEmphasis: Sendable {
+    case accent, stop
 
-    var body: some View {
-        if #available(iOS 26.0, *) {
-            Button(action: action) { label }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.capsule)
-                .tint(tone.accent)
-                .controlSize(.large)
-                .disabled(!isEnabled)
-        } else {
-            Button(action: action) { label }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .tint(tone.accent)
-                .controlSize(.large)
-                .disabled(!isEnabled)
-        }
-    }
+    @MainActor
+    func fill(_ tone: SurfaceTone) -> Color { self == .stop ? tone.attention : tone.accent }
 
-    private var label: some View {
-        Text(title)
-            .textStyle(.headline)
-            .foregroundStyle(tone.onAccent)
-            .frame(maxWidth: .infinity, minHeight: Size.pill - 14)
+    /// `onAccent` / `onPanelAccent` for the accent; ink or white, whichever reads better, on attention.
+    @MainActor
+    func text(_ tone: SurfaceTone, in environment: EnvironmentValues) -> Color {
+        guard self == .stop else { return tone.onAccent }
+        let fill = tone.attention.resolve(in: environment)
+        let luminance = 0.2126 * Double(fill.linearRed) + 0.7152 * Double(fill.linearGreen) + 0.0722 * Double(fill.linearBlue)
+        // Contrast against white vs ink (#0B0A1F, relative luminance about 0.0035).
+        return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.0535 ? .white : Color(hex: 0x0B0A1F)
     }
 }
 
-/// Neutral action. Clear Liquid Glass on iOS 26+, bordered before.
+extension View {
+    /// Tinted Liquid Glass on iOS 26+, bordered-prominent before. Set the tint with `.tint`.
+    @ViewBuilder
+    func prominentGlassButtonStyle() -> some View {
+        if #available(iOS 26.0, *) { buttonStyle(.glassProminent) } else { buttonStyle(.borderedProminent) }
+    }
+
+    /// Clear Liquid Glass on iOS 26+, bordered before.
+    @ViewBuilder
+    func glassButtonStyle() -> some View {
+        if #available(iOS 26.0, *) { buttonStyle(.glass) } else { buttonStyle(.bordered) }
+    }
+}
+
+/// Primary action: tinted glass in the surface accent (`.stop` uses the attention colour), with
+/// the system press animation and a light tap haptic.
+struct PrimaryButton: View {
+    @Environment(\.surfaceTone) private var tone
+    @Environment(\.self) private var environment
+    let title: LocalizedStringKey
+    var systemImage: String? = nil
+    var emphasis: ActionEmphasis = .accent
+    var isEnabled = true
+    let action: @MainActor () -> Void
+
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Group {
+                if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
+            }
+            .textStyle(.headline)
+            .foregroundStyle(emphasis.text(tone, in: environment))
+            .frame(maxWidth: .infinity, minHeight: Size.pill - 14)
+        }
+        .prominentGlassButtonStyle()
+        .buttonBorderShape(.capsule)
+        .tint(emphasis.fill(tone))
+        .controlSize(.large)
+        .disabled(!isEnabled)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
+    }
+}
+
+/// Neutral action. Clear glass on iOS 26+, bordered before, with a light tap haptic.
 struct SecondaryButton: View {
     @Environment(\.surfaceTone) private var tone
     let title: LocalizedStringKey
     var systemImage: String? = nil
     let action: @MainActor () -> Void
 
-    var body: some View {
-        if #available(iOS 26.0, *) {
-            Button(action: action) { label }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-        } else {
-            Button(action: action) { label }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-        }
-    }
+    @State private var taps = 0
 
-    private var label: some View {
-        Group {
-            if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Group {
+                if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
+            }
+            .textStyle(.headline)
+            .foregroundStyle(tone.ink)
+            .frame(maxWidth: .infinity, minHeight: 30)
         }
-        .textStyle(.headline)
-        .foregroundStyle(tone.ink)
-        .frame(maxWidth: .infinity, minHeight: 30)
+        .glassButtonStyle()
+        .buttonBorderShape(.capsule)
+        .tint(tone.accent)
+        .controlSize(.large)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
     }
 }
 
@@ -71,25 +103,23 @@ struct GlassIconButton: View {
     let accessibilityLabel: LocalizedStringKey
     let action: @MainActor () -> Void
 
-    var body: some View {
-        if #available(iOS 26.0, *) {
-            Button(action: action) { icon }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .accessibilityLabel(accessibilityLabel)
-        } else {
-            Button(action: action) { icon }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
-                .accessibilityLabel(accessibilityLabel)
-        }
-    }
+    @State private var taps = 0
 
-    private var icon: some View {
-        Image(systemName: systemImage)
-            .font(.body.weight(.semibold))
-            .foregroundStyle(tone.ink)
-            .frame(width: 32, height: 32)
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: systemImage)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(tone.ink)
+                .frame(width: 32, height: 32)
+        }
+        .glassButtonStyle()
+        .buttonBorderShape(.circle)
+        .tint(tone.accent)
+        .accessibilityLabel(accessibilityLabel)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
     }
 }
 

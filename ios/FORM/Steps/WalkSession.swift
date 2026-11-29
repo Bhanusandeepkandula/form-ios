@@ -14,6 +14,11 @@ final class WalkSession {
     private(set) var steps = 0
     /// Today's steps when the walk started, so the page can show a live total.
     private(set) var baseSteps = 0
+    /// Distance since the walk started, from the pedometer.
+    private(set) var meters: Double = 0
+    private(set) var startedAt: Date?
+    /// The last finished walk, shown until it is dismissed or the next walk starts.
+    var summary: WalkSummary?
 
     @ObservationIgnored private let pedometer = CMPedometer()
     @ObservationIgnored private var activitySeen = false
@@ -22,6 +27,9 @@ final class WalkSession {
         guard !isRunning else { return }
         isRunning = true
         steps = 0
+        meters = 0
+        startedAt = .now
+        summary = nil
         activitySeen = false
         baseSteps = todaySteps
         WalkActivityDriver.shared.start(goalSteps: goal, stepsSoFar: todaySteps)
@@ -33,6 +41,8 @@ final class WalkSession {
         guard isRunning else { return }
         pedometer.stopUpdates()
         isRunning = false
+        summary = WalkSummary(duration: Date.now.timeIntervalSince(startedAt ?? .now), steps: steps, meters: meters)
+        startedAt = nil
         WalkActivityDriver.shared.end()
     }
 
@@ -47,6 +57,7 @@ final class WalkSession {
             return
         }
         self.steps = steps
+        self.meters = meters
         WalkActivityDriver.shared.update(steps: baseSteps + steps, distanceMeters: meters)
     }
 
@@ -60,4 +71,11 @@ final class WalkSession {
             Task { @MainActor in WalkSession.shared.receive(steps: steps, meters: meters) }
         }
     }
+}
+
+/// Time, steps and distance of a finished walk.
+struct WalkSummary: Equatable, Sendable {
+    let duration: TimeInterval
+    let steps: Int
+    let meters: Double
 }

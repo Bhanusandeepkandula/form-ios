@@ -229,6 +229,7 @@ private struct PeriodPill: View {
             .glassBackground(Capsule())
         }
         .tint(Palette.panelAccent)
+        .sensoryFeedback(.selection, trigger: period.wrappedValue)
         .accessibilityLabel("Period")
         .accessibilityValue(period.wrappedValue.title)
         .accessibilityIdentifier("tracker.period")
@@ -257,7 +258,7 @@ private struct TrackerSwitcher: View {
                 .accessibilityIdentifier("tracker.switcher.\(item.rawValue)")
             }
         }
-        .sensoryFeedback(.selection, trigger: selection?.current)
+        // The page-change haptic plays once, in TodayView, when the pager settles.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tracker")
         .accessibilityValue("\(tracker.title), \((Tracker.allCases.firstIndex(of: tracker) ?? 0) + 1) of \(Tracker.allCases.count)")
@@ -279,17 +280,20 @@ private struct TrackerSwitcher: View {
     }
 }
 
-/// The primary action pill in the sheet header.
+/// The primary action pill in the sheet header. `.stop` for End and Stop actions.
 struct TrackerAction {
     let title: String
     let systemImage: String
     let accessibilityID: String
+    let emphasis: ActionEmphasis
     let perform: @MainActor () -> Void
 
-    init(title: String, systemImage: String, accessibilityID: String, perform: @escaping @MainActor () -> Void) {
+    init(title: String, systemImage: String, accessibilityID: String, emphasis: ActionEmphasis = .accent,
+         perform: @escaping @MainActor () -> Void) {
         self.title = title
         self.systemImage = systemImage
         self.accessibilityID = accessibilityID
+        self.emphasis = emphasis
         self.perform = perform
     }
 }
@@ -335,36 +339,32 @@ struct TrackerHeadline: View {
     }
 }
 
+/// Tinted glass in the panel accent (or attention for `.stop`), light tap haptic.
 private struct ActionPill: View {
     let action: TrackerAction
     @Environment(\.surfaceTone) private var tone
+    @Environment(\.self) private var environment
+    @State private var taps = 0
 
     var body: some View {
-        if #available(iOS 26.0, *) {
-            Button(action: action.perform) { label }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
-                .accessibilityIdentifier(action.accessibilityID)
-        } else {
-            Button(action: action.perform) {
-                label
-                    .padding(.horizontal, Space.xs)
-                    .background(Capsule().fill(Palette.surface))
-                    .overlay(Capsule().strokeBorder(tone.hairline, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(action.accessibilityID)
+        Button {
+            taps += 1
+            action.perform()
+        } label: {
+            Label(action.title, systemImage: action.systemImage)
+                .textStyle(.headline)
+                .foregroundStyle(action.emphasis.text(tone, in: environment))
+                .padding(.horizontal, Space.xxs)
+                .frame(minHeight: Size.pill - 14)
+                .fixedSize()
+                .contentTransition(.symbolEffect(.replace))
         }
-    }
-
-    private var label: some View {
-        Label(action.title, systemImage: action.systemImage)
-            .textStyle(.headline)
-            .foregroundStyle(tone.ink)
-            .padding(.horizontal, Space.s)
-            .frame(minHeight: Size.pill)
-            .fixedSize()
+        .prominentGlassButtonStyle()
+        .buttonBorderShape(.capsule)
+        .tint(action.emphasis.fill(tone))
+        .controlSize(.large)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
+        .accessibilityIdentifier(action.accessibilityID)
     }
 }
 
