@@ -22,18 +22,6 @@ struct YouView: View {
     @AppStorage(StepGoal.storageKey) private var stepGoal: Double = DailyInsights.defaultStepGoal
     private var latestKg: Double? { logs.last(where: { $0.supersededBy == nil })?.kg ?? model.profile?.weightKg }
 
-    private var currentLogs: [WeightLog] { logs.filter { $0.supersededBy == nil } }
-
-    /// Start from the profile (or the first weigh-in), now from the latest weigh-in. With no
-    /// weight at all the figure stays neutral.
-    private var figureStart: BodySize? {
-        guard let kg = model.profile?.weightKg ?? currentLogs.first?.kg else { return nil }
-        return BodySize(heightCm: model.profile?.heightCm, weightKg: kg)
-    }
-
-    private var figureNow: BodySize {
-        BodySize(heightCm: model.profile?.heightCm, weightKg: currentLogs.last?.kg ?? figureStart?.weightKg)
-    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -41,7 +29,7 @@ struct YouView: View {
             ScreenScroll(funFact: .you) {
                 VStack(alignment: .leading, spacing: Space.xl) {
                     DemoBanner()
-                    YouHeader(steps: steps, figureStart: figureStart, figureNow: figureNow)
+                    YouHeader(steps: steps)
                     VStack(alignment: .leading, spacing: Space.m) {
                         StreakCalendar(steps: steps, goal: stepGoal)
                         streakCard
@@ -219,8 +207,6 @@ private struct YouHeader: View {
     @Environment(AppModel.self) private var model
     @Environment(\.surfaceTone) private var tone
     let steps: [DatedValue]
-    let figureStart: BodySize?
-    let figureNow: BodySize
     @State private var photo: UIImage?
     @State private var pickerItem: PhotosPickerItem?
     @State private var showLibrary = false
@@ -247,27 +233,30 @@ private struct YouHeader: View {
         return days.isEmpty ? nil : days.reduce(0) { $0 + $1.value }
     }
 
+    /// "Since Nov 29, 2026 · 3,463 steps"
+    private var factLine: String {
+        let date = "Since " + since.formatted(.dateTime.month(.abbreviated).day().year())
+        guard let totalSteps else { return date }
+        return date + " · " + Format.number(totalSteps) + " steps"
+    }
+
     var body: some View {
+        // Compact: photo beside the name, one quiet line of facts under it.
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .bottom) {
+            HStack(alignment: .center, spacing: Space.m) {
                 avatarMenu
-                Spacer(minLength: Space.m)
-                BodyFigure(start: figureStart, current: figureNow, metric: model.profile?.prefersMetric ?? true)
-                    .frame(height: 88)
-                    .accessibilityIdentifier("you.bodyFigure")
-            }
-
-            Text(name)
-                .textStyle(.display)
-                .foregroundStyle(tone.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .accessibilityAddTraits(.isHeader)
-
-            HStack(alignment: .top, spacing: Space.l) {
-                stat("Since", since.formatted(.dateTime.month(.abbreviated).day().year()))
-                Rectangle().fill(tone.ink2).frame(width: 1, height: 40).accessibilityHidden(true)
-                stat("Total steps", totalSteps.map { Format.number($0) } ?? "–")
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text(name)
+                        .textStyle(.title)
+                        .foregroundStyle(tone.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(factLine)
+                        .textStyle(.subheadline)
+                        .foregroundStyle(tone.ink2)
+                        .lineLimit(2)
+                }
                 Spacer(minLength: 0)
             }
             DashedHairline()
@@ -356,14 +345,15 @@ private struct YouHeader: View {
                     .transition(.opacity)
             }
         }
-        .frame(width: 88, height: 88)
+        .frame(width: 72, height: 72)
         .clipShape(Circle())
         .overlay(alignment: .bottomTrailing) {
             Image(systemName: "camera.fill")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(tone.unselected)
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(tone.ink))
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(Palette.panelAccent)
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(Color.white))
+                .offset(x: 2, y: 2)
                 .accessibilityHidden(true)
         }
         .contentShape(Circle())
@@ -379,15 +369,6 @@ private struct YouHeader: View {
             Haptics.error()
             photoFailed = true
         }
-    }
-
-    private func stat(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: Space.xxs) {
-            Text(label).textStyle(.caption).foregroundStyle(tone.ink2)
-            Text(value).textStyle(.numeralMedium).foregroundStyle(tone.ink)
-                .lineLimit(1).minimumScaleFactor(0.6)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 
