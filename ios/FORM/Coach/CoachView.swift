@@ -163,6 +163,7 @@ struct CoachView: View {
                 // for VoiceOver and Voice Control.
                 Label("Coach options", systemImage: menuSymbol)
                     .labelStyle(.iconOnly)
+                    .foregroundStyle(Palette.onCanvas)
             }
             .accessibilityLabel("Coach options")
             .accessibilityIdentifier("coach.menu")
@@ -270,10 +271,11 @@ private struct CoachModePill: View {
         Button { showInfo = true } label: {
             Text(title)
                 .textStyle(.caption)
-                .foregroundStyle(Palette.onCanvas.opacity(0.9))
+                .foregroundStyle(Palette.onCanvas)
                 .padding(.horizontal, Space.xs)
                 .padding(.vertical, 3)
-                .background(Capsule().fill(Palette.onCanvas.opacity(0.16)))
+                // Outline, not a fill: the text sits on the canvas itself so it keeps full contrast.
+                .background(Capsule().strokeBorder(Palette.onCanvas.opacity(0.5)))
                 .frame(minHeight: Size.minTouch)
                 .contentShape(Rectangle())
         }

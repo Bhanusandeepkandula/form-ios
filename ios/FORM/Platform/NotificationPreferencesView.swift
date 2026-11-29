@@ -40,6 +40,7 @@ struct NotificationPreferencesView: View {
             .padding(Space.gutter)
             .readableWidth()
         }
+        .funFactFooter(.water)
         .background(Palette.surface.ignoresSafeArea())
         .tone(.panel)
         .tint(Palette.panelAccent)

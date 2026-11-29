@@ -14,8 +14,9 @@ enum WatchPalette {
     static let protein = Color(red: 255 / 255, green: 154 / 255, blue: 98 / 255)
     /// Move series (steps), #7DE3FF.
     static let move = Color(red: 125 / 255, green: 227 / 255, blue: 255 / 255)
-    /// Secondary text on the canvas. White at 80% clears 4.5:1 on every dark canvas.
-    static let secondaryText = Color.white.opacity(0.8)
+    /// Secondary text on the canvas. White at 88% is the Jade dark minimum for 4.5:1 (V4_BRIEF §2.1),
+    /// so it clears every dark canvas (80% measured 4.0:1 on Jade).
+    static let secondaryText = Color.white.opacity(0.88)
 
     private static var theme: (canvas: UInt32, accent: UInt32) {
         switch WatchSnapshotCache.theme {

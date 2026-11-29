@@ -155,12 +155,12 @@ enum JSONValue: Codable, Sendable, Equatable, Hashable {
     /// Plain text for showing a value to the user. Missing is a dash, never zero.
     var displayText: String {
         switch self {
-        case .null: return "—"
-        case .string(let s): return s.isEmpty ? "—" : s
+        case .null: return Format.missing
+        case .string(let s): return s.isEmpty ? Format.missing : s
         case .number(let n): return Format.number(n, decimals: n.rounded() == n ? 0 : 1)
         case .bool(let b): return b ? "On" : "Off"
         case .array(let a): return a.isEmpty ? "None" : a.map(\.displayText).joined(separator: ", ")
-        case .object(let o): return o.keys.sorted().map { "\($0) \(o[$0]?.displayText ?? "—")" }.joined(separator: ", ")
+        case .object(let o): return o.keys.sorted().map { "\($0) \(o[$0]?.displayText ?? Format.missing)" }.joined(separator: ", ")
         }
     }
 }

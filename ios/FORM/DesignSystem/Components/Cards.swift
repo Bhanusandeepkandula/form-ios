@@ -21,7 +21,7 @@ struct PastelCard<Content: View>: View {
     }
 }
 
-/// GO Club style settings group: a tinted container holding a title and a white card whose
+/// Grouped settings: a tinted container holding a title and a white card whose
 /// rows are separated by dashed hairlines. Write rows as direct siblings.
 struct GroupedPanel<Content: View>: View {
     private let title: String?

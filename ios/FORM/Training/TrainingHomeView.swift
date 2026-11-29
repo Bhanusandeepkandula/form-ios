@@ -75,11 +75,13 @@ struct TrainingHomeView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }
+                        .canvasBarButton()
                         .accessibilityLabel("Close")
                         .accessibilityIdentifier("sheet.close")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { sheet = .settings } label: { Image(systemName: "slider.horizontal.3") }
+                        .canvasBarButton()
                         .accessibilityLabel("Training preferences")
                         .accessibilityIdentifier("training.settings")
                 }

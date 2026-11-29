@@ -889,18 +889,8 @@ struct FoodQuickAddView: View {
             Text("Your numbers are saved as an estimate.").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
         }
         .navigationBarTitleDisplayMode(.inline)
-        .keyboardDoneButton()
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Button { move(-1) } label: { Image(systemName: "chevron.up") }
-                    .disabled(focus == Field.allCases.first)
-                    .accessibilityLabel("Previous field")
-                Button { move(1) } label: { Image(systemName: "chevron.down") }
-                    .disabled(focus == Field.allCases.last)
-                    .accessibilityLabel("Next field")
-                Spacer()
-            }
-        }
+        .keyboardDoneButton(previous: focus == Field.allCases.first ? nil : { move(-1) },
+                            next: focus == Field.allCases.last ? nil : { move(1) })
         .bottomBar {
             PrimaryButton(title: "Log \(slot.title.lowercased())", isEnabled: isValid) { save() }
                 .tone(.panel)

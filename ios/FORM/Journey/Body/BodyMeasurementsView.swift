@@ -39,6 +39,7 @@ struct BodyMeasurementsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showAdd = true } label: { Image(systemName: "plus") }
+                    .canvasBarButton()
                     .accessibilityLabel("Add measurements")
                     .accessibilityIdentifier("measurements.add")
             }
@@ -234,6 +235,7 @@ struct AddMeasurementSheet: View {
     @State private var hips = ""
     @State private var bodyFat = ""
     @State private var method: BodyFatMethod = .bioimpedanceScale
+    @FocusState private var focus: BodySite?
 
     var body: some View {
         NavigationStack {
@@ -269,6 +271,7 @@ struct AddMeasurementSheet: View {
                     Text("Only if it was measured. FORM doesn't estimate body fat.")
                 }
             }
+            .keyboardDoneButton(previous: moveFocus(-1), next: moveFocus(1))
             .navigationTitle("Measurements")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -293,6 +296,7 @@ struct AddMeasurementSheet: View {
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: 120)
+                    .focused($focus, equals: site)
                     .accessibilityLabel("\(site.title) in \(site.isLength ? (entryUnit == .centimeters ? "centimetres" : "inches") : "percent")")
                     .accessibilityIdentifier("measurements.field.\(site.rawValue)")
             }
@@ -310,6 +314,14 @@ struct AddMeasurementSheet: View {
 
     private func canonical(_ text: String, _ site: BodySite) -> Double? {
         parse(text).flatMap { BodyMath.canonical($0, site: site, unit: entryUnit) }
+    }
+
+    /// The keyboard's previous/next action from the focused field, nil at either end.
+    private func moveFocus(_ delta: Int) -> (@MainActor () -> Void)? {
+        let order = entries.map { $0.0 }
+        guard let focus, let i = order.firstIndex(of: focus), order.indices.contains(i + delta) else { return nil }
+        let target = order[i + delta]
+        return { self.focus = target }
     }
 
     private var entries: [(BodySite, String)] { [(.waist, waist), (.chest, chest), (.arm, arm), (.hips, hips), (.bodyFat, bodyFat)] }

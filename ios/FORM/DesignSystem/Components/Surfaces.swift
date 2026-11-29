@@ -3,6 +3,7 @@ import FormCore
 
 /// Screen body under a native large title on the theme canvas: summary first, then panels.
 /// Pull past the end for a fun fact (`funFact`, default `.general`).
+/// Canvas controls must set their own tint: the ambient tint is panelAccent, which can match the canvas.
 struct ScreenScroll<Summary: View, Content: View>: View {
     var funFact: FunFactTopic = .general
     @ViewBuilder var summary: Summary
@@ -80,7 +81,7 @@ struct ProvenanceTag: View {
 
 }
 
-/// Number + unit + label + provenance. Missing shows an em dash, never 0.
+/// Number + unit + label + provenance. Missing shows `Format.missing`, never 0.
 struct BigStat: View {
     @Environment(\.surfaceTone) private var tone
     let label: String
@@ -91,7 +92,7 @@ struct BigStat: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xxs) {
-            Numeral(value: value.map { Format.number($0, decimals: decimals) } ?? "—",
+            Numeral(value: value.map { Format.number($0, decimals: decimals) } ?? Format.missing,
                     unit: value == nil ? nil : unit, style: .numeralMedium)
             Text(label).textStyle(.footnote).foregroundStyle(tone.ink2)
             ProvenanceTag(provenance: value == nil ? .missing : provenance)
@@ -196,4 +197,9 @@ extension View {
     /// Navigation bar text that reads on the theme canvas (white on Cobalt, ink on Daylight).
     /// Use it on canvas screens instead of forcing a dark navigation bar.
     func canvasNavigationBar() -> some View { modifier(CanvasNavigationBar()) }
+
+    /// A toolbar button on a `canvasNavigationBar()` screen. The ambient panelAccent tint would draw
+    /// it Cobalt on Cobalt (1:1), so the bar item takes the canvas ink. Menus: put
+    /// `.foregroundStyle(Palette.onCanvas)` on the label instead so their items keep panelAccent.
+    func canvasBarButton() -> some View { tint(Palette.onCanvas) }
 }

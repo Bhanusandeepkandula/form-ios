@@ -66,5 +66,7 @@ struct RootView: View {
         }
         // Accent follows the surface: panelAccent by default, canvas views use `tone.accent` explicitly.
         .tint(Palette.panelAccent)
+        // No uppercase anywhere: grouped Form/List section headers keep sentence case (inherited by every screen).
+        .textCase(nil)
     }
 }

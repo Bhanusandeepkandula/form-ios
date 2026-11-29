@@ -224,7 +224,7 @@ public enum SleepAnalysis {
 
     /// "7 h 20 min". Missing is a dash.
     public static func durationText(_ seconds: Double?) -> String {
-        guard let seconds else { return "—" }
+        guard let seconds else { return "–" }
         let minutes = Int((seconds / 60).rounded())
         let h = minutes / 60, m = minutes % 60
         if h == 0 { return "\(m) min" }

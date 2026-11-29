@@ -105,7 +105,7 @@ struct WeeklyReviewView: View {
         let t = r.trend
         return Panel(title: "Trend", subtitle: confidenceText(t.confidence)) {
             VStack(spacing: 0) {
-                ReviewRow(title: "7-day average", value: t.latestAverageKg.map { "\(Format.number($0, decimals: 1)) kg" } ?? "—")
+                ReviewRow(title: "7-day average", value: t.latestAverageKg.map { "\(Format.number($0, decimals: 1)) kg" } ?? Format.missing)
                 Divider().overlay(Palette.hairline)
                 ReviewRow(title: "Change per week", value: t.weeklyChangeKg.map { "\(Format.number($0, decimals: 2)) kg" } ?? "Not enough data")
                 Divider().overlay(Palette.hairline)

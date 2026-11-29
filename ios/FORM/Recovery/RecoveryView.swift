@@ -41,6 +41,7 @@ struct RecoveryView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showLogSleep = true } label: { Image(systemName: "plus") }
+                    .canvasBarButton()
                     .accessibilityLabel("Log a night")
                     .accessibilityIdentifier("recovery.logSleep")
             }
@@ -94,7 +95,7 @@ struct RecoveryView: View {
     }
 
     private func hours(_ seconds: Double?) -> String {
-        seconds.map { Format.number($0 / 3600, decimals: 1) } ?? "—"
+        seconds.map { Format.number($0 / 3600, decimals: 1) } ?? Format.missing
     }
 
     static func headline(_ proposal: SessionProposalKind) -> String {

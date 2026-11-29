@@ -232,6 +232,8 @@ struct PriceEditSheet: View {
             .padding(Space.gutter)
             .tone(.panel)
             .background(Palette.surface)
+            .keyboardDoneButton()
+            .dismissesKeyboardOnTap()
             .navigationTitle(item.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -114,7 +114,7 @@ struct ProgressPhotosView: View {
                 .accessibilityHidden(true)
             Text("Photos are locked").textStyle(.title).foregroundStyle(Palette.onCanvas)
             if let lockMessage {
-                Text(lockMessage).textStyle(.callout).foregroundStyle(Palette.onCanvas.opacity(0.8))
+                Text(lockMessage).textStyle(.callout).foregroundStyle(Palette.onCanvasSecondary)
                     .multilineTextAlignment(.center)
             }
             PrimaryButton(title: "Unlock") { Task { await unlock() } }
@@ -170,7 +170,7 @@ struct ProgressPhotosView: View {
                 Label("Choose from library", systemImage: "photo.on.rectangle")
             }
         } label: {
-            Image(systemName: "plus")
+            Image(systemName: "plus").foregroundStyle(Palette.onCanvas)
         }
         .accessibilityLabel("Add a progress photo")
         .accessibilityIdentifier("photos.add")

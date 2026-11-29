@@ -33,6 +33,7 @@ enum NutritionSheet: Identifiable, Hashable {
 extension View {
     /// Bottom sheet on the theme canvas for the deeper kitchen screens (recipes, plan, groceries).
     /// Logging sheets use `formSheetStyle()` (white) instead.
+    /// Canvas controls must set their own tint: panelAccent stays ambient for alerts and menus.
     func canvasSheet(_ detents: Set<PresentationDetent> = [.large]) -> some View {
         presentationDetents(detents)
             .presentationDragIndicator(.visible)
@@ -56,6 +57,7 @@ struct SheetStack<Content: View>: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button { dismiss() } label: { Image(systemName: "xmark") }
+                            .canvasBarButton()
                             .accessibilityLabel("Close")
                             .accessibilityIdentifier("sheet.close")
                     }

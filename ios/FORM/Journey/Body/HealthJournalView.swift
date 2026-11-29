@@ -40,6 +40,7 @@ struct HealthJournalView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showAdd = true } label: { Image(systemName: "plus") }
+                    .canvasBarButton()
                     .accessibilityLabel("Add a journal entry")
                     .accessibilityIdentifier("journal.add")
             }
@@ -278,6 +279,7 @@ struct AddJournalEntrySheet: View {
                     Text(BodyJournalCopy.notADiagnosis)
                 }
             }
+            .keyboardDoneButton()
             .navigationTitle("Journal entry")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

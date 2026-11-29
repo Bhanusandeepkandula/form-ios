@@ -58,6 +58,7 @@ struct PantryView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showAdd = true } label: { Image(systemName: "plus") }
+                    .canvasBarButton()
                     .accessibilityLabel("Add to pantry")
                     .accessibilityIdentifier("pantry.add")
             }
@@ -123,6 +124,8 @@ struct PantryEditSheet: View {
             .padding(Space.gutter)
             .tone(.panel)
             .background(Palette.surface)
+            .keyboardDoneButton()
+            .dismissesKeyboardOnTap()
             .navigationTitle(item.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -166,6 +169,8 @@ struct PantryAddSheet: View {
                             .accessibilityIdentifier("pantryAdd.grams")
                         if let price = store.prices(context: context, isDemo: model.isDemo).price(picked.id) {
                             Button("Use one \(price.packageLabel), \(Format.number(price.packageGrams)) g") { grams = price.packageGrams }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(Palette.onCanvas)
                                 .textStyle(.headline)
                                 .frame(minHeight: Size.minTouch)
                         }
@@ -190,12 +195,14 @@ struct PantryAddSheet: View {
                     }
                 }
             }
+            .keyboardDoneButton()
+            .dismissesKeyboardOnTap()
             .navigationTitle("Add to pantry")
             .navigationBarTitleDisplayMode(.inline)
             .canvasNavigationBar()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rice, dal, oil")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.canvasBarButton() }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
                         guard let picked else { return }
@@ -204,6 +211,7 @@ struct PantryAddSheet: View {
                         dismiss()
                     }
                     .disabled(picked == nil)
+                    .canvasBarButton()
                     .accessibilityIdentifier("pantryAdd.save")
                 }
             }

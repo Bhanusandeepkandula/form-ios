@@ -102,17 +102,8 @@ struct BodyStep: View {
             .animation(Motion.step, value: store.plan.bmi != nil)
         }
         .onAppear { store.commitHeight(cm: store.draft.prefersMetric ? store.draft.heightCm : nil) }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Button("Previous", systemImage: "chevron.up") { focus = .age }
-                    .disabled(focus != .weight)
-                Button("Next", systemImage: "chevron.down") { focus = .weight }
-                    .disabled(focus != .age)
-                Spacer()
-                Button("Done") { focus = nil }
-                    .fontWeight(.semibold)
-            }
-        }
+        .keyboardDoneButton(previous: focus == .weight ? { focus = .age } : nil,
+                            next: focus == .age ? { focus = .weight } : nil)
     }
 
     private func section<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {

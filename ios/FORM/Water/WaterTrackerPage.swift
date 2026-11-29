@@ -69,8 +69,13 @@ struct WaterTrackerPage: View {
             WidgetCenter.shared.reloadAllTimelines()
         }
         .sheet(isPresented: $showsAdd) {
-            WaterAddSheet { add($0) }
-                .formSheetStyle(detents: [.medium, .large])
+            // A NavigationStack so the keyboard Done toolbar shows reliably on iOS 18.
+            NavigationStack {
+                WaterAddSheet { add($0) }
+                    .background(Palette.surface.ignoresSafeArea())
+                    .toolbar(.hidden, for: .navigationBar)
+            }
+            .formSheetStyle(detents: [.medium, .large])
         }
         .sheet(isPresented: $showsGoal) {
             WaterGoalSheet(goalOverride: $goalOverride,

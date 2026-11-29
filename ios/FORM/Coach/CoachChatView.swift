@@ -4,7 +4,7 @@ import PhotosUI
 import UIKit
 import FormCore
 
-/// The coach when it can reply. GO Club layout: the canvas carries the hello (illustration,
+/// The coach when it can reply. Layout: the canvas carries the hello (illustration,
 /// title, today's three numbers) and a white sheet rises with the conversation. The person's
 /// messages are accent bubbles; the coach's are ink text with native cards (CoachBlockViews).
 /// The composer (text, camera and photo) is pinned under the sheet and rides the keyboard.
@@ -571,6 +571,11 @@ private struct TypingIndicator: View {
 
     var body: some View {
         HStack(spacing: Space.xs) {
+            Image("Scenes/coach-thinking")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 44)
+                .accessibilityHidden(true)
             if reduceMotion {
                 dots(active: nil)
             } else {
@@ -584,7 +589,7 @@ private struct TypingIndicator: View {
                 Text(status).textStyle(.footnote).foregroundStyle(.secondary)
             }
         }
-        .frame(minHeight: 26, alignment: .leading)
+        .frame(minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(status ?? "Coach is typing")
         .accessibilityIdentifier("coach.typing")

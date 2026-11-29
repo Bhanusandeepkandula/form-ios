@@ -16,7 +16,7 @@ struct JourneyHero: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Numeral(value: currentKg.map { Format.number($0, decimals: 1) } ?? "—",
+                Numeral(value: currentKg.map { Format.number($0, decimals: 1) } ?? Format.missing,
                         unit: currentKg == nil ? nil : "kg", style: .numeralHero)
                 Text("7-day average").textStyle(.footnote).foregroundStyle(tone.ink2)
             }
@@ -49,7 +49,7 @@ struct ChangeStat: View {
     }
 
     private var text: String {
-        guard let deltaKg else { return "—" }
+        guard let deltaKg else { return Format.missing }
         return (deltaKg < 0 ? "−" : "+") + Format.number(abs(deltaKg), decimals: decimals) + " kg"
     }
 

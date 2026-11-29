@@ -59,8 +59,8 @@ struct CoachHeroLayout<Footer: View>: View {
                 .frame(maxWidth: .infinity, minHeight: geo.size.height)
             }
             .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
+            .funFactFooter(.coach)
         }
         .tone(.canvas)
         .background(Palette.canvas)
@@ -100,7 +100,7 @@ struct CoachSignInView: View {
             #if DEBUG
             Button("Use a test account") { Task { await ai.auth.debugSignIn() } }
                 .textStyle(.callout)
-                .foregroundStyle(Palette.onCanvas.opacity(0.8))
+                .foregroundStyle(Palette.onCanvasSecondary)
                 .frame(minHeight: Size.minTouch)
                 .accessibilityIdentifier("coach.debugSignIn")
             #endif

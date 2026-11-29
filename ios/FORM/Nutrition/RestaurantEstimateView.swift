@@ -36,7 +36,7 @@ struct RestaurantEstimateView: View {
             .canvasNavigationBar()
             .searchable(text: $query, prompt: "Biryani, dosa, chicken 65")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.canvasBarButton() }
             }
             .navigationDestination(for: String.self) { id in
                 if let dish = FoodRestaurant.dish(id) {

@@ -136,7 +136,7 @@ struct HistoryChart: View {
                 .lineStyle(StrokeStyle(lineWidth: 1))
                 .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                     VStack(spacing: 0) {
-                        Text(selected.value.map { "\(metric.format($0)) \(metric.unit)" } ?? "—")
+                        Text(selected.value.map { "\(metric.format($0)) \(metric.unit)" } ?? Format.missing)
                             .textStyle(.headline)
                         Text(bucketLabel(selected.start)).textStyle(.caption)
                     }

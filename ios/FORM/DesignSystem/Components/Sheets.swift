@@ -18,6 +18,8 @@ extension View {
     private func sheetChrome(detents: Set<PresentationDetent>, background: Color) -> some View {
         scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
+            // Section headers keep their sentence case (no uppercase rule).
+            .textCase(nil)
             .tone(.panel)
             .tint(Palette.panelAccent)
             .background(background.ignoresSafeArea())
@@ -31,6 +33,28 @@ extension View {
     func keyboardDoneButton() -> some View {
         toolbar {
             ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { Keyboard.dismiss() }
+                    .fontWeight(.semibold)
+                    .tint(Palette.panelAccent)
+                    .accessibilityIdentifier("keyboard.done")
+            }
+        }
+    }
+
+    /// Keyboard toolbar for several fields in one bar: [previous][next] then Done at the trailing edge.
+    /// Pass nil to disable a direction (first or last field).
+    func keyboardDoneButton(previous: (@MainActor () -> Void)?, next: (@MainActor () -> Void)?) -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Button { previous?() } label: { Image(systemName: "chevron.up") }
+                    .disabled(previous == nil)
+                    .accessibilityLabel("Previous field")
+                    .accessibilityIdentifier("keyboard.previous")
+                Button { next?() } label: { Image(systemName: "chevron.down") }
+                    .disabled(next == nil)
+                    .accessibilityLabel("Next field")
+                    .accessibilityIdentifier("keyboard.next")
                 Spacer()
                 Button("Done") { Keyboard.dismiss() }
                     .fontWeight(.semibold)

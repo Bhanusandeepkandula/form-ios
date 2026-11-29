@@ -99,6 +99,9 @@ targets:
     platform: iOS
     sources:
       - path: FORMWidgets
+        excludes: [PrivacyInfo.xcprivacy]
+      - path: FORMWidgets/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: FORM/Platform/Shared
       # Space Grotesk for widgets and Live Activities (same files as the app, registered below).
       - path: FORM/Resources/Fonts

@@ -146,7 +146,7 @@ struct PlanRevealView: View {
     private var whereYouAre: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline) {
-                Numeral(value: plan.bmi.map { Format.number($0, decimals: 1) } ?? "—", unit: "BMI")
+                Numeral(value: plan.bmi.map { Format.number($0, decimals: 1) } ?? Format.missing, unit: "BMI")
                 Spacer()
                 Text(plan.bmiBand?.title ?? "").textStyle(.headline).foregroundStyle(tone.attention)
             }

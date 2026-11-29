@@ -8,6 +8,7 @@ import FormCore
 struct DayDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dts
     @Query(sort: \MealLog.slot) private var meals: [MealLog]
     @Query(sort: \WaterLog.date) private var water: [WaterLog]
     @Query(sort: \WeightLog.date) private var weights: [WeightLog]
@@ -117,22 +118,24 @@ struct DayDetailView: View {
             RingStack.Ring(id: "protein", progress: fraction(ledger?.eatenProteinG, of: plan?.protein?.lower), color: Palette.seriesProtein),
             RingStack.Ring(id: "steps", progress: fraction(steps, of: goal), color: Palette.seriesMove),
         ]
-        return HStack(spacing: Space.m) {
+        let stacked = dts.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s)) : AnyLayout(HStackLayout(spacing: Space.m))
+        return layout {
             RingStack(rings: stack, lineWidth: 12, gap: 3)
                 .frame(width: min(ringSize, 160), height: min(ringSize, 160))
                 .id(day)
             VStack(alignment: .leading, spacing: Space.xs) {
                 RingLegendRow(color: Palette.seriesEnergy, label: "Energy, kcal",
-                              value: ledger.map { Format.number($0.eatenKcal) } ?? "—",
+                              value: ledger.map { Format.number($0.eatenKcal) } ?? Format.missing,
                               target: plan?.calories.map { Format.compact($0.lower) })
                 RingLegendRow(color: Palette.seriesProtein, label: "Protein, g",
-                              value: ledger.map { Format.number($0.eatenProteinG) } ?? "—",
+                              value: ledger.map { Format.number($0.eatenProteinG) } ?? Format.missing,
                               target: plan?.protein.map { Format.number($0.lower) })
                 RingLegendRow(color: Palette.seriesMove, label: "Steps",
-                              value: steps.map { Format.number($0) } ?? "—", target: Format.compact(goal))
+                              value: steps.map { Format.number($0) } ?? Format.missing, target: Format.compact(goal))
             }
-            .fixedSize(horizontal: true, vertical: false)
-            Spacer(minLength: 0)
+            .fixedSize(horizontal: !stacked, vertical: false)
+            if !stacked { Spacer(minLength: 0) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("day.rings")
@@ -148,7 +151,7 @@ struct DayDetailView: View {
     private var mealsPanel: some View {
         Panel(title: "Meals") {
             if dayMeals.isEmpty {
-                Text("—").textStyle(.headline).foregroundStyle(Palette.inkSecondary)
+                Text(Format.missing).textStyle(.headline).foregroundStyle(Palette.inkSecondary).accessibilityLabel("No data")
                     .accessibilityLabel("No meals logged")
             } else {
                 ForEach(dayMeals) { meal in
@@ -175,7 +178,7 @@ struct DayDetailView: View {
     private var waterPanel: some View {
         Panel(title: "Water") {
             HStack(alignment: .firstTextBaseline) {
-                Numeral(value: waterMl.map { Format.number($0 / 1000, decimals: 1) } ?? "—",
+                Numeral(value: waterMl.map { Format.number($0 / 1000, decimals: 1) } ?? Format.missing,
                         unit: waterMl == nil ? nil : "L", style: .numeralMedium)
                 Spacer()
                 let goal = HistoryTargets.waterGoal(weights: weights, profileWeightKg: model.profile?.weightKg,
@@ -208,7 +211,7 @@ struct DayDetailView: View {
     private var workoutPanel: some View {
         Panel(title: "Workout") {
             if daySessions.isEmpty {
-                Text("—").textStyle(.headline).foregroundStyle(Palette.inkSecondary)
+                Text(Format.missing).textStyle(.headline).foregroundStyle(Palette.inkSecondary).accessibilityLabel("No data")
                     .accessibilityLabel("No workout")
             } else {
                 ForEach(daySessions) { session in
@@ -234,10 +237,10 @@ struct DayDetailView: View {
 
     private var bodyTiles: some View {
         TileGrid {
-            StatTile(symbol: "moon.zzz.fill", value: sleepHours.map { Format.number($0, decimals: 1) } ?? "—",
+            StatTile(symbol: "moon.zzz.fill", value: sleepHours.map { Format.number($0, decimals: 1) } ?? Format.missing,
                      unit: sleepHours == nil ? nil : "h", label: "Sleep", tint: Palette.panelAccent,
                      provenance: sleepHours == nil ? .missing : nil)
-            StatTile(symbol: "scalemass.fill", value: weightKg.map { Format.number($0, decimals: 1) } ?? "—",
+            StatTile(symbol: "scalemass.fill", value: weightKg.map { Format.number($0, decimals: 1) } ?? Format.missing,
                      unit: weightKg == nil ? nil : "kg", label: "Weight", tint: Palette.panelAccent,
                      provenance: weightKg == nil ? .missing : nil)
         }
@@ -293,7 +296,7 @@ struct DayDetailView: View {
         HStack {
             Text(title).textStyle(.body).foregroundStyle(Palette.ink)
             Spacer()
-            Numeral(value: value ?? "—", unit: value == nil ? nil : unit, style: .numeralMedium)
+            Numeral(value: value ?? Format.missing, unit: value == nil ? nil : unit, style: .numeralMedium)
         }
         .accessibilityElement(children: .combine)
     }
@@ -363,7 +366,7 @@ private struct MealHistoryRow: View {
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 0) {
-                Text(counted ? Format.number(meal.kcal) : "—")
+                Text(counted ? Format.number(meal.kcal) : Format.missing)
                     .textStyle(.headline).monospacedDigit()
                     .foregroundStyle(counted ? Palette.ink : Palette.inkTertiary)
                 Text("kcal").textStyle(.caption).foregroundStyle(Palette.inkTertiary)

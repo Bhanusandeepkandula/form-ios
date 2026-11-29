@@ -98,6 +98,7 @@ struct ActiveWorkoutView: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { togglePause() } label: { Image(systemName: session.isPaused ? "play" : "pause") }
+                    .canvasBarButton()
                     .accessibilityLabel(session.isPaused ? "Resume" : "Pause")
                     .accessibilityIdentifier("workout.pause")
             }
@@ -105,6 +106,7 @@ struct ActiveWorkoutView: View {
                 Button("Finish") {
                     if pendingCount > 0 { showFinish = true } else { finish() }
                 }
+                    .canvasBarButton()
                     .accessibilityIdentifier("workout.finish")
             }
         }
@@ -442,16 +444,19 @@ private struct StepperRow<Control: View>: View {
     let value: String
     let unit: String
     @ViewBuilder var control: Control
+    @Environment(\.dynamicTypeSize) private var dts
 
     var body: some View {
-        HStack(alignment: .center, spacing: Space.s) {
+        let stacked = dts.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s)) : AnyLayout(HStackLayout(spacing: Space.s))
+        layout {
             SymbolTile(symbol: symbol, size: 40)
             VStack(alignment: .leading, spacing: 0) {
                 FieldLabel(text: label)
                 Numeral(value: value, unit: unit, style: .numeralLarge)
                     .animation(Motion.number, value: value)
             }
-            Spacer(minLength: Space.s)
+            if !stacked { Spacer(minLength: Space.s) }
             control
                 .labelsHidden()
                 .accessibilityLabel(label)

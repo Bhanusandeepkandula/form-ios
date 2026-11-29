@@ -78,6 +78,7 @@ struct WorkoutSummaryView: View {
             if let onDone {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { onDone() }
+                        .canvasBarButton()
                         .accessibilityIdentifier("summary.done")
                 }
             }

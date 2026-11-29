@@ -308,7 +308,7 @@ struct ProposalStatusLine: View {
 /// Human-readable values for proposal fields, with units. Missing is a dash.
 enum ProposalFormat {
     static func value(_ value: JSONValue?, field: String) -> String {
-        guard let value, !value.isNull else { return "—" }
+        guard let value, !value.isNull else { return Format.missing }
         switch field {
         case "weight_kg": return number(value, unit: "kg", decimals: 1)
         case "height_cm", "waist_cm": return number(value, unit: "cm", decimals: 1)

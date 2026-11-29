@@ -53,6 +53,7 @@ struct WeeklyPlanView: View {
                 Button {
                     Task { await store.regenerate(context: context, model: model) }
                 } label: { Image(systemName: "arrow.clockwise") }
+                .canvasBarButton()
                 .accessibilityLabel("Rebuild the plan")
                 .accessibilityIdentifier("plan.rebuild")
             }

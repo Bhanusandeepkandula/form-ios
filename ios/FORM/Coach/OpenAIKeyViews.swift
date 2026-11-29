@@ -306,6 +306,7 @@ struct OpenAIKeySettingsView: View {
             }
             .font(.callout)
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("OpenAI API key")
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Remove your key?", isPresented: $confirmRemove, titleVisibility: .visible) {

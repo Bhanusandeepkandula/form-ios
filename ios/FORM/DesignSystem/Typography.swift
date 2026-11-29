@@ -87,6 +87,7 @@ struct Numeral: View {
                 .textStyle(style)
                 .foregroundStyle(color ?? tone.ink)
                 .contentTransition(.numericText())
+                .accessibilityLabel(value == Format.missing ? "No data" : value)
             if let unit {
                 Text(unit)
                     .textStyle(style.unit())
@@ -100,6 +101,9 @@ struct Numeral: View {
 }
 
 enum Format {
+    /// Placeholder for a missing value: an en dash (copy rule: no em dashes). VoiceOver reads "No data".
+    static let missing = "–"
+
     static func number(_ value: Double, decimals: Int = 0) -> String {
         value.formatted(.number.precision(.fractionLength(decimals)).grouping(.automatic))
     }

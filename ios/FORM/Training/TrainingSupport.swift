@@ -135,7 +135,7 @@ struct WorkoutHistory {
             return "\(TrainingFormat.kg(kg)) × \(repText)"
         }
         if loads.count > 1 {
-            return sets.compactMap { s in s.actualReps.map { r in "\(s.actualLoadKg.map(TrainingFormat.kg) ?? "—") × \(r)" } }
+            return sets.compactMap { s in s.actualReps.map { r in "\(s.actualLoadKg.map(TrainingFormat.kg) ?? Format.missing) × \(r)" } }
                 .joined(separator: ", ")
         }
         return "\(repText) reps"

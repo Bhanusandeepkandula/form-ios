@@ -62,6 +62,7 @@ struct JourneyView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Add a weigh-in", systemImage: "plus") { showAddWeight = true }
+                    .canvasBarButton()
                     .accessibilityIdentifier("journey.addWeight")
             }
         }

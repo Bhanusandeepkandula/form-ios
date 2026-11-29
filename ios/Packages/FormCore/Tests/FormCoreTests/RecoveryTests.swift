@@ -101,7 +101,7 @@ struct SleepNightTests {
         #expect(SleepAnalysis.durationText(4 * 3600) == "4 h")
         #expect(SleepAnalysis.durationText(7 * 3600 + 20 * 60) == "7 h 20 min")
         #expect(SleepAnalysis.durationText(45 * 60) == "45 min")
-        #expect(SleepAnalysis.durationText(nil) == "—")
+        #expect(SleepAnalysis.durationText(nil) == "–")
     }
 }
 

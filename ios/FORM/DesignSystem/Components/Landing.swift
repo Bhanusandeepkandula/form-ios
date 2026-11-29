@@ -93,9 +93,11 @@ struct StatTile: View {
 
 /// Two-column grid of tiles.
 struct TileGrid<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var dts
     @ViewBuilder var content: Content
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.s), GridItem(.flexible(), spacing: Space.s)],
+        // One column at accessibility sizes so one-line tile labels never truncate.
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: dts.isAccessibilitySize ? 1 : 2),
                   spacing: Space.s) { content }
     }
 }

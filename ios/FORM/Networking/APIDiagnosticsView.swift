@@ -41,6 +41,7 @@ struct APIDiagnosticsView: View {
                 Button("Sync queued changes") { Task { await ai.syncPending(); pending = await ai.queue.pending } }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("API diagnostics")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

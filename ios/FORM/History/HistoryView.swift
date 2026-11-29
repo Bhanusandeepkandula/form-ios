@@ -149,7 +149,7 @@ struct HistoryView: View {
         let change = metric.usesTotal ? series.totalChange : series.averageChange
         return VStack(alignment: .leading, spacing: Space.xxs) {
             Text(Self.intervalText(series)).textStyle(.footnote).foregroundStyle(canvas.ink2)
-            Numeral(value: value.map { metric.format($0) } ?? "—", unit: value == nil ? nil : metric.unit, style: .numeralHero)
+            Numeral(value: value.map { metric.format($0) } ?? Format.missing, unit: value == nil ? nil : metric.unit, style: .numeralHero)
             HStack(spacing: Space.xs) {
                 Text(metric.usesTotal ? "Total" : "Daily average").textStyle(.footnote).foregroundStyle(canvas.ink2)
                 if let change {
@@ -227,10 +227,10 @@ struct HistoryView: View {
             StatTile(symbol: "flame", value: "\(streak.current)", unit: streakUnit,
                      label: "Streak, best \(streak.longest)", tint: Palette.attention)
             if showsTotal {
-                StatTile(symbol: "sum", value: series.daysWithData > 0 ? metric.format(series.total) : "—",
+                StatTile(symbol: "sum", value: series.daysWithData > 0 ? metric.format(series.total) : Format.missing,
                          unit: series.daysWithData > 0 ? metric.unit : nil, label: "Total")
             } else {
-                StatTile(symbol: "star.fill", value: series.best.map { metric.format($0.value) } ?? "—",
+                StatTile(symbol: "star.fill", value: series.best.map { metric.format($0.value) } ?? Format.missing,
                          unit: series.best == nil ? nil : metric.unit, label: bestLabel)
             }
         }
