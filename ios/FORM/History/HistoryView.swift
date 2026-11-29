@@ -56,7 +56,7 @@ struct HistoryView: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .sheet(item: $selectedDay) { day in
             DayDetailView(date: day.date)
-                .formSheet(detents: [.medium, .large])
+                .formSheet(detents: [.large])
         }
         .task { await loadSteps() }
         .accessibilityIdentifier("history.screen")

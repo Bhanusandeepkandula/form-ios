@@ -44,7 +44,7 @@ struct GroceryListView: View {
         .sheet(item: $editing) { item in
             PriceEditSheet(item: item)
                 .environment(store)
-                .presentationDetents([.medium])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(Radius.panel)
         }

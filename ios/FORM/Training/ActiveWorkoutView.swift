@@ -119,7 +119,7 @@ struct ActiveWorkoutView: View {
                             options: options(for: target.order)) { chosen in
                 apply(chosen, to: target.order)
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
         }
         .task(id: restEndsAt) {
             guard let end = restEndsAt else { return }

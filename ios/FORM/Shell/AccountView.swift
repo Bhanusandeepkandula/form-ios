@@ -87,7 +87,7 @@ struct AccountView: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .sheet(item: $sheet) { item in
             sheetContent(item)
-                .formSheet(detents: item.isTall ? [.large] : [.medium, .large])
+                .formSheet(detents: [.large])
         }
     }
 

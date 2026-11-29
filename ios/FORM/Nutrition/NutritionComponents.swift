@@ -31,7 +31,7 @@ enum NutritionSheet: Identifiable, Hashable {
 
 extension View {
     /// Bottom sheet on the blue canvas (Nutrition). `formSheet(detents:)` is the system-background variant: detents, grabber, panel corners, blue canvas.
-    func canvasSheet(_ detents: Set<PresentationDetent> = [.medium, .large]) -> some View {
+    func canvasSheet(_ detents: Set<PresentationDetent> = [.large]) -> some View {
         presentationDetents(detents)
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(Radius.panel)
