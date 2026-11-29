@@ -48,22 +48,15 @@ final class HistoryScreensTests: XCTestCase {
         chip.tap()
     }
 
-    /// Opens History from Today (or Journey) via whichever entry point the app wires.
+    /// Opens History from the You tab.
     private func openHistory(_ app: XCUIApplication) throws {
-        let entries = ["action.history", "today.history", "journey.history"]
-        for tab in ["Today", "Journey"] {
-            if app.tabBars.buttons[tab].exists { app.tabBars.buttons[tab].tap() }
-            for id in entries {
-                let entry = element(app, id)
-                if entry.waitForExistence(timeout: 2) {
-                    if !entry.isHittable { app.swipeUp() }
-                    entry.tap()
-                    XCTAssertTrue(element(app, "history.metric.energy").waitForExistence(timeout: 5))
-                    return
-                }
-            }
-        }
-        throw XCTSkip("No History entry point found")
+        app.tabBars.buttons["You"].tap()
+        let entry = element(app, "journey.history")
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "You is missing the History row")
+        var tries = 0
+        while !entry.isHittable && tries < 6 { app.swipeUp(); tries += 1 }
+        entry.tap()
+        XCTAssertTrue(element(app, "history.metric.energy").waitForExistence(timeout: 5))
     }
 
     func testHistoryMetricsAndRanges() throws {

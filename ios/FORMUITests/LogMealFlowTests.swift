@@ -1,7 +1,7 @@
 import XCTest
 
-/// Logs dinner from Today with demo data, both ways: the planned "Ate as planned" tap and
-/// search, portion, "Log dinner". Each step keeps a "logmeal-<step>" screenshot.
+/// Logs dinner from Today's Food page with demo data, both ways: the planned card's "Ate it" and
+/// search, portion, review, "Log dinner". Each step keeps a "logmeal-<step>" screenshot.
 @MainActor
 final class LogMealFlowTests: XCTestCase {
     override func setUp() {
@@ -11,7 +11,7 @@ final class LogMealFlowTests: XCTestCase {
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-demo", "-tab", "food", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
         return app
@@ -32,47 +32,48 @@ final class LogMealFlowTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// Demo data plans "Pesarattu and palak dal" for dinner. One tap logs it.
-    func test01_AtePlannedDinner() {
-        let app = launch()
-        let next = element(app, "today.nextMeal")
-        XCTAssertTrue(next.waitForExistence(timeout: 5))
-        XCTAssertTrue(label(app, containing: "Pesarattu").exists)
-        snap("today-before", app)
-
-        next.tap()
-        let asPlanned = element(app, "meal.status.eaten")
-        XCTAssertTrue(asPlanned.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["logMeal.slot.dinner"].isSelected)
-        sleep(1)
-        snap("planned", app)
-
-        asPlanned.tap()
-        XCTAssertTrue(element(app, "logToast").waitForExistence(timeout: 5))
-        XCTAssertTrue(label(app, containing: "Dinner logged").exists)
-        snap("planned-logged", app)
-        // The planned dinner is eaten, so nothing is left as next.
-        XCTAssertTrue(label(app, containing: "All meals done").waitForExistence(timeout: 5))
-    }
-
-    /// Something else: search a recipe, set the portion, log it as dinner.
-    func test02_SearchPortionLogDinner() {
-        let app = launch()
-        let add = app.buttons["today.addMeal"]
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
+    /// Food page → Log meal → the dinner slot, where the planned card waits.
+    private func openDinner(_ app: XCUIApplication) {
+        let add = app.buttons["nutrition.addFood"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.tap()
-
         let dinner = app.buttons["logMeal.slot.dinner"]
         XCTAssertTrue(dinner.waitForExistence(timeout: 5))
         dinner.tap()
-        XCTAssertTrue(element(app, "meal.status.eaten").waitForExistence(timeout: 3))
+    }
+
+    /// Demo data plans "Pesarattu and palak dal" for dinner. "Ate it" logs it.
+    func test01_AtePlannedDinner() {
+        let app = launch()
+        XCTAssertTrue(element(app, "nutrition.page").waitForExistence(timeout: 10))
+        snap("food-before", app)
+
+        openDinner(app)
+        let ateIt = element(app, "meal.status.eaten")
+        XCTAssertTrue(ateIt.waitForExistence(timeout: 5))
+        XCTAssertTrue(label(app, containing: "Pesarattu").exists)
+        sleep(1)
+        snap("planned", app)
+
+        ateIt.tap()
+        XCTAssertTrue(element(app, "foodLog.success").waitForExistence(timeout: 5))
+        XCTAssertTrue(label(app, containing: "Dinner logged").exists)
+        snap("planned-logged", app)
+        app.buttons["foodLog.done"].tap()
+        XCTAssertTrue(element(app, "nutrition.today").waitForExistence(timeout: 5))
+    }
+
+    /// Search a recipe, pick a portion, review, log it as dinner.
+    func test02_SearchPortionLogDinner() {
+        let app = launch()
+        openDinner(app)
         sleep(1)
         snap("sheet", app)
 
-        let somethingElse = app.buttons["logMeal.somethingElse"]
-        if somethingElse.exists { somethingElse.tap() } else { app.searchFields.firstMatch.tap() }
-        app.segmentedControls.buttons["Recipes"].tap()
-        app.searchFields.firstMatch.typeText("pepper")
+        let search = element(app, "foodLog.search")
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("pepper")
         let recipe = element(app, "foodLog.recipe.pepper-chicken")
         XCTAssertTrue(recipe.waitForExistence(timeout: 5))
         snap("search", app)
@@ -84,33 +85,34 @@ final class LogMealFlowTests: XCTestCase {
         XCTAssertTrue(element(app, "portion.quantity").exists)
         sleep(1)
         snap("portion", app)
+        app.buttons["portion.next"].tap()
 
         let save = app.buttons["portion.save"]
-        XCTAssertTrue(save.exists)
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
         XCTAssertTrue(save.label.contains("Log dinner"))
+        sleep(1)
+        snap("review", app)
         save.tap()
 
-        XCTAssertTrue(element(app, "logToast").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "foodLog.success").waitForExistence(timeout: 5))
         snap("logged", app)
-        // Today shows the new dinner in place of the plan.
-        app.swipeUp()
+        app.buttons["foodLog.done"].tap()
+        // The Food page lists the new dinner.
         XCTAssertTrue(label(app, containing: "Pepper chicken").waitForExistence(timeout: 5))
-        snap("today-after", app)
+        snap("food-after", app)
     }
 
-    /// Undo puts the plan back.
+    /// Undo on the success screen puts the plan back.
     func test03_UndoRestoresPlan() {
         let app = launch()
-        let next = element(app, "today.nextMeal")
-        XCTAssertTrue(next.waitForExistence(timeout: 5))
-        next.tap()
-        let asPlanned = element(app, "meal.status.eaten")
-        XCTAssertTrue(asPlanned.waitForExistence(timeout: 5))
-        asPlanned.tap()
+        openDinner(app)
+        let ateIt = element(app, "meal.status.eaten")
+        XCTAssertTrue(ateIt.waitForExistence(timeout: 5))
+        ateIt.tap()
         let undo = app.buttons["logToast.undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
         undo.tap()
-        XCTAssertTrue(label(app, containing: "Pesarattu").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "meal.status.eaten").waitForExistence(timeout: 5))
         snap("undo", app)
     }
 }

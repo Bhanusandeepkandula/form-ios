@@ -1,6 +1,6 @@
 import XCTest
 
-/// Opens water from Today's quick action with demo data and keeps a screenshot of each state.
+/// The Water page of Today with demo data; keeps a screenshot of each state.
 @MainActor
 final class WaterScreensTests: XCTestCase {
     override func setUp() {
@@ -10,7 +10,7 @@ final class WaterScreensTests: XCTestCase {
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-tab", "today", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-demo", "-tab", "water", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         return app
     }
@@ -33,78 +33,59 @@ final class WaterScreensTests: XCTestCase {
         return element.exists && element.isHittable
     }
 
-    /// Today's Water quick action → water sheet.
-    private func openWater(_ app: XCUIApplication) throws {
+    /// `-tab water` lands on Today's Water page; its Add action opens the add sheet.
+    private func openAddSheet(_ app: XCUIApplication) {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        let open = app.buttons["action.water"].firstMatch
-        XCTAssertTrue(reveal(open, in: app), "Water quick action not found")
-        open.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["water.screen"].firstMatch.waitForExistence(timeout: 5))
+        let add = app.buttons["water.add"].firstMatch
+        XCTAssertTrue(reveal(add, in: app), "Water Add action not found")
+        add.tap()
         XCTAssertTrue(app.buttons["water.add.250"].waitForExistence(timeout: 5))
         sleep(1)
     }
 
-    func test01_WaterScreen() throws {
+    func test01_WaterPage() throws {
         let app = launch()
-        try openWater(app)
-        snap("water-screen", app)
+        XCTAssertTrue(app.descendants(matching: .any)["water.screen"].firstMatch.waitForExistence(timeout: 10))
+        sleep(1)
+        snap("water-page", app)
 
+        openAddSheet(app)
+        snap("water-add-sheet", app)
         app.buttons["water.add.250"].tap()
         sleep(1)
-        snap("water-screen-added", app)
+        snap("water-page-added", app)
 
-        let chart = app.descendants(matching: .any)["water.chart"].firstMatch
-        _ = reveal(chart, in: app)
-        snap("water-history-week", app)
-        let month = app.segmentedControls["water.period"].buttons["Month"]
-        if month.waitForExistence(timeout: 2) {
-            month.tap()
-            sleep(1)
-            snap("water-history-month", app)
-        }
-
-        app.swipeUp(); sleep(1)
-        snap("water-entries", app)
         let entry = app.descendants(matching: .any)["water.entry"].firstMatch
-        if entry.waitForExistence(timeout: 2), entry.isHittable {
-            entry.swipeLeft()
+        if reveal(entry, in: app) {
             sleep(1)
-            snap("water-entry-swipe", app)
+            snap("water-entries", app)
+        }
+        let undo = app.buttons["action.undo"].firstMatch
+        if undo.exists, undo.isHittable {
+            undo.tap()
+            sleep(1)
+            snap("water-undo", app)
         }
     }
 
     func test02_CustomAndGoalSheets() throws {
         let app = launch()
-        try openWater(app)
-
-        let custom = app.buttons["action.custom"].firstMatch
-        XCTAssertTrue(reveal(custom, in: app))
-        custom.tap()
-        XCTAssertTrue(app.buttons["water.custom.add"].waitForExistence(timeout: 5))
-        sleep(1)
+        openAddSheet(app)
+        let field = app.descendants(matching: .any)["water.custom.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["water.custom.add"].exists)
         snap("water-custom", app)
-        app.buttons["water.custom.add"].tap()
+        let close = app.buttons["sheet.close"].firstMatch
+        if close.exists { close.tap() } else { app.swipeDown(velocity: .fast) }
         sleep(1)
 
+        app.swipeDown(); app.swipeDown()
         let goal = app.buttons["action.goal"].firstMatch
-        XCTAssertTrue(reveal(goal, in: app))
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
         goal.tap()
         XCTAssertTrue(app.buttons["water.goal.save"].waitForExistence(timeout: 5))
         sleep(1)
         snap("water-goal", app)
-    }
-
-    /// The water page of Today's hero carousel adds 250 ml without opening the sheet.
-    func test03_TodayPageQuickAdd() throws {
-        let app = launch()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        let energy = app.descendants(matching: .any)["today.energy"].firstMatch
-        XCTAssertTrue(energy.waitForExistence(timeout: 5))
-        energy.swipeLeft()
-        let add = app.buttons["today.water.add"].firstMatch
-        try XCTSkipUnless(add.waitForExistence(timeout: 3) && add.isHittable, "Water page not reached")
-        snap("water-today-page", app)
-        add.tap()
-        sleep(1)
-        snap("water-today-page-added", app)
     }
 }

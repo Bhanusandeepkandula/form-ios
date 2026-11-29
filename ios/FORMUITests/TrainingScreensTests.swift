@@ -11,7 +11,7 @@ final class TrainingScreensTests: XCTestCase {
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-demo", "-tab", "exercise", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         return app
     }
@@ -23,11 +23,31 @@ final class TrainingScreensTests: XCTestCase {
         add(shot)
     }
 
-    private func openTraining(_ app: XCUIApplication) {
+    /// `-tab exercise` lands on Today's Exercise page.
+    private func openExercise(_ app: XCUIApplication) {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        app.tabBars.buttons["Training"].tap()
-        XCTAssertTrue(app.buttons["action.start"].waitForExistence(timeout: 10))
-        sleep(2) // rings and capsules settle
+        XCTAssertTrue(app.descendants(matching: .any)["exercise.page"].firstMatch.waitForExistence(timeout: 10))
+        sleep(2) // capsules settle
+    }
+
+    /// Scrolls the page until the element can be tapped.
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 6) -> Bool {
+        _ = element.waitForExistence(timeout: 5)
+        var tries = 0
+        while !(element.exists && element.isHittable) && tries < swipes {
+            app.swipeUp()
+            tries += 1
+        }
+        return element.exists && element.isHittable
+    }
+
+    /// The Program sheet from the Exercise page.
+    private func openProgram(_ app: XCUIApplication) {
+        let program = app.buttons["exercise.program"].firstMatch
+        XCTAssertTrue(reveal(program, in: app), "Program row not found")
+        program.tap()
+        XCTAssertTrue(app.navigationBars["Program"].waitForExistence(timeout: 5))
+        sleep(1)
     }
 
     private func closeSheet(_ app: XCUIApplication) {
@@ -40,19 +60,61 @@ final class TrainingScreensTests: XCTestCase {
         sleep(1)
     }
 
-    func test01_LandingAndSheets() {
+    func test01_PageAndSheets() {
         let app = launch()
-        openTraining(app)
-        snap("home", app)
-        app.swipeUp(); sleep(1)
-        snap("home-week", app)
-        app.swipeDown(); sleep(1)
+        openExercise(app)
+        snap("page", app)
 
-        app.buttons["action.recovery"].tap()
+        app.buttons["exercise.log"].tap()
+        XCTAssertTrue(app.buttons["exerciseLog.save"].waitForExistence(timeout: 5))
+        sleep(1)
+        snap("log", app)
+        app.swipeDown(velocity: .fast)
+        sleep(1)
+
+        for (id, title, name) in [("exercise.history", "History", "history"), ("exercise.library", "Exercises", "library")] {
+            let row = app.buttons[id].firstMatch
+            XCTAssertTrue(reveal(row, in: app), "\(id) not found")
+            row.tap()
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+            sleep(1)
+            snap(name, app)
+            closeSheet(app)
+        }
+
+        openProgram(app)
+        snap("program", app)
+        app.buttons["training.settings"].tap()
+        sleep(1)
+        snap("settings", app)
+        app.buttons["Done"].firstMatch.tap()
+        sleep(1)
+        closeSheet(app)
+    }
+
+    /// Sleep page, then Recovery and the check-in behind it.
+    func test03_SleepAndRecovery() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-tab", "sleep", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["sleep.page"].firstMatch.waitForExistence(timeout: 10))
+        sleep(2)
+        snap("sleep", app)
+
+        app.buttons["sleep.log"].tap()
+        XCTAssertTrue(app.buttons["sleep.save"].waitForExistence(timeout: 5))
+        sleep(1)
+        snap("sleep-log", app)
+        app.swipeDown(velocity: .fast)
+        sleep(1)
+
+        let recovery = app.buttons["sleep.recovery"].firstMatch
+        XCTAssertTrue(reveal(recovery, in: app), "Recovery row not found")
+        recovery.tap()
         XCTAssertTrue(app.navigationBars["Recovery"].waitForExistence(timeout: 5))
         sleep(1)
         snap("recovery", app)
-        let checkIn = app.buttons["action.check-in"]
+        let checkIn = app.buttons["recovery.checkIn"]
         if checkIn.waitForExistence(timeout: 3) {
             checkIn.tap()
             sleep(1)
@@ -60,31 +122,13 @@ final class TrainingScreensTests: XCTestCase {
             app.buttons["Cancel"].firstMatch.tap()
             sleep(1)
         }
-        app.swipeUp(); sleep(1)
-        snap("recovery-sleep", app)
         closeSheet(app)
-
-        app.buttons["action.history"].tap()
-        XCTAssertTrue(app.navigationBars["History"].waitForExistence(timeout: 5))
-        sleep(1)
-        snap("history", app)
-        closeSheet(app)
-
-        app.buttons["action.library"].tap()
-        XCTAssertTrue(app.navigationBars["Exercises"].waitForExistence(timeout: 5))
-        sleep(1)
-        snap("library", app)
-        closeSheet(app)
-
-        app.buttons["training.settings"].tap()
-        sleep(1)
-        snap("settings", app)
-        app.buttons["Done"].firstMatch.tap()
     }
 
     func test02_WorkoutFlow() {
         let app = launch()
-        openTraining(app)
+        openExercise(app)
+        openProgram(app)
 
         let next = app.buttons["training.next"]
         guard next.waitForExistence(timeout: 3) else { return } // nothing left this week

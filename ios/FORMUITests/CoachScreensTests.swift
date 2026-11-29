@@ -114,15 +114,13 @@ final class CoachScreensTests: XCTestCase {
     }
 
     func test02_AccountAndKeySettings() {
-        let app = launch(["-demo", "-tab", "today", "-stubOpenAI", "-seedOpenAIKey"])
+        let app = launch(["-demo", "-tab", "you", "-stubOpenAI", "-seedOpenAIKey"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        // Today's toolbar button (label "Account and settings") opens the account page.
-        let profile = app.buttons["today.account"]
-        XCTAssertTrue(profile.waitForExistence(timeout: 5), "Today is missing the account button")
-        profile.tap()
-
-        let keyRow = app.buttons["profile.openAIKey"]
-        XCTAssertTrue(keyRow.waitForExistence(timeout: 5), "Account page missing the OpenAI key row")
+        // Settings live on the You tab.
+        let keyRow = element(app, "profile.openAIKey")
+        XCTAssertTrue(keyRow.waitForExistence(timeout: 5), "You is missing the OpenAI key row")
+        var tries = 0
+        while !keyRow.isHittable && tries < 6 { app.swipeUp(); tries += 1 }
         sleep(1)
         snap("coach-account", app)
 

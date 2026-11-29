@@ -10,7 +10,7 @@ final class NutritionScreensTests: XCTestCase {
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-tab", "nutrition", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-demo", "-tab", "food", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         return app
     }
@@ -47,6 +47,7 @@ final class NutritionScreensTests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["nutrition.addFood"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["nutrition.energy"].firstMatch.exists)
         sleep(2)
         snap("nutrition-landing", app)
         app.swipeUp(); sleep(1)
@@ -55,17 +56,14 @@ final class NutritionScreensTests: XCTestCase {
         snap("nutrition-landing-kitchen", app)
     }
 
-    /// Today's log, carbs and fat moved from the landing to a sheet behind the hero.
-    func test05_TodaySheet() {
+    /// Today's meals are a list on the Food page's sheet.
+    func test05_TodayMeals() {
         let app = launch()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        let today = app.buttons["nutrition.today"].firstMatch
-        XCTAssertTrue(today.waitForExistence(timeout: 10))
-        today.tap()
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
+        let today = app.descendants(matching: .any)["nutrition.today"].firstMatch
+        XCTAssertTrue(reveal(today, in: app), "Today's meals list not found")
         sleep(1)
         snap("nutrition-today", app)
-        closeSheet(app)
     }
 
     /// The recipe stack left the landing; recipes open from Kitchen, then a card opens the page.
@@ -117,8 +115,8 @@ final class NutritionScreensTests: XCTestCase {
     func test04_KitchenSheets() {
         let app = launch()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        // Plan and Groceries are quick actions; Pantry and Meal prep are Kitchen rows.
-        for (id, name) in [("action.plan", "plan"), ("action.groceries", "groceries"),
+        // Kitchen rows on the Food page.
+        for (id, name) in [("nutrition.week", "plan"), ("nutrition.groceries", "groceries"),
                            ("nutrition.pantry", "pantry"), ("nutrition.prep", "prep")] {
             let row = app.buttons[id].firstMatch
             XCTAssertTrue(reveal(row, in: app), "\(id) not found")
