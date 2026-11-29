@@ -154,6 +154,7 @@ private final class MannequinScene: NSObject, UIGestureRecognizerDelegate {
         self.view = view
         view.scene = scene
         view.backgroundColor = .clear
+        view.isOpaque = false
         scene.background.contents = UIColor.clear
         view.antialiasingMode = .multisampling4X
         view.preferredFramesPerSecond = 30
@@ -323,7 +324,7 @@ private final class MannequinScene: NSObject, UIGestureRecognizerDelegate {
         _ = light(.ambient, intensity: 260)
     }
 
-    private static func clayMaterial() -> SCNMaterial {
+    nonisolated private static func clayMaterial() -> SCNMaterial {
         let m = SCNMaterial()
         m.lightingModel = .physicallyBased
         m.diffuse.contents = UIColor(red: 0.93, green: 0.92, blue: 0.9, alpha: 1)
@@ -336,7 +337,7 @@ private final class MannequinScene: NSObject, UIGestureRecognizerDelegate {
 
     /// Draws only the ghost's far side, so it shows just where the start body reaches past the
     /// current one and never veils it or flickers where the two coincide.
-    private static func ghostMaterial() -> SCNMaterial {
+    nonisolated private static func ghostMaterial() -> SCNMaterial {
         let m = SCNMaterial()
         m.lightingModel = .constant
         m.diffuse.contents = UIColor.white
@@ -347,7 +348,7 @@ private final class MannequinScene: NSObject, UIGestureRecognizerDelegate {
         return m
     }
 
-    private static func glowMaterial(transparency: CGFloat) -> SCNMaterial {
+    nonisolated private static func glowMaterial(transparency: CGFloat) -> SCNMaterial {
         let m = SCNMaterial()
         m.lightingModel = .constant
         m.diffuse.contents = UIColor.white
