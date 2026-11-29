@@ -34,4 +34,11 @@ public enum DemoSeries {
                 .map { DatedValue(date: $0, value: pattern[i % pattern.count]) }
         }
     }
+
+    public static func weekSteps(endingAt end: Date = .now, calendar: Calendar = .gregorianUTC) -> [DatedValue] {
+        let steps: [Double] = [3120, 4380, 2950, 5210, 4040, 6120, 3627]
+        return (0..<7).compactMap { i in
+            calendar.date(byAdding: .day, value: i - 6, to: calendar.startOfDay(for: end)).map { DatedValue(date: $0, value: steps[i]) }
+        }
+    }
 }
