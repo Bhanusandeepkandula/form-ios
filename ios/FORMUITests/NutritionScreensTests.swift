@@ -64,7 +64,7 @@ final class NutritionScreensTests: XCTestCase {
         card.tap()
         XCTAssertTrue(app.buttons["recipe.log"].waitForExistence(timeout: 5))
         sleep(1)
-        snap("nutrition-recipe-medium", app)
+        snap("nutrition-recipe-top", app)
         app.swipeUp(); sleep(1)
         snap("nutrition-recipe-large", app)
         app.swipeUp(); sleep(1)

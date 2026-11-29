@@ -112,7 +112,7 @@ struct RecipeLibraryView: View {
             if case .recipe(let id) = sheet {
                 RecipeDetailView(recipeID: id)
                     .environment(store)
-                    .canvasSheet()
+                    .canvasSheet([.large])
             }
         }
     }

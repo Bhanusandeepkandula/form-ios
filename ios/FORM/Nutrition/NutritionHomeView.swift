@@ -110,7 +110,7 @@ struct NutritionHomeView: View {
         case .recipes:
             SheetStack { RecipeLibraryView() }.canvasSheet([.large])
         case .recipe(let id):
-            RecipeDetailView(recipeID: id).canvasSheet()
+            RecipeDetailView(recipeID: id).canvasSheet([.large])
         case .plan:
             SheetStack { WeeklyPlanView() }.canvasSheet()
         case .groceries:
