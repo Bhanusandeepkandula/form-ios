@@ -219,6 +219,9 @@ struct FoodLogSheet: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
+            } else {
+                VoiceInputButton(text: $query)
+                    .accessibilityIdentifier("foodLog.mic")
             }
         }
         .padding(.leading, Space.m)
@@ -885,12 +888,16 @@ struct FoodQuickAddView: View {
             FoodStepHeader(step: 1, title: "Add by hand")
             MealSlotPicker(selection: $slot, compact: true)
             field("Name") {
-                TextField("What was it", text: $name)
-                    .textInputAutocapitalization(.sentences)
-                    .focused($focus, equals: .name)
-                    .submitLabel(.next)
-                    .onSubmit { focus = .kcal }
-                    .accessibilityIdentifier("quickAdd.name")
+                HStack(spacing: Space.xs) {
+                    TextField("What was it", text: $name)
+                        .textInputAutocapitalization(.sentences)
+                        .focused($focus, equals: .name)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .kcal }
+                        .accessibilityIdentifier("quickAdd.name")
+                    VoiceInputButton(text: $name)
+                        .accessibilityIdentifier("quickAdd.mic")
+                }
             }
             field("Energy, kcal") {
                 TextField("450", value: $kcal, format: .number.precision(.fractionLength(0)))

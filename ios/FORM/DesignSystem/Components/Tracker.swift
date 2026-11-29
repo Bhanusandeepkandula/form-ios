@@ -345,20 +345,23 @@ private struct TrackerPageDots: View {
     }
 }
 
-/// The primary action pill in the sheet header. `.stop` for End and Stop actions.
+/// The primary action pill in the sheet header. `.stop` for End and Stop actions. The pill plays
+/// press; pass `haptic: false` when `perform` finishes at once and plays success itself.
 struct TrackerAction {
     let title: String
     let systemImage: String
     let accessibilityID: String
     let emphasis: ActionEmphasis
+    let haptic: Bool
     let perform: @MainActor () -> Void
 
     init(title: String, systemImage: String, accessibilityID: String, emphasis: ActionEmphasis = .accent,
-         perform: @escaping @MainActor () -> Void) {
+         haptic: Bool = true, perform: @escaping @MainActor () -> Void) {
         self.title = title
         self.systemImage = systemImage
         self.accessibilityID = accessibilityID
         self.emphasis = emphasis
+        self.haptic = haptic
         self.perform = perform
     }
 }
@@ -413,7 +416,7 @@ private struct ActionPill: View {
     var body: some View {
         let color = action.emphasis == .stop ? tone.attention : tone.ink
         Button {
-            Haptics.press()
+            if action.haptic { Haptics.press() }
             action.perform()
         } label: {
             Label(action.title, systemImage: action.systemImage)

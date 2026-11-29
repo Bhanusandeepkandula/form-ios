@@ -87,8 +87,9 @@ struct StepsTrackerPage: View {
 
     private func walkAction(today: Double?) -> TrackerAction {
         if walk.isRunning {
+            // The summary lands at once and plays success, so the pill skips its press.
             return TrackerAction(title: "End walk", systemImage: "stop.fill", accessibilityID: "steps.walk",
-                                 emphasis: .stop) { walk.end() }
+                                 emphasis: .stop, haptic: false) { walk.end() }
         }
         return TrackerAction(title: "Start walk", systemImage: "figure.walk", accessibilityID: "steps.walk") {
             walk.start(todaySteps: Int(today ?? 0), goal: Int(goal))

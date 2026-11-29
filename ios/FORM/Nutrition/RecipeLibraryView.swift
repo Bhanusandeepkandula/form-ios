@@ -353,6 +353,7 @@ struct RecipeDetailView: View {
                 .tone(.canvas)
                 .accessibilityIdentifier("recipe.log")
         }
+        .tone(.canvas)
         .onAppear { if servings == 0 { servings = recipe.servings } }
         .sheet(item: $sheet) { which in
             RecipeActionSheetContent(which: which, recipe: recipe) { id in

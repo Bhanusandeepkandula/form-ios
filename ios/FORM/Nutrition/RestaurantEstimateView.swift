@@ -49,9 +49,12 @@ struct RestaurantEstimateView: View {
                     RestaurantQuestionsView(dish: dish) { dismiss() }
                 } else {
                     ContentStateView<Int, EmptyView>(state: .failed) { _ in EmptyView() }
+                        .tone(.canvas)
                 }
             }
         }
+        // The pushed page's back button takes the tint: the ambient panelAccent matches the Cobalt canvas.
+        .tint(Palette.onCanvas)
     }
 
     private func rangeText(_ e: RestaurantEstimate) -> String {
@@ -119,6 +122,7 @@ struct RestaurantQuestionsView: View {
                     Text("A quarter").tag(0.25)
                 }
                 .pickerStyle(.menu)
+                .tint(Palette.panelAccent)
                 .frame(minHeight: Size.minTouch)
                 .onChange(of: eaten) { _, _ in Haptics.selection() }
                 // The haptic plays for the person's pick only, not when the sheet picks the current meal.

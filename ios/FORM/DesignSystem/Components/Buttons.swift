@@ -34,7 +34,8 @@ extension View {
 }
 
 /// Primary action: tinted glass in the surface accent (`.stop` uses the attention colour), with
-/// the system press animation and a press haptic (`Haptics.press`).
+/// the system press animation and a press haptic (`Haptics.press`). Pass `haptic: false` when the
+/// action finishes at once and plays its own result haptic (success), so one tap plays one haptic.
 struct PrimaryButton: View {
     @Environment(\.surfaceTone) private var tone
     @Environment(\.self) private var environment
@@ -42,11 +43,12 @@ struct PrimaryButton: View {
     var systemImage: String? = nil
     var emphasis: ActionEmphasis = .accent
     var isEnabled = true
+    var haptic = true
     let action: @MainActor () -> Void
 
     var body: some View {
         Button {
-            Haptics.press()
+            if haptic { Haptics.press() }
             action()
         } label: {
             Group {
@@ -64,16 +66,18 @@ struct PrimaryButton: View {
     }
 }
 
-/// Neutral action. Clear glass on iOS 26+, bordered before, with a tap haptic.
+/// Neutral action. Clear glass on iOS 26+, bordered before, with a tap haptic. Pass
+/// `haptic: false` when the action plays its own (for example `Haptics.warning()` for Undo).
 struct SecondaryButton: View {
     @Environment(\.surfaceTone) private var tone
     let title: LocalizedStringKey
     var systemImage: String? = nil
+    var haptic = true
     let action: @MainActor () -> Void
 
     var body: some View {
         Button {
-            Haptics.tap()
+            if haptic { Haptics.tap() }
             action()
         } label: {
             Group {

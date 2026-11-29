@@ -9,6 +9,7 @@ struct OverviewPlanView: View {
     @Environment(AppModel.self) private var model
     @Environment(AIServices.self) private var ai
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
     let context: OverviewContext?
 
     @State private var showHistory = false
@@ -236,7 +237,13 @@ struct OverviewPlanView: View {
         .padding(.bottom, Space.xxl * 2)
         .readableWidth()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.black.opacity(0.3))
+        .background(bandShade.opacity(0.3))
+    }
+
+    /// Darker under light text, lighter under ink (Daylight, Ember, Jade): a black band under ink
+    /// text drops it below 4.5:1.
+    private var bandShade: Color {
+        colorScheme == .dark || ThemeStore.shared.theme.colors.canvasUsesLightText ? .black : .white
     }
 
     private func dietTips(_ plan: OverviewWeekPlan) -> some View {

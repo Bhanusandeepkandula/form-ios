@@ -281,8 +281,12 @@ struct AddJournalEntrySheet: View {
                 }
                 if kind == .lab { labSections } else { symptomSections }
                 Section {
-                    TextField("Note", text: $note, axis: .vertical)
-                        .lineLimit(1...4)
+                    HStack(alignment: .bottom, spacing: Space.xs) {
+                        TextField("Note", text: $note, axis: .vertical)
+                            .lineLimit(1...4)
+                        VoiceInputButton(text: $note)
+                            .accessibilityIdentifier("journal.note.mic")
+                    }
                 } footer: {
                     Text(BodyJournalCopy.notADiagnosis)
                 }

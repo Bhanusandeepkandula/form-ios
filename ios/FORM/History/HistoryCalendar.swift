@@ -111,7 +111,7 @@ struct HistoryCalendar: View {
                     }
                     Text(date.formatted(.dateTime.day()))
                         .textStyle(isToday ? .headline : .caption)
-                        .foregroundStyle(completion.isComplete ? tone.onAccent : (isFuture ? tone.ink3.opacity(0.5) : tone.ink))
+                        .foregroundStyle(completion.isComplete ? tone.onAccent : (isFuture ? tone.ink3 : tone.ink))
                         .monospacedDigit()
                 }
                 .frame(maxWidth: .infinity, minHeight: Size.minTouch)

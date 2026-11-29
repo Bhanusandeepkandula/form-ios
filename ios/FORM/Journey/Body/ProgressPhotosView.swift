@@ -158,6 +158,7 @@ struct ProgressPhotosView: View {
                 ForEach(ProgressPhoto.Pose.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
+            .readableSystemControls()
             .onChange(of: pose) { Haptics.selection() }
             .accessibilityIdentifier("photos.pose")
         }
@@ -624,7 +625,7 @@ struct PoseGuide: View {
                     .textStyle(.headline)
                     .foregroundStyle(Color.white)
                     .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Capsule().fill(Color.black.opacity(0.45)))
+                    .background(Capsule().fill(Color.black.opacity(0.55)))
                     .position(x: w / 2, y: h * 0.07)
             }
         }

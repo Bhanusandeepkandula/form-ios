@@ -58,7 +58,8 @@ struct WaterTrackerPage: View {
             ])
         } sheet: {
             TrackerHeadline(value: unit.amount(picked), unit: unit.symbol, label: "Next drink",
-                            action: TrackerAction(title: "Add", systemImage: "plus", accessibilityID: "water.add") { add(picked) })
+                            action: TrackerAction(title: "Add", systemImage: "plus", accessibilityID: "water.add",
+                                                  haptic: false) { add(picked) })
             WaterAmountSlider(index: $amountIndex, unit: unit)
         } extras: {
             DemoBanner()
@@ -134,6 +135,7 @@ struct WaterTrackerPage: View {
 
     // MARK: Actions
 
+    /// Writes at once, so success is the one haptic of the tap (Add skips the pill's press).
     private func add(_ ml: Double, at date: Date = .now) {
         withAnimation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion)) {
             _ = WaterActions.add(ml, context: context, model: model, at: date)
@@ -185,6 +187,7 @@ struct WaterHero: View {
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
+            .readableSystemControls()
             .containerRelativeFrame(.horizontal) { width, _ in width * 0.45 }
             .accessibilityLabel("Bottle, \(bottle.title)")
             .accessibilityHint("Adds a whole bottle or changes it")
