@@ -1,10 +1,9 @@
 import SwiftUI
 import FormCore
 
-enum Surface { case hero, sheet }
-
-/// FORM's core metric bar (DESIGN.md §5.2): volt capsule for the actual value, hairline ticks
-/// for what's left to the target, hatched for estimates, flare for anything past the upper target.
+/// FORM's core metric bar (DESIGN.md §5.2): accent capsule for what's eaten, hatched for the
+/// estimated part, dashed outline for what's planned, ticks for what's left, brackets for the
+/// target range, attention colour past the upper bound.
 struct RulerGauge: View {
     let title: String
     let value: Double
@@ -12,30 +11,31 @@ struct RulerGauge: View {
     var planned: Double = 0
     let target: ValueRange
     let unit: String
-    var surface: Surface = .sheet
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var progress: Double = 0
 
     private var scaleMax: Double { max(target.upper * 1.15, value + planned, 1) }
-    private var ink: Color { surface == .hero ? Palette.onHero : Palette.ink }
-    private var subtle: Color { surface == .hero ? Palette.onHeroSecondary : Palette.inkTertiary }
-    private var track: Color { surface == .hero ? Palette.heroTrack : Palette.hairline }
+    private var isOver: Bool { value > target.upper }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).textStyle(.label).foregroundStyle(subtle)
+                Text(title).textStyle(.headline).foregroundStyle(Palette.ink)
                 Spacer()
-                Text(statusText).textStyle(.caption).foregroundStyle(value > target.upper ? Palette.flare : subtle)
+                Text(statusText)
+                    .textStyle(.footnote)
+                    .foregroundStyle(isOver ? Palette.attention : Palette.inkSecondary)
             }
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-                Numeral(value: Format.number(value), unit: unit, style: .numeralMedium, color: ink)
-                Text("of \(Format.range(target.lower, target.upper))").textStyle(.caption).foregroundStyle(subtle)
+                Numeral(value: Format.number(value), unit: unit, style: .numeralMedium)
+                Text("of \(Format.range(target.lower, target.upper))")
+                    .textStyle(.footnote)
+                    .foregroundStyle(Palette.inkSecondary)
             }
-            scaleLabels
             GeometryReader { geo in bar(width: geo.size.width) }
-                .frame(height: 26)
+                .frame(height: 22)
+                .padding(.vertical, 5)
         }
         .onAppear { withAnimation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion)) { progress = 1 } }
         .onChange(of: value) { _, _ in
@@ -48,8 +48,8 @@ struct RulerGauge: View {
     }
 
     private var statusText: String {
-        if value > target.upper { return "\(Format.number(value - target.upper)) over" }
-        if value >= target.lower { return "in range" }
+        if isOver { return "\(Format.number(value - target.upper)) over" }
+        if value >= target.lower { return "In range" }
         return "\(Format.number(target.lower - value)) to go"
     }
 
@@ -60,19 +60,6 @@ struct RulerGauge: View {
         return parts.joined(separator: ", ")
     }
 
-    private var scaleLabels: some View {
-        let steps = 4
-        return HStack {
-            ForEach(0...steps, id: \.self) { i in
-                Text(Format.compact(scaleMax * Double(i) / Double(steps)))
-                    .textStyle(.caption)
-                    .foregroundStyle(subtle)
-                if i < steps { Spacer(minLength: 0) }
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
     private func x(_ v: Double, _ width: CGFloat) -> CGFloat { CGFloat(min(v, scaleMax) / scaleMax) * width }
 
     @ViewBuilder
@@ -80,54 +67,52 @@ struct RulerGauge: View {
         let measured = max(0, value - estimatedPortion)
         let inRange = min(value, target.upper)
         ZStack(alignment: .leading) {
-            // Ticks for the remaining distance.
             Canvas { ctx, size in
                 let start = x(value, size.width) + 6
                 var px = start
+                var i = 0
                 while px < size.width {
-                    let tall = Int((px - start) / 7) % 5 == 0
-                    let h: CGFloat = tall ? size.height : size.height * 0.55
-                    ctx.fill(Path(CGRect(x: px, y: (size.height - h) / 2, width: 2, height: h)), with: .color(track))
+                    let h: CGFloat = i % 5 == 0 ? size.height : size.height * 0.5
+                    ctx.fill(Path(roundedRect: CGRect(x: px, y: (size.height - h) / 2, width: 2, height: h), cornerRadius: 1),
+                             with: .color(Palette.hairline))
                     px += 7
+                    i += 1
                 }
             }
-            // Planned-but-not-eaten ghost.
             if planned > 0 {
                 Capsule()
-                    .strokeBorder(ink.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                    .strokeBorder(Palette.inkTertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                     .frame(width: x(value + planned, width))
             }
-            // Volt fill (measured), hatched estimate, flare overflow.
-            Capsule().fill(Palette.volt)
+            Capsule().fill(Palette.accent)
                 .frame(width: max(0, x(min(measured, inRange), width) * progress))
             if estimatedPortion > 0 {
-                Hatch(color: Palette.volt)
+                Hatch(color: Palette.accent)
                     .clipShape(Capsule())
                     .frame(width: max(0, (x(inRange, width) - x(min(measured, inRange), width)) * progress))
                     .offset(x: x(min(measured, inRange), width) * progress)
             }
-            if value > target.upper {
-                Capsule().fill(Palette.flare)
+            if isOver {
+                Capsule().fill(Palette.attention)
                     .frame(width: max(0, (x(value, width) - x(target.upper, width)) * progress))
                     .offset(x: x(target.upper, width))
             }
-            // Target bracket.
-            targetMark.offset(x: x(target.lower, width) - 1)
-            targetMark.offset(x: x(target.upper, width) - 1)
+            targetMark.offset(x: x(target.lower, width) - 1.5)
+            targetMark.offset(x: x(target.upper, width) - 1.5)
         }
     }
 
     private var targetMark: some View {
-        Capsule().fill(ink).frame(width: 3, height: 34).offset(y: 0)
+        Capsule().fill(Palette.ink).frame(width: 3, height: 32)
     }
 }
 
-/// 45° hatch used for estimated values (DESIGN.md §2 `estimate`).
+/// 45° hatch used for estimated values.
 struct Hatch: View {
     var color: Color
     var body: some View {
         Canvas { ctx, size in
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(color.opacity(0.35)))
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(color.opacity(0.3)))
             var x: CGFloat = -size.height
             while x < size.width {
                 var p = Path()
@@ -142,10 +127,10 @@ struct Hatch: View {
 
 #Preview("RulerGauge") {
     VStack(spacing: 32) {
-        RulerGauge(title: "energy", value: 1420, estimatedPortion: 900, planned: 650, target: ValueRange(2200, 2400), unit: "kcal", surface: .hero)
-            .padding().background(Palette.heroCanvas)
-        RulerGauge(title: "protein", value: 96, target: ValueRange(120, 140), unit: "g")
-        RulerGauge(title: "energy", value: 2610, target: ValueRange(2200, 2400), unit: "kcal")
+        RulerGauge(title: "Energy", value: 1420, estimatedPortion: 210, planned: 620, target: ValueRange(2200, 2400), unit: "kcal")
+        RulerGauge(title: "Protein", value: 96, target: ValueRange(120, 140), unit: "g")
+        RulerGauge(title: "Energy", value: 2610, target: ValueRange(2200, 2400), unit: "kcal")
     }
     .padding()
+    .background(Palette.canvas)
 }

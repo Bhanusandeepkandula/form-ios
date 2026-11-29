@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Phase switch. Cobalt canvas throughout; each step pushes in from the direction of travel.
+/// Phase switch. Each step pushes in from the direction of travel.
 struct OnboardingRootView: View {
     let onFinish: @MainActor (Profile, Bool) -> Void
 
@@ -10,20 +10,18 @@ struct OnboardingRootView: View {
 
     var body: some View {
         ZStack {
-            Palette.heroGradient.ignoresSafeArea()
+            Palette.canvas.ignoresSafeArea()
             content
                 .id(store.phase)
                 .transition(stepTransition)
         }
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: store.phase)
-        .preferredColorScheme(.dark)   // white-on-cobalt status bar during onboarding
     }
 
     private var stepTransition: AnyTransition {
         if reduceMotion { return .opacity }
-        let forward = store.direction > 0
-        return .asymmetric(insertion: .push(from: forward ? .trailing : .leading),
-                           removal: .push(from: forward ? .trailing : .leading))
+        let edge: Edge = store.direction > 0 ? .trailing : .leading
+        return .asymmetric(insertion: .push(from: edge), removal: .push(from: edge))
     }
 
     @ViewBuilder
@@ -45,82 +43,65 @@ struct OnboardingRootView: View {
     }
 }
 
-/// Shared frame for question steps: back + capsule progress, title, content, sticky CTA.
+/// Shared frame for question steps: glass back button + progress, large title, content,
+/// and the primary action pinned in a native bottom bar.
 struct OnboardingScaffold<Content: View>: View {
     let store: OnboardingStore
     let title: String
     var subtitle: String? = nil
-    var cta = "continue"
-    var secondary: (title: String, action: @MainActor () -> Void)? = nil
+    var cta: LocalizedStringKey = "Continue"
+    var secondary: (title: LocalizedStringKey, action: @MainActor () -> Void)? = nil
     var onContinue: (@MainActor () -> Void)? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: Space.m) {
-                Button { store.back() } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.headline)
-                        .foregroundStyle(Palette.onHero)
-                        .frame(width: Size.minTouch, height: Size.minTouch)
-                        .background(Circle().fill(Palette.onHero.opacity(0.14)))
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(title)
+                        .textStyle(.largeTitle)
+                        .foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    if let subtitle {
+                        Text(subtitle).textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                    }
                 }
-                .accessibilityLabel("back")
-                .accessibilityIdentifier("onboarding.back")
+                content
+            }
+            .padding(.horizontal, Space.gutter)
+            .padding(.top, Space.s)
+            .padding(.bottom, Space.l)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: Space.m) {
+                GlassIconButton(systemImage: "chevron.left", accessibilityLabel: "Back") { store.back() }
+                    .accessibilityIdentifier("onboarding.back")
                 if let i = store.stepIndex {
                     StepCapsules(current: i, total: OnboardingPhase.questionSteps.count)
                 }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Space.gutter)
-            .padding(.top, Space.xs)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        Text(title)
-                            .textStyle(.display)
-                            .foregroundStyle(Palette.onHero)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                        if let subtitle {
-                            Text(subtitle).textStyle(.body).foregroundStyle(Palette.onHeroSecondary)
-                        }
-                    }
-                    content
-                }
-                .padding(.horizontal, Space.gutter)
-                .padding(.top, Space.l)
-                .padding(.bottom, Space.xxl)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .scrollIndicators(.hidden)
-
-            VStack(spacing: Space.xs) {
-                Button(cta) {
+            .padding(.vertical, Space.xs)
+            .background(Palette.canvas)
+        }
+        .bottomBar {
+            VStack(spacing: Space.xxs) {
+                PrimaryButton(title: cta, isEnabled: store.canContinue) {
                     if let onContinue { onContinue() } else { store.advance() }
                 }
-                    .buttonStyle(.primary)
-                    .disabled(!store.canContinue)
-                    .accessibilityIdentifier("onboarding.continue")
+                .accessibilityIdentifier("onboarding.continue")
                 if let secondary {
                     Button(secondary.title, action: secondary.action)
                         .textStyle(.callout)
-                        .foregroundStyle(Palette.onHeroSecondary)
+                        .foregroundStyle(Palette.inkSecondary)
                         .frame(minHeight: Size.minTouch)
                         .accessibilityIdentifier("onboarding.secondary")
                 }
             }
-            .padding(.horizontal, Space.gutter)
-            .padding(.bottom, Space.s)
         }
-    }
-}
-
-/// White-on-cobalt section label inside onboarding.
-struct OnboardingLabel: View {
-    let text: String
-    var body: some View {
-        Text(text).textStyle(.label).foregroundStyle(Palette.onHeroSecondary)
     }
 }

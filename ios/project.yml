@@ -38,7 +38,7 @@ targets:
       properties:
         CFBundleDisplayName: FORM
         UILaunchScreen:
-          UIColorName: HeroCanvas
+          UIColorName: LaunchBackground
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

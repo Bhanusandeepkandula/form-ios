@@ -73,10 +73,10 @@ enum Store {
         }
         let today = calendar.startOfDay(for: now)
         let meals: [(String, MealEntry.Status, Double, Double, Bool)] = [
-            ("egg bhurji, oats & banana", .eaten, 520, 32, false),
-            ("chicken curry, rice, cabbage poriyal", .eaten, 690, 46, false),
-            ("roasted chana & guava", .eaten, 210, 11, true),
-            ("pesarattu & palak dal", .planned, 620, 34, false),
+            ("Egg bhurji, oats and banana", .eaten, 520, 32, false),
+            ("Chicken curry, rice, cabbage poriyal", .eaten, 690, 46, false),
+            ("Roasted chana and guava", .eaten, 210, 11, true),
+            ("Pesarattu and palak dal", .planned, 620, 34, false),
         ]
         for (i, m) in meals.enumerated() {
             context.insert(MealLog(day: today, slot: i, name: m.0, status: m.1, kcal: m.2, proteinG: m.3, isEstimate: m.4, isDemo: true))

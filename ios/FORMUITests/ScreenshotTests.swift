@@ -86,12 +86,12 @@ final class ScreenshotTests: XCTestCase {
         app.swipeUp(); sleep(1)
         snap("\(prefix)-2-today-movement", app)
 
-        for (i, tab) in ["journey", "nutrition", "training", "coach"].enumerated() {
+        for (i, tab) in ["Journey", "Nutrition", "Training", "Coach"].enumerated() {
             app.tabBars.buttons[tab].tap()
             sleep(2)
-            snap("\(prefix)-\(i + 3)-\(tab)", app)
+            snap("\(prefix)-\(i + 3)-\(tab.lowercased())", app)
         }
-        app.tabBars.buttons["journey"].tap()
+        app.tabBars.buttons["Journey"].tap()
         app.swipeUp(); sleep(1)
         snap("\(prefix)-7-journey-energy", app)
     }
@@ -102,7 +102,7 @@ final class ScreenshotTests: XCTestCase {
         let app = launch(["-demo"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
         var findings: [String] = []
-        for tab in ["today", "journey"] {
+        for tab in ["Today", "Journey"] {
             app.tabBars.buttons[tab].tap()
             sleep(1)
             try app.performAccessibilityAudit { issue in

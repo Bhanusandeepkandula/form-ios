@@ -54,15 +54,15 @@ public enum PlanBlocker: String, Codable, Sendable, Equatable {
 
     public var message: String {
         switch self {
-        case .missingAge: "add your age to estimate energy needs."
-        case .missingHeight: "add your height to estimate energy needs."
-        case .missingWeight: "add your weight to estimate energy needs."
-        case .missingActivity: "tell us how active you are to estimate daily energy."
-        case .underAdultAge: "these equations are for adults. a clinician should set targets under 18."
-        case .pregnancyNeedsClinician: "during pregnancy or breastfeeding, calorie targets should come from your clinician."
-        case .eatingDisorderNeedsClinician: "with a history of disordered eating, FORM won't set a calorie deficit. a clinician can set safe targets."
-        case .underweightNoDeficit: "your BMI is below the healthy range, so FORM won't suggest eating less."
-        case .kidneyNeedsClinician: "with kidney disease, protein should be set by your clinician."
+        case .missingAge: "Add your age to estimate energy needs."
+        case .missingHeight: "Add your height to estimate energy needs."
+        case .missingWeight: "Add your weight to estimate energy needs."
+        case .missingActivity: "Tell us how active you are to estimate daily energy."
+        case .underAdultAge: "These equations are for adults. A clinician should set targets under 18."
+        case .pregnancyNeedsClinician: "During pregnancy or breastfeeding, calorie targets should come from your clinician."
+        case .eatingDisorderNeedsClinician: "With a history of disordered eating, FORM won't set a calorie deficit. A clinician can set safe targets."
+        case .underweightNoDeficit: "Your BMI is below the healthy range, so FORM won't suggest eating less."
+        case .kidneyNeedsClinician: "With kidney disease, protein should be set by your clinician."
         }
     }
 }
@@ -76,11 +76,11 @@ public enum PlanNote: String, Codable, Sendable, Equatable {
 
     public var message: String {
         switch self {
-        case .confirmKidneyForProtein: "protein is provisional until kidney function is confirmed normal."
-        case .sexUnspecifiedRange: "energy shown as a wider range because the equation choice was skipped."
-        case .exerciseLimitedUntilCleared: "walking and gentle mobility only until a clinician clears you for strength training."
-        case .clinicianOverrideApplied: "your clinician's targets are being used."
-        case .estimatesNotMeasurements: "these are estimates from equations, not measurements. they'll be calibrated with 2–4 weeks of your real data."
+        case .confirmKidneyForProtein: "Protein is provisional until kidney function is confirmed normal."
+        case .sexUnspecifiedRange: "Energy shown as a wider range because the equation choice was skipped."
+        case .exerciseLimitedUntilCleared: "Walking and gentle mobility only until a clinician clears you for strength training."
+        case .clinicianOverrideApplied: "Your clinician's targets are being used."
+        case .estimatesNotMeasurements: "These are estimates from equations, not measurements. They'll be calibrated with 2–4 weeks of your real data."
         }
     }
 }

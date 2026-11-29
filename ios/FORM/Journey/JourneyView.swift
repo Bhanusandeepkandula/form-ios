@@ -10,7 +10,7 @@ struct JourneyView: View {
     @State private var showAddWeight = false
 
     enum TimeRange: String, CaseIterable, Identifiable {
-        case week = "7d", month = "30d", quarter = "3m", half = "6m", year = "1y", all = "all"
+        case week = "7D", month = "30D", quarter = "3M", half = "6M", year = "1Y", all = "All"
         var id: String { rawValue }
         var days: Int? {
             switch self {
@@ -41,13 +41,21 @@ struct JourneyView: View {
 
     var body: some View {
         NavigationStack {
-            HeroPage {
-                hero
+            ScreenScroll {
+                summary
             } content: {
-                trendSection
-                energySection
+                weightPanel
+                energyPanel
             }
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .navigationTitle("Journey")
+            .formNavigationSubtitle(headline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showAddWeight = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Add a weigh-in")
+                        .accessibilityIdentifier("journey.addWeight")
+                }
+            }
             .sheet(isPresented: $showAddWeight) {
                 AddWeightSheet(lastKg: weights.last?.value ?? model.profile?.weightKg, isDemo: model.isDemo)
                     .presentationDetents([.medium])
@@ -55,30 +63,26 @@ struct JourneyView: View {
         }
     }
 
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack { Text("journey").textStyle(.label).foregroundStyle(Palette.onHeroSecondary); Spacer(); DemoBanner() }
-            Text(heroLine).textStyle(.display).foregroundStyle(Palette.onHero).accessibilityAddTraits(.isHeader)
-            HStack(alignment: .top) {
-                BigStat(label: "7-day average", value: trend.latestAverageKg, decimals: 1, unit: "kg", provenance: .measured, onHero: true)
-                BigStat(label: "per week", value: trend.weeklyChangeKg, decimals: 2, unit: "kg", provenance: .estimated, onHero: true)
-                BigStat(label: "to milestone", value: toMilestone, decimals: 1, unit: "kg", provenance: .projected, onHero: true)
-            }
-            if trend.isRapidLoss {
-                Label("you're losing faster than 1% a week. let's add food back — fast loss isn't the goal.", systemImage: "exclamationmark.circle")
-                    .textStyle(.callout).foregroundStyle(Palette.onHero)
-                    .padding(Space.s)
-                    .background(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).fill(Palette.flare.opacity(0.35)))
-            } else if trend.isPlateau {
-                Text("steady for 3 weeks. plateaus are normal — we'll review together at your weekly check-in.")
-                    .textStyle(.callout).foregroundStyle(Palette.onHeroSecondary)
-            }
-        }
+    private var headline: String {
+        guard let w = trend.weeklyChangeKg else { return "Your trend starts here" }
+        return w < -0.05 ? "Trending down, steadily" : (w > 0.05 ? "Up a little — it happens" : "Holding steady")
     }
 
-    private var heroLine: String {
-        guard let w = trend.weeklyChangeKg else { return "your trend starts here." }
-        return w < -0.05 ? "trending down, steadily." : (w > 0.05 ? "up a little. it happens." : "holding steady.")
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            DemoBanner()
+            HStack(alignment: .top) {
+                BigStat(label: "7-day average", value: trend.latestAverageKg, decimals: 1, unit: "kg", provenance: .measured)
+                BigStat(label: "Per week", value: trend.weeklyChangeKg, decimals: 2, unit: "kg", provenance: .estimated)
+                BigStat(label: "To milestone", value: toMilestone, decimals: 1, unit: "kg", provenance: .projected)
+            }
+            if trend.isRapidLoss {
+                Notice(text: "You're losing faster than 1% a week. Let's add food back — fast loss isn't the goal.",
+                       systemImage: "exclamationmark.circle", isAttention: true)
+            } else if trend.isPlateau {
+                Notice(text: "Steady for 3 weeks. Plateaus are normal; we'll review together at your weekly check-in.")
+            }
+        }
     }
 
     private var toMilestone: Double? {
@@ -95,18 +99,15 @@ struct JourneyView: View {
         }
     }
 
-    private var trendSection: some View {
-        SheetSection(title: "weight", subtitle: trendSubtitle) {
-            AddPill(title: "weigh-in") { showAddWeight = true }
-                .accessibilityIdentifier("journey.addWeight")
-        } content: {
-            Picker("range", selection: $range.animation(Motion.step)) {
+    private var weightPanel: some View {
+        Panel(title: "Weight", subtitle: trendSubtitle) {
+            Picker("Range", selection: $range.animation(Motion.step)) {
                 ForEach(TimeRange.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
             ContentStateView(state: visible.count < 2 ? .empty : .loaded(visible),
-                             emptyTitle: "two weigh-ins to start a line.",
-                             emptyMessage: "weigh in at the same time of day, a few times a week. one day never decides anything.") { points in
+                             emptyTitle: "Two weigh-ins start a line",
+                             emptyMessage: "Weigh in at the same time of day, a few times a week. One day never decides anything.") { points in
                 WeightTrendChart(points: points,
                                  movingAverage: trend.movingAverage.filter { $0.date >= (points.first?.date ?? .distantPast) },
                                  milestoneKg: milestone?.targetKg,
@@ -119,18 +120,18 @@ struct JourneyView: View {
 
     private var trendSubtitle: String {
         switch trend.confidence {
-        case .insufficient: "trend needs 2 weeks of weigh-ins"
-        case .low: "trend · low confidence"
-        case .moderate: "trend · moderate confidence"
-        case .high: "trend · high confidence"
+        case .insufficient: "The trend needs 2 weeks of weigh-ins"
+        case .low: "Trend · low confidence"
+        case .moderate: "Trend · moderate confidence"
+        case .high: "Trend · high confidence"
         }
     }
 
     private var legend: some View {
         HStack(spacing: Space.m) {
-            legendItem(Circle().fill(Palette.inkTertiary.opacity(0.55)).frame(width: 8, height: 8), "weigh-ins")
-            legendItem(Capsule().fill(Palette.heroCanvas).frame(width: 18, height: 3), "7-day avg")
-            legendItem(RoundedRectangle(cornerRadius: 2).fill(Palette.heroCanvas.opacity(0.14)).frame(width: 18, height: 10), "projection")
+            legendItem(Circle().fill(Palette.inkTertiary.opacity(0.55)).frame(width: 8, height: 8), "Weigh-ins")
+            legendItem(Capsule().fill(Palette.accent).frame(width: 18, height: 3), "7-day average")
+            legendItem(RoundedRectangle(cornerRadius: 2).fill(Palette.accent.opacity(0.18)).frame(width: 18, height: 10), "Projection")
         }
         .accessibilityHidden(true)
     }
@@ -146,14 +147,14 @@ struct JourneyView: View {
         return grouped.map { DatedValue(date: $0.key, value: $0.value.map(\.kcal).reduce(0, +)) }.sorted { $0.date < $1.date }
     }
 
-    private var energySection: some View {
-        SheetSection(title: "energy", subtitle: "last 30 days against your range") {
+    private var energyPanel: some View {
+        Panel(title: "Energy", subtitle: "Last 30 days against your range") {
             ContentStateView(state: dailyEnergy.count < 3 || model.plan?.calories == nil ? .empty : .loaded(dailyEnergy),
-                             emptyTitle: "a few days of logs first.",
-                             emptyMessage: "once you've logged 3 days, this shows how your days sit against your range.") { series in
+                             emptyTitle: "A few days of logs first",
+                             emptyMessage: "After 3 days of logging, this shows how your days sit against your range.") { series in
                 if let target = model.plan?.calories {
                     let inRange = series.filter { target.contains($0.value) }.count
-                    Text("\(inRange) of \(series.count) days in range.").textStyle(.headline).foregroundStyle(Palette.ink)
+                    Numeral(value: "\(inRange)", unit: "of \(series.count) days in range")
                     HairlineHistogram(series: series, target: target)
                 }
             }
@@ -174,23 +175,27 @@ struct AddWeightSheet: View {
             VStack(alignment: .leading, spacing: Space.l) {
                 Numeral(value: Format.number(kg, decimals: 1), unit: "kg", style: .numeralHero)
                     .animation(Motion.number, value: kg)
-                Stepper("weight", value: $kg, in: 30...350, step: 0.1).labelsHidden()
-                DatePicker("when", selection: $date, in: ...Date.now)
-                Text("one weigh-in never changes your plan — the 7-day average does, gently.")
-                    .textStyle(.caption).foregroundStyle(Palette.inkSecondary)
+                Stepper("Weight", value: $kg, in: 30...350, step: 0.1).labelsHidden()
+                DatePicker("When", selection: $date, in: ...Date.now)
+                Text("One weigh-in never changes your plan. The 7-day average does, gently.")
+                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                 Spacer()
-                Button("save weigh-in") {
-                    context.insert(WeightLog(date: date, kg: (kg * 10).rounded() / 10, source: isDemo ? .demo : .manual))
-                    try? context.save()
-                    dismiss()
-                }
-                .buttonStyle(.primary)
-                .accessibilityIdentifier("weight.save")
             }
             .padding(Space.gutter)
-            .navigationTitle("weigh-in")
+            .background(Palette.canvas)
+            .navigationTitle("Weigh-In")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("cancel") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        context.insert(WeightLog(date: date, kg: (kg * 10).rounded() / 10, source: isDemo ? .demo : .manual))
+                        try? context.save()
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("weight.save")
+                }
+            }
         }
         .onAppear { kg = lastKg ?? 150 }
     }

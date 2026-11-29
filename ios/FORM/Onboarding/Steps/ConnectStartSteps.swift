@@ -8,38 +8,40 @@ struct ConnectStep: View {
     @State private var requesting = false
 
     private let reads: [(String, String)] = [
-        ("scalemass", "weight, height, body fat"),
-        ("figure.walk", "steps, distance, workouts"),
-        ("bed.double", "sleep — including from ShutEye if it shares to Health"),
-        ("heart", "heart rate, resting HR, HRV"),
+        ("scalemass", "Weight, height, body fat"),
+        ("figure.walk", "Steps, distance, workouts"),
+        ("bed.double", "Sleep — including ShutEye, if it shares to Health"),
+        ("heart", "Heart rate, resting heart rate, HRV"),
     ]
 
-    private var secondaryAction: (title: String, action: @MainActor () -> Void)? {
+    private var secondaryAction: (title: LocalizedStringKey, action: @MainActor () -> Void)? {
         if isDemo { return nil }
-        return (title: "not now", action: { store.advance() })
+        return (title: "Not Now", action: { store.advance() })
     }
 
     var body: some View {
-        OnboardingScaffold(store: store, title: "connect apple health.",
-                           subtitle: "optional. you choose each type on the next screen, and can change it any time in Settings.",
-                           cta: isDemo ? "continue" : "connect",
+        OnboardingScaffold(store: store, title: "Connect Apple Health",
+                           subtitle: "Optional. You choose each type on the next screen and can change it any time in Settings.",
+                           cta: isDemo ? "Continue" : "Connect",
                            secondary: secondaryAction,
                            onContinue: connect) {
-            VStack(alignment: .leading, spacing: Space.m) {
-                ForEach(reads, id: \.0) { symbol, text in
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(reads.enumerated()), id: \.offset) { i, item in
+                    if i > 0 { Divider().overlay(Palette.hairline) }
                     Label {
-                        Text(text).textStyle(.headline)
+                        Text(item.1).textStyle(.body).foregroundStyle(Palette.ink)
                     } icon: {
-                        Image(systemName: symbol).font(.title3).frame(width: 32)
+                        Image(systemName: item.0).foregroundStyle(Palette.accent).frame(width: 28)
                     }
-                    .foregroundStyle(Palette.onHero)
+                    .frame(minHeight: 52, alignment: .leading)
                 }
-                Text("health data stays on this iPhone. nothing is shared with the AI coach unless you turn that on separately.")
-                    .textStyle(.callout)
-                    .foregroundStyle(Palette.onHeroSecondary)
-                    .padding(.top, Space.xs)
-                if requesting { ProgressView().tint(Palette.onHero) }
             }
+            .padding(.horizontal, Space.m)
+            .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.surface))
+
+            Notice(text: "Health data stays on this iPhone. Nothing is shared with the AI coach unless you turn that on separately.",
+                   systemImage: "lock")
+            if requesting { ProgressView() }
         }
     }
 
@@ -70,23 +72,21 @@ struct StartStep: View {
     }
 
     var body: some View {
-        OnboardingScaffold(store: store, title: "when do we start?",
-                           subtitle: "starting is the habit. the rest is adjustments.",
-                           cta: choice == .today ? "start today" : "remind me that morning",
+        OnboardingScaffold(store: store, title: "When do we start?",
+                           subtitle: "Starting is the habit. Everything else is adjustments.",
+                           cta: choice == .today ? "Start Today" : "Remind Me That Morning",
                            onContinue: finish) {
             VStack(spacing: Space.xs) {
-                ChoiceRow(title: "today", detail: "log what you've eaten so far, or start fresh tomorrow morning",
+                ChoiceRow(title: "Today", detail: "Log what you've eaten so far, or begin tomorrow morning",
                           isSelected: choice == .today) { choice = .today }
                     .accessibilityIdentifier("onboarding.start.today")
                 if let plannedDate {
                     ChoiceRow(title: plannedDate.formatted(.dateTime.weekday(.wide).month(.wide).day()),
-                              detail: "your planned start — we'll remind you at 9:30 am",
+                              detail: "Your planned start — we'll remind you at 9:30 AM",
                               isSelected: choice == .planned) { choice = .planned }
                 }
                 if remindError {
-                    Text("notifications are off, so no reminder — your plan is still saved.")
-                        .textStyle(.callout)
-                        .foregroundStyle(Palette.onHeroSecondary)
+                    Notice(text: "Notifications are off, so there's no reminder. Your plan is still saved.")
                 }
             }
         }
@@ -111,8 +111,8 @@ struct StartStep: View {
                 var parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
                 parts.hour = 9; parts.minute = 30
                 let content = UNMutableNotificationContent()
-                content.title = "day one."
-                content.body = "your FORM plan starts today."
+                content.title = "Day one"
+                content.body = "Your FORM plan starts today."
                 let request = UNNotificationRequest(identifier: "form.start", content: content,
                                                     trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))
                 try? await center.add(request)

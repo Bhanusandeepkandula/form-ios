@@ -16,24 +16,20 @@ struct PlanRevealView: View {
                 hero
                 if stage >= 2 { targets.transition(rise) }
                 if stage >= 3 {
-                    bodyCard.transition(rise)
+                    whereYouAre.transition(rise)
                     milestones.transition(rise)
                     firstWeek.transition(rise)
                     notes.transition(rise)
                 }
             }
             .padding(.horizontal, Space.gutter)
-            .padding(.top, Space.l)
-            .padding(.bottom, 120)
+            .padding(.top, Space.xl)
+            .padding(.bottom, Space.l)
         }
         .scrollIndicators(.hidden)
-        .safeAreaInset(edge: .bottom) {
-            Button("looks good") { store.advance() }
-                .buttonStyle(.primary)
-                .padding(.horizontal, Space.gutter)
-                .padding(.bottom, Space.s)
+        .bottomBar {
+            PrimaryButton(title: "Looks Good", isEnabled: stage >= 3) { store.advance() }
                 .opacity(stage >= 3 ? 1 : 0)
-                .disabled(stage < 3)
                 .accessibilityIdentifier("onboarding.reveal.continue")
         }
         .sensoryFeedback(.success, trigger: stage == 3)
@@ -43,8 +39,6 @@ struct PlanRevealView: View {
     private var rise: AnyTransition {
         reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
     }
-
-    // MARK: Sequence
 
     private func play() async {
         guard stage == 0 else { return }
@@ -66,44 +60,44 @@ struct PlanRevealView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(stage == 0 ? "building your plan." : "your plan is ready.")
-                .textStyle(.display)
-                .foregroundStyle(Palette.onHero)
+            Text(stage == 0 ? "Building your plan" : "Your plan is ready")
+                .textStyle(.largeTitle)
+                .foregroundStyle(Palette.ink)
                 .contentTransition(.opacity)
                 .accessibilityAddTraits(.isHeader)
             if stage == 0 {
                 HStack(spacing: Space.xs) {
                     ForEach(0..<3, id: \.self) { i in
-                        Capsule().fill(Palette.volt).frame(width: 10, height: 28)
+                        Capsule().fill(Palette.accent).frame(width: 10, height: 28)
                             .phaseAnimator([0.35, 1]) { v, p in v.scaleEffect(y: p, anchor: .bottom) } animation: { _ in
                                 .easeInOut(duration: 0.45).delay(Double(i) * 0.12)
                             }
                     }
                 }
-                .accessibilityLabel("calculating")
+                .accessibilityLabel("Calculating")
             } else if let c = plan.calories {
-                VStack(alignment: .leading, spacing: 2) {
-                    OnboardingLabel(text: "daily energy, to start")
+                VStack(alignment: .leading, spacing: Space.xxs) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(Format.number(c.lower))
+                        Text("\(Format.number(c.lower))–")
                             .textStyle(.numeralHero)
-                            .foregroundStyle(Palette.onHero)
-                        Text("–\(Format.number(shownCalories))")
+                            .foregroundStyle(Palette.ink)
+                        Text(Format.number(shownCalories))
                             .textStyle(.numeralHero)
-                            .foregroundStyle(Palette.volt)
+                            .foregroundStyle(Palette.accent)
                             .contentTransition(.numericText(value: shownCalories))
-                        Text("kcal").textStyle(TextStyle.numeralHero.unit()).foregroundStyle(Palette.onHeroSecondary)
+                        Text("kcal").textStyle(TextStyle.numeralHero.unit()).foregroundStyle(Palette.inkSecondary)
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("daily energy \(Format.range(c.lower, c.upper)) kilocalories")
-                    ProvenanceTag(provenance: .estimated, onHero: true)
+                    .accessibilityLabel("Daily energy \(Format.range(c.lower, c.upper)) kilocalories")
+                    HStack(spacing: Space.xs) {
+                        Text("A day, to start").textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                        ProvenanceTag(provenance: .estimated)
+                    }
                 }
             } else {
-                Text("we need a bit more before suggesting calories.")
-                    .textStyle(.title)
-                    .foregroundStyle(Palette.onHero)
+                Notice(text: plan.blockers.first?.message ?? "We need a little more before suggesting calories.", isAttention: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -111,100 +105,107 @@ struct PlanRevealView: View {
 
     private var targets: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            if let c = plan.calories {
-                RulerGauge(title: "energy", value: 0, target: c, unit: "kcal", surface: .hero)
-            }
-            if let p = plan.protein {
-                RulerGauge(title: "protein", value: 0, target: p, unit: "g", surface: .hero)
-            }
+            if let c = plan.calories { RulerGauge(title: "Energy", value: 0, target: c, unit: "kcal") }
+            if let p = plan.protein { RulerGauge(title: "Protein", value: 0, target: p, unit: "g") }
             if let f = plan.fat, let carbs = plan.carbs {
-                HStack {
-                    BigStat(label: "carbs", value: carbs.midpoint, unit: "g", provenance: .estimated, onHero: true)
-                    BigStat(label: "fat", value: f.midpoint, unit: "g", provenance: .estimated, onHero: true)
-                    BigStat(label: "weekly change", value: plan.expectedWeeklyLossKg.map { -$0.midpoint }, decimals: 1,
-                            unit: "kg", provenance: .projected, onHero: true)
+                HStack(alignment: .top) {
+                    BigStat(label: "Carbs", value: carbs.midpoint, unit: "g", provenance: .estimated)
+                    BigStat(label: "Fat", value: f.midpoint, unit: "g", provenance: .estimated)
+                    BigStat(label: "Weekly change", value: plan.expectedWeeklyLossKg.map { -$0.midpoint }, decimals: 1,
+                            unit: "kg", provenance: .projected)
                 }
             }
         }
         .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.onHero.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
     }
 
-    private var bodyCard: some View {
+    private var whereYouAre: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            OnboardingLabel(text: "where you are")
+            Text("Where you are").textStyle(.sectionTitle).foregroundStyle(Palette.ink)
             HStack(alignment: .firstTextBaseline) {
-                Numeral(value: plan.bmi.map { Format.number($0, decimals: 1) } ?? "—", unit: "BMI", style: .numeralLarge, color: Palette.onHero)
+                Numeral(value: plan.bmi.map { Format.number($0, decimals: 1) } ?? "—", unit: "BMI")
                 Spacer()
-                Text(plan.bmiBand?.title ?? "").textStyle(.headline).foregroundStyle(Palette.volt)
+                Text(plan.bmiBand?.title ?? "").textStyle(.headline).foregroundStyle(Palette.attention)
             }
             Text(store.draft.useAsianThresholds
-                 ? "using South Asian action points (23 / 27.5). BMI screens risk — it isn't the goal. waist-to-height and how you feel matter more."
-                 : "BMI screens risk — it isn't the goal. waist-to-height and how you feel matter more.")
+                 ? "Using South Asian action points (23 and 27.5). BMI screens for risk; it isn't the goal. Waist-to-height and how you feel matter more."
+                 : "BMI screens for risk; it isn't the goal. Waist-to-height and how you feel matter more.")
                 .textStyle(.callout)
-                .foregroundStyle(Palette.onHeroSecondary)
+                .foregroundStyle(Palette.inkSecondary)
         }
     }
 
     private var milestones: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            OnboardingLabel(text: "first milestones")
+            Text("First milestone").textStyle(.sectionTitle).foregroundStyle(Palette.ink)
             ForEach(plan.milestones) { m in
-                HStack {
-                    Text("−\(Format.number(m.percent, decimals: m.percent == m.percent.rounded() ? 0 : 1))%")
-                        .textStyle(.headline)
-                        .foregroundStyle(m.percent == store.draft.milestonePercent ? Palette.onVolt : Palette.onHero)
-                    Spacer()
-                    Numeral(value: Format.number(m.targetKg, decimals: 1), unit: "kg", style: .numeralMedium,
-                            color: m.percent == store.draft.milestonePercent ? Palette.onVolt : Palette.onHero)
+                let selected = m.percent == store.draft.milestonePercent
+                Button {
+                    withAnimation(Motion.tap) { store.draft.milestonePercent = m.percent }
+                } label: {
+                    HStack {
+                        Text("−\(Format.number(m.percent, decimals: m.percent == m.percent.rounded() ? 0 : 1))%")
+                            .textStyle(.headline)
+                        Spacer()
+                        Text("\(Format.number(m.targetKg, decimals: 1)) kg")
+                            .textStyle(.numeralMedium)
+                    }
+                    .foregroundStyle(selected ? Palette.onAccent : Palette.ink)
+                    .padding(.horizontal, Space.m)
+                    .frame(minHeight: 56)
+                    .background(Capsule().fill(selected ? Palette.accent : Palette.surface))
                 }
-                .padding(.horizontal, Space.m)
-                .frame(minHeight: 56)
-                .background(Capsule().fill(m.percent == store.draft.milestonePercent ? Palette.volt : Palette.onHero.opacity(0.12)))
-                .onTapGesture { withAnimation(Motion.tap) { store.draft.milestonePercent = m.percent } }
-                .accessibilityAddTraits(.isButton)
+                .buttonStyle(.plain)
+                .sensoryFeedback(.selection, trigger: selected)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
-            Text("5–10% is a meaningful first step for health. later goals are optional, never a promise.")
-                .textStyle(.caption)
-                .foregroundStyle(Palette.onHeroSecondary)
+            Text("Losing 5–10% is a meaningful first step for health. Later goals are optional, never a promise.")
+                .textStyle(.footnote)
+                .foregroundStyle(Palette.inkSecondary)
         }
     }
 
     private var firstWeek: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            OnboardingLabel(text: "week one")
-            ForEach(weekOne, id: \.0) { day, plan in
-                HStack(alignment: .firstTextBaseline) {
-                    Text(day).textStyle(.label).foregroundStyle(Palette.onHeroSecondary).frame(width: 44, alignment: .leading)
-                    Text(plan).textStyle(.body).foregroundStyle(Palette.onHero)
+            Text("Week one").textStyle(.sectionTitle).foregroundStyle(Palette.ink)
+            VStack(spacing: 0) {
+                ForEach(Array(WeekOne.plan(cleared: store.draft.clearance == .cleared).enumerated()), id: \.offset) { i, item in
+                    if i > 0 { Divider().overlay(Palette.hairline) }
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(item.day).textStyle(.headline).foregroundStyle(Palette.ink).frame(width: 52, alignment: .leading)
+                        Text(item.plan).textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 44)
                 }
             }
+            .padding(.horizontal, Space.m)
+            .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
         }
-    }
-
-    private var weekOne: [(String, String)] {
-        let cleared = store.draft.clearance == .cleared
-        return [
-            ("mon", cleared ? "upper body · 1–2 light sets" : "easy walk · 10–15 min"),
-            ("tue", "easy walk · 15–20 min"),
-            ("wed", cleared ? "lower body · 1–2 light sets" : "gentle mobility · 10 min"),
-            ("thu", "recovery · stretch"),
-            ("fri", cleared ? "full body · light" : "easy walk · 15–20 min"),
-            ("sat", "easy walk or cycle"),
-            ("sun", "rest · meal prep"),
-        ]
     }
 
     private var notes: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            ForEach(plan.blockers, id: \.self) { b in
-                Label(b.message, systemImage: "exclamationmark.circle").textStyle(.callout).foregroundStyle(Palette.onHero)
-                    .padding(Space.s)
-                    .background(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).fill(Palette.flare.opacity(0.3)))
-            }
-            ForEach(plan.notes, id: \.self) { n in
-                Label(n.message, systemImage: "info.circle").textStyle(.callout).foregroundStyle(Palette.onHeroSecondary)
-            }
+            ForEach(plan.blockers, id: \.self) { Notice(text: $0.message, systemImage: "exclamationmark.circle", isAttention: true) }
+            ForEach(plan.notes, id: \.self) { Notice(text: $0.message) }
         }
+    }
+}
+
+/// First week of movement. Strength appears only after clinician clearance.
+enum WeekOne {
+    struct Item { let id: String; let day: String; let plan: String }
+
+    static func plan(cleared: Bool) -> [Item] {
+        [
+            Item(id: "mon", day: "Mon", plan: cleared ? "Upper body · 1–2 light sets" : "Easy walk · 10–15 min"),
+            Item(id: "tue", day: "Tue", plan: "Easy walk · 15–20 min"),
+            Item(id: "wed", day: "Wed", plan: cleared ? "Lower body · 1–2 light sets" : "Gentle mobility · 10 min"),
+            Item(id: "thu", day: "Thu", plan: "Recovery · stretching"),
+            Item(id: "fri", day: "Fri", plan: cleared ? "Full body · light" : "Easy walk · 15–20 min"),
+            Item(id: "sat", day: "Sat", plan: "Easy walk or cycle"),
+            Item(id: "sun", day: "Sun", plan: "Rest · meal prep"),
+        ]
     }
 }

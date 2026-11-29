@@ -9,12 +9,12 @@ Researched 2026-11-29. Each decision lists the evidence and what would change it
 - **Cost:** public repos run free; private repos use the plan's monthly allowance (Free $12 ≈ 190 macOS minutes at $0.062/min ≈ 10–15 runs). This repo is private because the development fixture is the owner's real health profile.
 - **Phone install:** TestFlight via App Store Connect API key and cloud-managed signing — `docs/INSTALL_ON_IPHONE.md`.
 
-## 2. Design language — "Club", from GO Club
-- Studied the 9 App Store screenshots of *GO Club: Steps + Water* (Arkade Club, 2025 App Store Awards finalist, v2.0.1, 4.6★/2.3k).
-- Took: electric cobalt canvas (#3021FB measured), volt capsules (#EEFF3A), signal orange, heavy lowercase full-stop voice, tick-ruler progress, hairline "barcode" histograms, thick capsule week columns, white sheets.
-- Did **not** take: name, logo, mascot, sticker art, illustrations, copy or exact layouts.
-- Contrast validated (WCAG): white/cobalt 7.7, ink/volt 17.6, secondary text ≥ 5.0 in both modes.
-- Stringers.io (204-style library) has no GO Club card; its craft floor (no nested cards, no decorative rings, no emoji icons) is applied.
+## 2. Design language (v2, 2026-11-29)
+- v1 borrowed GO Club's cobalt/volt palette and lowercase voice. The owner asked for FORM's own colours, proper typography, native glass and no eyebrow labels, so v2:
+  - Palette from the product brief (dark #101310 / #1B211C / #252D25 / #C5EF86; light #F7F8F4 / #FFFFFF / #172018 / #45693C), plus derived tertiary text and an amber attention colour. Every pairing measured ≥ 4.7:1.
+  - Apple text styles (Dynamic Type, optical sizes, system tracking); SF Pro Rounded for numerals; sentence case.
+  - Native Liquid Glass only: system tab/navigation bars, `.glassProminent` primary action in `.safeAreaBar`, `.glass` circular icon buttons; never on scrolling content (per the flowritescode and dpearson Liquid Glass skills).
+  - Kept from v1: the data-visualisation ideas (ruler gauge, capsule columns, hairline histogram), recoloured.
 
 ## 3. Engine numbers
 - Mifflin–St Jeor (Am J Clin Nutr 1990;51:241) — resting energy estimate; × conventional activity factor.

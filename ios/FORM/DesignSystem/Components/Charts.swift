@@ -21,12 +21,12 @@ struct HairlineHistogram: View {
             if let first = series.first?.date, let last = series.last?.date {
                 RectangleMark(xStart: .value("start", first, unit: .day), xEnd: .value("end", last, unit: .day),
                               yStart: .value("target low", target.lower), yEnd: .value("target high", target.upper))
-                    .foregroundStyle(Palette.volt.opacity(0.35))
+                    .foregroundStyle(Palette.accent.opacity(0.35))
                     .accessibilityHidden(true)
             }
             ForEach(series) { point in
                 BarMark(x: .value("day", point.date, unit: .day), y: .value(unit, point.value), width: .fixed(3))
-                    .foregroundStyle(point.value > target.upper ? Palette.flare : Palette.ink)
+                    .foregroundStyle(point.value > target.upper ? Palette.attention : Palette.ink)
                     .cornerRadius(1.5)
                     .opacity(selected == nil || selected?.date == point.date ? 1 : 0.35)
                     .accessibilityLabel(point.date.formatted(date: .abbreviated, time: .omitted))
@@ -39,9 +39,9 @@ struct HairlineHistogram: View {
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         Text("\(Format.number(selected.value)) \(unit)")
                             .textStyle(.caption)
-                            .foregroundStyle(Palette.onVolt)
+                            .foregroundStyle(Palette.onAccent)
                             .padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(Capsule().fill(Palette.volt))
+                            .background(Capsule().fill(Palette.accent))
                     }
             }
         }
@@ -94,7 +94,7 @@ struct WeightTrendChart: View {
         Chart {
             ForEach(projection) { p in
                 AreaMark(x: .value("date", p.date), yStart: .value("low", p.low), yEnd: .value("high", p.high))
-                    .foregroundStyle(Palette.heroCanvas.opacity(0.14))
+                    .foregroundStyle(Palette.accent.opacity(0.14))
                     .accessibilityLabel("projection")
                     .accessibilityValue("\(Format.number(p.low, decimals: 1)) to \(Format.number(p.high, decimals: 1)) kilograms")
             }
@@ -109,7 +109,7 @@ struct WeightTrendChart: View {
                 LineMark(x: .value("date", p.date), y: .value("7-day average", p.value))
                     .interpolationMethod(.monotone)
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .foregroundStyle(Palette.heroCanvas)
+                    .foregroundStyle(Palette.accent)
                     .accessibilityHidden(true)
             }
             if let milestoneKg {
@@ -117,7 +117,7 @@ struct WeightTrendChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                     .foregroundStyle(Palette.ink)
                     .annotation(position: .top, alignment: .leading) {
-                        Text("milestone \(Format.number(milestoneKg, decimals: 1)) kg").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
+                        Text("Milestone \(Format.number(milestoneKg, decimals: 1)) kg").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
                     }
             }
             if let s = selectedAverage {
@@ -125,15 +125,15 @@ struct WeightTrendChart: View {
                     .foregroundStyle(Palette.hairline)
                 PointMark(x: .value("date", s.date), y: .value("avg", s.value))
                     .symbolSize(90)
-                    .foregroundStyle(Palette.volt)
+                    .foregroundStyle(Palette.accent)
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         VStack(spacing: 0) {
                             Text("\(Format.number(s.value, decimals: 1)) kg").textStyle(.headline)
-                            Text("7-day avg · \(s.date.formatted(.dateTime.day().month(.abbreviated)))").textStyle(.caption)
+                            Text("7-day average · \(s.date.formatted(.dateTime.day().month(.abbreviated)))").textStyle(.caption)
                         }
-                        .foregroundStyle(Palette.onVolt)
+                        .foregroundStyle(Palette.onAccent)
                         .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).fill(Palette.volt))
+                        .background(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).fill(Palette.accent))
                     }
             }
         }

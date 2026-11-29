@@ -12,61 +12,63 @@ struct ProfileSheet: View {
         NavigationStack {
             Form {
                 if let profile = model.profile {
-                    Section("you") {
-                        LabeledContent("age", value: profile.ageYears.map { "\($0)" } ?? "—")
-                        LabeledContent("height", value: profile.heightCm.map { "\(Format.number($0, decimals: 1)) cm" } ?? "—")
-                        LabeledContent("weight", value: profile.weightKg.map { "\(Format.number($0, decimals: 1)) kg" } ?? "—")
-                        Picker("activity", selection: Binding(get: { profile.activity ?? .sedentary },
+                    Section("You") {
+                        LabeledContent("Age", value: profile.ageYears.map { "\($0)" } ?? "—")
+                        LabeledContent("Height", value: profile.heightCm.map { "\(Format.number($0, decimals: 1)) cm" } ?? "—")
+                        LabeledContent("Weight", value: profile.weightKg.map { "\(Format.number($0, decimals: 1)) kg" } ?? "—")
+                        Picker("Activity", selection: Binding(get: { profile.activity ?? .sedentary },
                                                               set: { v in model.update { $0.activity = v } })) {
                             ForEach(ActivityLevel.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
-                        Picker("exercise clearance", selection: Binding(get: { profile.clearance },
+                        Picker("Exercise clearance", selection: Binding(get: { profile.clearance },
                                                                         set: { v in model.update { $0.clearance = v } })) {
-                            Text("cleared").tag(ClearanceStatus.cleared)
-                            Text("not yet").tag(ClearanceStatus.notYet)
-                            Text("cleared with limits").tag(ClearanceStatus.restricted)
+                            Text("Cleared").tag(ClearanceStatus.cleared)
+                            Text("Not yet").tag(ClearanceStatus.notYet)
+                            Text("Cleared with limits").tag(ClearanceStatus.restricted)
                         }
-                        Picker("kidney function", selection: Binding(get: { profile.kidney },
+                        Picker("Kidney function", selection: Binding(get: { profile.kidney },
                                                                      set: { v in model.update { $0.kidney = v } })) {
-                            Text("normal").tag(KidneyStatus.normal)
-                            Text("not sure").tag(KidneyStatus.unknown)
-                            Text("kidney disease").tag(KidneyStatus.impaired)
+                            Text("Normal").tag(KidneyStatus.normal)
+                            Text("Not sure").tag(KidneyStatus.unknown)
+                            Text("Kidney disease").tag(KidneyStatus.impaired)
                         }
                     }
                     if let plan = model.plan {
-                        Section("how your plan is calculated") {
+                        Section("How your plan is calculated") {
                             LabeledContent("BMR (Mifflin–St Jeor)", value: plan.bmr.map { "\(Format.range($0.lower, $0.upper)) kcal" } ?? "—")
-                            LabeledContent("daily energy (× activity)", value: plan.tdee.map { "\(Format.range($0.lower, $0.upper)) kcal" } ?? "—")
-                            LabeledContent("target range", value: plan.calories.map { "\(Format.range($0.lower, $0.upper)) kcal" } ?? "—")
-                            Text("estimates, not measurements. FORM calibrates them against 2–4 weeks of your real intake and weight, and never changes them by more than a small step at a time.")
+                            LabeledContent("Daily energy (× activity)", value: plan.tdee.map { "\(Format.range($0.lower, $0.upper)) kcal" } ?? "—")
+                            LabeledContent("Target range", value: plan.calories.map { "\(Format.range($0.lower, $0.upper)) kcal" } ?? "—")
+                            Text("Estimates, not measurements. FORM calibrates them against 2–4 weeks of your real intake and weight, and never changes them by more than a small step at a time.")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 }
-                Section("apple health") {
-                    Button("connect or review access") { Task { try? await model.health.requestAuthorization() } }
-                    Text("iOS doesn't tell apps whether you allowed reading, so FORM treats \"no data\" and \"not allowed\" the same. change access in Settings › Health › Data Access.")
+                Section("Apple Health") {
+                    Button("Connect or Review Access") { Task { try? await model.health.requestAuthorization() } }
+                    Text("iOS doesn't tell apps whether you allowed reading, so FORM treats \"no data\" and \"not allowed\" the same. Change access in Settings › Health › Data Access.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                Section("privacy") {
-                    Text("your profile and logs live on this iPhone, excluded from iCloud backup. nothing is sent to an AI service unless you turn on coach sharing.")
+                Section("Privacy") {
+                    Text("Your profile and logs live on this iPhone, excluded from iCloud backup. nothing is sent to an AI service unless you turn on coach sharing.")
                         .font(.footnote)
                 }
                 Section {
                     if model.isDemo {
-                        Button("leave sample data and set up mine") { reset() }
+                        Button("Leave Sample Data and Set Up Mine") { reset() }
                     }
-                    Button("delete all my data", role: .destructive) { confirmDelete = true }
+                    Button("Delete All My Data", role: .destructive) { confirmDelete = true }
                         .accessibilityIdentifier("profile.deleteAll")
                 }
             }
-            .navigationTitle("profile")
+            .scrollContentBackground(.hidden)
+            .background(Palette.canvas)
+            .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("done") { dismiss() } } }
-            .confirmationDialog("delete everything?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("delete all data", role: .destructive) { reset(all: true) }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .confirmationDialog("Delete everything?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete All Data", role: .destructive) { reset(all: true) }
             } message: {
-                Text("this removes your profile, meals and weigh-ins from this iPhone. Apple Health data isn't touched.")
+                Text("This removes your profile, meals and weigh-ins from this iPhone. Apple Health data isn't touched.")
             }
         }
     }

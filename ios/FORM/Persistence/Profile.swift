@@ -34,10 +34,10 @@ struct Profile: Codable, Equatable, Sendable {
         case nonVegetarian, eggetarian, vegetarian, vegan
         var title: String {
             switch self {
-            case .nonVegetarian: "non-vegetarian"
-            case .eggetarian: "eggs, no meat"
-            case .vegetarian: "vegetarian"
-            case .vegan: "vegan"
+            case .nonVegetarian: "Non-vegetarian"
+            case .eggetarian: "Eggs, no meat"
+            case .vegetarian: "Vegetarian"
+            case .vegan: "Vegan"
             }
         }
     }
@@ -55,7 +55,7 @@ struct Profile: Codable, Equatable, Sendable {
         let f = PlanInput.ownerFixture
         p.ageYears = f.ageYears; p.heightCm = f.heightCm; p.weightKg = f.weightKg
         p.sex = f.sex; p.activity = f.activity; p.useAsianThresholds = true
-        p.cuisines = ["andhra", "telugu", "south indian"]
+        p.cuisines = ["Andhra", "Telugu", "South Indian"]
         p.startDate = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 30))
         return p
     }

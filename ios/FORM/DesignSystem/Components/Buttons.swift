@@ -1,44 +1,54 @@
 import SwiftUI
 
-/// Volt capsule, ink text, 56pt (DESIGN.md §5.8). Never white text on volt.
-struct PrimaryButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .textStyle(.headline)
-            .foregroundStyle(Palette.onVolt)
-            .frame(maxWidth: .infinity, minHeight: Size.primaryButton)
-            .background(Capsule().fill(Palette.volt))
-            .opacity(isEnabled ? 1 : 0.4)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(Motion.tap, value: configuration.isPressed)
-            .contentShape(Capsule())
-    }
-}
-
-/// Quiet capsule. Uses Liquid Glass on iOS 26+, a raised well before that.
-struct SecondaryButton: View {
+/// Primary action. Native Liquid Glass (tinted) on iOS 26+, bordered-prominent before.
+struct PrimaryButton: View {
     let title: LocalizedStringKey
-    var systemImage: String? = nil
-    var onHero = false
+    var isEnabled = true
     let action: @MainActor () -> Void
 
     var body: some View {
         if #available(iOS 26.0, *) {
-            Button(action: action) { label.padding(.horizontal, Space.xs) }
-                .buttonStyle(.glass)
-                .tint(onHero ? Palette.onHero : Palette.ink)
-                .frame(minHeight: Size.minTouch)
+            Button(action: action) { label }
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.capsule)
+                .tint(Palette.accent)
+                .controlSize(.large)
+                .disabled(!isEnabled)
         } else {
-            Button(action: action) {
-                label
-                    .foregroundStyle(onHero ? Palette.onHero : Palette.ink)
-                    .padding(.horizontal, Space.m)
-                    .frame(minHeight: Size.minTouch)
-                    .background(Capsule().fill(onHero ? Palette.onHero.opacity(0.16) : Palette.sheetRaised))
-            }
-            .buttonStyle(.plain)
+            Button(action: action) { label }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .tint(Palette.accent)
+                .controlSize(.large)
+                .disabled(!isEnabled)
+        }
+    }
+
+    private var label: some View {
+        Text(title)
+            .textStyle(.headline)
+            .foregroundStyle(Palette.onAccent)
+            .frame(maxWidth: .infinity, minHeight: 30)
+    }
+}
+
+/// Neutral action. Clear Liquid Glass on iOS 26+, bordered before.
+struct SecondaryButton: View {
+    let title: LocalizedStringKey
+    var systemImage: String? = nil
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Button(action: action) { label }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+        } else {
+            Button(action: action) { label }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
         }
     }
 
@@ -46,30 +56,57 @@ struct SecondaryButton: View {
         Group {
             if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
         }
-        .textStyle(.callout)
+        .textStyle(.headline)
+        .foregroundStyle(Palette.ink)
+        .frame(maxWidth: .infinity, minHeight: 30)
     }
 }
 
-/// `+ add` pill at the top-right of a sheet — the logging entry point.
-struct AddPill: View {
-    var title: LocalizedStringKey = "add"
+/// Circular icon control (back, close). Plain, unenclosed symbols — the glass is the enclosure.
+struct GlassIconButton: View {
+    let systemImage: String
+    let accessibilityLabel: LocalizedStringKey
     let action: @MainActor () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Label(title, systemImage: "plus")
-                .textStyle(.callout)
-                .foregroundStyle(Palette.ink)
-                .padding(.horizontal, Space.m)
-                .frame(minHeight: 36)
-                .background(Capsule().fill(Palette.sheetRaised))
-                .frame(minHeight: Size.minTouch)
-                .contentShape(Rectangle())
+        if #available(iOS 26.0, *) {
+            Button(action: action) { icon }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(accessibilityLabel)
+        } else {
+            Button(action: action) { icon }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(accessibilityLabel)
         }
-        .buttonStyle(.plain)
+    }
+
+    private var icon: some View {
+        Image(systemName: systemImage)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Palette.ink)
+            .frame(width: 24, height: 24)
     }
 }
 
-extension ButtonStyle where Self == PrimaryButtonStyle {
-    static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
+extension View {
+    /// Pins controls to the bottom edge: a native safe-area bar on iOS 26+ (with its scroll-edge
+    /// blur), a safe-area inset before.
+    @ViewBuilder
+    func bottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .bottom) { bar().padding(.horizontal, Space.gutter).padding(.bottom, Space.xs) }
+        } else {
+            safeAreaInset(edge: .bottom) {
+                bar().padding(.horizontal, Space.gutter).padding(.bottom, Space.xs).background(Palette.canvas)
+            }
+        }
+    }
+
+    /// iOS 26 navigation subtitle (e.g. today's date under the large title).
+    @ViewBuilder
+    func formNavigationSubtitle(_ text: String) -> some View {
+        if #available(iOS 26.0, *) { navigationSubtitle(text) } else { self }
+    }
 }

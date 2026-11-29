@@ -1,91 +1,72 @@
 import SwiftUI
 import FormCore
 
-/// The page pattern: one cobalt hero, then a sheet that rises over it (DESIGN.md §1, §5.1).
-struct HeroPage<Hero: View, Content: View>: View {
-    @ViewBuilder var hero: Hero
+/// Screen body under a native large title: summary first, then panels (DESIGN.md §1).
+struct ScreenScroll<Summary: View, Content: View>: View {
+    @ViewBuilder var summary: Summary
     @ViewBuilder var content: Content
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                hero
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Space.gutter)
-                    .padding(.top, Space.s)
-                    .padding(.bottom, Space.xl + Space.l)
-                VStack(alignment: .leading, spacing: Space.l) { content }
-                    .padding(.horizontal, Space.gutter)
-                    .padding(.top, Space.l)
-                    .padding(.bottom, Space.xxl)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet, style: .continuous)
-                            .fill(Palette.sheet)
-                            .shadow(color: Palette.ink.opacity(0.10), radius: 16, y: -8)
-                            .ignoresSafeArea(edges: .bottom)
-                    )
-                    .padding(.top, -Space.l)
+            VStack(alignment: .leading, spacing: Space.l) {
+                summary
+                content
             }
+            .padding(.horizontal, Space.gutter)
+            .padding(.top, Space.xs)
+            .padding(.bottom, Space.xxl)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
-        .background(alignment: .top) {
-            VStack(spacing: 0) { Palette.heroGradient.frame(height: 560); Palette.sheet }
-                .ignoresSafeArea()
-        }
+        .background(Palette.canvas)
     }
 }
 
-/// A titled section on a sheet. Not a card — sections never nest.
-struct SheetSection<Accessory: View, Content: View>: View {
+/// A titled panel. Panels never nest.
+struct Panel<Content: View>: View {
     let title: String
     var subtitle: String? = nil
-    @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).textStyle(.title).foregroundStyle(Palette.ink)
-                    if let subtitle { Text(subtitle).textStyle(.callout).foregroundStyle(Palette.inkSecondary) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).textStyle(.sectionTitle).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitle {
+                    Text(subtitle).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                 }
-                Spacer()
-                accessory
             }
-            content
+            VStack(alignment: .leading, spacing: Space.s) { content }
+                .padding(Space.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.surface))
         }
     }
 }
 
-extension SheetSection where Accessory == EmptyView {
-    init(title: String, subtitle: String? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, subtitle: subtitle, accessory: { EmptyView() }, content: content)
-    }
-}
-
-/// MEASURED / ESTIMATE / PLANNED / PROJECTION / MISSING chip (DESIGN.md §5.11).
+/// Measured / Estimate / Planned / Projection / Missing (DESIGN.md §5.9).
 struct ProvenanceTag: View {
     let provenance: Provenance
-    var onHero = false
 
     var body: some View {
         Label(title, systemImage: symbol)
             .labelStyle(.titleAndIcon)
-            .textStyle(.label)
-            .foregroundStyle(onHero ? Palette.onHeroSecondary : Palette.inkSecondary)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(Capsule().fill(onHero ? Palette.onHero.opacity(0.12) : Palette.sheetRaised))
-            .accessibilityLabel(title.lowercased())
+            .textStyle(.caption)
+            .foregroundStyle(Palette.inkSecondary)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Capsule().fill(Palette.elevated))
+            .fixedSize()
+            .accessibilityLabel(title)
     }
 
     private var title: String {
         switch provenance {
-        case .measured: "measured"
-        case .estimated: "estimate"
-        case .planned: "planned"
-        case .projected: "projection"
-        case .missing: "missing"
+        case .measured: "Measured"
+        case .estimated: "Estimate"
+        case .planned: "Planned"
+        case .projected: "Projection"
+        case .missing: "Missing"
         }
     }
 
@@ -100,36 +81,51 @@ struct ProvenanceTag: View {
     }
 }
 
-/// Numeral + unit + label + provenance (DESIGN.md §5.6). Missing shows an em dash, never 0.
+/// Number + unit + label + provenance. Missing shows an em dash, never 0.
 struct BigStat: View {
     let label: String
     let value: Double?
     var decimals = 0
     var unit: String? = nil
     var provenance: Provenance = .measured
-    var onHero = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xxs) {
             Numeral(value: value.map { Format.number($0, decimals: decimals) } ?? "—",
-                    unit: value == nil ? nil : unit,
-                    style: .numeralMedium,
-                    color: onHero ? Palette.onHero : Palette.ink)
-            Text(label).textStyle(.caption).foregroundStyle(onHero ? Palette.onHeroSecondary : Palette.inkSecondary)
-            ProvenanceTag(provenance: value == nil ? .missing : provenance, onHero: onHero)
+                    unit: value == nil ? nil : unit, style: .numeralMedium)
+            Text(label).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+            ProvenanceTag(provenance: value == nil ? .missing : provenance)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
+/// Calm notice for safety and coaching messages.
+struct Notice: View {
+    let text: String
+    var systemImage = "info.circle"
+    var isAttention = false
+
+    var body: some View {
+        Label {
+            Text(text).textStyle(.callout).foregroundStyle(Palette.ink)
+        } icon: {
+            Image(systemName: systemImage).foregroundStyle(isAttention ? Palette.attention : Palette.inkSecondary)
+        }
+        .padding(Space.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous)
+            .fill(isAttention ? Palette.attention.opacity(0.14) : Palette.elevated))
+    }
+}
+
 enum ContentState<Value> { case loading, empty, failed, offline, loaded(Value) }
 
-/// Every async section renders through this (DESIGN.md §5.10).
+/// Every async section renders through this.
 struct ContentStateView<Value, Content: View>: View {
     let state: ContentState<Value>
-    var emptyTitle = "nothing here yet."
+    var emptyTitle = "Nothing here yet"
     var emptyMessage = ""
-    var emptyAction: (title: String, action: @MainActor () -> Void)? = nil
     var retry: (@MainActor () -> Void)? = nil
     @ViewBuilder var content: (Value) -> Content
 
@@ -138,30 +134,45 @@ struct ContentStateView<Value, Content: View>: View {
         case .loading:
             VStack(alignment: .leading, spacing: Space.xs) {
                 ForEach(0..<3, id: \.self) { i in
-                    Capsule().fill(Palette.sheetRaised).frame(width: [220, 160, 260][i], height: 14)
+                    Capsule().fill(Palette.elevated).frame(width: [220, 160, 260][i], height: 14)
                 }
             }
             .phaseAnimator([0.45, 1]) { view, phase in view.opacity(phase) } animation: { _ in .easeInOut(duration: 0.8) }
-            .accessibilityLabel("loading")
+            .accessibilityLabel("Loading")
         case .empty:
-            ContentUnavailableView {
-                Text(emptyTitle).textStyle(.headline)
-            } description: {
-                Text(emptyMessage).textStyle(.callout)
-            } actions: {
-                if let emptyAction { Button(emptyAction.title, action: emptyAction.action).buttonStyle(.primary) }
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(emptyTitle).textStyle(.headline).foregroundStyle(Palette.ink)
+                if !emptyMessage.isEmpty {
+                    Text(emptyMessage).textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         case .failed:
             ContentUnavailableView {
-                Label("couldn't load.", systemImage: "exclamationmark.triangle")
+                Label("Couldn't load", systemImage: "exclamationmark.triangle")
             } actions: {
-                if let retry { Button("try again", action: retry) }
+                if let retry { Button("Try Again", action: retry) }
             }
         case .offline:
-            ContentUnavailableView("you're offline.", systemImage: "wifi.slash",
-                                   description: Text("your logs are saved on this iPhone and will sync later."))
+            ContentUnavailableView("You're offline", systemImage: "wifi.slash",
+                                   description: Text("Your logs are saved on this iPhone and will sync later."))
         case .loaded(let value):
             content(value)
+        }
+    }
+}
+
+/// Labels sample data wherever it appears.
+struct DemoBanner: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if model.isDemo {
+            Label("Sample data", systemImage: "eyeglasses")
+                .textStyle(.caption)
+                .foregroundStyle(Palette.inkSecondary)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(Capsule().fill(Palette.elevated))
+                .accessibilityIdentifier("demo.banner")
         }
     }
 }

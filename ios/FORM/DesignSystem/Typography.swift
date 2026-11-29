@@ -1,52 +1,60 @@
 import SwiftUI
 
-/// One text style = size + weight + design + tracking + case (DESIGN.md §3).
-/// Call sites never set tracking or case themselves.
+/// Type roles built on Apple's text styles so Dynamic Type, optical sizes and tracking come
+/// from the system (DESIGN.md §3). SF Pro for words, SF Pro Rounded for numbers.
+/// Call sites never set tracking, case or point sizes.
 struct TextStyle {
-    var size: CGFloat
-    var weight: Font.Weight
-    var relativeTo: Font.TextStyle
-    var tracking: CGFloat = 0
-    var textCase: Text.Case? = nil
+    var textStyle: Font.TextStyle
+    var weight: Font.Weight? = nil
+    var design: Font.Design = .default
+    /// Display numerals only: a size larger than Large Title that still scales with `textStyle`.
+    var displaySize: CGFloat? = nil
     var monospacedDigits = false
 
-    /// Same style without the case transform — for names and other user text.
-    var original: TextStyle { var s = self; s.textCase = nil; return s }
+    static var largeTitle: TextStyle { TextStyle(textStyle: .largeTitle, weight: .bold) }
+    static var title: TextStyle { TextStyle(textStyle: .title2, weight: .bold) }
+    static var sectionTitle: TextStyle { TextStyle(textStyle: .title3, weight: .semibold) }
+    static var headline: TextStyle { TextStyle(textStyle: .headline) }
+    static var body: TextStyle { TextStyle(textStyle: .body) }
+    static var callout: TextStyle { TextStyle(textStyle: .subheadline) }
+    static var footnote: TextStyle { TextStyle(textStyle: .footnote) }
+    static var caption: TextStyle { TextStyle(textStyle: .caption, weight: .medium) }
 
-    static var display: TextStyle { TextStyle(size: 44, weight: .heavy, relativeTo: .largeTitle, tracking: -1.6) }
-    static var title: TextStyle { TextStyle(size: 28, weight: .bold, relativeTo: .title, tracking: -0.8) }
-    static var headline: TextStyle { TextStyle(size: 17, weight: .semibold, relativeTo: .headline, tracking: -0.2) }
-    static var body: TextStyle { TextStyle(size: 17, weight: .regular, relativeTo: .body) }
-    static var callout: TextStyle { TextStyle(size: 15, weight: .medium, relativeTo: .callout) }
-    static var caption: TextStyle { TextStyle(size: 13, weight: .medium, relativeTo: .caption) }
-    static var label: TextStyle { TextStyle(size: 11, weight: .semibold, relativeTo: .caption2, tracking: 2.2, textCase: .uppercase) }
+    static var numeralHero: TextStyle {
+        TextStyle(textStyle: .largeTitle, weight: .semibold, design: .rounded, displaySize: 60, monospacedDigits: true)
+    }
+    static var numeralLarge: TextStyle {
+        TextStyle(textStyle: .largeTitle, weight: .semibold, design: .rounded, monospacedDigits: true)
+    }
+    static var numeralMedium: TextStyle {
+        TextStyle(textStyle: .title2, weight: .semibold, design: .rounded, monospacedDigits: true)
+    }
 
-    static var numeralHero: TextStyle { TextStyle(size: 76, weight: .bold, relativeTo: .largeTitle, tracking: -3, monospacedDigits: true) }
-    static var numeralLarge: TextStyle { TextStyle(size: 44, weight: .bold, relativeTo: .title, tracking: -1.6, monospacedDigits: true) }
-    static var numeralMedium: TextStyle { TextStyle(size: 28, weight: .semibold, relativeTo: .title2, tracking: -0.8, monospacedDigits: true) }
-
-    /// Unit beside a numeral: 42 % of its size, medium weight.
+    /// Unit beside a numeral ("kg", "kcal"): quieter, same rounded design.
     func unit() -> TextStyle {
-        TextStyle(size: (size * 0.42).rounded(), weight: .medium, relativeTo: relativeTo)
+        switch textStyle {
+        case .largeTitle where displaySize != nil: TextStyle(textStyle: .title2, weight: .medium, design: .rounded)
+        case .largeTitle: TextStyle(textStyle: .title3, weight: .medium, design: .rounded)
+        default: TextStyle(textStyle: .subheadline, weight: .medium, design: .rounded)
+        }
     }
 }
 
 private struct TextStyleModifier: ViewModifier {
     let style: TextStyle
-    @ScaledMetric private var size: CGFloat
+    @ScaledMetric private var displaySize: CGFloat
 
     init(style: TextStyle) {
         self.style = style
-        _size = ScaledMetric(wrappedValue: style.size, relativeTo: style.relativeTo)
+        _displaySize = ScaledMetric(wrappedValue: style.displaySize ?? 17, relativeTo: style.textStyle)
     }
 
     func body(content: Content) -> some View {
-        var font = Font.system(size: size, weight: style.weight)
+        var font: Font = style.displaySize != nil
+            ? .system(size: displaySize, weight: style.weight ?? .regular, design: style.design)
+            : .system(style.textStyle, design: style.design, weight: style.weight)
         if style.monospacedDigits { font = font.monospacedDigit() }
-        return content
-            .font(font)
-            .tracking(style.tracking)
-            .textCase(style.textCase)
+        return content.font(font)
     }
 }
 
@@ -54,16 +62,15 @@ extension View {
     func textStyle(_ style: TextStyle) -> some View { modifier(TextStyleModifier(style: style)) }
 }
 
-/// Large numeral + small unit, baseline aligned, animated on change (DESIGN.md §5.6).
+/// Number + quieter unit on one baseline; digits roll when the value changes.
 struct Numeral: View {
     var value: String
     var unit: String? = nil
     var style: TextStyle = .numeralLarge
     var color: Color = Palette.ink
-    var unitColor: Color? = nil
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(value)
                 .textStyle(style)
                 .foregroundStyle(color)
@@ -71,7 +78,7 @@ struct Numeral: View {
             if let unit {
                 Text(unit)
                     .textStyle(style.unit())
-                    .foregroundStyle(unitColor ?? color.opacity(0.8))
+                    .foregroundStyle(Palette.inkSecondary)
             }
         }
         .lineLimit(1)

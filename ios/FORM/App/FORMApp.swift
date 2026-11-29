@@ -19,7 +19,7 @@ struct FORMApp: App {
             RootView()
                 .environment(model)
                 .modelContainer(container)
-                .tint(Palette.heroCanvas)
+                .tint(Palette.accent)
         }
     }
 }

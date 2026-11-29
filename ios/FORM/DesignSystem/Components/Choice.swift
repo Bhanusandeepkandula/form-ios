@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Onboarding selection row (DESIGN.md §5.7). Selected = volt fill + check.
+/// Single-choice row. Selected = accent fill + check (DESIGN.md §5.6). Not glass: it scrolls.
 struct ChoiceRow: View {
     let title: String
     var detail: String? = nil
@@ -13,22 +13,24 @@ struct ChoiceRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).textStyle(.headline)
                     if let detail {
-                        Text(detail).textStyle(.caption).opacity(0.75)
+                        Text(detail)
+                            .textStyle(.footnote)
+                            .foregroundStyle(isSelected ? Palette.onAccent.opacity(0.85) : Palette.inkSecondary)
                     }
                 }
                 Spacer(minLength: Space.s)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .symbolEffect(.bounce, value: isSelected)
+                    .foregroundStyle(isSelected ? Palette.onAccent : Palette.inkTertiary)
                     .contentTransition(.symbolEffect(.replace))
             }
-            .foregroundStyle(isSelected ? Palette.onVolt : Palette.onHero)
+            .foregroundStyle(isSelected ? Palette.onAccent : Palette.ink)
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
-            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: Size.choiceRow, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
-                    .fill(isSelected ? Palette.volt : Palette.onHero.opacity(0.12))
+                    .fill(isSelected ? Palette.accent : Palette.surface)
             )
             .scaleEffect(isSelected ? 1 : 0.985)
             .animation(Motion.tap, value: isSelected)
@@ -39,7 +41,7 @@ struct ChoiceRow: View {
     }
 }
 
-/// Compact multi-select chip (cuisines, allergies).
+/// Multi-select chip (cuisines, allergies).
 struct ChoiceChip: View {
     let title: String
     let isSelected: Bool
@@ -48,13 +50,16 @@ struct ChoiceChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if isSelected { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
-                Text(title).textStyle(.callout.original)
+                if isSelected {
+                    Image(systemName: "checkmark").font(.footnote.weight(.bold))
+                        .transition(.scale.combined(with: .opacity))
+                }
+                Text(title).textStyle(.callout)
             }
-            .foregroundStyle(isSelected ? Palette.onVolt : Palette.onHero)
+            .foregroundStyle(isSelected ? Palette.onAccent : Palette.ink)
             .padding(.horizontal, Space.m)
             .frame(minHeight: Size.minTouch)
-            .background(Capsule().fill(isSelected ? Palette.volt : Palette.onHero.opacity(0.12)))
+            .background(Capsule().fill(isSelected ? Palette.accent : Palette.surface))
             .animation(Motion.tap, value: isSelected)
         }
         .buttonStyle(.plain)
@@ -92,19 +97,20 @@ struct FlowLayout: Layout {
         var rows: [Row] = [Row()]
         for (i, view) in subviews.enumerated() {
             let size = view.sizeThatFits(.unspecified)
-            if rows[rows.count - 1].width + size.width > width, !rows[rows.count - 1].indices.isEmpty {
+            let gap = rows[rows.count - 1].indices.isEmpty ? 0 : spacing
+            if rows[rows.count - 1].width + gap + size.width > width, !rows[rows.count - 1].indices.isEmpty {
                 rows.append(Row())
             }
-            let gap = rows[rows.count - 1].indices.isEmpty ? 0 : spacing
+            let realGap = rows[rows.count - 1].indices.isEmpty ? 0 : spacing
             rows[rows.count - 1].indices.append(i)
-            rows[rows.count - 1].width += size.width + gap
+            rows[rows.count - 1].width += size.width + realGap
             rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
         }
         return rows
     }
 }
 
-/// Step progress as a row of capsules (onboarding header).
+/// Onboarding progress as a row of capsules. Status, not a control — so no glass.
 struct StepCapsules: View {
     let current: Int
     let total: Int
@@ -113,13 +119,20 @@ struct StepCapsules: View {
         HStack(spacing: 6) {
             ForEach(0..<total, id: \.self) { i in
                 Capsule()
-                    .fill(i <= current ? Palette.volt : Palette.onHero.opacity(0.25))
-                    .frame(height: 6)
-                    .frame(maxWidth: i == current ? 28 : 12)
+                    .fill(i <= current ? Palette.accent : Palette.hairline)
+                    .frame(width: i == current ? 28 : 12, height: 6)
             }
         }
         .animation(Motion.step, value: current)
         .accessibilityElement()
-        .accessibilityLabel("step \(current + 1) of \(total)")
+        .accessibilityLabel("Step \(current + 1) of \(total)")
+    }
+}
+
+/// Field label above an input — sentence case, not an eyebrow.
+struct FieldLabel: View {
+    let text: String
+    var body: some View {
+        Text(text).textStyle(.callout).foregroundStyle(Palette.inkSecondary)
     }
 }

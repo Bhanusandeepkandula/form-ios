@@ -19,12 +19,12 @@ public enum BMIBand: String, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .underweight: "below healthy range"
-        case .healthy: "healthy range"
-        case .overweight: "increased risk"
-        case .obesity1: "high risk"
-        case .obesity2: "very high risk"
-        case .obesity3: "very high risk"
+        case .underweight: "Below healthy range"
+        case .healthy: "Healthy range"
+        case .overweight: "Increased risk"
+        case .obesity1: "High risk"
+        case .obesity2: "Very high risk"
+        case .obesity3: "Very high risk"
         }
     }
 }
@@ -102,11 +102,11 @@ public enum ActivityLevel: String, Codable, Sendable, CaseIterable {
 
     public var title: String {
         switch self {
-        case .sedentary: "mostly sitting"
-        case .light: "on my feet sometimes"
-        case .moderate: "active most days"
-        case .active: "hard training or physical job"
-        case .veryActive: "athlete-level"
+        case .sedentary: "Mostly sitting"
+        case .light: "On my feet sometimes"
+        case .moderate: "Active most days"
+        case .active: "Hard training or physical job"
+        case .veryActive: "Athlete level"
         }
     }
 }
