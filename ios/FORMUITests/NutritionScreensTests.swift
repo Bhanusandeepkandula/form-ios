@@ -85,8 +85,10 @@ final class NutritionScreensTests: XCTestCase {
         app.buttons["recipes.filters"].tap()
         sleep(1)
         snap("nutrition-recipes-filters", app)
-        closeSheet(app)
-        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recipes.'")).element(boundBy: 1)
+        app.swipeDown(velocity: .fast)
+        sleep(1)
+        let first = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'recipes.' AND NOT (identifier IN %@)", ["recipes.filters", "recipes.sort"])).firstMatch
         if first.waitForExistence(timeout: 3), first.isHittable {
             first.press(forDuration: 1.2)
             sleep(1)

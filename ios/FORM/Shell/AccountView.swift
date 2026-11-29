@@ -85,7 +85,6 @@ struct AccountView: View {
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarColorScheme(.dark, for: .navigationBar)
-        .accessibilityIdentifier("account.view")
         .sheet(item: $sheet) { item in
             sheetContent(item)
                 .formSheet(detents: item.isTall ? [.large] : [.medium, .large])

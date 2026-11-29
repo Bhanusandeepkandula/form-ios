@@ -194,7 +194,7 @@ struct RecipeDetailView: View {
         let count = servings > 0 ? servings : recipe.servings
         let scaled = recipe.scaled(toServings: count)
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 hero(recipe)
                 header(recipe)
                 numbersPanel(recipe, evaluation)
@@ -244,9 +244,9 @@ struct RecipeDetailView: View {
     // MARK: Top
 
     private func hero(_ recipe: Recipe) -> some View {
-        FoodArt(recipe: recipe, size: 220)
+        FoodArt(recipe: recipe, size: 140)
             .frame(maxWidth: .infinity)
-            .padding(.top, Space.xl)
+            .padding(.top, Space.s)
             .visualEffect { content, proxy in
                 // Stretches when pulled down.
                 let pull = max(0, proxy.frame(in: .scrollView).minY)
@@ -259,7 +259,7 @@ struct RecipeDetailView: View {
 
     private func header(_ recipe: Recipe) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(recipe.name).textStyle(.largeTitle).foregroundStyle(Palette.onCanvas)
+            Text(recipe.name).textStyle(.title).foregroundStyle(Palette.onCanvas)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: Space.xs) {
                 MetaChip(symbol: "clock", text: "\(recipe.totalMinutes) min")
@@ -280,8 +280,6 @@ struct RecipeDetailView: View {
                     ProvenanceTag(provenance: n.provenance)
                 }
                 MacroBars(nutrients: n.perServing)
-                Label(recipe.servingLabel, systemImage: "scalemass")
-                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             } else {
                 Notice(text: evaluation.issues.first?.message ?? "Nutrition check failed.", isAttention: true)
             }
@@ -341,6 +339,8 @@ struct RecipeDetailView: View {
                 .accessibilityLabel("\(NutritionText.servings(scaled.servings)), change")
                 .accessibilityIdentifier("recipe.servings")
             }
+            Label(scaled.servingLabel, systemImage: "scalemass")
+                .textStyle(.footnote).foregroundStyle(.secondary)
             VStack(spacing: 0) {
                 ForEach(Array(scaled.ingredients.enumerated()), id: \.offset) { i, item in
                     let food = store.catalog.food(item.foodID)

@@ -197,6 +197,7 @@ private struct PromptGrid: View {
                 .accessibilityIdentifier("coach.prompt.\(prompt.id)")
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("coach.suggestions")
     }
 }
@@ -226,6 +227,7 @@ private struct FollowUpChips: View {
             }
         }
         .scrollIndicators(.hidden)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("coach.suggestions")
     }
 }
