@@ -433,25 +433,50 @@ private struct ActionPill: View {
     let action: TrackerAction
     @Environment(\.surfaceTone) private var tone
 
+    /// Bright red for End and Stop: white bold text on it passes the large-text contrast rule.
+    private static let stopRed = Color(hex: 0xE8301F)
+
     var body: some View {
-        let color = action.emphasis == .stop ? tone.attention : tone.ink
+        let isStop = action.emphasis == .stop
         Button {
             if action.haptic { Haptics.press() }
             action.perform()
         } label: {
             Label(action.title, systemImage: action.systemImage)
                 .textStyle(.headline)
-                .foregroundStyle(color)
+                .foregroundStyle(isStop ? Color.white : tone.ink)
                 .fixedSize()
                 .contentTransition(.symbolEffect(.replace))
                 .padding(.horizontal, Space.m + Space.xxs)
                 .frame(minHeight: Size.pill)
-                .glassBackground(Capsule())
-                .overlay(Capsule().strokeBorder(action.emphasis == .stop ? color : tone.hairline, lineWidth: 1))
+                .modifier(PillSurface(isStop: isStop, red: Self.stopRed, hairline: tone.hairline))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(action.accessibilityID)
+    }
+}
+
+/// Light glass with a hairline for most actions; bright red glass (solid red before iOS 26) for
+/// End and Stop.
+private struct PillSurface: ViewModifier {
+    let isStop: Bool
+    let red: Color
+    let hairline: Color
+
+    func body(content: Content) -> some View {
+        if isStop {
+            if #available(iOS 26.0, *) {
+                content.glassEffect(.regular.tint(red).interactive(), in: Capsule())
+            } else {
+                content.background(Capsule().fill(red))
+                    .shadow(color: red.opacity(0.35), radius: 10, y: 4)
+            }
+        } else {
+            content
+                .glassBackground(Capsule())
+                .overlay(Capsule().strokeBorder(hairline, lineWidth: 1))
+        }
     }
 }
 
