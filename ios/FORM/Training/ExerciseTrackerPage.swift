@@ -44,7 +44,7 @@ struct ExerciseTrackerPage: View {
                             })
             TrackerStats([
                 TrackerStatItem(value: activeKcal.map { Format.number($0) } ?? Format.missing, unit: "kcal", label: "Active energy"),
-                TrackerStatItem(value: "\(today.count)", label: today.count == 1 ? "Session" : "Sessions"),
+                TrackerStatItem(value: "\(today.count)", label: today.count == 1 ? "Session today" : "Sessions today"),
             ])
         } extras: {
             insights(all, now: now)
@@ -81,7 +81,7 @@ struct ExerciseTrackerPage: View {
             .accessibilityIdentifier("exercise.chart")
         HeroChips([
             HeroChip(symbol: "flag.fill", value: "\(Format.number(week?.minutes ?? 0)) of \(Format.number(goal))", label: "Weekly goal"),
-            HeroChip(symbol: "figure.run", value: "\(week?.sessions ?? 0)", label: "This week"),
+            HeroChip(symbol: "figure.run", value: "\(week?.sessions ?? 0)", label: "Sessions"),
             HeroChip(symbol: "flame.fill", value: "\(streak) \(streak == 1 ? "day" : "days")", label: "Streak"),
         ])
     }

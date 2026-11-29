@@ -59,6 +59,7 @@ struct MealSlotPicker: View {
     private func chip(_ slot: MealSlot) -> some View {
         let isSelected = selection == slot
         return Button {
+            Haptics.selection()
             withAnimation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion)) { selection = slot }
         } label: {
             VStack(spacing: compact ? 2 : Space.xxs) {
@@ -76,7 +77,6 @@ struct MealSlotPicker: View {
             .contentShape(RoundedRectangle(cornerRadius: Radius.well, style: .continuous))
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: isSelected)
         .accessibilityLabel(slot.title)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .accessibilityIdentifier("logMeal.slot.\(slot.rawValue)")
@@ -156,11 +156,12 @@ struct UnitChips: View {
     private func chip(_ m: PortionMeasure) -> some View {
         let isSelected = selection == m.kind
         return Button {
+            Haptics.selection()
             withAnimation(Motion.tap) { selection = m.kind }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: m.kind.symbol).symbolRenderingMode(.hierarchical)
-                Text(m.title).textStyle(.callout).fontWeight(.semibold)
+                Text(m.title).textStyle(.subheadline)
             }
             .foregroundStyle(isSelected ? tone.onAccent : tone.ink)
             .padding(.horizontal, Space.m)
@@ -168,7 +169,6 @@ struct UnitChips: View {
             .background(Capsule().fill(isSelected ? tone.accent : tone.unselected))
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: isSelected)
         .accessibilityLabel(m.detail.map { "\(m.title), \($0)" } ?? m.title)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .accessibilityIdentifier("portion.unit.\(m.kind.rawValue)")
@@ -194,7 +194,7 @@ struct QuantityStepper: View {
                     .contentTransition(.numericText(value: value))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                Text(unit).textStyle(.callout).foregroundStyle(tone.ink2)
+                Text(unit).textStyle(.subheadline).foregroundStyle(tone.ink2)
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)
@@ -211,7 +211,6 @@ struct QuantityStepper: View {
             button("plus", label: "More", id: "portion.more", delta: step)
                 .disabled(value >= range.upperBound)
         }
-        .stepperFeedback(value)
     }
 
     private func button(_ symbol: String, label: String, id: String, delta: Double) -> some View {
@@ -229,7 +228,9 @@ struct QuantityStepper: View {
         .accessibilityIdentifier(id)
     }
 
+    /// One selection tick per step, also while a button repeats.
     private func change(_ delta: Double) {
+        Haptics.selection()
         withAnimation(Motion.number) { value = MealLogging.step(value, by: delta, in: range) }
     }
 }
@@ -255,7 +256,7 @@ struct PortionPreview: View {
                     MacroBars(nutrients: macros)
                 } else {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Protein").textStyle(.callout).foregroundStyle(tone.ink2)
+                        Text("Protein").textStyle(.subheadline).foregroundStyle(tone.ink2)
                         Spacer()
                         Text("\(Format.number(proteinG)) g").textStyle(.headline).foregroundStyle(tone.ink)
                             .monospacedDigit().contentTransition(.numericText(value: proteinG))
@@ -323,7 +324,10 @@ struct PortionPresetTile: View {
     }
 
     var body: some View {
-        Button(action: select) {
+        Button {
+            Haptics.selection()
+            select()
+        } label: {
             VStack(spacing: Space.xs) {
                 ZStack {
                     if preset.size == .double {
@@ -338,7 +342,7 @@ struct PortionPresetTile: View {
                 Text(amount).textStyle(.footnote).foregroundStyle(isSelected ? tone.onAccent : tone.ink2)
                     .lineLimit(1).minimumScaleFactor(0.8)
                 if let kcal {
-                    Text("\(Format.number(kcal)) kcal").textStyle(.caption).monospacedDigit()
+                    Text("\(Format.number(kcal)) kcal").textStyle(.footnote).monospacedDigit()
                         .foregroundStyle(isSelected ? tone.onAccent : tone.ink2)
                 }
             }
@@ -350,7 +354,6 @@ struct PortionPresetTile: View {
             .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: isSelected)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(preset.size.title), \(amount)\(kcal.map { ", \(Format.number($0)) kilocalories" } ?? "")")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)

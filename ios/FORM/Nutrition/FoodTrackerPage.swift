@@ -2,10 +2,11 @@ import SwiftUI
 import SwiftData
 import FormCore
 
-/// The Food page on Today: energy per day, week or month as capsule bars against the daily
-/// target, today's energy with Log meal, protein, carbs and fat with what is left, up to three
-/// insights, today's meals and the kitchen (recipes, plan, groceries, pantry, prep, eating out).
-/// Every deeper screen opens as a sheet, so the page works with or without a NavigationStack.
+/// The Food page on Today, in the Water page's anatomy: energy per day, week or month as capsule
+/// bars against the daily target with two facts (daily target, meals logged), then the sheet with
+/// today's energy, Log meal and protein, carbs and fat with what is left. Below the fold: up to
+/// three insights, today's meals and the kitchen (recipes, plan, groceries, pantry, prep, eating
+/// out). Every deeper screen opens as a sheet, so the page works with or without a NavigationStack.
 struct FoodTrackerPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -33,14 +34,15 @@ struct FoodTrackerPage: View {
         let ledger = DayLedger(entries: today.map(\.entry))
         let todaysEntries = entries.filter { calendar.isDate($0.day, inSameDayAs: now) && $0.isDemo == model.isDemo }
         TrackerPage(tracker: .food, period: $period, onTrends: { showsTrends = true }) {
-            hero(ledger: ledger, now: now)
+            hero(today: today, now: now)
         } sheet: {
-            TrackerHeadline(value: Format.number(ledger.eatenKcal), unit: "kcal", label: "Food · Today",
+            TrackerHeadline(value: Format.number(ledger.eatenKcal), unit: "kcal", label: "Eaten today",
                             provenance: ledger.eatenKcal > 0 ? (ledger.estimatedKcal > 0 ? .estimated : .measured) : nil,
                             action: TrackerAction(title: "Log meal", systemImage: "plus", accessibilityID: "nutrition.addFood") {
                                 sheet = .log(plannedID: nil)
                             })
             TrackerStats(stats(ledger: ledger, entries: todaysEntries))
+        } extras: {
             if model.plan?.calories == nil {
                 Notice(text: model.plan?.blockers.first?.message ?? "Finish your profile to see targets.")
             }
@@ -93,7 +95,7 @@ struct FoodTrackerPage: View {
     // MARK: Hero
 
     @ViewBuilder
-    private func hero(ledger: DayLedger, now: Date) -> some View {
+    private func hero(today: [MealLog], now: Date) -> some View {
         let (component, count): (Calendar.Component, Int) = switch period {
         case .day: (.day, 7)
         case .week: (.weekOfYear, 8)
@@ -104,8 +106,9 @@ struct FoodTrackerPage: View {
         CapsuleBarChart(values: bars.map(\.kcalPerDay), labels: bars.map { label($0.start) },
                         highlightIndex: bars.indices.last, goal: kcal?.midpoint,
                         unit: period == .day ? "kcal" : "kcal a day", format: { Format.compact($0) })
+            .frame(maxHeight: .infinity)
             .accessibilityIdentifier("nutrition.energy")
-        HeroChips(chips(ledger: ledger, kcal: kcal))
+        HeroChips(chips(today: today, kcal: kcal))
     }
 
     private func label(_ start: Date) -> String {
@@ -116,15 +119,12 @@ struct FoodTrackerPage: View {
         }
     }
 
-    private func chips(ledger: DayLedger, kcal: ValueRange?) -> [HeroChip] {
-        var out = [HeroChip(symbol: "target", value: kcal.map { Format.range($0.lower, $0.upper) } ?? "On hold",
-                            label: "Daily kcal")]
-        if let protein = model.plan?.protein {
-            out.append(HeroChip(symbol: "bolt.fill",
-                                value: "\(Format.number(ledger.eatenProteinG)) of \(Format.range(protein.lower, protein.upper)) g",
-                                label: "Protein"))
-        }
-        return out
+    /// Two facts: the daily target and the meals logged today. Protein, carbs and fat sit in the sheet.
+    private func chips(today: [MealLog], kcal: ValueRange?) -> [HeroChip] {
+        let logged = today.filter { $0.status == .eaten || $0.status == .partial }.count
+        return [HeroChip(symbol: "target", value: kcal.map { Format.range($0.lower, $0.upper) } ?? "On hold",
+                         label: "Daily kcal"),
+                HeroChip(symbol: "fork.knife", value: "\(logged)", label: logged == 1 ? "Meal logged" : "Meals logged")]
     }
 
     // MARK: Sheet
@@ -161,7 +161,10 @@ struct FoodTrackerPage: View {
                 Text(insight.headline).textStyle(.headline)
                 Text(insight.evidence).textStyle(.footnote).foregroundStyle(.secondary)
                 if let action = insight.action {
-                    Button { perform(action) } label: {
+                    Button {
+                        Haptics.tap()
+                        perform(action)
+                    } label: {
                         Label(Self.actionTitle(action), systemImage: "arrow.right")
                             .labelStyle(.titleAndIcon)
                             .textStyle(.headline)
@@ -208,7 +211,7 @@ struct FoodTrackerPage: View {
             VStack(spacing: Space.s) {
                 LoggingArt(name: "empty-plate", symbol: "fork.knife", size: 160)
                 Text("Nothing on the plate yet. Log your first meal of the day.")
-                    .textStyle(.callout)
+                    .textStyle(.subheadline)
                     .foregroundStyle(Palette.inkSecondary)
                     .multilineTextAlignment(.center)
             }
@@ -239,7 +242,10 @@ struct FoodTrackerPage: View {
         GroupedPanel("Kitchen") {
             if let day = store.plan?.days.first(where: { calendar.isDateInToday($0.date) }),
                !day.meals.allSatisfy({ m in today.contains { $0.name == m.title } }) {
-                Button { _ = store.addPlannedMealsToToday(context: context, isDemo: model.isDemo) } label: {
+                Button {
+                    _ = store.addPlannedMealsToToday(context: context, isDemo: model.isDemo)
+                    Haptics.success()
+                } label: {
                     SettingsRow(symbol: "calendar.badge.plus", title: "Add today's plan") { FoodChevron() }
                 }
                 .buttonStyle(.plain)
@@ -256,7 +262,10 @@ struct FoodTrackerPage: View {
     }
 
     private func link(_ target: NutritionSheet, symbol: String, title: String, id: String) -> some View {
-        Button { sheet = target } label: {
+        Button {
+            Haptics.tap()
+            sheet = target
+        } label: {
             SettingsRow(symbol: symbol, title: title) { FoodChevron() }
         }
         .buttonStyle(.plain)
@@ -302,13 +311,19 @@ struct FoodMealRow: View {
     var body: some View {
         Group {
             if isPlanned {
-                Button(action: open) { row }
+                Button {
+                    Haptics.tap()
+                    open()
+                } label: { row }
                     .buttonStyle(.plain)
                     .accessibilityHint("Log this planned meal")
             } else {
                 row
                     .contextMenu {
-                        Button("Delete", systemImage: "trash", role: .destructive) { delete() }
+                        Button("Delete", systemImage: "trash", role: .destructive) {
+                            Haptics.warning()
+                            delete()
+                        }
                     }
                     .accessibilityAction(named: "Delete") { delete() }
             }

@@ -156,7 +156,9 @@ struct FoodLogSheet: View {
         perServing = map
     }
 
+    /// The meal is logged: success, then the done screen.
     private func finish(_ r: LogReceipt) {
+        Haptics.success()
         searchFocused = false
         receipt = r
     }
@@ -181,7 +183,10 @@ struct FoodLogSheet: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button { dismiss() } label: { Image(systemName: "xmark") }
+                Button {
+                    Haptics.tap()
+                    dismiss()
+                } label: { Image(systemName: "xmark") }
                     .accessibilityLabel("Close")
                     .accessibilityIdentifier("logMeal.cancel")
             }
@@ -204,7 +209,10 @@ struct FoodLogSheet: View {
                 .accessibilityLabel("Search foods and recipes")
                 .accessibilityIdentifier("foodLog.search")
             if !query.isEmpty {
-                Button { query = "" } label: {
+                Button {
+                    Haptics.tap()
+                    query = ""
+                } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(Palette.inkTertiary)
                         .frame(width: Size.minTouch, height: Size.minTouch)
@@ -259,7 +267,7 @@ struct FoodLogSheet: View {
                 Text("No match for \(trimmed)").textStyle(.headline).foregroundStyle(Palette.ink)
                     .multilineTextAlignment(.center)
                 Text("Try the Telugu or Hindi name, scan it, or add it by hand.")
-                    .textStyle(.callout).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
+                    .textStyle(.subheadline).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
@@ -287,6 +295,7 @@ struct FoodLogSheet: View {
                                    kcal: meal.kcal, proteinG: meal.proteinG, isFavourite: meal.isFavourite, showsChevron: false)
                     }
                     .buttonStyle(.plain)
+                    .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
                     .accessibilityIdentifier("foodLog.saved.\(meal.id.uuidString)")
                     Button { logAgain(meal) } label: {
                         Image(systemName: "plus")
@@ -312,6 +321,7 @@ struct FoodLogSheet: View {
                        portion: "1 serving")
         }
         .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
         .accessibilityIdentifier("foodLog.recipe.\(recipe.id)")
     }
 
@@ -324,6 +334,7 @@ struct FoodLogSheet: View {
                        portion: measure.map { "\(MealLogging.quantityText($0.defaultQuantity)) \($0.unitText($0.defaultQuantity))" })
         }
         .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
         .accessibilityIdentifier("foodLog.food.\(food.id)")
     }
 
@@ -334,7 +345,7 @@ struct FoodLogSheet: View {
         return FoodArtCategory.category(name: meal.name)
     }
 
-    /// One tap: the same amount as last time, into the chosen slot.
+    /// One tap: the same amount as last time, into the chosen slot. `finish` plays the success haptic.
     private func logAgain(_ meal: SavedMeal) {
         let source: FoodLogSource = meal.recipeID != nil ? .recipe : (meal.foodID != nil ? .catalog : .manual)
         let draft = FoodLogDraft(name: meal.name, slot: slot,
@@ -378,7 +389,10 @@ struct FoodLogSheet: View {
         .buttonStyle(.plain)
         .accessibilityHint("Logs \(meal.name) for \(slot.title.lowercased())")
         .accessibilityIdentifier("meal.status.eaten")
-        Button { path.append(.planned(meal.id)) } label: {
+        Button {
+            Haptics.tap()
+            path.append(.planned(meal.id))
+        } label: {
             Text("Other amount")
                 .textStyle(.headline)
                 .frame(maxWidth: .infinity, minHeight: Size.pill)
@@ -400,7 +414,10 @@ struct FoodEntryTile: View {
     let action: @MainActor () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
             VStack(alignment: .leading, spacing: Space.xs) {
                 LoggingArt(name: art, symbol: symbol, size: 72)
                 Text(title).textStyle(.headline).foregroundStyle(tone.ink)
@@ -509,7 +526,7 @@ struct PortionEditorView: View {
             if let subject {
                 HStack(spacing: Space.s) {
                     FoodArt(category: subject.art, size: 56)
-                    Text(subject.name).textStyle(.sectionTitle).foregroundStyle(Palette.ink).lineLimit(2)
+                    Text(subject.name).textStyle(.headline).foregroundStyle(Palette.ink).lineLimit(2)
                 }
             }
             if let subject, let measure {
@@ -684,8 +701,8 @@ struct FoodReviewView: View {
             HStack(spacing: Space.m) {
                 FoodArt(category: art, size: 88)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(draft.name).textStyle(.sectionTitle).foregroundStyle(Palette.ink).lineLimit(3)
-                    Text(portion).textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                    Text(draft.name).textStyle(.headline).foregroundStyle(Palette.ink).lineLimit(3)
+                    Text(portion).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -717,7 +734,8 @@ struct FoodReviewView: View {
             Text(sourceLine).textStyle(.footnote).foregroundStyle(Palette.inkTertiary)
         }
         .navigationBarTitleDisplayMode(.inline)
-        .sensoryFeedback(.selection, trigger: favourite)
+        .onChange(of: favourite) { _, _ in Haptics.selection() }
+        .onChange(of: slot) { _, _ in Haptics.selection() }
         .bottomBar {
             PrimaryButton(title: "Log \(slot.title.lowercased())") { save() }
                 .tone(.panel)
@@ -745,7 +763,7 @@ struct FoodDayImpact: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text(line).textStyle(.callout).foregroundStyle(isAbove ? tone.attention : tone.ink2).monospacedDigit()
+            Text(line).textStyle(.subheadline).foregroundStyle(isAbove ? tone.attention : tone.ink2).monospacedDigit()
             if let target, target.upper > 0 {
                 GeometryReader { geo in
                     let scale = max(target.upper, total, 1)
@@ -803,7 +821,7 @@ struct PlannedPortionView: View {
                 HStack(spacing: Space.s) {
                     FoodArt(category: art, size: 56)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(meal.name).textStyle(.sectionTitle).foregroundStyle(Palette.ink).lineLimit(2)
+                        Text(meal.name).textStyle(.headline).foregroundStyle(Palette.ink).lineLimit(2)
                         Text("Plan is \(Format.number(meal.kcal)) kcal").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                     }
                 }
@@ -955,7 +973,7 @@ struct FoodLoggedView: View {
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                 Text(receipt.value).textStyle(.headline).foregroundStyle(Palette.inkSecondary).monospacedDigit()
-                Text(todayLine).textStyle(.callout).foregroundStyle(Palette.inkSecondary).monospacedDigit()
+                Text(todayLine).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary).monospacedDigit()
                     .multilineTextAlignment(.center)
             }
             Spacer(minLength: Space.l)
@@ -972,7 +990,6 @@ struct FoodLoggedView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .tone(.panel)
         .background(Palette.surface)
-        .sensoryFeedback(.success, trigger: appeared)
         .onAppear {
             withAnimation(Motion.resolve(.spring(duration: 0.5, bounce: 0.35), reduceMotion: reduceMotion)) { appeared = true }
             AccessibilityNotification.Announcement(receipt.accessibilityText).post()

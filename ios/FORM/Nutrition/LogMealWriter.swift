@@ -227,13 +227,16 @@ struct LogToast: View {
             HStack(spacing: Space.xxs) {
                 Text(receipt.title).textStyle(.headline).foregroundStyle(Palette.ink)
                 Text("·").textStyle(.headline).foregroundStyle(Palette.inkTertiary).accessibilityHidden(true)
-                Text(receipt.value).textStyle(.callout).foregroundStyle(Palette.inkSecondary).monospacedDigit()
+                Text(receipt.value).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary).monospacedDigit()
             }
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             Spacer(minLength: Space.xs)
-            Button(action: undo) {
-                Text("Undo").textStyle(.callout).fontWeight(.semibold)
+            Button {
+                Haptics.warning()
+                undo()
+            } label: {
+                Text("Undo").textStyle(.headline)
                     .foregroundStyle(Palette.panelAccent)
                     .frame(minWidth: Size.minTouch, minHeight: Size.minTouch)
             }
@@ -256,7 +259,6 @@ struct LogToast: View {
 private struct LogToastHost: ViewModifier {
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var undoTick = 0
     private var center: LogToastCenter { .shared }
 
     func body(content: Content) -> some View {
@@ -265,7 +267,6 @@ private struct LogToastHost: ViewModifier {
                 if let receipt = center.receipt {
                     LogToast(receipt: receipt) {
                         MealLogWriter.undo(receipt, context: context)
-                        undoTick += 1
                         center.dismiss()
                     }
                     .padding(.horizontal, Space.gutter)
@@ -275,7 +276,6 @@ private struct LogToastHost: ViewModifier {
             }
             .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: center.receipt)
             .sensoryFeedback(.success, trigger: center.receipt?.id) { _, new in new != nil }
-            .sensoryFeedback(.impact(weight: .light), trigger: undoTick)
     }
 }
 

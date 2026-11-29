@@ -56,7 +56,10 @@ struct SheetStack<Content: View>: View {
                 .canvasNavigationBar()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { Image(systemName: "xmark") }
+                        Button {
+                            Haptics.tap()
+                            dismiss()
+                        } label: { Image(systemName: "xmark") }
                             .canvasBarButton()
                             .accessibilityLabel("Close")
                             .accessibilityIdentifier("sheet.close")
@@ -313,7 +316,7 @@ struct NutrientPreview: View {
         VStack(alignment: .leading, spacing: 2) {
             Numeral(value: Format.number(value), unit: unit, style: .numeralMedium)
                 .animation(Motion.number, value: value)
-            Text(label).textStyle(.footnote).foregroundStyle(tone.ink2)
+            Text(label).textStyle(.caption).foregroundStyle(tone.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -345,7 +348,7 @@ struct MacroBars: View {
             ForEach(rows) { row in
                 let label = row.label, grams = row.grams, share = row.share, color = row.color
                 HStack(spacing: Space.s) {
-                    Text(label).textStyle(.callout).foregroundStyle(tone.ink2).frame(width: 64, alignment: .leading)
+                    Text(label).textStyle(.subheadline).foregroundStyle(tone.ink2).frame(width: 64, alignment: .leading)
                     GeometryReader { geo in
                         Capsule().fill(tone.track)
                             .overlay(alignment: .leading) {
@@ -377,7 +380,8 @@ struct NutritionValueRow: View {
             Text(label).textStyle(.body).foregroundStyle(tone.ink)
             Spacer(minLength: Space.s)
             Text(value)
-                .textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))
+                .textStyle(.headline)
+                .monospacedDigit()
                 .foregroundStyle(isAttention ? tone.attention : tone.ink)
                 .multilineTextAlignment(.trailing)
         }
@@ -407,11 +411,15 @@ struct NutritionAmountField: View {
                         .foregroundStyle(tone.ink)
                         .fixedSize()
                         .accessibilityLabel(title)
-                    Text(unit).textStyle(.callout).foregroundStyle(tone.ink2)
+                    Text(unit).textStyle(.subheadline).foregroundStyle(tone.ink2)
                 }
             }
             Spacer()
-            Stepper(title, value: $value, in: range, step: step)
+            // The haptic plays for stepper taps only, not for typing or a sheet setting its start value.
+            Stepper(title, value: Binding(get: { value }, set: { newValue in
+                Haptics.selection()
+                value = newValue
+            }), in: range, step: step)
                 .labelsHidden()
                 .accessibilityLabel(title)
         }

@@ -91,30 +91,38 @@ struct RecipeActionsModifier: ViewModifier {
     let open: @MainActor (String) -> Void
     @State private var sheet: RecipeActionSheet?
     @State private var pendingOpen: String?
-    @State private var added = 0
 
     func body(content: Content) -> some View {
         let favourite = store.isFavourite(recipe.id, saved: saved, isDemo: model.isDemo)
         content
             .contextMenu {
-                Button("Log it", systemImage: "plus") { sheet = .log }
-                if store.plan != nil {
-                    Button("Add to plan", systemImage: "calendar.badge.plus") { sheet = .plan }
+                Button("Log it", systemImage: "plus") {
+                    Haptics.tap()
+                    sheet = .log
                 }
-                Button("Swap", systemImage: "arrow.triangle.2.circlepath") { sheet = .swap }
+                if store.plan != nil {
+                    Button("Add to plan", systemImage: "calendar.badge.plus") {
+                        Haptics.tap()
+                        sheet = .plan
+                    }
+                }
+                Button("Swap", systemImage: "arrow.triangle.2.circlepath") {
+                    Haptics.tap()
+                    sheet = .swap
+                }
                 Button(favourite ? "Remove favourite" : "Favourite", systemImage: favourite ? "heart.slash" : "heart") {
+                    Haptics.selection()
                     store.toggleFavourite(recipe, saved: saved, context: context, isDemo: model.isDemo)
                 }
                 Button("Add to groceries", systemImage: "cart.badge.plus") {
                     store.addToGroceries(recipe, servings: recipe.servings, pantryItems: pantryItems,
                                          context: context, isDemo: model.isDemo)
-                    added += 1
+                    Haptics.success()
                 }
                 ShareLink(item: RecipeActions.shareText(recipe, servings: recipe.servings, catalog: store.catalog)) {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
             }
-            .sensoryFeedback(.success, trigger: added)
             .sheet(item: $sheet, onDismiss: {
                 // Open the swapped recipe only after this sheet is gone.
                 if let id = pendingOpen {
@@ -158,7 +166,6 @@ struct PlanPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     let recipe: Recipe
     @State private var slots: [RecipePlanSlot]?
-    @State private var done = false
 
     var body: some View {
         SheetStack {
@@ -189,7 +196,6 @@ struct PlanPickerSheet: View {
             }
             .navigationTitle("Add to plan")
         }
-        .sensoryFeedback(.success, trigger: done)
         .task { slots = store.planSlots(for: recipe.id) }
     }
 
@@ -213,7 +219,7 @@ struct PlanPickerSheet: View {
 
     private func add(_ slot: RecipePlanSlot) {
         store.swap(day: slot.dayIndex, slot: slot.slot, to: slot.plateID, context: context, model: model)
-        done = true
+        Haptics.success()
         dismiss()
     }
 }
@@ -236,7 +242,10 @@ struct SimilarRecipesSheet: View {
                                      emptyTitle: "No close match") { list in
                         VStack(spacing: 0) {
                             ForEach(list) { r in
-                                Button { onPick(r.id) } label: { RecipeListRow(recipe: r) }
+                                Button {
+                                    Haptics.tap()
+                                    onPick(r.id)
+                                } label: { RecipeListRow(recipe: r) }
                                     .buttonStyle(.plain)
                                     .accessibilityIdentifier("swapPick.\(r.id)")
                                 if r.id != list.last?.id { NutritionDivider() }
@@ -293,27 +302,33 @@ struct ServingsSheet: View {
         VStack(alignment: .leading, spacing: Space.m) {
             Text("Servings").textStyle(.sectionTitle)
             HStack(spacing: Space.m) {
-                Button { servings = max(1, servings - 1) } label: {
-                    Image(systemName: "minus").frame(width: Size.minTouch, height: Size.minTouch)
+                Button {
+                    Haptics.selection()
+                    servings = max(1, servings - 1)
+                } label: {
+                    Image(systemName: "minus").font(.title2.weight(.semibold))
+                        .frame(width: Size.minTouch, height: Size.minTouch)
                 }
                 .accessibilityLabel("Fewer servings")
                 Text(Format.number(servings)).textStyle(.numeralHero)
                     .contentTransition(.numericText())
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel("\(Format.number(servings)) servings")
-                Button { servings = min(20, servings + 1) } label: {
-                    Image(systemName: "plus").frame(width: Size.minTouch, height: Size.minTouch)
+                Button {
+                    Haptics.selection()
+                    servings = min(20, servings + 1)
+                } label: {
+                    Image(systemName: "plus").font(.title2.weight(.semibold))
+                        .frame(width: Size.minTouch, height: Size.minTouch)
                 }
                 .accessibilityLabel("More servings")
                 .accessibilityIdentifier("servings.more")
             }
-            .font(.title2.weight(.semibold))
             .buttonStyle(.bordered)
             .buttonBorderShape(.circle)
             .tint(Palette.panelAccent)
         }
         .animation(Motion.number, value: servings)
-        .sensoryFeedback(.selection, trigger: servings)
         .padding(Space.gutter)
         .tone(.panel)
         .presentationDetents([.height(220)])

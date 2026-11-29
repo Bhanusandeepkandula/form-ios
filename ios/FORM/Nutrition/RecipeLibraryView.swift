@@ -158,17 +158,26 @@ struct RecipeLibraryView: View {
     private func cell(_ item: RecipeLibraryItem) -> some View {
         switch item {
         case .builtIn(let recipe):
-            Button { open = .recipe(recipe.id) } label: {
+            Button {
+                Haptics.tap()
+                open = .recipe(recipe.id)
+            } label: {
                 RecipeGridCard(recipe: recipe, isFavourite: store.isFavourite(recipe.id, saved: saved, isDemo: model.isDemo))
             }
             .buttonStyle(.plain)
             .recipeActions(recipe) { open = .recipe($0) }
             .accessibilityIdentifier("recipes.\(recipe.id)")
         case .mine(let recipe):
-            Button { openMine = recipe } label: { UserRecipeGridCard(recipe: recipe) }
+            Button {
+                Haptics.tap()
+                openMine = recipe
+            } label: { UserRecipeGridCard(recipe: recipe) }
                 .buttonStyle(.plain)
                 .contextMenu {
-                    Button("Delete", systemImage: "trash", role: .destructive) { RecipeBook.delete(recipe, context: context) }
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        Haptics.warning()
+                        RecipeBook.delete(recipe, context: context)
+                    }
                 }
                 .accessibilityIdentifier("recipes.mine.\(recipe.id.uuidString)")
         }
@@ -206,7 +215,7 @@ struct RecipeLibraryView: View {
                         .accessibilityLabel("\(hiddenCount) hidden for your diet or allergies")
                 }
             }
-            .textStyle(.callout)
+            .textStyle(.subheadline)
             .foregroundStyle(Palette.onCanvasSecondary)
             RecipeSearchField(text: $query)
             PrimaryButton(title: "Create with AI", systemImage: "sparkles") { showCreate = true }
@@ -256,6 +265,7 @@ struct RecipeFilterSheet: View {
                     ForEach(RecipeFilter.Sort.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .onChange(of: filter.sort) { _, _ in Haptics.selection() }
                 .accessibilityIdentifier("recipes.sort")
             } content: {
                 VStack(spacing: Space.xs) {
@@ -284,7 +294,7 @@ struct RecipeDetailView: View {
     @State private var sheet: RecipeActionSheet?
     @State private var showServings = false
     @State private var confirmCooked = false
-    @State private var addedToGroceries = 0
+    @State private var addedToGroceries = false
 
     init(recipeID: String) {
         _currentID = State(initialValue: recipeID)
@@ -344,7 +354,6 @@ struct RecipeDetailView: View {
                 .accessibilityIdentifier("recipe.log")
         }
         .onAppear { if servings == 0 { servings = recipe.servings } }
-        .sensoryFeedback(.success, trigger: addedToGroceries)
         .sheet(item: $sheet) { which in
             RecipeActionSheetContent(which: which, recipe: recipe) { id in
                 sheet = nil
@@ -356,10 +365,11 @@ struct RecipeDetailView: View {
         .confirmationDialog("Take \(NutritionText.servings(scaled.servings)) of ingredients out of the pantry?",
                             isPresented: $confirmCooked, titleVisibility: .visible) {
             Button("Update pantry") {
+                Haptics.success()
                 store.useFromPantry(recipe, servings: scaled.servings,
                                     pantryItems: pantryItems.filter { $0.isDemo == model.isDemo }, context: context)
             }
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) { Haptics.tap() }
         }
     }
 
@@ -417,30 +427,42 @@ struct RecipeDetailView: View {
         let favourite = store.isFavourite(recipe.id, saved: saved, isDemo: model.isDemo)
         return HStack(alignment: .top, spacing: 0) {
             if store.plan != nil {
-                ActionTile(symbol: "calendar.badge.plus", title: "Plan") { sheet = .plan }
+                ActionTile(symbol: "calendar.badge.plus", title: "Plan") {
+                    Haptics.tap()
+                    sheet = .plan
+                }
                     .accessibilityIdentifier("recipe.plan")
             }
-            ActionTile(symbol: "arrow.triangle.2.circlepath", title: "Swap") { sheet = .swap }
+            ActionTile(symbol: "arrow.triangle.2.circlepath", title: "Swap") {
+                Haptics.tap()
+                sheet = .swap
+            }
                 .accessibilityIdentifier("recipe.swap")
             ActionTile(symbol: favourite ? "heart.fill" : "heart", title: "Save",
                        tint: favourite ? Palette.attentionOnCanvas : nil, isOn: favourite) {
+                Haptics.selection()
                 store.toggleFavourite(recipe, saved: saved, context: context, isDemo: model.isDemo)
             }
             .accessibilityLabel(favourite ? "Remove favourite" : "Favourite")
             .accessibilityIdentifier("recipe.favourite")
-            ActionTile(symbol: addedToGroceries > 0 ? "checkmark" : "cart.badge.plus", title: "Shop") {
+            ActionTile(symbol: addedToGroceries ? "checkmark" : "cart.badge.plus", title: "Shop") {
                 store.addToGroceries(recipe, servings: scaled.servings, pantryItems: pantryItems, context: context,
                                      isDemo: model.isDemo)
-                addedToGroceries += 1
+                addedToGroceries = true
+                Haptics.success()
             }
-            .accessibilityLabel(addedToGroceries > 0 ? "Added to groceries" : "Add ingredients to groceries")
+            .accessibilityLabel(addedToGroceries ? "Added to groceries" : "Add ingredients to groceries")
             .accessibilityIdentifier("recipe.groceries")
             ShareLink(item: RecipeActions.shareText(scaled, servings: scaled.servings, catalog: store.catalog)) {
                 ActionTileLabel(symbol: "square.and.arrow.up", title: "Share")
             }
             .buttonStyle(.plain)
+            .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
             .frame(maxWidth: .infinity)
-            ActionTile(symbol: "frying.pan", title: "Cooked") { confirmCooked = true }
+            ActionTile(symbol: "frying.pan", title: "Cooked") {
+                Haptics.tap()
+                confirmCooked = true
+            }
                 .accessibilityLabel("I cooked this")
                 .accessibilityIdentifier("recipe.cooked")
         }
@@ -453,7 +475,10 @@ struct RecipeDetailView: View {
             HStack {
                 Text("Ingredients").textStyle(.sectionTitle).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button { showServings = true } label: {
+                Button {
+                    Haptics.tap()
+                    showServings = true
+                } label: {
                     MetaChip(symbol: "person.2.fill", text: NutritionText.servings(scaled.servings))
                 }
                 .buttonStyle(.plain)
@@ -476,7 +501,8 @@ struct RecipeDetailView: View {
                         }
                         Spacer(minLength: Space.s)
                         Text("\(Format.number(item.rawGrams)) g")
-                            .textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))
+                            .textStyle(.headline)
+                            .monospacedDigit()
                             .foregroundStyle(Palette.ink)
                             .contentTransition(.numericText())
                     }
@@ -497,7 +523,7 @@ struct RecipeDetailView: View {
             ForEach(Array(recipe.steps.enumerated()), id: \.offset) { i, step in
                 HStack(alignment: .top, spacing: Space.s) {
                     Text("\(i + 1)")
-                        .textStyle(.numeralLarge)
+                        .textStyle(.numeralMedium)
                         .foregroundStyle(Palette.panelAccent)
                         .frame(width: 44, alignment: .leading)
                     VStack(alignment: .leading, spacing: Space.xxs) {
@@ -555,14 +581,15 @@ struct RecipeDetailView: View {
             if !recipe.substitutions.isEmpty {
                 ForEach(recipe.substitutions, id: \.self) { swap in
                     Label(swap, systemImage: "arrow.left.arrow.right")
-                        .textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                        .textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                 }
             }
         }
     }
 }
 
-/// Symbol tile over a one-word label, for the recipe action row.
+/// Symbol tile over a one-word label, for the recipe action row. Each caller plays its own haptic
+/// (tap, selection for Save, success for Shop), so a tap never plays two.
 struct ActionTile: View {
     let symbol: String
     let title: String
@@ -613,7 +640,7 @@ struct FactRow: View {
                 .accessibilityHidden(true)
             Text(label).textStyle(.body).foregroundStyle(tone.ink)
             Spacer(minLength: Space.s)
-            Text(value).textStyle(.callout).foregroundStyle(tone.ink2).multilineTextAlignment(.trailing)
+            Text(value).textStyle(.subheadline).foregroundStyle(tone.ink2).multilineTextAlignment(.trailing)
         }
         .frame(minHeight: Size.minTouch)
         .accessibilityElement(children: .combine)
