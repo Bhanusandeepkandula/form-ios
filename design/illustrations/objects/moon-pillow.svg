@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+<filter id="b4" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+<filter id="b10" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+<linearGradient id="pl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#E3DCFF"/><stop offset="1" stop-color="#A897FF"/></linearGradient>
+<linearGradient id="mo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF6A8"/><stop offset=".5" stop-color="#FFD83A"/><stop offset="1" stop-color="#F0A800"/></linearGradient>
+</defs>
+<ellipse cx="262" cy="446" rx="160" ry="18" fill="#0B0A1F" opacity=".2" filter="url(#b10)"/>
+<path d="M92 344 C80 304 110 282 150 286 C220 276 300 276 366 286 C410 282 436 306 424 346 C436 392 410 426 366 422 C300 432 220 432 150 422 C108 428 80 398 92 344 Z" fill="#8C7AF0"/>
+<path d="M92 330 C80 290 110 268 150 272 C220 262 300 262 366 272 C410 268 436 292 424 332 C436 378 410 412 366 408 C300 418 220 418 150 408 C108 414 80 384 92 330 Z" fill="url(#pl)"/>
+<path d="M150 300 C220 290 300 290 366 300" stroke="#fff" stroke-width="12" stroke-linecap="round" fill="none" opacity=".8" filter="url(#b4)"/>
+<path d="M118 284 L104 270 M398 284 L414 270 M118 396 L104 410 M398 396 L414 410" stroke="#C7B8FF" stroke-width="10" stroke-linecap="round"/>
+<ellipse cx="270" cy="300" rx="84" ry="12" fill="#6A55E0" opacity=".3" filter="url(#b10)"/>
+<path d="M310 108 C246 98 194 146 194 210 C194 268 240 312 298 312 C328 312 354 300 372 282 C358 288 342 290 326 288 C276 284 240 242 244 192 C248 154 274 122 310 108 Z" fill="#E09400"/>
+<path d="M302 102 C238 92 186 140 186 204 C186 262 232 306 290 306 C320 306 346 294 364 276 C350 282 334 284 318 282 C268 278 232 236 236 186 C240 148 266 116 302 102 Z" fill="url(#mo)"/>
+<path d="M206 196 C206 160 228 132 256 120" stroke="#fff" stroke-width="12" stroke-linecap="round" fill="none" opacity=".7" filter="url(#b4)"/>
+<path d="M378 120 C381 138 384 141 402 144 C384 147 381 150 378 168 C375 150 372 147 354 144 C372 141 375 138 378 120 Z" fill="#3124F6"/>
+<path d="M134 168 C136 180 138 182 150 184 C138 186 136 188 134 200 C132 188 130 186 118 184 C130 182 132 180 134 168 Z" fill="#3124F6"/>
+<circle cx="408" cy="212" r="7" fill="#FF5FA2"/>
+</svg>
