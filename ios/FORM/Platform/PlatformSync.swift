@@ -213,6 +213,7 @@ enum PlatformSync {
         Task { await LiveMealPrepActivityDriver.shared.endAll() }
         Task { await WalkActivityDriver.shared.endAll() }
         Task { await BedtimeActivityDriver.shared.endAll() }
+        Task { await NightActivityDriver.shared.endAll() }
         trackers = SnapshotTrackers()
         trackersReportedAt = nil
         WatchBridge.shared.pushFromSharedStores()

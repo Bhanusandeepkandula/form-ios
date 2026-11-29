@@ -327,3 +327,68 @@ final class BedtimeActivityDriver {
         }
     }
 }
+
+/// The night being tracked (Sleep page, Start night). Started and ended by `NightTracker`; the
+/// only update is the alarm ringing.
+@MainActor
+final class NightActivityDriver {
+    static let shared = NightActivityDriver()
+
+    private var lastTask: Task<Void, Never>?
+
+    init() {}
+
+    func start(startedAt: Date, windowStart: Date?, windowEnd: Date?) {
+        let state = NightActivityAttributes.ContentState(windowStart: windowStart, windowEnd: windowEnd)
+        enqueue {
+            for old in Activity<NightActivityAttributes>.activities {
+                await old.end(nil, dismissalPolicy: .immediate)
+            }
+            guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+            _ = try? Activity.request(attributes: NightActivityAttributes(startedAt: startedAt),
+                                      content: Self.content(state, startedAt: startedAt), pushType: nil)
+        }
+    }
+
+    func update(ringing: Bool) {
+        enqueue {
+            for activity in Activity<NightActivityAttributes>.activities {
+                var state = activity.content.state
+                state.isRinging = ringing
+                await activity.update(Self.content(state, startedAt: activity.attributes.startedAt))
+            }
+        }
+    }
+
+    /// The morning report opens in the app, so the activity goes straight away.
+    func end() {
+        enqueue {
+            for activity in Activity<NightActivityAttributes>.activities {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+    }
+
+    func endAll() async {
+        lastTask?.cancel()
+        for activity in Activity<NightActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
+    nonisolated private static func content(_ state: NightActivityAttributes.ContentState,
+                                            startedAt: Date) -> ActivityContent<NightActivityAttributes.ContentState> {
+        // Stale two hours after the window (or 12 hours in without one), so a night FORM lost
+        // never sits there all day.
+        let stale = (state.windowEnd ?? startedAt.addingTimeInterval(12 * 3600)).addingTimeInterval(2 * 3600)
+        return ActivityContent(state: state, staleDate: stale, relevanceScore: state.isRinging ? 100 : 60)
+    }
+
+    private func enqueue(_ work: @escaping @MainActor () async -> Void) {
+        let previous = lastTask
+        lastTask = Task {
+            await previous?.value
+            await work()
+        }
+    }
+}

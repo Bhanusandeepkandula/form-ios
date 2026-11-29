@@ -14,18 +14,21 @@ export const CAMERA_TILT = THREE.MathUtils.degToRad(5);
 const ENV = /* glsl */ `
 float win(float x, float a, float b, float s) { return smoothstep(a - s, a + s, x) * (1.0 - smoothstep(b - s, b + s, x)); }
 vec3 studio(vec3 R, float rough) {
-  float az = atan(R.x, R.z);
+  // azimuth from +z (towards the camera); acos keeps it exact straight behind (atan2 can wrap to 0)
+  float az = (R.x < 0.0 ? -1.0 : 1.0) * acos(clamp(R.z / max(length(R.xz), 1e-5), -1.0, 1.0));
   float el = asin(clamp(R.y, -1.0, 1.0));
   float s = 0.025 + rough;
   float tall = win(el, -0.7, 0.95, 0.08 + s);
   float L = 0.01 + 0.03 * max(R.y, 0.0);
   L += 16.0 * win(az, -2.05, -1.32, s + 0.09) * tall;         // key softbox, front-left
   L += 3.0 * win(az, -0.62, -0.28, s + 0.2) * tall;           // soft broad sheen, left of centre
+  L += 22.0 * win(az, -1.7, -1.6, s * 0.4) * tall;            // crisp hot line inside the key
+  L += 12.0 * win(az, 1.47, 1.53, s * 0.4) * tall;            // crisp line inside the fill
   L += 9.0 * win(az, 1.36, 1.64, s + 0.03) * tall;            // narrow fill strip, front-right
   L += 4.0 * win(az, 2.66, 2.86, s) * win(el, -0.5, 0.7, s);  // rim strip, back-right
   L += 3.0 * win(az, -2.88, -2.72, s) * win(el, -0.5, 0.7, s);// rim strip, back-left
   L += 3.0 * smoothstep(0.9, 1.3, el);                        // overhead
-  L += 0.9 * win(el, 0.0, 0.32, 0.05) * smoothstep(2.3, 2.7, abs(az)); // horizon behind: lights the floor
+  L += 0.6 * win(el, 0.0, 0.32, 0.05) * smoothstep(2.3, 2.7, abs(az)); // horizon behind: lights the floor
   L += 0.15 * (1.0 - smoothstep(-1.0, -0.2, el));             // floor bounce
   return vec3(L) * vec3(0.97, 0.99, 1.03);
 }
@@ -126,13 +129,13 @@ function plastic(color = 0x0b0b0d, rough = 0.32, spec = 1) {
 // ---------------------------------------------------------------- geometry
 
 // A smooth profile through control points [r, y] (centripetal Catmull-Rom, arc-length spaced).
-// Long straight runs get extra points near their ends so the spline can't bulge past them.
+// Long vertical/horizontal runs get extra points near their ends so the spline can't bulge past them.
 function curve(points, n = 220) {
   const dense = [points[0]];
   for (let i = 1; i < points.length; i++) {
     const [r0, y0] = points[i - 1], [r1, y1] = points[i];
     const len = Math.hypot(r1 - r0, y1 - y0);
-    if (len > 12) for (const t of [1.5 / len, 1 - 1.5 / len]) dense.push([r0 + (r1 - r0) * t, y0 + (y1 - y0) * t]);
+    if (len > 12 && (Math.abs(r1 - r0) < 1e-6 || Math.abs(y1 - y0) < 1e-6)) for (const t of [1.5 / len, 1 - 1.5 / len]) dense.push([r0 + (r1 - r0) * t, y0 + (y1 - y0) * t]);
     dense.push(points[i]);
   }
   points = dense;
@@ -267,8 +270,8 @@ const B = {
   }),
 
   sport: () => ({
-    outer: [[0, 0], [35, 0], [39, 1.2], [40, 6], [40, 66], [39.0, 100], [40, 134], [40, 176], [39, 186], [35, 192.5], [30, 195.8], [29, 197.5], [29, 214], [26, 214]],
-    inner: [[26, 214], [26, 197], [27, 194.6], [33.4, 190], [36.8, 183], [37.2, 176], [37.2, 134], [36.2, 100], [37.2, 66], [37.2, 10], [36, 8], [32, 7.5], [0, 7.5]],
+    outer: [[0, 0], [35, 0], [39, 1.2], [40, 6], [40, 66], [40, 134], [40, 176], [39, 186], [35, 192.5], [30, 195.8], [29, 197.5], [29, 214], [26, 214]],
+    inner: [[26, 214], [26, 197], [27, 194.6], [33.4, 190], [36.8, 183], [37.2, 176], [37.2, 134], [37.2, 66], [37.2, 10], [36, 8], [32, 7.5], [0, 7.5]],
     base: 7.5,
     fill: 188,
     parts: [

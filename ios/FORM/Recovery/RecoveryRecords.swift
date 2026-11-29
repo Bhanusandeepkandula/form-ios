@@ -2,7 +2,8 @@ import Foundation
 import SwiftData
 import FormCore
 
-/// One source's record of one night: logged by hand, or summarised from Apple Health samples.
+/// One source's record of one night: logged by hand, tracked overnight by FORM, or summarised from
+/// Apple Health samples.
 /// HealthKit nights keep the source app's bundle id so ShutEye and Apple Watch stay distinct.
 @Model
 final class SleepEntry {
@@ -27,7 +28,8 @@ final class SleepEntry {
     var isDemo: Bool
     var updatedAt: Date
 
-    enum Origin: String { case manual, healthKit, demo }
+    /// `tracked`: a night FORM tracked overnight with the iPhone (Sleep page, Start night).
+    enum Origin: String { case manual, healthKit, demo, tracked }
 
     init(id: UUID = UUID(), night: SleepNight, origin: Origin, isDemo: Bool = false) {
         self.id = id
@@ -39,8 +41,9 @@ final class SleepEntry {
         self.originRaw = origin.rawValue
         self.sourceID = night.source.id
         self.sourceName = night.source.name
-        // Device or user-entered values are measurements; FORM computes nothing here.
-        self.provenanceRaw = Provenance.measured.rawValue
+        // Device or user-entered values are measurements. A night FORM tracked with the iPhone is
+        // an estimate from movement and sound.
+        self.provenanceRaw = (origin == .tracked ? Provenance.estimated : Provenance.measured).rawValue
         self.isDemo = isDemo
         self.updatedAt = .now
         apply(night)

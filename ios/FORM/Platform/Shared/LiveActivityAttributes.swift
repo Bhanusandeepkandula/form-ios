@@ -179,3 +179,33 @@ struct BedtimeActivityAttributes: ActivityAttributes, Sendable {
 
     var startedAt: Date
 }
+
+/// A night being tracked from the Sleep page ("Start night"). Night palette. The clock is a
+/// system timer from `startedAt`, so the activity only changes when the alarm rings.
+struct NightActivityAttributes: ActivityAttributes, Sendable {
+    struct ContentState: Codable, Hashable, Sendable {
+        /// The smart alarm window, both set or both nil.
+        var windowStart: Date?
+        var windowEnd: Date?
+        var isRinging: Bool = false
+
+        init(windowStart: Date?, windowEnd: Date?, isRinging: Bool = false) {
+            if let start = windowStart, let end = windowEnd {
+                self.windowStart = min(start, end)
+                self.windowEnd = end
+            } else {
+                self.windowStart = nil
+                self.windowEnd = nil
+            }
+            self.isRinging = isRinging
+        }
+
+        /// "Alarm 6:30–7:00", or "No alarm".
+        var windowText: String {
+            guard let start = windowStart, let end = windowEnd else { return "No alarm" }
+            return "Alarm \(start.formatted(date: .omitted, time: .shortened))–\(end.formatted(date: .omitted, time: .shortened))"
+        }
+    }
+
+    var startedAt: Date
+}

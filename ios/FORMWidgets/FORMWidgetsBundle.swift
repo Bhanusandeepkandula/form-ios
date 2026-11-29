@@ -31,6 +31,7 @@ struct LiveWidgets: WidgetBundle {
         MealPrepLiveActivity()
         WalkLiveActivity()
         BedtimeLiveActivity()
+        NightLiveActivity()
         LogWaterControl()
         StartWalkControl()
     }

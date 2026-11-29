@@ -3,7 +3,7 @@ import WidgetKit
 import ActivityKit
 import AppIntents
 
-// Lock Screen and Dynamic Island for workout, meal prep, walk and bedtime. The Lock Screen
+// Lock Screen and Dynamic Island for workout, meal prep, walk, bedtime and night tracking. The Lock Screen
 // uses the theme canvas with Space Grotesk numerals; the island is always black, so it uses
 // white and the theme's on-dark accent. Bedtime uses the theme's night palette. Timers are
 // system timers (`Text(timerInterval:)`), so nothing updates an activity every second.
@@ -549,6 +549,101 @@ struct BedtimeLockScreenView: View {
                 }
             }
             if !state.isInBed { BedtimeButtons(style: style) }
+        }
+        .padding(16)
+    }
+}
+
+// MARK: - Night
+
+/// A night being tracked: elapsed time since Start night, and the smart alarm window.
+struct NightLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: NightActivityAttributes.self) { context in
+            NightLockScreenView(attributes: context.attributes, state: context.state, style: .night)
+                .activityBackgroundTint(WidgetTheme.current.night)
+                .activitySystemActionForegroundColor(.white)
+                .widgetURL(FormLink.sleep)
+        } dynamicIsland: { context in
+            let state = context.state
+            let style = ActivityStyle.night
+            let symbol = state.isRinging ? "alarm.fill" : "moon.zzz.fill"
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    ActivitySymbol(symbol: symbol, style: style)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    NightElapsed(start: context.attributes.startedAt)
+                        .font(WidgetFont.numeral(28, relativeTo: .title))
+                        .foregroundStyle(style.ink)
+                        .frame(maxWidth: 110, alignment: .trailing)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    ActivityTitle(title: state.isRinging ? "Good morning" : "Tracking your night",
+                                  subtitle: state.isRinging ? "Open FORM to stop the alarm" : state.windowText, style: style)
+                }
+            } compactLeading: {
+                Image(systemName: symbol)
+                    .foregroundStyle(style.accent)
+                    .accessibilityLabel(state.isRinging ? "Alarm ringing" : "Tracking your night")
+            } compactTrailing: {
+                NightElapsed(start: context.attributes.startedAt)
+                    .font(WidgetFont.numeral(15, relativeTo: .body))
+                    .frame(maxWidth: 60)
+                    .foregroundStyle(style.ink)
+            } minimal: {
+                Image(systemName: symbol)
+                    .foregroundStyle(style.accent)
+                    .accessibilityLabel(state.isRinging ? "Alarm ringing" : "Tracking your night")
+            }
+            .widgetURL(FormLink.sleep)
+            .keylineTint(style.accent)
+        }
+    }
+}
+
+/// Time since the night started, as a system timer.
+private struct NightElapsed: View {
+    let start: Date
+
+    var body: some View {
+        Text(timerInterval: start...Date.distantFuture, countsDown: false, showsHours: true)
+            .multilineTextAlignment(.trailing)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .accessibilityLabel("Time tracked")
+    }
+}
+
+struct NightLockScreenView: View {
+    let attributes: NightActivityAttributes
+    let state: NightActivityAttributes.ContentState
+    let style: ActivityStyle
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            ActivitySymbol(symbol: state.isRinging ? "alarm.fill" : "moon.zzz.fill", style: style)
+            VStack(alignment: .leading, spacing: 0) {
+                if state.isRinging {
+                    Text("Good morning").font(WidgetFont.numeral(34, relativeTo: .title)).foregroundStyle(style.ink)
+                } else {
+                    NightElapsed(start: attributes.startedAt)
+                        .multilineTextAlignment(.leading)
+                        .font(WidgetFont.numeral(34, relativeTo: .title))
+                        .foregroundStyle(style.ink)
+                }
+                Text(state.isRinging ? "Open FORM to stop the alarm" : "Tracking your night")
+                    .font(WidgetFont.label(13))
+                    .foregroundStyle(style.ink2)
+            }
+            Spacer(minLength: 8)
+            Label(state.windowText, systemImage: "alarm.fill")
+                .font(WidgetFont.label(15, weight: .semibold, relativeTo: .subheadline))
+                .foregroundStyle(style.accent)
+                .lineLimit(2)
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: 130, alignment: .trailing)
         }
         .padding(16)
     }

@@ -36,7 +36,14 @@ def unpremultiply(p):
 
 
 def to_img(straight):
-    return Image.fromarray(np.round(straight * 255).astype(np.uint8), "RGBA")
+    """8-bit RGBA. Colour precision is thrown away where it can't be seen (faint pixels), which
+    keeps the soft glass PNGs small without a quantiser."""
+    px = np.round(straight * 255).astype(np.int32)
+    a = px[..., 3:4]
+    step = np.where(a < 48, 16, np.where(a < 128, 6, np.where(a < 220, 2, 1)))
+    px[..., :3] = np.minimum((px[..., :3] // step) * step + step // 2, 255)
+    px[..., :3] = np.where(a == 0, 0, px[..., :3])
+    return Image.fromarray(px.astype(np.uint8), "RGBA")
 
 
 def resize_premult(p, size):
