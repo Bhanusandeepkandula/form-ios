@@ -16,8 +16,7 @@ struct FORMApp: App {
         if launch.demo, !launch.showOnboarding {
             Store.seedDemo(in: container.mainContext)
         }
-        // Scrolling: no rubber-band stretch at the edges, and a quicker, tighter glide.
-        UIScrollView.appearance().bounces = false
+        // Scrolling: the native elastic edges stay, with a quicker, tighter glide.
         UIScrollView.appearance().decelerationRate = .fast
         NotificationDelegate.activate()
         WatchBridge.shared.activate()
