@@ -27,6 +27,7 @@ jobs:
         run: |
           apt-get update -qq && apt-get install -y -qq python3 >/dev/null
           python3 scripts/engine_reference.py --check
+          python3 scripts/check_asset_names.py
       - name: swift test (FormCore)
         working-directory: ios/Packages/FormCore
         run: swift test --parallel

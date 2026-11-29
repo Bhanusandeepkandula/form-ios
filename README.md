@@ -11,13 +11,14 @@ screenshots in the browser and install on your iPhone through TestFlight.
 
 | Phase | Area | Status |
 |---|---|---|
-| 1 | Design system v3, deterministic engine, onboarding, Today, Journey | 174 engine tests pass (Swift 6.2.1); app logic type-checks |
-| 2 | Food logging, body measurements, sleep import and manual sleep | written |
-| 3 | FastAPI backend: Apple sign-in, OpenAI Responses proxy, coach tools, proposals, memory, spending caps | **79 tests pass** (SQLite and Postgres), runs in Docker |
-| 3 | iOS coach: streaming chat, proposal accept/reject, memory, offline fallback | written |
-| 4 | Recipes (25), weekly plan, groceries vs budget, pantry, meal prep, restaurant estimates, photo scan with review | engine tests pass; UI written |
-| 5 | Exercise library (40), program generator, progression, live workout, history, recovery and readiness | engine tests pass; UI written |
-| 6 | Reminders, widgets, lock screen, Live Activities, Siri shortcuts, progress photos, health journal, weekly review | engine tests pass; UI written |
+| v4 | GO-style revamp: six themes with matching app icons, Space Grotesk, 3 tabs (Today, Coach, You), Today pager of five trackers (Steps, Water, Food, Exercise, Sleep), new onboarding, illustrations, pull-up fun facts | integrated on `revamp/v4`; every Swift file parses; **not yet compiled** |
+| v4 | AI coach v2: structured replies rendered as native cards (metric, chart, meal, plan, choices, action, warning), photo scan in chat, Standard and Lite models | engine and backend tests pass; iOS UI written |
+| v4 | Widgets and Live Activities per tracker (steps, water, food, exercise, sleep), walk and bedtime activities, Control Center controls | written |
+| 1 | Deterministic engine (energy, nutrition, recipes, training, recovery, hydration, steps, sleep, widgets snapshot) | **403 FormCore tests in 51 suites pass** (Swift 6.2.1, Linux) |
+| 3 | FastAPI backend: Apple sign-in, OpenAI Responses proxy, coach tools and cards, proposals, memory, spending caps | **92 tests pass**, OpenAPI contract current, runs in Docker |
+| 4 | Recipes, weekly plan, groceries vs budget, pantry, meal prep, restaurant estimates, photo scan with review (now under Today, Food) | engine tests pass; UI written |
+| 5 | Exercise library, program generator, progression, live workout, history, recovery and readiness (now under Today, Exercise and Sleep) | engine tests pass; UI written |
+| 6 | Reminders, Siri shortcuts, progress photos, health journal, weekly review (now under You) | engine tests pass; UI written |
 | 7 | Consent, export, account deletion, privacy manifest, security and test docs | written |
 | 8 | TestFlight workflow, App Store checklist | written; needs Apple account |
 
@@ -52,6 +53,9 @@ docs/                        decisions, install guide, limitations, roadmap
 
 ```bash
 python3 scripts/engine_reference.py --check
+python3 scripts/check_asset_names.py        # every asset name used in Swift exists in the catalog
+(cd ios/Packages/FormCore && swift test)
+(cd backend && python -m pytest -q && python scripts/export_openapi.py --check)
 ```
 
 ## Claude Code skills

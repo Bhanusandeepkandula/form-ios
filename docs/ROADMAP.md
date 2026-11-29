@@ -10,21 +10,29 @@
 7. Privacy/security hardening, accessibility pass, performance (Instruments/MetricKit on device).
 8. TestFlight → App Store readiness.
 
+## v4 revamp (branch `revamp/v4`, 2026-11-29)
+Brief: `docs/revamp/V4_BRIEF.md`; design-system API: `docs/revamp/DS_API.md`; coach: `docs/revamp/AI_COACH.md`; nutrition UX: `docs/revamp/NUTRITION_UX.md`.
+Built by nine area agents and integrated: themes and icons, Space Grotesk, 3 tabs, Today pager (Steps, Water, Food, Exercise, Sleep), You, new onboarding, food and scene illustrations, coach cards, tracker widgets and Live Activities.
+
 ## Status
-All eight phases have code. Verified in the authoring environment (Linux, Swift 6.2.1):
-- FormCore engine: 174 Swift Testing tests in 23 suites pass (energy, nutrition, recipes, groceries, meal prep, training, recovery, reminders, review, widgets snapshot).
-- All 116 iOS app, widget and UI-test files parse.
-- The app's logic layer type-checks under Swift 6 strict concurrency (AppModel, onboarding, profile, coach session and sync, safety check, API config, errors, SSE parser, offline queue, consent, scan models, training model, router), with stand-ins only for Apple-only frameworks (HealthKit, Security, Network, AuthenticationServices, URLSession streaming).
-- Backend: 79 tests on SQLite and Postgres; Docker stack starts.
-Not yet verified: SwiftUI views, SwiftData models, HealthKit, WidgetKit, ActivityKit and App Intents code, which only compile with Apple's SDK on the macOS runner.
+Verified in the authoring environment (Linux, Swift 6.2.1), 2026-11-29:
+- FormCore engine: 403 Swift Testing tests in 51 suites pass.
+- `swiftc -parse` passes for all 192 Swift files in the app, widget extension, watch app and UI tests.
+- Backend: 92 tests pass; `contracts/openapi.json` is current; the Python engine reference golden files are current.
+- `scripts/check_asset_names.py`: every Food/, Logging/, Scenes/, IconPreview/ and app-icon name used in code exists in the asset catalog.
+Not yet verified: anything that needs Apple's SDK. SwiftUI views, SwiftData, HealthKit, WidgetKit, ActivityKit, App Intents and the UI tests only compile and run on the macOS runner, and the v4 code has never been compiled there.
 
 ## Known limitations
-- iOS app, widget extension and UI tests have never been compiled. Expect a round of compile fixes on the first CI run.
-- No real OpenAI call yet (no key here). Model prices in the backend are placeholders until checked on the pricing page.
-- Food values: catalog values are transcribed from USDA SR Legacy and marked unverified; `backend/scripts/fdc_sync.py` refreshes them with a free api.data.gov key. Grocery prices are labelled estimates.
-- Account deletion does not yet revoke the Sign in with Apple token server-side (needs the authorization-code exchange). App Review may ask for it.
-- Training preferences (gym or home, days, minutes, injuries) live in a Training settings sheet, not onboarding.
-- Extra workouts from Apple Health are handled in the engine but not yet read from HealthKit.
-- Scanned meals store the kcal midpoint; MealLog needs range fields to keep the estimate range.
-- Not built: voice transcription, lab import from documents, a water log, undo for accepted proposals.
+- The v4 iOS app, widget extension, watch app and UI tests have never been compiled. Expect a round of compile fixes on the first CI run; the UI tests were rewritten for the new tabs and pages without being run.
+- Step goal is a constant (6,000, `DailyInsights.defaultStepGoal`); Profile has no step-goal field. The coach can only set the water goal.
+- Walk Live Activity: ending it from the Lock Screen stops the in-app walk on the next pedometer update; with Live Activities off the walk keeps counting until you tap End walk.
+- Exercise widgets show a daily goal of 150/7 ≈ 21 minutes (the plan is weekly). Exercise and sleep widget values update when their pages load.
+- Water is in ml only (no oz). The water history chart was removed from the Water page (History still has it).
+- Food: carbs and fat are known only for catalog, recipe and demo entries; scans and add-by-hand carry energy and protein. No multi-item text parsing, voice or barcode. Meals are saved to Apple Health as energy and protein when sharing is allowed.
+- Sleep: each Log sleep save writes a new Health sample (editing a night twice leaves two there); FORM-written workouts and nights are not recovered from Health after a reinstall.
+- Onboarding no longer asks for cuisines, budget or sleep times (Profile defaults: bedtime 2:00, wake 9:00, budget 50).
+- Launch screen is always Cobalt (asset colours cannot follow the runtime theme). Berry, Ember and Jade icons use a plum or white bar instead of the theme accent; owner review wanted.
+- Icon Composer `.icon` bundles not made (need macOS); layered SVGs are in `design/brand/icons/`.
+- Backend: run `alembic upgrade head` on deploy (migration 0002). Model prices in `budget.py` are placeholders until checked on the live pricing page. `mock_openai.py` emits text only, no cards.
+- Account deletion does not yet revoke the Sign in with Apple token server-side. App Review may ask for it.
 - PRIVACY.md needs legal review before publishing, especially whether HealthKit-derived summaries may go to OpenAI.
