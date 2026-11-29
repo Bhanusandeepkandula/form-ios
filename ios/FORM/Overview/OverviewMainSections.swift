@@ -103,7 +103,7 @@ struct OverviewMainProgressView: View {
                     pill
                 }
             }
-            Text(page.subtitle).textStyle(.headline).foregroundStyle(Palette.onCanvasSecondary)
+            Text(page.subtitle).textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
             if !page.chips.isEmpty {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Space.l) { chips }
@@ -324,7 +324,7 @@ struct OverviewMainInviteCard: View {
             PastelCard(.lemon) {
                 HStack(alignment: .center, spacing: Space.s) {
                     VStack(alignment: .leading, spacing: Space.xxs) {
-                        Text("Invite").textStyle(.largeTitle)
+                        Text("Invite").textStyle(.sectionTitle)
                         Text("Bring a friend along. Habits stick better with company.")
                             .textStyle(.callout)
                             .fixedSize(horizontal: false, vertical: true)
@@ -351,7 +351,7 @@ struct OverviewMainInviteCard: View {
 
 // MARK: - Rating
 
-/// Quiet rating prompt: secondary ink at Large Title (4.5:1 on every canvas), one round button.
+/// Quiet rating prompt: secondary ink at Title 1 (4.5:1 on every canvas), one round button.
 struct OverviewMainReviewSection: View {
     @Environment(\.requestReview) private var requestReview
 
@@ -359,7 +359,7 @@ struct OverviewMainReviewSection: View {
         VStack(alignment: .leading, spacing: Space.s) {
             DashedHairline()
             HStack(alignment: .top, spacing: Space.s) {
-                Text("Enjoying FORM?").textStyle(.largeTitle)
+                Text("Enjoying FORM?").textStyle(.title)
                     .foregroundStyle(Palette.onCanvasSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)

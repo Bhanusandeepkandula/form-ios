@@ -13,6 +13,8 @@ struct OverviewPlanView: View {
     let context: OverviewContext?
 
     @State private var showHistory = false
+    @State private var rewriteFailed = false
+    @AppStorage(WaterUnit.storageKey) private var waterUnitRaw = WaterUnit.ml.rawValue
 
     private var store: OverviewPlanStore { .shared }
     private var calendar: Calendar { .current }
@@ -177,9 +179,17 @@ struct OverviewPlanView: View {
             if store.canUseAI(ai, context: context) {
                 Button {
                     Haptics.press()
+                    rewriteFailed = false
+                    let before = store.plan?.generatedAt
                     Task {
                         await store.refresh(context: context, ai: ai, force: true)
-                        Haptics.success()
+                        // The AI's words replace FORM's only when it answered; otherwise say so.
+                        if store.plan?.text.source == .ai, store.plan?.generatedAt != before {
+                            Haptics.success()
+                        } else {
+                            rewriteFailed = true
+                            Haptics.error()
+                        }
                     }
                 } label: {
                     HStack(spacing: Space.xs) {
@@ -197,6 +207,11 @@ struct OverviewPlanView: View {
                 .padding(.top, Space.xs)
                 .accessibilityLabel("Rewrite this week's plan with your latest data")
                 .accessibilityIdentifier("overview.plan.rewrite")
+                if rewriteFailed {
+                    Text("Couldn't rewrite the plan just now. This week's plan is still here. Try again in a moment.")
+                        .textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .accessibilityIdentifier("overview.plan.upcoming")
@@ -254,7 +269,7 @@ struct OverviewPlanView: View {
             if let kcal = t.calories {
                 tip("flame.fill", "Calories:", "About \(Format.number(kcal.lower)) to \(Format.number(kcal.upper)) kcal a day.")
             }
-            tip("waterbottle.fill", "Hydration:", "About \(Format.number(t.waterMl / 1_000, decimals: 1)) L of water a day.")
+            tip("waterbottle.fill", "Hydration:", "About \((WaterUnit(rawValue: waterUnitRaw) ?? .ml).total(t.waterMl)) of water a day.")
             if let protein = t.proteinG {
                 tip("fork.knife", "Protein:", "\(Format.number(protein.lower)) to \(Format.number(protein.upper)) g a day, spread over your meals.")
             }

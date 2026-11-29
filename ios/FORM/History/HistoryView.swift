@@ -58,9 +58,28 @@ struct HistoryView: View {
         .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.large)
         .canvasNavigationBar()
+        // The day sits on the canvas like this screen, with Done where every other sheet has it.
         .sheet(item: $selectedDay) { day in
-            DayDetailView(date: day.date)
-                .formSheet(detents: [.large])
+            NavigationStack {
+                DayDetailView(date: day.date)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .canvasNavigationBar()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") {
+                                Haptics.press()
+                                selectedDay = nil
+                            }
+                            .canvasBarButton()
+                            .accessibilityIdentifier("day.done")
+                        }
+                    }
+            }
+            .tint(Palette.panelAccent)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(Radius.sheet)
+            .presentationBackground(Palette.canvas)
         }
         .task { await loadSteps() }
         .accessibilityIdentifier("history.screen")
@@ -149,7 +168,8 @@ struct HistoryView: View {
         let change = metric.usesTotal ? series.totalChange : series.averageChange
         return VStack(alignment: .leading, spacing: Space.xxs) {
             Text(Self.intervalText(series)).textStyle(.footnote).foregroundStyle(canvas.ink2)
-            Numeral(value: value.map { metric.format($0) } ?? Format.missing, unit: value == nil ? nil : metric.unit, style: .numeralHero)
+            Numeral(value: value.map { metric.format($0) } ?? Format.missing,
+                    unit: value == nil ? nil : (metric == .workouts && value == 1 ? "session" : metric.unit), style: .numeralHero)
             HStack(spacing: Space.xs) {
                 Text(metric.usesTotal ? "Total" : "Daily average").textStyle(.footnote).foregroundStyle(canvas.ink2)
                 if let change {
@@ -207,7 +227,7 @@ struct HistoryView: View {
         } else {
             let weeks = max(series.interval.duration / (7 * 86_400), 1)
             InsightCard(kind: .info, symbol: metric.symbol,
-                        headline: "\(Format.number(series.total)) sessions",
+                        headline: series.total == 1 ? "1 session" : "\(Format.number(series.total)) sessions",
                         evidence: "\(Format.number(series.total / weeks, decimals: 1)) a week",
                         series: spark)
         }

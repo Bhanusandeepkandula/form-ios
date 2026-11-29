@@ -245,13 +245,18 @@ private struct YearStepsCard: View {
 
 private struct WaterWeekCard: View {
     let card: OverviewCard.WaterWeek
+    /// Follows the Water page's unit (litres or ounces), like the progress pager above.
+    @AppStorage(WaterUnit.storageKey) private var unitRaw = WaterUnit.ml.rawValue
 
     var body: some View {
-        CardNumber(value: Format.number(card.average / 1000, decimals: 1), unit: "L a day")
+        let oz = WaterUnit(rawValue: unitRaw) == .oz
+        let shown: @Sendable (Double) -> Double = { ml in oz ? ml / WaterUnit.mlPerOz : ml / 1000 }
+        CardNumber(value: Format.number(shown(card.average), decimals: oz ? 0 : 1), unit: oz ? "oz a day" : "L a day")
         Text("Your average water on the days you logged this week.").textStyle(.headline).foregroundStyle(Palette.ink)
             .fixedSize(horizontal: false, vertical: true)
-        CapsuleBarChart(values: card.days.map { $0.map { $0 / 1000 } }, labels: weekdayLabels(card.dates),
-                        highlightIndex: card.days.indices.last, unit: "litres", format: { Format.number($0, decimals: 1) })
+        CapsuleBarChart(values: card.days.map { $0.map(shown) }, labels: weekdayLabels(card.dates),
+                        highlightIndex: card.days.indices.last, unit: oz ? "ounces" : "litres",
+                        format: { Format.number($0, decimals: oz ? 0 : 1) })
             .frame(minHeight: 130, maxHeight: .infinity)
     }
 }
@@ -409,7 +414,12 @@ struct OverviewWeekSummary: View {
             .padding(Space.gutter)
         }
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") {
+                    Haptics.press()
+                    dismiss()
+                }
+            }
         }
     }
 }

@@ -129,14 +129,22 @@ enum TrendsLoader {
         latest.fetchLimit = 1
         let weightKg = (try? context.fetch(latest))?.first?.kg ?? model.profile?.weightKg
         let goal = WaterGoal.goal(weightKg: weightKg, isTrainingDay: false)
-        let total = TrendsData.Metric(
-            id: "water", label: "Total water", symbol: "drop.fill", kind: .sum, daily: daily,
-            averageLabel: "Per logged day",
-            format: { ml -> (value: String, unit: String?) in ml >= 10_000 ? (Hydration.litresValue(ml), "L") : (Format.number(ml), "ml") },
-            chartUnit: "ml a day")
+        // Ounces when the Water page is set to ounces, so the sheet matches the page it opens from.
+        let unit = WaterUnit(rawValue: UserDefaults.standard.string(forKey: WaterUnit.storageKey) ?? "") ?? .ml
+        let total = unit == .oz
+            ? TrendsData.Metric(
+                id: "water", label: "Total water", symbol: "drop.fill", kind: .sum, daily: daily,
+                averageLabel: "Per logged day",
+                format: { ml -> (value: String, unit: String?) in (Format.number(ml / WaterUnit.mlPerOz), "oz") },
+                chartUnit: "oz a day", chartFormat: { Format.compact($0 / WaterUnit.mlPerOz) })
+            : TrendsData.Metric(
+                id: "water", label: "Total water", symbol: "drop.fill", kind: .sum, daily: daily,
+                averageLabel: "Per logged day",
+                format: { ml -> (value: String, unit: String?) in ml >= 10_000 ? (Hydration.litresValue(ml), "L") : (Format.number(ml), "ml") },
+                chartUnit: "ml a day")
         let rule = TrendsData.DayRule(label: "Days at goal", symbol: "flag.fill", metricID: "water",
                                       test: goal > 0 ? { (ml: Double) -> Bool in ml >= goal } : nil,
-                                      note: "Against today's goal of \(Hydration.litresValue(goal)) L")
+                                      note: "Against today's goal of \(unit.total(goal))")
         return TrendsData(metrics: [total], rule: rule, source: "From the drinks you log in FORM.")
     }
 

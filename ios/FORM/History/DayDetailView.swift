@@ -151,7 +151,7 @@ struct DayDetailView: View {
     private var mealsPanel: some View {
         Panel(title: "Meals") {
             if dayMeals.isEmpty {
-                Text(Format.missing).textStyle(.headline).foregroundStyle(Palette.inkSecondary).accessibilityLabel("No meals logged")
+                Text("No meals logged").textStyle(.body).foregroundStyle(Palette.inkSecondary)
             } else {
                 ForEach(dayMeals) { meal in
                     MealHistoryRow(meal: meal)
@@ -210,7 +210,7 @@ struct DayDetailView: View {
     private var workoutPanel: some View {
         Panel(title: "Workout") {
             if daySessions.isEmpty {
-                Text(Format.missing).textStyle(.headline).foregroundStyle(Palette.inkSecondary).accessibilityLabel("No workout")
+                Text("No workout").textStyle(.body).foregroundStyle(Palette.inkSecondary)
             } else {
                 ForEach(daySessions) { session in
                     HStack(spacing: Space.s) {

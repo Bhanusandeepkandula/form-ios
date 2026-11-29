@@ -18,7 +18,7 @@ struct OverviewStreakSection: View {
         VStack(alignment: .leading, spacing: Space.m) {
             DashedHairline()
             HStack(alignment: .center, spacing: Space.s) {
-                Text("Streaks").textStyle(.largeTitle)
+                Text("Streaks").textStyle(.title)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                 if let onOpen {
@@ -87,13 +87,15 @@ struct OverviewStreakSection: View {
 
 struct OverviewTipCard: View {
     let tip: OverviewTip
+    /// Grows with Dynamic Type so a long title never clips.
+    @ScaledMetric(relativeTo: .title2) private var height: CGFloat = 300
 
     var body: some View {
         // Owner-approved article card: pale card, title top-left, art fills ~70% bottom-aligned.
         VStack(alignment: .leading, spacing: 20) {
             Text(tip.title).textStyle(.sectionTitle).foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.leading)
-                .lineLimit(2)
+                .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
             Image(tip.image)
                 .resizable()
@@ -102,7 +104,7 @@ struct OverviewTipCard: View {
                 .accessibilityHidden(true)
         }
         .padding(20)
-        .frame(width: 256, height: 300, alignment: .topLeading)
+        .frame(width: 256, height: height, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color(hex: 0xE8ECF6)))
         .environment(\.colorScheme, .light)
         .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
@@ -139,7 +141,7 @@ struct OverviewTipArticle: View {
                             if let url = URL(string: source.url) {
                                 Link(destination: url) {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(source.title).textStyle(.callout).foregroundStyle(Palette.ink)
+                                        Text(source.title).textStyle(.body).foregroundStyle(Palette.ink)
                                             .multilineTextAlignment(.leading)
                                         Text("\(source.publisher), \(String(source.year))").textStyle(.footnote)
                                             .foregroundStyle(Palette.inkSecondary)
@@ -158,7 +160,12 @@ struct OverviewTipArticle: View {
                 .readableWidth()
             }
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        Haptics.press()
+                        dismiss()
+                    }
+                }
             }
         }
     }

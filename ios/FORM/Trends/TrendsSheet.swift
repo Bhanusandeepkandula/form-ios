@@ -9,8 +9,12 @@ import FormCore
 /// Missing data shows a dash, never a zero. Sits on the tracker's own canvas (night for Sleep).
 ///
 ///     .sheet(isPresented: $showsTrends) { TrendsSheet(tracker: .steps) }
-struct TrendsSheet: View {
+///
+/// `extras` (optional) sits under the rows, above the sources: a tracker's insight cards or links
+/// that should leave the page's first screen. It is drawn on the tracker's tone.
+struct TrendsSheet<Extras: View>: View {
     let tracker: Tracker
+    private let extras: Extras
 
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
@@ -19,8 +23,9 @@ struct TrendsSheet: View {
     @State private var period: TrendPeriod
     @State private var data: TrendsData?
 
-    init(tracker: Tracker, period: TrendPeriod = .week) {
+    init(tracker: Tracker, period: TrendPeriod = .week, @ViewBuilder extras: () -> Extras) {
         self.tracker = tracker
+        self.extras = extras()
         _period = State(initialValue: period)
     }
 
@@ -138,6 +143,7 @@ struct TrendsSheet: View {
             DashedHairline()
             YearSection(metric: primary, bestWord: data.bestWord, now: now, calendar: calendar)
         }
+        extras
         footnotes(data)
     }
 
@@ -235,6 +241,12 @@ struct TrendsSheet: View {
     private func clock(_ minutesAfterMidnight: Double, now: Date) -> String {
         let date = calendar.startOfDay(for: now).addingTimeInterval(minutesAfterMidnight.rounded() * 60)
         return date.formatted(date: .omitted, time: .shortened)
+    }
+}
+
+extension TrendsSheet where Extras == EmptyView {
+    init(tracker: Tracker, period: TrendPeriod = .week) {
+        self.init(tracker: tracker, period: period) { EmptyView() }
     }
 }
 
