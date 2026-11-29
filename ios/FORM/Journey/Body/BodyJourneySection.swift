@@ -2,8 +2,7 @@ import SwiftUI
 import SwiftData
 import FormCore
 
-/// Links from Journey to the body screens. Place inside JourneyView's NavigationStack content,
-/// e.g. after `energyPanel`.
+/// Links from Journey to the body screens, inside JourneyView's NavigationStack.
 struct BodyJourneySection: View {
     @Query(sort: \BodyMeasurement.date) private var measurements: [BodyMeasurement]
     @Query private var photos: [ProgressPhoto]
@@ -19,23 +18,23 @@ struct BodyJourneySection: View {
     var body: some View {
         Panel(title: "Body") {
             VStack(spacing: 0) {
-                link("Measurements", detail: waistDetail ?? "Waist, chest, arms, hips", id: "measurements") { BodyMeasurementsView() }
+                link("Measurements", symbol: "ruler", detail: waistDetail ?? "Waist, chest, arms, hips", id: "measurements") { BodyMeasurementsView() }
                 Divider().overlay(Palette.hairline)
-                link("Progress photos", detail: photos.isEmpty ? "Private, on this iPhone" : "\(photos.count) saved", id: "photos") { ProgressPhotosView() }
+                link("Progress photos", symbol: "photo.on.rectangle", detail: photos.isEmpty ? "Private, on this iPhone" : "\(photos.count) saved", id: "photos") { ProgressPhotosView() }
                 Divider().overlay(Palette.hairline)
-                link("Health journal", detail: journal.isEmpty ? "Labs, readings and symptoms" : "\(journal.count) entries", id: "journal") { HealthJournalView() }
+                link("Health journal", symbol: "heart.text.square", detail: journal.isEmpty ? "Labs and readings" : "\(journal.count) entries", id: "journal") { HealthJournalView() }
                 Divider().overlay(Palette.hairline)
-                link("Weekly review", detail: "The last 7 days", id: "review") { WeeklyReviewView() }
+                link("Weekly review", symbol: "calendar.badge.checkmark", detail: "Last 7 days", id: "review") { WeeklyReviewView() }
             }
         }
     }
 
-    private func link<Destination: View>(_ title: String, detail: String, id: String,
+    private func link<Destination: View>(_ title: String, symbol: String, detail: String, id: String,
                                          @ViewBuilder destination: () -> Destination) -> some View {
         NavigationLink {
             destination()
         } label: {
-            BodyLinkRow(title: title, detail: detail)
+            BodyLinkRow(title: title, detail: detail, symbol: symbol)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("journey.body.\(id)")
@@ -46,9 +45,11 @@ struct BodyLinkRow: View {
     @Environment(\.surfaceTone) private var tone
     let title: String
     let detail: String
+    var symbol: String? = nil
 
     var body: some View {
         HStack(spacing: Space.s) {
+            if let symbol { SymbolTile(symbol: symbol, size: 32) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).textStyle(.headline).foregroundStyle(tone.ink)
                 Text(detail).textStyle(.footnote).foregroundStyle(tone.ink2)

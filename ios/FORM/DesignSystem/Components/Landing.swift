@@ -1,4 +1,5 @@
 import SwiftUI
+import FormCore
 
 // Landing-page building blocks shared by every tab (DESIGN.md §6).
 // Short words, SF Symbols, one number per tile. Decisions come from data, never filler.
@@ -59,10 +60,16 @@ struct StatTile: View {
     var tint: Color? = nil
     /// Optional 0...1 progress shown as a thin bar under the number.
     var progress: Double? = nil
+    /// Optional provenance tag (Measured, Estimate, Missing…) beside the symbol.
+    var provenance: Provenance? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            SymbolTile(symbol: symbol, tint: tint, size: 30)
+            HStack(alignment: .top) {
+                SymbolTile(symbol: symbol, tint: tint, size: 30)
+                Spacer(minLength: 0)
+                if let provenance { ProvenanceTag(provenance: provenance) }
+            }
             Numeral(value: value, unit: unit, style: .numeralMedium)
                 .contentTransition(.numericText())
             Text(label).textStyle(.footnote).foregroundStyle(tone.ink2).lineLimit(1)
