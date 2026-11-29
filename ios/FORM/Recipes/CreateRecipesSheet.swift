@@ -22,9 +22,6 @@ struct CreateRecipesSheet: View {
     @State private var makePhotos = false
     @State private var phase: Phase = .form
     @State private var added: Set<Int> = []
-    @State private var saves = 0
-    @State private var failures = 0
-    @State private var allAdded = 0
     @State private var task: Task<Void, Never>?
     @FocusState private var fieldFocused: Bool
 
@@ -51,15 +48,15 @@ struct CreateRecipesSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }.accessibilityIdentifier("createRecipes.close")
+                    Button("Close") {
+                        Haptics.tap()
+                        dismiss()
+                    }.accessibilityIdentifier("createRecipes.close")
                 }
             }
             .bottomBar { bottomButton }
         }
         .onDisappear { task?.cancel() }
-        .sensoryFeedback(.success, trigger: saves)
-        .sensoryFeedback(.warning, trigger: failures)
-        .sensoryFeedback(.impact(weight: .medium), trigger: allAdded)
     }
 
     // MARK: Form
@@ -89,7 +86,7 @@ struct CreateRecipesSheet: View {
                 Text("How many").textStyle(.body).foregroundStyle(Palette.ink)
                 Spacer()
                 Stepper(value: $count, in: 1...RecipeDrafting.maxCount) {
-                    Text("\(count)").textStyle(.headline).monospacedDigit().contentTransition(.numericText())
+                    Text("\(count)").textStyle(.body).monospacedDigit().contentTransition(.numericText())
                         .foregroundStyle(Palette.ink)
                 }
                 .fixedSize()
@@ -99,7 +96,7 @@ struct CreateRecipesSheet: View {
             }
             .frame(minHeight: Size.choiceRow)
             Toggle(isOn: $makePhotos) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
                     Text("Make images").textStyle(.body).foregroundStyle(Palette.ink)
                     Text("An AI photo for each recipe you add. It costs a few cents each and never holds up saving.")
                         .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
@@ -107,10 +104,10 @@ struct CreateRecipesSheet: View {
             }
             .tint(Palette.panelAccent)
             .frame(minHeight: Size.choiceRow)
+            .onChange(of: makePhotos) { _, _ in Haptics.selection() }
             .accessibilityIdentifier("createRecipes.images")
         }
         .stepperFeedback(count)
-        .sensoryFeedback(.selection, trigger: makePhotos)
         Label(profileLine, systemImage: "person.crop.circle").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
         if let problem = ai.recipeAIProblem {
             Notice(text: problem.message, isAttention: true)
@@ -162,7 +159,7 @@ struct CreateRecipesSheet: View {
         ForEach(Array(batch.recipes.enumerated()), id: \.offset) { i, draft in
             RecipeDraftCard(draft: draft, pastel: Self.pastels[i % Self.pastels.count], actionTitle: "Add to my recipes",
                             isDone: added.contains(i), identifier: "createRecipes.recipe.\(i)") {
-                add(draft, index: i, total: batch.recipes.count)
+                add(draft, index: i)
             }
             .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
         }
@@ -210,12 +207,12 @@ struct CreateRecipesSheet: View {
                 let batch = try await ai.createRecipes(request: text, count: n, diet: diet, allergies: allergies)
                 try Task.checkCancellation()
                 phase = .results(batch)
-                if batch.recipes.isEmpty { failures += 1 }
+                if batch.recipes.isEmpty { Haptics.warning() } else { Haptics.success() }
             } catch is CancellationError {
                 phase = .form
             } catch let failure as DirectAIFailure {
                 phase = .failed(failure.userMessage)
-                failures += 1
+                Haptics.error()
             } catch {
                 let mapped = APIError.from(error)
                 ai.handle(mapped)
@@ -223,18 +220,17 @@ struct CreateRecipesSheet: View {
                     phase = .form
                 } else {
                     phase = .failed(mapped.userMessage)
-                    failures += 1
+                    Haptics.error()
                 }
             }
         }
     }
 
-    private func add(_ draft: RecipeDraft, index: Int, total: Int) {
+    private func add(_ draft: RecipeDraft, index: Int) {
         guard !added.contains(index) else { return }
         let recipe = RecipeBook.save(draft, source: .ai, isDemo: model.isDemo, context: context)
         added.insert(index)
-        saves += 1
-        if added.count == total, total > 1 { allAdded += 1 }
+        Haptics.success()
         if makePhotos { RecipePhotoMaker.shared.make(for: recipe, ai: ai, context: context) }
     }
 }

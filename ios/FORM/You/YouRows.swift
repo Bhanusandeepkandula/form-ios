@@ -13,7 +13,10 @@ struct YouLinkRow: View {
 
     var body: some View {
         if let action {
-            Button(action: action) { row }
+            Button {
+                Haptics.tap()
+                action()
+            } label: { row }
                 .buttonStyle(.plain)
         } else {
             row.accessibilityElement(children: .combine)
@@ -24,7 +27,7 @@ struct YouLinkRow: View {
         SettingsRow(symbol: symbol, title: title) {
             HStack(spacing: Space.xs) {
                 if let value {
-                    Text(value).textStyle(.callout).foregroundStyle(Palette.inkSecondary).lineLimit(1)
+                    Text(value).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary).lineLimit(1)
                 }
                 if showsChevron {
                     Image(systemName: "chevron.right")
@@ -46,7 +49,10 @@ struct UnitsRow: View {
     var body: some View {
         SettingsRow(symbol: "ruler", title: "Units") {
             Picker("Units", selection: Binding(get: { model.profile?.prefersMetric ?? true },
-                                               set: { metric in model.update { $0.prefersMetric = metric } })) {
+                                               set: { metric in
+                                                   Haptics.selection()
+                                                   model.update { $0.prefersMetric = metric }
+                                               })) {
                 Text("cm · kg").tag(true)
                 Text("ft · lb").tag(false)
             }
@@ -124,6 +130,7 @@ struct HealthSourcesView: View {
             model.update { $0.healthKitRequested = true }
             sources = await HealthConnect.sourceNames()
             await model.refreshActivity()
+            Haptics.success()
             connecting = false
         }
     }

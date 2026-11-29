@@ -75,7 +75,7 @@ struct StreakCalendar: View {
             .animation(reduceMotion ? nil : Motion.step, value: monthOffset)
 
             HStack(alignment: .firstTextBaseline, spacing: Space.l) {
-                Text(month.start.formatted(.dateTime.month(.wide).year())).textStyle(.headline).foregroundStyle(tone.ink)
+                Text(month.start.formatted(.dateTime.month(.wide).year())).textStyle(.subheadline).foregroundStyle(tone.ink)
                 Spacer()
                 count(streak.current, "Current")
                 count(streak.longest, "Longest")

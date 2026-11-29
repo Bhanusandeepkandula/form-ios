@@ -52,7 +52,6 @@ struct PlanRevealView: View {
                 .opacity(stage >= 3 ? 1 : 0)
                 .accessibilityIdentifier("onboarding.reveal.continue")
         }
-        .sensoryFeedback(.success, trigger: stage == 3)
         .task { await play() }
     }
 
@@ -66,6 +65,7 @@ struct PlanRevealView: View {
             shownCalories = plan.calories?.upper ?? 0
             showGoal = true
             stage = 3
+            Haptics.success()
             return
         }
         try? await Task.sleep(for: .milliseconds(900))
@@ -77,6 +77,7 @@ struct PlanRevealView: View {
         withAnimation(Motion.fill) { stage = 2 }
         try? await Task.sleep(for: .milliseconds(700))
         withAnimation(.smooth(duration: 0.6)) { stage = 3 }
+        if !Task.isCancelled { Haptics.success() }
     }
 
     // MARK: Sections
@@ -84,7 +85,7 @@ struct PlanRevealView: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text(stage == 0 ? "Building your plan" : "Your plan")
-                .textStyle(.display)
+                .textStyle(.largeTitle)
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(tone.ink)
                 .contentTransition(.opacity)
@@ -101,13 +102,13 @@ struct PlanRevealView: View {
                 .accessibilityLabel("Calculating")
             } else if let c = plan.calories {
                 VStack(alignment: .leading, spacing: Space.xxs) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
                         Text("\(Format.number(c.lower))–")
                             .textStyle(.numeralHero)
                             .foregroundStyle(tone.ink)
                         Text(Format.number(shownCalories))
                             .textStyle(.numeralHero)
-                            .foregroundStyle(tone.accent)
+                            .foregroundStyle(tone.ink)
                             .contentTransition(.numericText(value: shownCalories))
                         Text("kcal").textStyle(TextStyle.numeralHero.unit()).foregroundStyle(tone.ink2)
                     }
@@ -116,7 +117,7 @@ struct PlanRevealView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Daily energy \(Format.range(c.lower, c.upper)) kilocalories")
                     HStack(spacing: Space.xs) {
-                        Text("per day").textStyle(.callout).foregroundStyle(tone.ink2)
+                        Text("per day").textStyle(.subheadline).foregroundStyle(tone.ink2)
                         ProvenanceTag(provenance: .estimated)
                     }
                 }
@@ -179,13 +180,13 @@ struct PlanRevealView: View {
     private var whereYouAre: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline) {
-                Numeral(value: plan.bmi.map { Format.number($0, decimals: 1) } ?? Format.missing, unit: "BMI")
+                Numeral(value: plan.bmi.map { Format.number($0, decimals: 1) } ?? Format.missing, unit: "BMI", style: .numeralMedium)
                 Spacer()
                 Text(plan.bmiBand?.title ?? "").textStyle(.headline).foregroundStyle(tone.attention)
             }
             Text("A screening number, not the goal.")
                 .textStyle(.footnote)
-                .foregroundStyle(tone.ink2)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -200,7 +201,7 @@ struct PlanRevealView: View {
                         Text(item.plan).textStyle(.body).foregroundStyle(.secondary)
                         Spacer(minLength: 0)
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: Size.minTouch)
                 }
             }
         }

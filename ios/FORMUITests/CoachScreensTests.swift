@@ -34,7 +34,7 @@ final class CoachScreensTests: XCTestCase {
 
     func test01_KeySetupThenDirectChat() {
         let app = launch(["-demo", "-tab", "coach", "-resetCoachSession", "-resetAIConsent", "-stubOpenAI"])
-        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tab("Today").waitForExistence(timeout: 10))
 
         let field = app.secureTextFields["openai.key.field"]
         if !field.waitForExistence(timeout: 8) {
@@ -79,7 +79,7 @@ final class CoachScreensTests: XCTestCase {
     func test03_ComposerMenuAndMode() {
         let app = launch(["-demo", "-tab", "coach", "-resetCoachSession", "-resetAIConsent", "-stubOpenAI",
                           "-seedOpenAIKey"])
-        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tab("Today").waitForExistence(timeout: 10))
 
         let enable = app.buttons["consent.enable"]
         if enable.waitForExistence(timeout: 8) { enable.tap() }
@@ -115,7 +115,7 @@ final class CoachScreensTests: XCTestCase {
 
     func test02_AccountAndKeySettings() {
         let app = launch(["-demo", "-tab", "you", "-stubOpenAI", "-seedOpenAIKey"])
-        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tab("Today").waitForExistence(timeout: 10))
         // Settings live on the You tab.
         let keyRow = element(app, "profile.openAIKey")
         XCTAssertTrue(keyRow.waitForExistence(timeout: 5), "You is missing the OpenAI key row")

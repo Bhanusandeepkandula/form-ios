@@ -72,13 +72,13 @@ struct OnboardingScaffold<Content: View>: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(title)
-                        .textStyle(.display)
+                        .textStyle(.largeTitle)
                         .foregroundStyle(tone.ink)
                         .minimumScaleFactor(0.6)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if let subtitle {
-                        Text(subtitle).textStyle(.body).foregroundStyle(tone.ink2)
+                        Text(subtitle).textStyle(.subheadline).foregroundStyle(tone.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -113,12 +113,15 @@ struct OnboardingScaffold<Content: View>: View {
                 .overlay { if isBusy { ProgressView().tint(tone.onAccent) } }
                 .accessibilityIdentifier("onboarding.continue")
                 if let secondary {
-                    Button(secondary.title, action: secondary.action)
-                        .textStyle(.callout)
-                        .foregroundStyle(tone.ink)
-                        .frame(minHeight: Size.minTouch)
-                        .disabled(isBusy)
-                        .accessibilityIdentifier("onboarding.secondary")
+                    Button(secondary.title) {
+                        Haptics.tap()
+                        secondary.action()
+                    }
+                    .textStyle(.subheadline)
+                    .foregroundStyle(tone.ink)
+                    .frame(minHeight: Size.minTouch)
+                    .disabled(isBusy)
+                    .accessibilityIdentifier("onboarding.secondary")
                 }
             }
         }

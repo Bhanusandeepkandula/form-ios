@@ -93,7 +93,7 @@ struct UserRecipeDetailView: View {
                         if !recipe.cuisine.isEmpty { MetaChip(symbol: "globe", text: recipe.cuisine) }
                     }
                     if !recipe.summary.isEmpty {
-                        Text(recipe.summary).textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                        Text(recipe.summary).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                     }
                     if let conflict { Notice(text: conflict, isAttention: true) }
                 }
@@ -105,7 +105,10 @@ struct UserRecipeDetailView: View {
                 Label(recipe.source.title + ", " + recipe.createdAt.formatted(date: .abbreviated, time: .omitted),
                       systemImage: "sparkles")
                     .textStyle(.footnote).foregroundStyle(Palette.inkTertiary)
-                Button(role: .destructive) { confirmDelete = true } label: {
+                Button(role: .destructive) {
+                    Haptics.tap()
+                    confirmDelete = true
+                } label: {
                     Label("Delete recipe", systemImage: "trash").textStyle(.headline).frame(maxWidth: .infinity, minHeight: Size.minTouch)
                 }
                 .tint(Palette.attention)
@@ -126,17 +129,21 @@ struct UserRecipeDetailView: View {
         .stepperFeedback(recipe.servings)
         .confirmationDialog("Delete \(recipe.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
+                Haptics.warning()
                 onDelete()
                 dismiss()
             }
             .accessibilityIdentifier("userRecipe.delete.confirm")
-            Button("Keep it", role: .cancel) {}
+            Button("Keep it", role: .cancel) { Haptics.tap() }
         } message: {
             Text("It leaves your recipe book. Meals you already logged stay.")
         }
         .confirmationDialog("Make an AI photo of this dish?", isPresented: $confirmPhoto, titleVisibility: .visible) {
-            Button("Make photo") { maker.make(for: recipe, ai: ai, context: context) }
-            Button("Not now", role: .cancel) {}
+            Button("Make photo") {
+                Haptics.press()
+                maker.make(for: recipe, ai: ai, context: context)
+            }
+            Button("Not now", role: .cancel) { Haptics.tap() }
         } message: {
             Text("It costs a few cents and takes about a minute. The illustration stays until it's ready.")
         }
@@ -164,7 +171,7 @@ struct UserRecipeDetailView: View {
 
     private var servingsRow: some View {
         HStack(spacing: Space.m) {
-            Text("Servings").textStyle(.sectionTitle).foregroundStyle(Palette.ink)
+            Text("Servings").textStyle(.headline).foregroundStyle(Palette.ink)
             Spacer()
             Stepper(value: Binding(get: { recipe.servings }, set: { recipe.setServings($0); try? context.save() }), in: 1...12) {
                 Text(NutritionText.servings(Double(recipe.servings)))
@@ -198,9 +205,7 @@ struct UserRecipeDetailView: View {
                     Text("\(i + 1)")
                         .textStyle(.headline)
                         .monospacedDigit()
-                        .foregroundStyle(Palette.onPanelAccent)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(Palette.panelAccent))
+                        .foregroundStyle(Palette.inkSecondary)
                     Text(step).textStyle(.body).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
@@ -250,7 +255,6 @@ struct UserRecipeLogSheet: View {
     let recipe: UserRecipe
     @State private var slot: MealSlot = NutritionText.slot()
     @State private var servings = 1.0
-    @State private var logged = 0
 
     var body: some View {
         let n = recipe.perServing.scaled(by: servings)
@@ -291,14 +295,13 @@ struct UserRecipeLogSheet: View {
                 .accessibilityIdentifier("userRecipeLog.save")
         }
         .stepperFeedback(servings)
-        .sensoryFeedback(.success, trigger: logged)
     }
 
     private func log(_ n: Nutrients) {
         let draft = FoodLogDraft(name: recipe.name, slot: slot, nutrients: n, servings: servings, unit: .serving,
                                  source: .recipe, provenance: .estimated)
         store.log(draft, context: context, isDemo: model.isDemo)
-        logged += 1
+        Haptics.success()
         Task {
             try? await Task.sleep(for: .milliseconds(250))
             dismiss()

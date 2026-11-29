@@ -12,7 +12,7 @@ final class HistoryScreensTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tab("Today").waitForExistence(timeout: 10))
         return app
     }
 
@@ -50,7 +50,7 @@ final class HistoryScreensTests: XCTestCase {
 
     /// Opens History from the You tab.
     private func openHistory(_ app: XCUIApplication) throws {
-        app.buttons["tab.you"].tap()
+        app.tab("You").tap()
         let entry = element(app, "journey.history")
         XCTAssertTrue(entry.waitForExistence(timeout: 5), "You is missing the History row")
         var tries = 0

@@ -48,10 +48,12 @@ struct AccountDeletionView: View {
 
             Section {
                 NavigationLink("Export your data first") { DataExportView(host: host) }
+                    .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
             }
 
             Section {
                 Button(role: .destructive) {
+                    Haptics.tap()
                     confirming = true
                 } label: {
                     HStack {
@@ -71,9 +73,12 @@ struct AccountDeletionView: View {
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(signedIn ? "Delete your account and data?" : "Delete your data?",
                             isPresented: $confirming, titleVisibility: .visible) {
-            Button("Delete everything", role: .destructive) { proceed() }
+            Button("Delete everything", role: .destructive) {
+                Haptics.warning()
+                proceed()
+            }
                 .accessibilityIdentifier("deletion.confirm")
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) { Haptics.tap() }
                 .accessibilityIdentifier("deletion.cancel")
         } message: {
             Text("This can't be undone.")
@@ -116,15 +121,18 @@ struct AccountDeletionView: View {
                     break // already gone on the server; finish locally
                 case _ where mapped.isConnectivity:
                     phase = .failed("Deleting your account needs a connection. Nothing was deleted.")
+                    Haptics.error()
                     return
                 default:
                     ai.handle(mapped)
                     phase = .failed("\(mapped.userMessage) Nothing was deleted.")
+                    Haptics.error()
                     return
                 }
             }
         }
         await ai.eraseLocalAIData()
+        Haptics.success()
         host.deleteLocalData() // the app returns to onboarding
         phase = .idle
     }
@@ -144,14 +152,19 @@ private struct AppleConfirmStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text("Confirm with Apple").font(.title2.bold())
-            Text("This lets FORM remove its link to your Apple ID as it deletes your account.")
-                .font(.subheadline).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text("Confirm with Apple").textStyle(.title).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text("This lets FORM remove its link to your Apple ID as it deletes your account.")
+                    .textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
+            }
             SignInWithAppleButton(.continue) { request in
+                Haptics.tap()
                 request.requestedScopes = []
             } onCompletion: { result in
                 if case .failure(let error) = result {
                     if (error as? ASAuthorizationError)?.code == .canceled { return }
+                    Haptics.error()
                     appleFailed = true
                     return
                 }
@@ -163,10 +176,17 @@ private struct AppleConfirmStep: View {
 
             if appleFailed {
                 Text("Apple couldn't confirm. You can still delete, and FORM's server will remove the link itself.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Button("Delete without Apple confirmation", role: .destructive) { onConfirmed(nil) }
+                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                Button("Delete without Apple confirmation", role: .destructive) {
+                    Haptics.warning()
+                    onConfirmed(nil)
+                }
+                .frame(maxWidth: .infinity, minHeight: Size.minTouch)
             }
-            Button("Cancel", role: .cancel) { onCancel() }
+            Button("Cancel", role: .cancel) {
+                Haptics.tap()
+                onCancel()
+            }
                 .frame(maxWidth: .infinity, minHeight: Size.minTouch)
         }
         .padding(Space.gutter)

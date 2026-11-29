@@ -73,7 +73,10 @@ struct NotificationPreferencesView: View {
         switch authorization {
         case .notDetermined:
             PanelSection(footer: "Only the reminders you turn on.") {
-                Button { Task { await requestPermission() } } label: {
+                Button {
+                    Haptics.tap()
+                    Task { await requestPermission() }
+                } label: {
                     SettingsRow(symbol: "bell.badge.fill", title: "Allow notifications") { Image(systemName: "chevron.right") }
                 }
                 .buttonStyle(.plain)
@@ -82,6 +85,7 @@ struct NotificationPreferencesView: View {
         case .denied:
             PanelSection(footer: "Notifications are off for FORM.") {
                 Button {
+                    Haptics.tap()
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 } label: {
                     SettingsRow(symbol: "bell.slash.fill", title: "Open Settings") { Image(systemName: "arrow.up.forward") }
@@ -125,6 +129,7 @@ struct NotificationPreferencesView: View {
         return PanelSection(title: "Quiet time", footer: "Meals and water in quiet hours are dropped. Others wait.") {
             SettingsRow(symbol: "moon.fill", title: "Quiet hours") {
                 Toggle("Quiet hours", isOn: settings.policy.quietHours.isEnabled).labelsHidden()
+                    .onChange(of: quiet.isEnabled) { Haptics.selection() }
             }
             if quiet.isEnabled {
                 TimeRow(symbol: "moon.zzz.fill", title: "From", time: quiet.start.asDate) { editing = .quietStart }
@@ -150,6 +155,7 @@ struct NotificationPreferencesView: View {
                 Toggle("Details when locked", isOn: settings.policy.showsDetailOnLockScreen)
                     .labelsHidden()
                     .accessibilityIdentifier("reminders.lockScreenDetail")
+                    .onChange(of: settings.wrappedValue.policy.showsDetailOnLockScreen) { Haptics.selection() }
             }
         }
     }
@@ -262,7 +268,10 @@ private struct ReminderRow: View {
             HStack(spacing: Space.xs) {
                 if isOn, let time {
                     if let editTime {
-                        Button(action: editTime) {
+                        Button {
+                            Haptics.tap()
+                            editTime()
+                        } label: {
                             Text(time)
                                 .textStyle(.headline)
                                 .monospacedDigit()
@@ -283,7 +292,7 @@ private struct ReminderRow: View {
                     .accessibilityIdentifier(identifier)
             }
         }
-        .sensoryFeedback(.selection, trigger: isOn)
+        .onChange(of: isOn) { Haptics.selection() }
     }
 }
 
@@ -294,7 +303,10 @@ private struct TimeRow: View {
     let edit: @MainActor () -> Void
 
     var body: some View {
-        Button(action: edit) {
+        Button {
+            Haptics.tap()
+            edit()
+        } label: {
             SettingsRow(symbol: symbol, title: title) {
                 Text(time.formatted(date: .omitted, time: .shortened))
                     .textStyle(.headline)
@@ -331,7 +343,10 @@ private struct TimePickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button("Done") {
+                        Haptics.press()
+                        dismiss()
+                    }
                         .accessibilityIdentifier("reminders.timeDone")
                 }
             }

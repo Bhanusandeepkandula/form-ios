@@ -25,7 +25,7 @@ final class TrainingScreensTests: XCTestCase {
 
     /// `-tab exercise` lands on Today's Exercise page.
     private func openExercise(_ app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tab("Today").waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["exercise.page"].firstMatch.waitForExistence(timeout: 10))
         sleep(2) // capsules settle
     }

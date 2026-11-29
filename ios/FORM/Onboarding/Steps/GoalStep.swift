@@ -62,6 +62,7 @@ struct GoalStep: View {
         Toggle(title, isOn: isOn)
             .textStyle(.body)
             .foregroundStyle(Palette.ink)
-            .frame(minHeight: 52)
+            .frame(minHeight: Size.choiceRow)
+            .onChange(of: isOn.wrappedValue) { _, _ in Haptics.selection() }
     }
 }

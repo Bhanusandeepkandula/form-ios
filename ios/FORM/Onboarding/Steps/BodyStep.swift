@@ -145,6 +145,7 @@ struct BodyStep: View {
 
     private var unitsBinding: Binding<Bool> {
         Binding(get: { store.draft.prefersMetric }, set: { metric in
+            if metric != store.draft.prefersMetric { Haptics.selection() }
             if metric != store.draft.prefersMetric, let kg = store.draft.weightKg {
                 store.weightText = Format.number(metric ? kg : Units.pounds(kilograms: kg), decimals: 1)
             }

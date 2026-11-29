@@ -35,7 +35,10 @@ struct RecipeSearchField: View {
                 .onSubmit { focused = false }
                 .accessibilityIdentifier("recipeSearch.field")
             if !text.isEmpty {
-                Button { text = "" } label: {
+                Button {
+                    Haptics.tap()
+                    text = ""
+                } label: {
                     Image(systemName: "xmark.circle.fill")
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(tone.ink2)

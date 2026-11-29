@@ -19,11 +19,11 @@ struct WelcomeStep: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text("FORM")
-                        .textStyle(.display)
+                        .textStyle(.largeTitle)
                         .foregroundStyle(tone.ink)
                         .accessibilityAddTraits(.isHeader)
                     Text("Steps, water, food, exercise and sleep in one place, with a coach that does the maths.")
-                        .textStyle(.body)
+                        .textStyle(.subheadline)
                         .foregroundStyle(tone.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -40,11 +40,14 @@ struct WelcomeStep: View {
             VStack(spacing: Space.xxs) {
                 PrimaryButton(title: "Get started", action: onStart)
                     .accessibilityIdentifier("onboarding.start")
-                Button("Explore with sample data", action: onDemo)
-                    .textStyle(.callout)
-                    .foregroundStyle(tone.ink)
-                    .frame(minHeight: Size.minTouch)
-                    .accessibilityIdentifier("onboarding.demo")
+                Button("Explore with sample data") {
+                    Haptics.tap()
+                    onDemo()
+                }
+                .textStyle(.subheadline)
+                .foregroundStyle(tone.ink)
+                .frame(minHeight: Size.minTouch)
+                .accessibilityIdentifier("onboarding.demo")
             }
         }
         .onAppear {

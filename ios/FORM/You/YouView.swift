@@ -277,6 +277,7 @@ private struct YouHeader: View {
                 if let data = try? await item.loadTransferable(type: Data.self) {
                     await save(data)
                 } else {
+                    Haptics.error()
                     photoFailed = true
                 }
                 pickerItem = nil
@@ -292,7 +293,7 @@ private struct YouHeader: View {
             .ignoresSafeArea()
         }
         .alert("That photo couldn't be used", isPresented: $photoFailed) {
-            Button("OK", role: .cancel) {}
+            Button("OK", role: .cancel) { Haptics.tap() }
         } message: {
             Text("Try another one.")
         }
@@ -300,12 +301,19 @@ private struct YouHeader: View {
 
     private var avatarMenu: some View {
         Menu {
-            Button("Choose from library", systemImage: "photo.on.rectangle") { showLibrary = true }
+            Button("Choose from library", systemImage: "photo.on.rectangle") {
+                Haptics.tap()
+                showLibrary = true
+            }
             if CameraPicker.isAvailable {
-                Button("Take a photo", systemImage: "camera") { showCamera = true }
+                Button("Take a photo", systemImage: "camera") {
+                    Haptics.tap()
+                    showCamera = true
+                }
             }
             if photo != nil {
                 Button("Remove photo", systemImage: "trash", role: .destructive) {
+                    Haptics.warning()
                     ProfilePhoto.delete()
                     withAnimation(.easeInOut(duration: 0.25)) { photo = nil }
                 }
@@ -355,14 +363,16 @@ private struct YouHeader: View {
         do {
             let image = try await ProfilePhoto.save(data)
             withAnimation(.easeInOut(duration: 0.25)) { photo = image }
+            Haptics.success()
         } catch {
+            Haptics.error()
             photoFailed = true
         }
     }
 
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).textStyle(.footnote).foregroundStyle(tone.ink2)
+            Text(label).textStyle(.caption).foregroundStyle(tone.ink2)
             Text(value).textStyle(.numeralMedium).foregroundStyle(tone.ink)
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
@@ -378,7 +388,10 @@ private struct GoalTile: View {
     let action: @MainActor () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 HStack(alignment: .top) {
                     Text(value).textStyle(.numeralMedium).foregroundStyle(tone.ink)
@@ -387,7 +400,7 @@ private struct GoalTile: View {
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(tone.ink2)
                         .accessibilityHidden(true)
                 }
-                Text(label).textStyle(.callout).foregroundStyle(tone.ink2)
+                Text(label).textStyle(.subheadline).foregroundStyle(tone.ink2)
             }
             .padding(Space.m)
             .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)

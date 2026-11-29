@@ -26,7 +26,7 @@ struct RecipeDraftCard: View {
                 }
                 Spacer(minLength: 0)
             }
-            if !draft.summary.isEmpty { Text(draft.summary).textStyle(.callout) }
+            if !draft.summary.isEmpty { Text(draft.summary).textStyle(.subheadline) }
             HStack(alignment: .firstTextBaseline) {
                 Numeral(value: Format.number(draft.kcal), unit: "kcal a serving", style: .numeralMedium)
                 Spacer(minLength: Space.xs)
@@ -35,6 +35,7 @@ struct RecipeDraftCard: View {
             Text(UserRecipeText.macros(draft.perServing) + " · " + NutritionText.servings(Double(draft.servings)))
                 .textStyle(.footnote).foregroundStyle(.secondary)
             Button {
+                Haptics.tap()
                 withAnimation(Motion.resolve(Motion.step, reduceMotion: reduceMotion)) { expanded.toggle() }
             } label: {
                 HStack {
@@ -47,19 +48,18 @@ struct RecipeDraftCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .sensoryFeedback(.selection, trigger: expanded)
             .accessibilityIdentifier("\(identifier).details")
             if expanded {
                 VStack(alignment: .leading, spacing: Space.xxs) {
                     ForEach(Array(draft.ingredients.enumerated()), id: \.offset) { _, item in
                         Label(item.line, systemImage: "circle.fill")
                             .labelStyle(BulletLabelStyle())
-                            .textStyle(.callout)
+                            .textStyle(.subheadline)
                     }
                 }
                 VStack(alignment: .leading, spacing: Space.xs) {
                     ForEach(Array(draft.steps.enumerated()), id: \.offset) { i, step in
-                        Text("\(i + 1). \(step)").textStyle(.callout).fixedSize(horizontal: false, vertical: true)
+                        Text("\(i + 1). \(step)").textStyle(.subheadline).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .transition(.opacity)

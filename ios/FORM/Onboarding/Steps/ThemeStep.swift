@@ -24,7 +24,10 @@ struct ThemeIconPicker: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: Space.s)], spacing: Space.m) {
             ForEach(ThemeID.allCases) { theme in
                 let isSelected = theme == selection
-                Button { selection = theme } label: {
+                Button {
+                    Haptics.selection()
+                    selection = theme
+                } label: {
                     VStack(spacing: Space.xs) {
                         Image(theme.previewImageName)
                             .resizable()
@@ -37,9 +40,8 @@ struct ThemeIconPicker: View {
                                     .strokeBorder(isSelected ? tone.accent : .clear, lineWidth: 3)
                             }
                         Text(theme.displayName)
-                            .textStyle(.callout)
-                            .fontWeight(isSelected ? .semibold : .regular)
-                            .foregroundStyle(tone.ink)
+                            .textStyle(.subheadline)
+                            .foregroundStyle(isSelected ? tone.ink : tone.ink2)
                     }
                     .frame(maxWidth: .infinity, minHeight: Size.minTouch)
                     .contentShape(Rectangle())
@@ -50,7 +52,6 @@ struct ThemeIconPicker: View {
                 .accessibilityIdentifier("theme.\(theme.rawValue)")
             }
         }
-        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -74,7 +75,7 @@ struct ThemeCanvasPreview: View {
             .frame(height: 96, alignment: .bottom)
             .padding(.horizontal, Space.l)
             .padding(.top, Space.l)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text("7,214").textStyle(.numeralLarge).foregroundStyle(Palette.ink)
                 Text("Steps · Today").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             }

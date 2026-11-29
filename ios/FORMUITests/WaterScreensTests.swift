@@ -35,7 +35,7 @@ final class WaterScreensTests: XCTestCase {
 
     /// `-tab water` lands on Today's Water page; its Add action opens the add sheet.
     private func openAddSheet(_ app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["tab.today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tab("Today").waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["water.screen"].firstMatch.waitForExistence(timeout: 5))
         let add = app.buttons["water.add"].firstMatch
         XCTAssertTrue(reveal(add, in: app), "Water Add action not found")

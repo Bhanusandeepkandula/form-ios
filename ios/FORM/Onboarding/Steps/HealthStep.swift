@@ -25,7 +25,7 @@ struct HealthStep: View {
                     Label(item.text, systemImage: item.symbol)
                         .textStyle(.body)
                         .foregroundStyle(Palette.ink)
-                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: Size.choiceRow, alignment: .leading)
                 }
             }
             .accessibilityElement(children: .combine)
