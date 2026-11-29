@@ -157,6 +157,17 @@ final class OverviewPlanStore {
         writtenCount += 1
     }
 
+    /// Which week of FORM's plan this is ("Week 3"), counted from the first week a plan was
+    /// saved on this phone. Week 1 until a second week's plan exists.
+    func weekNumber(of plan: OverviewWeekPlan, calendar: Calendar = .current) -> Int {
+        let first = UserDefaults.standard.object(forKey: Self.firstWeekKey) as? Date ?? plan.targets.weekStart
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: first),
+                                           to: calendar.startOfDay(for: plan.targets.weekStart)).day ?? 0
+        return max(1, days / 7 + 1)
+    }
+
+    private static let firstWeekKey = "overview.plan.firstWeekStart"
+
     /// Direct mode only (FORM's server has no plan endpoint yet), never with sample data.
     func canUseAI(_ ai: AIServices, context: OverviewContext) -> Bool {
         ai.route == .direct && ai.consent.consent.allows(.health) && ai.network.isOnline && !context.isSampleData
@@ -164,6 +175,10 @@ final class OverviewPlanStore {
 
     private func save(_ plan: OverviewWeekPlan) {
         self.plan = plan
+        let defaults = UserDefaults.standard
+        if (defaults.object(forKey: Self.firstWeekKey) as? Date).map({ $0 > plan.targets.weekStart }) ?? true {
+            defaults.set(plan.targets.weekStart, forKey: Self.firstWeekKey)
+        }
         guard let data = try? JSONEncoder().encode(plan) else { return }
         try? data.write(to: url, options: [.atomic, .completeFileProtection])
         var values = URLResourceValues()

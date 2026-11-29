@@ -23,6 +23,8 @@ struct TrendsData {
         var chartFormat: @Sendable (Double) -> String = { Format.compact($0) }
         /// Label for the Day period when `label` describes an average ("Average sleep").
         var dayLabel: String? = nil
+        /// Mean metrics only: show the lowest to highest day over the period, with the average beside it.
+        var showsRange = false
     }
 
     /// Days at goal (water) or in range (food), counted on the metric with `metricID`.
@@ -55,7 +57,7 @@ enum TrendsLoader {
         let thisYear = TrendsReport.interval(.year, now: now, calendar: calendar).start
         let start = calendar.date(byAdding: .year, value: -1, to: thisYear) ?? thisYear
         switch tracker {
-        case .steps: return await steps(model: model, from: start, now: now, calendar: calendar)
+        case .steps: return await steps(model: model, context: context, from: start, now: now, calendar: calendar)
         case .water: return water(model: model, context: context, from: start, calendar: calendar)
         case .food: return food(model: model, context: context, from: start, calendar: calendar)
         case .exercise: return await exercise(model: model, context: context, from: start, now: now, calendar: calendar)
@@ -65,7 +67,8 @@ enum TrendsLoader {
 
     // MARK: Steps (Apple Health)
 
-    private static func steps(model: AppModel, from start: Date, now: Date, calendar: Calendar) async -> TrendsData {
+    private static func steps(model: AppModel, context: ModelContext, from start: Date, now: Date,
+                              calendar: Calendar) async -> TrendsData {
         let metric = model.profile?.prefersMetric ?? true
         let health = model.health
         var steps: [DatedValue] = [], metres: [DatedValue] = [], floors: [DatedValue] = []
@@ -96,10 +99,23 @@ enum TrendsLoader {
         // Walking speed needs an iPhone 8 or later carried while walking; leave the row out without it.
         if !speed.isEmpty {
             metrics.append(.init(id: "speed", label: "Walking speed", symbol: "figure.walk.motion", kind: .mean, daily: speed,
-                                 averageLabel: "Daily average",
-                                 format: { (Format.number(metric ? $0 * 3.6 : $0 * 2.236_94, decimals: 1), metric ? "km/h" : "mph") }))
+                                 averageLabel: "Average",
+                                 format: { (Format.number(metric ? $0 * 3.6 : $0 * 2.236_94, decimals: 1), metric ? "km/h" : "mph") },
+                                 showsRange: true))
         }
-        return TrendsData(metrics: metrics, source: model.isDemo ? "Sample steps." : "From Apple Health.")
+        // Water and sleep from FORM's logs join the list only when there is something logged.
+        var extras: [String] = []
+        if let logged = water(model: model, context: context, from: start, calendar: calendar).primary, !logged.daily.isEmpty {
+            metrics.append(logged)
+            extras.append("water")
+        }
+        if let nights = sleep(model: model, context: context, from: start).primary, !nights.daily.isEmpty {
+            metrics.append(nights)
+            extras.append("sleep")
+        }
+        let base = model.isDemo ? "Sample steps." : "From Apple Health."
+        let source = extras.isEmpty ? base : base + " " + (extras.count == 2 ? "Water and sleep" : extras[0].capitalized) + " from FORM."
+        return TrendsData(metrics: metrics, source: source)
     }
 
     // MARK: Water (FORM's log)

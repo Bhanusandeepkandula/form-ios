@@ -93,7 +93,10 @@ struct CoachView: View {
                     sheetContent(sheet)
                 }
                 .confirmationDialog("Clear this chat?", isPresented: $confirmClear, titleVisibility: .visible) {
-                    Button("Clear chat", role: .destructive, action: clearChat)
+                    Button("Clear chat", role: .destructive) {
+                        Haptics.warning()
+                        clearChat()
+                    }
                         .accessibilityIdentifier("coach.clear.confirm")
                 }
         }
@@ -138,23 +141,23 @@ struct CoachView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 if ai.route == .backend && ai.auth.isSignedIn {
-                    Button("Memory", systemImage: "brain") { route = .memory }
+                    Button("Memory", systemImage: "brain") { Haptics.tap(); route = .memory }
                         .accessibilityIdentifier("coach.memory")
                 }
                 if ai.route == .backend {
-                    Button("History", systemImage: "clock.arrow.circlepath") { route = .history }
+                    Button("History", systemImage: "clock.arrow.circlepath") { Haptics.tap(); route = .history }
                         .accessibilityIdentifier("coach.history")
                 }
-                Button("Privacy", systemImage: "hand.raised") { sheet = .privacy }
+                Button("Privacy", systemImage: "hand.raised") { Haptics.tap(); sheet = .privacy }
                     .accessibilityIdentifier("coach.privacy")
-                Button("OpenAI key", systemImage: "key") { sheet = .keySettings }
+                Button("OpenAI key", systemImage: "key") { Haptics.tap(); sheet = .keySettings }
                     .accessibilityIdentifier("coach.keySettings")
                 #if DEBUG
-                Button("API diagnostics", systemImage: "stethoscope") { sheet = .diagnostics }
+                Button("API diagnostics", systemImage: "stethoscope") { Haptics.tap(); sheet = .diagnostics }
                 #endif
                 if isChat {
                     Divider()
-                    Button("Clear chat", systemImage: "trash", role: .destructive) { confirmClear = true }
+                    Button("Clear chat", systemImage: "trash", role: .destructive) { Haptics.tap(); confirmClear = true }
                         .disabled(conversation.isStreaming || conversation.messages.isEmpty)
                         .accessibilityIdentifier("coach.clear")
                 }
@@ -203,7 +206,10 @@ struct CoachView: View {
         }
     }
 
-    private func dismissSheet() { sheet = nil }
+    private func dismissSheet() {
+        Haptics.press()
+        sheet = nil
+    }
 
     private func clearChat() { conversation.startNewConversation() }
 
@@ -268,7 +274,10 @@ private struct CoachModePill: View {
     }
 
     var body: some View {
-        Button { showInfo = true } label: {
+        Button {
+            Haptics.tap()
+            showInfo = true
+        } label: {
             Text(title)
                 .textStyle(.caption)
                 .foregroundStyle(Palette.onCanvas)

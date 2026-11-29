@@ -12,11 +12,14 @@ struct MemoryView: View {
         List {
             Section {
                 Toggle(isOn: Binding(get: { ai.coach.memoryEnabled },
-                                     set: { on in Task { await model.setEnabled(on, using: ai) } })) {
+                                     set: { on in
+                                         Haptics.selection()
+                                         Task { await model.setEnabled(on, using: ai) }
+                                     })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Remember between chats")
                         Text("Allergies, schedule, budget")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .textStyle(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 .accessibilityIdentifier("memory.toggle")
@@ -32,7 +35,10 @@ struct MemoryView: View {
 
             if !model.items.isEmpty {
                 Section {
-                    Button("Delete all memories", role: .destructive) { confirmDeleteAll = true }
+                    Button("Delete all memories", role: .destructive) {
+                        Haptics.tap()
+                        confirmDeleteAll = true
+                    }
                         .accessibilityIdentifier("memory.deleteAll")
                 }
             }
@@ -48,7 +54,10 @@ struct MemoryView: View {
             .formSheet()
         }
         .confirmationDialog("Delete everything the coach remembers?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
-            Button("Delete all", role: .destructive) { Task { await model.deleteAll(using: ai) } }
+            Button("Delete all", role: .destructive) {
+                Haptics.warning()
+                Task { await model.deleteAll(using: ai) }
+            }
         } message: {
             Text("Your logs and plan stay as they are.")
         }
@@ -65,7 +74,10 @@ struct MemoryView: View {
         case .failed(let message) where model.items.isEmpty:
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(message).foregroundStyle(.secondary)
-                Button("Try again") { Task { await model.load(using: ai) } }
+                Button("Try again") {
+                    Haptics.tap()
+                    Task { await model.load(using: ai) }
+                }
             }
         default:
             if model.items.isEmpty {
@@ -74,14 +86,26 @@ struct MemoryView: View {
                     .accessibilityIdentifier("memory.empty")
             } else {
                 ForEach(model.items) { item in
-                    Button { editing = item } label: { MemoryRow(item: item) }
+                    Button {
+                        Haptics.tap()
+                        editing = item
+                    } label: { MemoryRow(item: item) }
                         .buttonStyle(.plain)
                         .swipeActions {
-                            Button("Delete", role: .destructive) { Task { await model.delete(item, using: ai) } }
+                            Button("Delete", role: .destructive) {
+                                Haptics.warning()
+                                Task { await model.delete(item, using: ai) }
+                            }
                         }
                         .contextMenu {
-                            Button("Edit", systemImage: "pencil") { editing = item }
-                            Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.delete(item, using: ai) } }
+                            Button("Edit", systemImage: "pencil") {
+                                Haptics.tap()
+                                editing = item
+                            }
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                Haptics.warning()
+                                Task { await model.delete(item, using: ai) }
+                            }
                         }
                         .accessibilityHint("Opens it to edit. Swipe to delete.")
                 }
@@ -103,7 +127,7 @@ private struct MemoryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(item.value).foregroundStyle(.primary)
-            Text(detail).font(.footnote).foregroundStyle(item.isInferred ? Palette.attention : .secondary)
+            Text(detail).textStyle(.footnote).foregroundStyle(item.isInferred ? Palette.attention : .secondary)
         }
         .frame(maxWidth: .infinity, minHeight: Size.minTouch, alignment: .leading)
         .contentShape(Rectangle())
@@ -133,9 +157,18 @@ private struct MemoryEditSheet: View {
             .navigationTitle("Edit memory")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        Haptics.tap()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { onSave(value); dismiss() }
+                    Button("Save") {
+                        Haptics.press()
+                        onSave(value)
+                        dismiss()
+                    }
                         .disabled(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }

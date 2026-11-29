@@ -99,15 +99,18 @@ struct HistoryCalendar: View {
         if let date {
             let isFuture = date > today
             let completion = HistoryStats.completion(data.record(for: date), goals: goals)
-            Button { onSelect(date) } label: {
+            let isToday = calendar.isDate(date, inSameDayAs: today)
+            Button {
+                Haptics.tap()
+                onSelect(date)
+            } label: {
                 ZStack {
                     if !isFuture {
                         DayRing(fraction: completion.hasData ? completion.fraction : 0, complete: completion.isComplete,
                                 size: 36, lineWidth: 3)
                     }
                     Text(date.formatted(.dateTime.day()))
-                        .textStyle(.caption)
-                        .fontWeight(calendar.isDate(date, inSameDayAs: today) ? .heavy : .medium)
+                        .textStyle(isToday ? .headline : .caption)
                         .foregroundStyle(completion.isComplete ? tone.onAccent : (isFuture ? tone.ink3.opacity(0.5) : tone.ink))
                         .monospacedDigit()
                 }
@@ -116,7 +119,7 @@ struct HistoryCalendar: View {
             }
             .buttonStyle(.plain)
             .disabled(isFuture)
-            .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            .accessibilityLabel((isToday ? "Today, " : "") + date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
             .accessibilityValue(completion.hasData
                                 ? "\(completion.met.count) of \(completion.possible.count) goals"
                                 : "Nothing logged")
@@ -129,6 +132,7 @@ struct HistoryCalendar: View {
     private func step(_ delta: Int) {
         guard let next = calendar.date(byAdding: .month, value: delta, to: month),
               next >= firstMonth, next <= thisMonth else { return }
+        Haptics.selection()
         withAnimation(Motion.resolve(Motion.step, reduceMotion: reduceMotion)) { month = next }
     }
 

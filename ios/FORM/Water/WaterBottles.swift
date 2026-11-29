@@ -241,8 +241,8 @@ struct WaterBottlePicker: View {
                     WaterBottle(style: selection, fraction: 0.6)
                         .frame(height: 220)
                         .id(selection)
-                    Text(selection.title).textStyle(.largeTitle).multilineTextAlignment(.center)
-                    Text(unit.total(selection.capacityMl)).textStyle(.callout).foregroundStyle(Palette.inkSecondary)
+                    Text(selection.title).textStyle(.sectionTitle).multilineTextAlignment(.center)
+                    Text(unit.total(selection.capacityMl)).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
@@ -250,7 +250,10 @@ struct WaterBottlePicker: View {
                 DashedHairline()
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: Space.s)], spacing: Space.s) {
                     ForEach(WaterBottleStyle.allCases) { style in
-                        Button { selection = style } label: { tile(style) }
+                        Button {
+                            Haptics.selection()
+                            selection = style
+                        } label: { tile(style) }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(style.title), \(unit.spoken(style.capacityMl))")
                             .accessibilityAddTraits(style == selection ? .isSelected : [])
@@ -260,7 +263,6 @@ struct WaterBottlePicker: View {
             }
             .padding(Space.gutter)
         }
-        .sensoryFeedback(.selection, trigger: selection)
         .accessibilityIdentifier("water.bottles")
     }
 
@@ -278,7 +280,7 @@ struct WaterBottlePicker: View {
                             .offset(x: 14, y: -6)
                     }
                 }
-            Text(style.title).textStyle(.footnote).fontWeight(.semibold).foregroundStyle(Palette.ink)
+            Text(style.title).textStyle(.footnote).foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center).lineLimit(2)
             Text(unit.total(style.capacityMl)).textStyle(.caption).foregroundStyle(Palette.inkSecondary)
         }

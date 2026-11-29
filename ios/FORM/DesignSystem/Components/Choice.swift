@@ -19,7 +19,7 @@ struct ChoiceRow: View {
                     if let detail {
                         Text(detail)
                             .textStyle(.footnote)
-                            .foregroundStyle(isSelected ? tone.onAccent.opacity(0.85) : tone.ink2)
+                            .foregroundStyle(isSelected ? tone.onAccent : tone.ink2)
                     }
                 }
                 Spacer(minLength: Space.s)

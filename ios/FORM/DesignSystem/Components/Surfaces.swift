@@ -155,7 +155,12 @@ struct ContentStateView<Value, Content: View>: View {
             ContentUnavailableView {
                 Label("Couldn't load", systemImage: "exclamationmark.triangle")
             } actions: {
-                if let retry { Button("Try again", action: retry) }
+                if let retry {
+                    Button("Try again") {
+                        Haptics.tap()
+                        retry()
+                    }
+                }
             }
         case .offline:
             ContentUnavailableView("You're offline", systemImage: "wifi.slash",

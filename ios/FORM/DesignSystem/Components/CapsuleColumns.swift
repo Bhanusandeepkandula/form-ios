@@ -61,8 +61,10 @@ struct CapsuleColumns: View {
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
-        .onTapGesture { withAnimation(Motion.tap) { selected = selected == day.date ? nil : day.date } }
-        .sensoryFeedback(.selection, trigger: selected)
+        .onTapGesture {
+            Haptics.selection()
+            withAnimation(Motion.tap) { selected = selected == day.date ? nil : day.date }
+        }
         .accessibilityElement()
         .accessibilityLabel(day.date.formatted(.dateTime.weekday(.wide)))
         .accessibilityValue("\(Format.number(day.value)) \(unit), goal \(Format.number(goal))")

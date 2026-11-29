@@ -86,13 +86,14 @@ struct HistoryView: View {
                 ForEach(HistoryMetric.allCases) { item in
                     let isSelected = item == metric
                     Button {
+                        guard item != metric else { return }
+                        Haptics.selection()
                         withAnimation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion)) { metricRaw = item.rawValue }
                     } label: {
                         Label(item.title, systemImage: item.symbol)
                             .labelStyle(.titleAndIcon)
                             .symbolRenderingMode(.hierarchical)
-                            .textStyle(.callout)
-                            .fontWeight(.semibold)
+                            .textStyle(.subheadline)
                             .foregroundStyle(isSelected ? canvas.onAccent : canvas.ink)
                             .padding(.horizontal, Space.m)
                             .frame(minHeight: Size.minTouch)
@@ -106,7 +107,6 @@ struct HistoryView: View {
             }
         }
         .scrollIndicators(.hidden)
-        .sensoryFeedback(.selection, trigger: metricRaw)
         .contentMargins(.horizontal, Space.gutter, for: .scrollContent)
         .padding(.horizontal, -Space.gutter)
     }
@@ -116,11 +116,12 @@ struct HistoryView: View {
             ForEach(HistoryRange.allCases) { item in
                 let isSelected = item == range
                 Button {
+                    guard item != range else { return }
+                    Haptics.selection()
                     withAnimation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion)) { range = item }
                 } label: {
                     Text(item.shortTitle)
-                        .textStyle(.callout)
-                        .fontWeight(.semibold)
+                        .textStyle(.subheadline)
                         .foregroundStyle(isSelected ? canvas.onAccent : canvas.ink)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background {
@@ -139,7 +140,6 @@ struct HistoryView: View {
         .padding(Space.xxs)
         .frame(minHeight: Size.minTouch)
         .background(Capsule().fill(canvas.unselected))
-        .sensoryFeedback(.selection, trigger: range)
     }
 
     // MARK: Hero

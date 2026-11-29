@@ -34,12 +34,15 @@ struct SectionHeader: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if let action, let perform {
-                Button(action: perform) {
+                Button {
+                    Haptics.tap()
+                    perform()
+                } label: {
                     HStack(spacing: 2) {
                         Text(action)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
                     }
-                    .textStyle(.callout)
+                    .textStyle(.subheadline)
                     .foregroundStyle(tone.accent)
                 }
                 .buttonStyle(.plain)
@@ -124,7 +127,10 @@ struct QuickActionRow: View {
     var body: some View {
         HStack(spacing: Space.s) {
             ForEach(actions) { action in
-                Button(action: action.perform) {
+                Button {
+                    Haptics.tap()
+                    action.perform()
+                } label: {
                     VStack(spacing: Space.xs) {
                         Image(systemName: action.symbol)
                             .font(.title3.weight(.semibold))
@@ -200,8 +206,11 @@ struct InsightCard: View {
                 }
             }
             if let actionTitle, let action {
-                Button(action: action) {
-                    Text(actionTitle).textStyle(.callout).fontWeight(.semibold)
+                Button {
+                    Haptics.tap()
+                    action()
+                } label: {
+                    Text(actionTitle).textStyle(.headline)
                         .foregroundStyle(Palette.onPanelAccent)
                         .frame(maxWidth: .infinity, minHeight: 36)
                 }
@@ -326,7 +335,7 @@ struct HeroCard<Trailing: View>: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).textStyle(.headline).lineLimit(2)
-                if let subtitle { Text(subtitle).textStyle(.footnote).opacity(0.75).lineLimit(1) }
+                if let subtitle { Text(subtitle).textStyle(.footnote).lineLimit(1) }
             }
             Spacer(minLength: 0)
             trailing

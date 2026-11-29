@@ -98,7 +98,10 @@ struct CoachSignInView: View {
             }
 
             #if DEBUG
-            Button("Use a test account") { Task { await ai.auth.debugSignIn() } }
+            Button("Use a test account") {
+                Haptics.tap()
+                Task { await ai.auth.debugSignIn() }
+            }
                 .textStyle(.callout)
                 .foregroundStyle(Palette.onCanvasSecondary)
                 .frame(minHeight: Size.minTouch)
@@ -242,10 +245,7 @@ struct CoachTodayStrip: View {
                     .font(.footnote.weight(.bold))
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(item.tint)
-                Numeral(value: item.value, unit: item.unit,
-                        style: size == .large ? .numeralMedium
-                                              : TextStyle(textStyle: .headline, weight: .semibold, design: .rounded,
-                                                          monospacedDigits: true),
+                Numeral(value: item.value, unit: item.unit, style: .numeralMedium,
                         color: item.isAttention ? Palette.attentionOnCanvas : Palette.onCanvas)
             }
             Text(item.label)

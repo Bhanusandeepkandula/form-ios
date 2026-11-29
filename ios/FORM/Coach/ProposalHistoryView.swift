@@ -42,7 +42,7 @@ private struct HistoryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(record.proposal.summary.isEmpty ? record.proposal.kindTitle : record.proposal.summary)
-                .font(.headline)
+                .textStyle(.headline)
             ForEach(record.proposal.changes) { change in
                 HStack(alignment: .firstTextBaseline) {
                     Text(change.label).foregroundStyle(.secondary)
@@ -56,15 +56,15 @@ private struct HistoryRow: View {
                             .foregroundStyle(.secondary)
                             .accessibilityLabel("to")
                     }
-                    Text(ProposalFormat.value(change.to, field: change.field)).fontWeight(.semibold)
+                    Text(ProposalFormat.value(change.to, field: change.field))
                 }
-                .font(.subheadline)
+                .textStyle(.subheadline)
             }
             Text("\(statusTitle), \((record.decidedAt ?? record.receivedAt).formatted(date: .abbreviated, time: .shortened))")
-                .font(.footnote)
+                .textStyle(.footnote)
                 .foregroundStyle(status == .accepted ? Palette.panelAccent : .secondary)
             if let note = record.note {
-                Text(note).font(.footnote).foregroundStyle(.secondary)
+                Text(note).textStyle(.footnote).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, Space.xxs)

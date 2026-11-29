@@ -39,35 +39,37 @@ Secondary text and muted bars on a canvas are the on-canvas colour at the measur
 ## 3. Typography: Space Grotesk
 Bundled static TTFs (OFL): `SpaceGrotesk-Regular`, `-Medium`, `-SemiBold`, `-Bold`, registered in the app and the widget extension. Every role is `Font.custom(name, size:, relativeTo:)`, so Dynamic Type scales it.
 
-| Role | Weight | Size | relativeTo |
+| Role | iOS style | Weight | Size |
 |---|---|---|---|
-| `numeralHero` | Bold | 88 | largeTitle (min scale 0.5) |
-| `display` | Bold | 48 | largeTitle |
-| `numeralLarge` | Bold | 44 | largeTitle |
-| `largeTitle` | Bold | 34 | largeTitle |
-| `title` | Bold | 28 | title |
-| `numeralMedium` | SemiBold | 28 | title2 |
-| `sectionTitle` | SemiBold | 22 | title3 |
-| `headline` | SemiBold | 17 | headline |
-| `body` | Regular | 17 | body |
-| `callout` | Regular | 15 | subheadline |
-| `footnote` | Regular | 13 | footnote |
-| `caption` | Medium | 12 | caption |
+| `numeralHero` | (data) | Bold | 88 |
+| `numeralLarge` | (data) | Bold | 44 |
+| `numeralMedium` | Title 2 | SemiBold | 22 |
+| `largeTitle` (`display` alias) | Large Title | Bold | 34 |
+| `title` | Title 1 | Bold | 28 |
+| `sectionTitle` | Title 2 | SemiBold | 22 |
+| `headline` | Headline | SemiBold | 17 |
+| `body` | Body | Regular | 17 |
+| `subheadline` (`callout` alias) | Subheadline | Regular | 15 |
+| `footnote` | Footnote | Regular | 13 |
+| `caption` | Caption 1 | Regular | 12 |
 
-Numerals use monospaced digits and roll with `.numericText()`. Units sit one step down in Medium, same colour. Tracking -1 % only on numerals 44pt and up; nothing else is tracked. No forced case.
+Sizes are Apple's Dynamic Type defaults. Three weights only (Bold, SemiBold, Regular); never `.fontWeight`, `.bold()` or raw sizes on text. Numerals use monospaced digits and roll with `.numericText()`. Units sit a ramp step down in SemiBold, same colour. Tracking -1 % only on numerals 44pt and up. No forced case.
+
+### Hierarchy rules
+The rules, the tracker anatomy, the haptics map and the per-screen checklist live in `docs/revamp/HIERARCHY.md`. In short: one hero per screen; at most four text roles plus the hero numeral and two text weights visible at once; hierarchy from size and `ink` / `ink2` / `ink3`, never from extra weights or opacity; one accent-filled element; extras below the fold or in a sheet; every touch plays exactly one `Haptics` call.
 
 ## 4. Shape, spacing, glass
 Spacing 4 · 8 · 12 · 16 · 24 · 32 · 48, gutter 20. Radii: sheet 40 (top corners), card 28, tile 20, well 16, chip 12, capsule. Round glass controls 48pt, pills 44pt tall, touch targets ≥ 44pt.
 - Tab bar, navigation bars, toolbars: system (glass on iOS 26).
 - Canvas controls (period pill, trends button, quick actions): `.glassBackground(shape)`, Liquid Glass tinted with the on-canvas colour; flat translucent fill before iOS 26 and under Reduce Transparency.
-- The sheet's action pill: `.glass` on white (iOS 26), white pill with a hairline before.
+- The sheet's action pill: light glass on white with a hairline and ink text (attention text and hairline for End/Stop).
 - Never glass on scrolling rows, chips or cards.
 - Grouped settings (GO Club style): a tinted `elevated` container holding a title and a white card; rows separated by 1pt dashed hairlines (4 on, 4 off), solid ink 30 % at Increase Contrast.
 
 ## 5. Components (`ios/FORM/DesignSystem/Components`, API in `docs/revamp/DS_API.md`)
-1. **TrackerPage.** Canvas (night + dusk for Sleep) → top bar (period pill menu, tracker switcher, trends button) → hero → hero chips → white sheet (headline, stats, ≤ 3 pastel cards, one list) → pull-up fun fact. Two columns (hero left, sheet right) from 700pt wide.
+1. **TrackerPage.** Canvas (night + dusk for Sleep) → top bar (period pill, page dots, one round glass button) → hero filling about 60% of the screen → one row of hero chips → white sheet (headline with its action pill, then ONE content block) → optional extras below the fold → pull-up fun fact. Two columns (hero left, sheet right) from 700pt wide.
 2. **CapsuleBarChart.** Tall capsules growing from the baseline (30 ms stagger), past bars at the muted minimum, today full on-canvas ink (accent inside a panel), optional dashed goal line, four y-axis labels on the left, tap for a value bubble, per-bar VoiceOver values and an audio graph. Missing days are dashed stubs.
-3. **TrackerHeadline / TrackerStats / HeroChips.** Huge number + "Steps · Today" + one action pill; three sub-stats; two or three canvas chips split by thin rules. All stack at accessibility sizes.
+3. **TrackerHeadline / TrackerStats / HeroChips.** `numeralLarge` number + unit, a `subheadline` label in ink2 and one light glass action pill; up to three stats in one size (`numeralMedium` value, `caption` label); up to three canvas chips split by thin vertical rules (a chip can be a button). All stack at accessibility sizes.
 4. **PastelCard.** Flat pastel, 28pt corners, ink text, a short witty data sentence.
 5. **GroupedPanel / SettingsRow / DashedHairline.** Settings and lists.
 6. **GlowBackground.** Streak and dusk glows.
@@ -89,7 +91,7 @@ Spacing 4 · 8 · 12 · 16 · 24 · 32 · 48, gutter 20. Radii: sheet 40 (top co
 Reduce Motion: no grow, bounce or confetti; haptics stay. Reduce Transparency: glass becomes solid. Increase Contrast: hairlines become solid.
 
 ## 8. Accessibility
-Text 4.5:1, large text and chart marks 3:1, measured per theme. Never colour alone (status has a word or symbol). Dynamic Type to AX5: hero numbers scale down, stat rows and chips stack. Charts expose per-bar values ("Mon, 3,214 steps") and an audio graph. The tracker switcher is one adjustable element. Every control has a label and a 44pt target.
+Text 4.5:1, large text and chart marks 3:1, measured per theme. Never colour alone (status has a word or symbol). Dynamic Type to AX5: hero numbers scale down, stat rows and chips stack. Charts expose per-bar values ("Mon, 3,214 steps") and an audio graph. The tracker page dots are one adjustable element. Every control has a label and a 44pt target.
 
 ## Never
 - Volt (or any canvas accent) on white, on glass over white, or as an app-wide tint.

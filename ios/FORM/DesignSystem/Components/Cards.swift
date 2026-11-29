@@ -23,7 +23,7 @@ struct PastelCard<Content: View>: View {
 
 extension View {
     /// A short celebration when `reached` turns true: a pastel banner at the top for a few
-    /// seconds, a medium haptic and a VoiceOver announcement. Fades under Reduce Motion.
+    /// seconds, the success haptic and a VoiceOver announcement. Fades under Reduce Motion.
     func goalCelebration(reached: Bool, title: String) -> some View {
         modifier(GoalCelebration(reached: reached, title: title))
     }
@@ -54,7 +54,10 @@ private struct GoalCelebration: ViewModifier {
                     .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
                     .padding(.horizontal, Space.gutter)
                     .padding(.top, Space.xs)
-                    .onTapGesture { isShowing = false }
+                    .onTapGesture {
+                        Haptics.tap()
+                        isShowing = false
+                    }
                     .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                     .accessibilityIdentifier("goal.celebration")
                 }
@@ -62,6 +65,7 @@ private struct GoalCelebration: ViewModifier {
             .animation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion), value: isShowing)
             .onChange(of: reached) { old, new in
                 guard !old, new else { return }
+                Haptics.success()
                 isShowing = true
                 tick += 1
                 AccessibilityNotification.Announcement(title).post()
@@ -72,7 +76,6 @@ private struct GoalCelebration: ViewModifier {
                 guard !Task.isCancelled else { return }
                 isShowing = false
             }
-            .sensoryFeedback(.impact(weight: .medium), trigger: tick)
     }
 }
 
@@ -132,7 +135,7 @@ struct SettingsRow<Accessory: View>: View {
     var body: some View {
         HStack(spacing: Space.s) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(tone.ink)
                 .frame(width: 28)
                 .accessibilityHidden(true)

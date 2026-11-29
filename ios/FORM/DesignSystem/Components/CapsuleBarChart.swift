@@ -50,7 +50,6 @@ struct CapsuleBarChart: View {
             xAxis
         }
         .onAppear { appeared = true }
-        .sensoryFeedback(.selection, trigger: selected)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(goal.map { "\(unit.capitalized) chart, goal \(format($0)) \(unit)" } ?? "\(unit.capitalized) chart")
         .accessibilityChartDescriptor(CapsuleChartDescriptor(values: values, labels: labels, unit: unit, format: format))
@@ -138,6 +137,7 @@ struct CapsuleBarChart: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard value != nil else { return }
+            Haptics.selection()
             withAnimation(Motion.tap) { selected = selected == index ? nil : index }
         }
         .zIndex(selected == index ? 1 : 0)

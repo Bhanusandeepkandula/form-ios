@@ -7,7 +7,8 @@ import FormCore
 /// The coach when it can reply. Layout: the canvas carries the hello (illustration,
 /// title, today's three numbers) and a white sheet rises with the conversation. The person's
 /// messages are accent bubbles; the coach's are ink text with native cards (CoachBlockViews).
-/// The composer (text, camera and photo) is pinned under the sheet and rides the keyboard.
+/// The composer (photo, text, send) is a bottom bar: above the tab bar with the keyboard down,
+/// directly above the keyboard when it is up.
 /// `.backend` talks to FORM's server (proposals included); `.direct` uses the person's own
 /// OpenAI key and gives advice only. A meal photo runs the scan and comes back as a meal card.
 struct CoachChatView: View {
@@ -26,12 +27,10 @@ struct CoachChatView: View {
     var mode: Mode = .backend
 
     @State private var draft = ""
-    @State private var sendCount = 0
     @State private var showCamera = false
     @State private var showLibrary = false
     @State private var pickerItem: PhotosPickerItem?
     @State private var reviewing: ReviewItem?
-    @State private var loggedCount = 0
     /// The newest message is on screen. Streaming text only follows the bottom while it is,
     /// so scrolling up to reread never gets yanked down; otherwise a jump button shows.
     @State private var atBottom = true
@@ -65,9 +64,14 @@ struct CoachChatView: View {
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: session.messages.isEmpty)
         .background(Palette.canvas.ignoresSafeArea())
         .tone(.canvas)
-        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
-        .sensoryFeedback(.impact(weight: .light), trigger: sendCount)
-        .sensoryFeedback(.success, trigger: loggedCount)
+        .bottomBar { composer }
+        // The bar sits on the white sheet (pre-iOS 26 `bottomBar` paints this tone behind it).
+        .tone(.panel)
+        // One haptic when a reply lands: a tap when it finishes, an error when it fails.
+        .onChange(of: session.messages.last?.status) { old, new in
+            guard old == .streaming else { return }
+            if new == .complete { Haptics.tap() } else if new == .failed { Haptics.error() }
+        }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker(onCapture: { data in
                 showCamera = false
@@ -87,13 +91,13 @@ struct CoachChatView: View {
             NavigationStack {
                 ScanReviewView(result: CoachPhotoScan.scanResult(from: item.meal), preview: nil, onSave: { meal in
                     ScanHost.live(model: model, context: context).save(meal)
+                    Haptics.success()
                     reviewing = nil
-                    loggedCount += 1
                 }, onRetake: { reviewing = nil })
                 .navigationTitle("Review meal")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { reviewing = nil } }
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { Haptics.tap(); reviewing = nil } }
                 }
             }
             .formSheetStyle()
@@ -132,7 +136,7 @@ struct CoachChatView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
                     if session.messages.isEmpty {
-                        PromptGrid(prompts: CoachPrompt.all) { send($0.text) }
+                        PromptGrid(prompts: CoachPrompt.all) { Haptics.selection(); send($0.text) }
                     } else {
                         transcript
                     }
@@ -172,7 +176,7 @@ struct CoachChatView: View {
             .onChange(of: composerFocused) { _, focused in if focused { scrollToBottom(proxy) } }
             .overlay(alignment: .bottom) {
                 if !atBottom && !session.messages.isEmpty {
-                    jumpToBottomButton { scrollToBottom(proxy) }
+                    jumpToBottomButton { Haptics.tap(); scrollToBottom(proxy) }
                         .padding(.bottom, Space.s)
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6)))
                 }
@@ -245,10 +249,10 @@ struct CoachChatView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: Space.xs) {
             Menu {
-                Button("Take a photo", systemImage: "camera") { showCamera = true }
+                Button("Take a photo", systemImage: "camera") { Haptics.tap(); showCamera = true }
                     .disabled(!CameraPicker.isAvailable)
                     .accessibilityIdentifier("coach.attach.camera")
-                Button("Choose a photo", systemImage: "photo.on.rectangle") { showLibrary = true }
+                Button("Choose a photo", systemImage: "photo.on.rectangle") { Haptics.tap(); showLibrary = true }
                     .accessibilityIdentifier("coach.attach.library")
             } label: {
                 Label("Add a meal photo", systemImage: "camera.fill")
@@ -269,7 +273,11 @@ struct CoachChatView: View {
                     .lineLimit(1...5)
                     .focused($composerFocused)
                     .submitLabel(.send)
-                    .onSubmit { send(draft) }
+                    .onSubmit {
+                        guard canSend else { return }
+                        Haptics.press()
+                        send(draft)
+                    }
                     .foregroundStyle(Palette.ink)
                     .padding(.leading, Space.m)
                     .padding(.vertical, Space.s - 1)
@@ -280,11 +288,8 @@ struct CoachChatView: View {
             .frame(minHeight: Size.minTouch)
             .background(RoundedRectangle(cornerRadius: Size.minTouch / 2, style: .continuous).fill(Palette.elevated))
         }
-        .padding(.horizontal, Space.gutter)
-        .padding(.vertical, Space.xs)
+        .padding(.top, Space.xs)
         .readableWidth()
-        .frame(maxWidth: .infinity)
-        .background(Palette.surface.ignoresSafeArea(edges: .bottom))
         .tone(.panel)
         .tint(Palette.panelAccent)
     }
@@ -297,6 +302,7 @@ struct CoachChatView: View {
         let streaming = session.isStreaming
         let enabled = streaming || canSend
         return Button {
+            Haptics.press()
             if streaming { session.cancel() } else { send(draft) }
         } label: {
             Label(streaming ? "Stop reply" : "Send", systemImage: streaming ? "stop.fill" : "arrow.up")
@@ -323,7 +329,6 @@ struct CoachChatView: View {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !session.isStreaming else { return }
         draft = ""
-        sendCount += 1
         switch mode {
         case .backend:
             let lite = ai.openAI.isLite
@@ -351,7 +356,6 @@ struct CoachChatView: View {
     }
 
     private func scan(_ photo: Data) {
-        sendCount += 1
         let services = ai
         session.scanPhoto(photo) { try await services.scanMealPhoto($0) }
     }
@@ -550,7 +554,10 @@ private struct MessageRow: View {
     }
 
     private var retryButton: some View {
-        Button(action: onRetry) {
+        Button {
+            Haptics.tap()
+            onRetry()
+        } label: {
             Label("Try again", systemImage: "arrow.clockwise")
                 .textStyle(.callout)
                 .foregroundStyle(Palette.panelAccent)
@@ -562,12 +569,16 @@ private struct MessageRow: View {
         .accessibilityIdentifier("coach.retry")
     }
 
+    /// The Accept button plays the press; success once the change is applied, error if it is not.
     private func accept(_ id: String) {
         Task {
             let outcome = await ai.acceptProposal(id)
             if case .accepted(let proposal, let plan) = outcome {
                 let report = host.applyProposal(proposal, plan)
                 ai.coach.setStatus(id, .accepted, note: report.note)
+                Haptics.success()
+            } else {
+                Haptics.error()
             }
         }
     }
@@ -603,7 +614,10 @@ private struct MessageMenu: View {
     let text: String
 
     var body: some View {
-        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+        Button("Copy", systemImage: "doc.on.doc") {
+            Haptics.tap()
+            UIPasteboard.general.string = text
+        }
         ShareLink(item: text) { Label("Share", systemImage: "square.and.arrow.up") }
     }
 }
@@ -666,7 +680,6 @@ private struct ReplyActions: View {
                     .frame(width: Size.minTouch, height: Size.minTouch)
                     .contentShape(Rectangle())
             }
-            .sensoryFeedback(.success, trigger: copied) { _, new in new }
             .accessibilityIdentifier("coach.copy")
 
             ShareLink(item: text) {
@@ -675,6 +688,7 @@ private struct ReplyActions: View {
                     .frame(width: Size.minTouch, height: Size.minTouch)
                     .contentShape(Rectangle())
             }
+            .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
             .accessibilityIdentifier("coach.share")
         }
         .buttonStyle(.plain)
@@ -691,6 +705,7 @@ private struct ReplyActions: View {
     }
 
     private func copy() {
+        Haptics.tap()
         UIPasteboard.general.string = text
         copied = true
     }
@@ -710,7 +725,7 @@ private struct DayDivider: View {
 
     var body: some View {
         Text(title)
-            .textStyle(.caption)
+            .textStyle(.footnote)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, Space.xxs)

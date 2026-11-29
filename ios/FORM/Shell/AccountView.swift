@@ -84,7 +84,10 @@ struct AccountView: View {
                         Form {
                             Section {
                                 LabeledContent("Status", value: "Signed in")
-                                Button("Sign out", role: .destructive) { Task { await ai.auth.signOut() } }
+                                Button("Sign out", role: .destructive) {
+                                    Haptics.warning()
+                                    Task { await ai.auth.signOut() }
+                                }
                                     .accessibilityIdentifier("profile.signOut")
                             } footer: {
                                 Text("Signing out keeps your logs on this iPhone.")
@@ -122,7 +125,12 @@ extension View {
     /// A Done button in the sheet's toolbar.
     func youDoneButton(_ action: @escaping @MainActor () -> Void) -> some View {
         toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done", action: action) }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") {
+                    Haptics.press()
+                    action()
+                }
+            }
         }
     }
 }
@@ -262,14 +270,30 @@ struct EditProfileSheet: View {
                 Text("These keep your plan safe. They stay on this iPhone unless you share your profile.")
             }
         }
+        // Picks and switches: one selection haptic per change.
+        .onChange(of: draft.sex) { Haptics.selection() }
+        .onChange(of: draft.activity) { Haptics.selection() }
+        .onChange(of: draft.diet) { Haptics.selection() }
+        .onChange(of: draft.clearance) { Haptics.selection() }
+        .onChange(of: draft.kidney) { Haptics.selection() }
+        .onChange(of: draft.isPregnantOrBreastfeeding) { Haptics.selection() }
+        .onChange(of: draft.hasEatingDisorderHistory) { Haptics.selection() }
         .scrollDismissesKeyboard(.interactively)
         .keyboardDoneButton()
         .navigationTitle("Edit profile")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") {
+                    Haptics.tap()
+                    dismiss()
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }
+                Button("Save") {
+                    Haptics.press()
+                    save()
+                }
                     .accessibilityIdentifier("profile.edit.save")
             }
         }
@@ -297,7 +321,11 @@ private struct GoalsSheet: View {
             if let plan = model.plan, let profile = model.profile, !plan.milestones.isEmpty {
                 Section {
                     Picker("First milestone", selection: Binding(get: { profile.milestonePercent },
-                                                                 set: { v in model.update { $0.milestonePercent = v } })) {
+                                                                 set: { v in
+                                                                     guard v != profile.milestonePercent else { return }
+                                                                     Haptics.selection()
+                                                                     model.update { $0.milestonePercent = v }
+                                                                 })) {
                         ForEach(plan.milestones) { m in
                             Text("\(Format.number(m.percent, decimals: m.percent.rounded() == m.percent ? 0 : 1)) %, \(AccountFormat.weight(m.targetKg, metric: profile.prefersMetric))")
                                 .tag(m.percent)

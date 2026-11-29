@@ -2,11 +2,11 @@ import SwiftUI
 import FormCore
 
 /// The Today tab: a horizontal pager of the five tracker pages. The page in view, the tracker
-/// switcher and deep links all share `TrackerSelection`, so a swipe, a tap or a link moves the
+/// page dots and deep links all share `TrackerSelection`, so a swipe, a tap or a link moves the
 /// same state. Each page keeps its own vertical scroll and overscroll.
 ///
 /// The scroll view owns `page` and is the only thing that writes it during a swipe. A swipe is
-/// committed to `selection` once the pager comes to rest; a switcher tap or deep link changes
+/// committed to `selection` once the pager comes to rest; a page-dot tap or deep link changes
 /// `selection` and the pager scrolls there with one animation. Nothing writes back mid-gesture.
 struct TodayView: View {
     @Environment(TrackerSelection.self) private var selection
@@ -32,7 +32,6 @@ struct TodayView: View {
             .onScrollPhaseChange { _, phase in
                 if phase == .idle { settle() }
             }
-            .sensoryFeedback(.selection, trigger: selection.settled)
             .onChange(of: selection.current, initial: true) { _, tracker in
                 guard page != tracker else { return }
                 if page == nil || reduceMotion {
@@ -67,10 +66,15 @@ struct TodayView: View {
         }
     }
 
-    /// The pager has stopped: the page it rests on becomes the selection.
+    /// The pager has stopped: the page it rests on becomes the selection. A swipe to a new page
+    /// plays the one selection haptic here; a page-dot tap already played it, and deep links
+    /// play none.
     private func settle() {
         guard let page else { return }
-        if selection.current != page { selection.current = page }
+        if selection.current != page {
+            Haptics.selection()
+            selection.current = page
+        }
         selection.settled = page
     }
 

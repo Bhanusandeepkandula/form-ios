@@ -59,6 +59,36 @@ in ink2) with thin vertical rules. White sheet: ONE `numeralLarge` number with u
 `subheadline` label, the action pill, then ONE content block (stats row or slider). Tracker
 switching uses small page dots, not an icon row.
 
+Detail (`DesignSystem/Components/Tracker.swift`, API in `DS_API.md` section 4):
+
+| Part | Spec |
+|---|---|
+| Top bar | `PeriodPill` (glass capsule, `headline`, selection haptic on change) left; page dots centre (7pt, current one a 17pt ink capsule, others `tone.hairline`; tap = `Haptics.selection()`; one adjustable VoiceOver element `tracker.switcher`); one 48pt round glass button right (tap haptic). |
+| Hero | Gets 60% of the visible height (status bar to tab bar), so the sheet starts near 60% of the screen. A flexible hero (`.frame(maxHeight: .infinity)`) takes the free height; a fixed one sits at the foot, above the chips. Grows past 60% at accessibility sizes instead of clipping. |
+| Hero chips | `HeroChips`, first 3 only, 1pt `tone.hairline` rules, symbol in the canvas accent, value `numeralMedium` ink, label `caption` ink2. A chip with an `action` is a button (tap haptic). Stacks at accessibility sizes. |
+| Sheet headline | `TrackerHeadline`: `numeralLarge` + unit, `subheadline` label in ink2, action pill on the right: light glass, 1pt hairline, ink `headline` text, 44pt tall, press haptic. `.stop` (End walk) uses the attention colour for text and hairline. |
+| Content block | ONE of: `TrackerStats` (up to 3, `numeralMedium` value, `caption` ink2 label, all one size) or a slider. Nothing else above the fold. |
+| Extras | `extras:` builder, below the fold (the sheet fills the rest of the first screen). Cards, lists, reminders rows, banners. Prefer moving them into the summary or trends sheet. |
+| Bottom | The white sheet runs behind the native tab bar to the bottom edge. No bottom padding for a floating pill; the tab bar's safe area keeps content clear. |
+
+Text on a tracker page: `numeralHero` (only if the hero is a number), `numeralLarge`, `numeralMedium`,
+`headline` (pill), `subheadline`, `caption`. Weights: Bold numerals, SemiBold values and pill, Regular labels.
+
+### Water before/after
+
+Before (`779ad3f5-image.png`): tracker icon row on top, a small tumbler, a "Handle tumbler >" link,
+"18" and "%" in two weights and colours, an "of 4.0 L" chip, a heavy cobalt Add, three stats in
+three sizes ("9:40 AM" larger than the others), a mint "Log 3 days" card, a "Today" list with
+Summary and Undo, and a Reminders row, all on the main page.
+
+After: top bar = page dots and one round glass button (opens Today's summary). Bottle on the left
+at 45% of the width (tap: add a whole bottle or change it), percent on the right in one weight
+("%" a size smaller, same colour) over "Completed". Chips: Daily goal (tap to change), Consumed,
+Streak. Sheet: the next drink's amount (`numeralLarge`), "Next drink", a light glass "+ Add", the
+capsule slider. Today's drinks with Undo, the insight cards, Reminders and Trends moved to the
+summary sheet. Haptics: Add = press, logged = success, undo and delete = warning, slider = selection
+per step, bottle choice = selection.
+
 ## 4. Navigation
 
 Native `TabView` only (no custom pill): Today, Overview, Recipes, You, with FILLED SF Symbols.

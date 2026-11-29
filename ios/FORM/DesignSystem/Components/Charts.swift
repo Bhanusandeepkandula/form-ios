@@ -59,7 +59,8 @@ struct HairlineHistogram: View {
             }
         }
         .chartXSelection(value: $selection)
-        .sensoryFeedback(.selection, trigger: selection)
+        // One tick per data point reached while scrubbing, not per pixel.
+        .onChange(of: selected?.date) { _, date in if date != nil { Haptics.selection() } }
         .frame(minHeight: 180, maxHeight: 260)
     }
 }
@@ -155,7 +156,7 @@ struct WeightTrendChart: View {
             }
         }
         .chartXSelection(value: $selection)
-        .sensoryFeedback(.selection, trigger: selection)
+        .onChange(of: selectedAverage?.date) { _, date in if date != nil { Haptics.selection() } }
         .frame(minHeight: 220, maxHeight: 320)
         .accessibilityChartDescriptor(WeightChartDescriptor(points: movingAverage))
     }

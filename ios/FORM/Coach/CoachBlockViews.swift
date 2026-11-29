@@ -54,7 +54,6 @@ private struct CoachRecipeCard: View {
     let recipe: RecipeDraft
     let index: Int
     @State private var confirming = false
-    @State private var saves = 0
 
     private var isSaved: Bool { own.contains { $0.isDemo == model.isDemo && $0.name == recipe.name } }
 
@@ -66,14 +65,13 @@ private struct CoachRecipeCard: View {
     var body: some View {
         RecipeDraftCard(draft: recipe, pastel: .pistachio, conflict: conflict, actionTitle: "Save to recipes", isDone: isSaved,
                         identifier: "coach.recipe.\(index)") { confirming = true }
-            .sensoryFeedback(.success, trigger: saves)
             .confirmationDialog("Save \(recipe.name) to your recipes?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Save to recipes") {
                     RecipeBook.save(recipe, source: .coach, isDemo: model.isDemo, context: context)
-                    saves += 1
+                    Haptics.success()
                 }
                 .accessibilityIdentifier("coach.recipe.confirm")
-                Button("Not now", role: .cancel) {}
+                Button("Not now", role: .cancel) { Haptics.tap() }
             } message: {
                 Text("It goes in Recipes under My recipes. The numbers are the coach's estimate.")
             }
@@ -115,7 +113,7 @@ private struct CoachMetricCard: View {
                 Spacer(minLength: Space.xs)
                 if let provenance = metric.provenance { ProvenanceTag(provenance: provenance) }
             }
-            Numeral(value: value, unit: metric.unit, style: .numeralLarge)
+            Numeral(value: value, unit: metric.unit, style: .numeralMedium)
                 .contentTransition(.numericText())
             if let goal = metric.goal, let current = metric.value, goal > 0 {
                 ProgressView(value: min(current, goal), total: goal)
@@ -226,7 +224,7 @@ private struct CoachMealCard: View {
             }
             HStack(spacing: Space.xs) {
                 ProvenanceTag(provenance: .estimated)
-                if let confidence { Text(confidence).textStyle(.caption).foregroundStyle(.secondary) }
+                if let confidence { Text(confidence).textStyle(.footnote).foregroundStyle(.secondary) }
             }
             if !meal.items.isEmpty {
                 VStack(alignment: .leading, spacing: Space.xxs) {
@@ -366,7 +364,6 @@ private struct CoachActionButton: View {
     @State private var confirming = false
     @State private var done: String?
     @State private var undo: (@MainActor () -> Void)?
-    @State private var performed = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xxs) {
@@ -378,6 +375,7 @@ private struct CoachActionButton: View {
                     Label(done, systemImage: "checkmark.circle.fill").textStyle(.footnote).foregroundStyle(Palette.success)
                     if let undo {
                         Button("Undo") {
+                            Haptics.warning()
                             undo()
                             self.undo = nil
                             self.done = nil
@@ -389,16 +387,15 @@ private struct CoachActionButton: View {
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: performed)
         .confirmationDialog(CoachActionRunner.question(action), isPresented: $confirming, titleVisibility: .visible) {
             Button(CoachActionRunner.confirmTitle(action)) {
                 let outcome = CoachActionRunner.perform(action, model: model, context: context)
+                Haptics.success()
                 done = outcome.note
                 undo = outcome.undo
-                performed += 1
             }
             .accessibilityIdentifier("coach.action.confirm")
-            Button("Not now", role: .cancel) {}
+            Button("Not now", role: .cancel) { Haptics.tap() }
         }
     }
 }

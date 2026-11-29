@@ -17,7 +17,10 @@ struct ProposalCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Button { showDetails = true } label: {
+            Button {
+                Haptics.tap()
+                showDetails = true
+            } label: {
                 HStack(alignment: .top, spacing: Space.s) {
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         Text(title)
@@ -54,7 +57,10 @@ struct ProposalCardView: View {
                 }
                 HStack(spacing: Space.xs) {
                     ProposalAcceptButton(action: onAccept)
-                    Button("Not now", action: onReject)
+                    Button("Not now") {
+                        Haptics.tap()
+                        onReject()
+                    }
                         .textStyle(.callout)
                         .foregroundStyle(.primary)
                         .padding(.horizontal, Space.s)
@@ -65,7 +71,7 @@ struct ProposalCardView: View {
                     Spacer(minLength: 0)
                     if let expires = proposal.expiresAt {
                         Text("Expires \(expires.formatted(.relative(presentation: .named)))")
-                            .textStyle(.caption)
+                            .textStyle(.footnote)
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -85,7 +91,6 @@ struct ProposalCardView: View {
             ProposalDetailSheet(record: record, onAccept: onAccept, onReject: onReject)
                 .formSheet(detents: [.medium, .large])
         }
-        .sensoryFeedback(.success, trigger: status == .accepted)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("coach.proposal")
     }
@@ -96,7 +101,10 @@ private struct ProposalAcceptButton: View {
     let action: @MainActor () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.press()
+            action()
+        } label: {
             Text("Accept")
                 .textStyle(.headline)
                 .foregroundStyle(Palette.onPanelAccent)
@@ -125,7 +133,6 @@ struct ProposalChangeLine: View {
                     .foregroundStyle(.secondary)
             }
             Text(ProposalFormat.value(change.to, field: change.field))
-                .fontWeight(.semibold)
                 .foregroundStyle(.primary)
             if more > 0 {
                 Text("+\(more)").foregroundStyle(.tertiary)
@@ -167,7 +174,7 @@ private struct ProposalDetailSheet: View {
                         .accessibilityAddTraits(.isHeader)
                     if let reason = proposal.reason, !reason.isEmpty {
                         Text(reason)
-                            .textStyle(.body)
+                            .textStyle(.subheadline)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -195,7 +202,12 @@ private struct ProposalDetailSheet: View {
             .navigationTitle("Suggestion")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        Haptics.press()
+                        dismiss()
+                    }
+                }
             }
             .safeAreaInset(edge: .bottom) {
                 if status == .pending, let onAccept, let onReject {
@@ -244,7 +256,8 @@ struct ProposalDiffRow: View {
                     .accessibilityHidden(true)
             }
             Text(ProposalFormat.value(change.to, field: change.field))
-                .textStyle(TextStyle(textStyle: .body, weight: .semibold, design: .rounded, monospacedDigits: true))
+                .textStyle(.headline)
+                .monospacedDigit()
                 .foregroundStyle(tone.ink)
             if ProposalFormat.isEstimate(change.field) {
                 ProvenanceTag(provenance: .estimated)

@@ -82,12 +82,11 @@ struct OpenAIKeyEntry: View {
                     .accessibilityIdentifier("openai.key.saveUnchecked")
             }
         }
-        .sensoryFeedback(.success, trigger: ai.openAI.hasKey) { _, new in new }
-        .sensoryFeedback(.error, trigger: state) { _, new in if case .problem = new { true } else { false } }
         .animation(Motion.number, value: state)
     }
 
     private func paste() {
+        Haptics.tap()
         guard let string = UIPasteboard.general.string else { return }
         draft = OpenAIKeyFormat.normalize(string)
         state = .idle
@@ -96,6 +95,7 @@ struct OpenAIKeyEntry: View {
     private func verify(saveIfUnchecked: Bool = false) {
         let key = OpenAIKeyFormat.normalize(draft)
         if let problem = OpenAIKeyFormat.problem(key) {
+            Haptics.error()
             state = .problem(OpenAIKeyFormat.message(for: problem))
             return
         }
@@ -107,6 +107,7 @@ struct OpenAIKeyEntry: View {
             case .valid:
                 saved()
             case .rejected:
+                Haptics.error()
                 state = .problem("OpenAI didn't accept this key.")
             case .unknown(let failure):
                 if saveIfUnchecked { saved() } else { state = .unchecked(failure.userMessage) }
@@ -115,6 +116,7 @@ struct OpenAIKeyEntry: View {
     }
 
     private func saved() {
+        Haptics.success()
         draft = ""
         state = .idle
         onSaved?()
@@ -165,7 +167,10 @@ struct KeyStorageNote: View {
     @State private var showDetails = false
 
     var body: some View {
-        Button { showDetails = true } label: {
+        Button {
+            Haptics.tap()
+            showDetails = true
+        } label: {
             Label("Stored only in this iPhone's Keychain", systemImage: "lock.fill")
                 .textStyle(.footnote)
                 .foregroundStyle(tone.accent)
@@ -218,6 +223,7 @@ struct CoachKeySetupView: View {
                     .frame(minHeight: Size.minTouch)
                     .contentShape(Rectangle())
             }
+            .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
             .accessibilityHint("Opens OpenAI's API keys page")
             .accessibilityIdentifier("openai.key.getKey")
         }
@@ -242,7 +248,8 @@ struct OpenAIKeySettingsView: View {
                         SymbolTile(symbol: "key.fill", size: 34)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(keys.maskedKey ?? "sk-…")
-                                .font(.body.monospaced())
+                                .textStyle(.body)
+                                .monospaced()
                                 .accessibilityLabel("Key ending in \(String((keys.maskedKey ?? "").suffix(4)))")
                             OpenAIKeyStatusLabel(status: keys.status)
                         }
@@ -252,20 +259,32 @@ struct OpenAIKeySettingsView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("openai.key.saved")
                     if let checkMessage {
-                        Text(checkMessage).font(.footnote).foregroundStyle(.secondary)
+                        Text(checkMessage).textStyle(.footnote).foregroundStyle(.secondary)
                     }
-                    Button { recheck() } label: { Label("Check again", systemImage: "arrow.clockwise") }
+                    Button {
+                        Haptics.tap()
+                        recheck()
+                    } label: { Label("Check again", systemImage: "arrow.clockwise") }
                         .disabled(checking)
                         .accessibilityIdentifier("openai.key.recheck")
-                    Button { replacing = true } label: { Label("Replace key", systemImage: "arrow.triangle.2.circlepath") }
+                    Button {
+                        Haptics.tap()
+                        replacing = true
+                    } label: { Label("Replace key", systemImage: "arrow.triangle.2.circlepath") }
                         .accessibilityIdentifier("openai.key.replace")
-                    Button(role: .destructive) { confirmRemove = true } label: { Label("Remove key", systemImage: "trash") }
+                    Button(role: .destructive) {
+                        Haptics.tap()
+                        confirmRemove = true
+                    } label: { Label("Remove key", systemImage: "trash") }
                         .accessibilityIdentifier("openai.key.remove")
                 } else {
                     OpenAIKeyEntry(onSaved: { replacing = false })
                         .padding(.vertical, Space.xs)
                     if replacing {
-                        Button("Keep current key") { replacing = false }
+                        Button("Keep current key") {
+                            Haptics.tap()
+                            replacing = false
+                        }
                     }
                 }
             } header: {
@@ -275,7 +294,11 @@ struct OpenAIKeySettingsView: View {
             }
 
             Section {
-                Picker("Coach model", selection: Binding(get: { keys.modelID }, set: { keys.setModel($0) })) {
+                Picker("Coach model", selection: Binding(get: { keys.modelID }, set: { id in
+                    guard id != keys.modelID else { return }
+                    Haptics.selection()
+                    keys.setModel(id)
+                })) {
                     ForEach(OpenAIModelChoice.options) { option in
                         Text(option.title).tag(option.id)
                     }
@@ -291,7 +314,10 @@ struct OpenAIKeySettingsView: View {
             if ai.isConfigured {
                 Section {
                     Toggle("Use my key instead of FORM's server",
-                           isOn: Binding(get: { keys.preferDirect }, set: { keys.setPreferDirect($0) }))
+                           isOn: Binding(get: { keys.preferDirect }, set: { on in
+                               Haptics.selection()
+                               keys.setPreferDirect(on)
+                           }))
                         .accessibilityIdentifier("openai.preferDirect")
                 } footer: {
                     Text("With your key the coach gives advice only. Plan suggestions need FORM's server.")
@@ -304,13 +330,16 @@ struct OpenAIKeySettingsView: View {
             } header: {
                 Text("Privacy")
             }
-            .font(.callout)
+            .textStyle(.subheadline)
         }
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("OpenAI API key")
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Remove your key?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove key", role: .destructive) { ai.removeOpenAIKey() }
+            Button("Remove key", role: .destructive) {
+                Haptics.warning()
+                ai.removeOpenAIKey()
+            }
                 .accessibilityIdentifier("openai.key.remove.confirm")
         } message: {
             Text("The coach stops until you add a key again.")

@@ -103,32 +103,43 @@ enum TrackerPeriod: String, CaseIterable, Identifiable, Sendable { case day, wee
 @MainActor @Observable final class TrackerSelection { var current: Tracker = .steps; init() }
 // MainTabView puts it in the environment: read with `@Environment(TrackerSelection.self) private var selection`.
 
-struct TrackerPage<Hero: View, Sheet: View>: View {
+struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     init(tracker: Tracker,
          period: Binding<TrackerPeriod>? = nil,
          onTrends: (@MainActor () -> Void)? = nil,
          @ViewBuilder hero: () -> Hero,
-         @ViewBuilder sheet: () -> Sheet)
+         @ViewBuilder sheet: () -> Sheet,
+         @ViewBuilder extras: () -> Extras)      // below the fold
 }
-struct TrackerAction { init(title: String, systemImage: String, accessibilityID: String, perform: @escaping @MainActor () -> Void) }
+extension TrackerPage where Extras == EmptyView {
+    init(tracker:period:onTrends:hero:sheet:)      // unchanged v4 call sites keep compiling
+}
+struct TrackerAction { init(title: String, systemImage: String, accessibilityID: String, emphasis: ActionEmphasis = .accent,
+                            perform: @escaping @MainActor () -> Void) }
 struct TrackerHeadline: View {
     init(value: String, unit: String? = nil, label: String, provenance: Provenance? = nil, action: TrackerAction? = nil)
 }
 struct TrackerStatItem: Identifiable, Sendable { let id: String; init(value: String, unit: String? = nil, label: String) }
 struct TrackerStats: View { init(_ items: [TrackerStatItem]) }
-struct HeroChip: Identifiable, Sendable { let id: String; init(symbol: String, value: String, label: String) }
-struct HeroChips: View { init(_ chips: [HeroChip]) }
+struct HeroChip: Identifiable {          // no longer Sendable (it can hold an action)
+    let id: String
+    init(symbol: String, value: String, label: String,
+         accessibilityID: String? = nil, action: (@MainActor () -> Void)? = nil)   // with an action the chip is a button (tap haptic)
+}
+struct HeroChips: View { init(_ chips: [HeroChip]) }   // shows the first three
 struct CapsuleBarChart: View {
     init(values: [Double?], labels: [String], highlightIndex: Int? = nil, goal: Double? = nil,
          unit: String, format: @escaping @Sendable (Double) -> String)
 }
 ```
 
-What `TrackerPage` does for you: the canvas (night + dusk glow for Sleep), the top bar (period pill menu if `period` is non-nil, tracker switcher bound to `TrackerSelection`, round glass trends button if `onTrends` is non-nil), sets `.tone(tracker.tone)` on the hero and `.tone(.panel)` on the sheet, the white sheet with 40pt top corners that extends below the content (so overscroll shows white), `funFactFooter(tracker.funFactTopic)`, `.scrollDismissesKeyboard(.interactively)`, tap-to-dismiss, readable width, hides the navigation bar, and goes two columns (hero left, sheet right) when the page is 700pt or wider. Put it inside the pager; push detail screens with a `NavigationStack` owned by `TodayView`.
+Anatomy (docs/revamp/HIERARCHY.md section 3): `hero` gets about 60% of the visible height. Put the chart (or bottle) first with `.frame(maxHeight: .infinity)` so it takes the free height, then `HeroChips` (up to 3). `sheet` holds `TrackerHeadline` and ONE content block (`TrackerStats` or a slider), nothing else; the sheet fills the rest of the first screen. Cards, lists, rows and banners go in `extras` (below the fold) or into the trends/summary sheet.
+
+What `TrackerPage` does for you: the canvas (night + dusk glow for Sleep), the top bar (period pill menu if `period` is non-nil, small page dots bound to `TrackerSelection`, one round glass button if `onTrends` is non-nil, with a tap haptic), sets `.tone(tracker.tone)` on the hero and `.tone(.panel)` on the sheet, the white sheet with 40pt top corners that runs to the bottom edge behind the native tab bar (no bottom padding of your own; the tab bar sets the safe area), `funFactFooter(tracker.funFactTopic)`, `.scrollDismissesKeyboard(.interactively)`, tap-to-dismiss, readable width, hides the navigation bar, and goes two columns (hero left, sheet right) when the page is 700pt or wider. Put it inside the pager; push detail screens with a `NavigationStack` owned by `TodayView`.
 
 `CapsuleBarChart`: `nil` values draw as a short dashed stub ("no data", never zero). Past bars use `tone.track` (measured 3:1 minimum), the `highlightIndex` bar uses white on canvas / `nightAccent` on night (`tone.ink` / `tone.accent`), the optional `goal` draws a dashed line with its label. Tap a bar to show its value. VoiceOver reads each bar ("Mon, 3,214 steps") and the chart has an audio graph (`accessibilityChartDescriptor`). Works on the canvas, night and panel tones.
 
-Accessibility identifiers set by the DS: `tracker.period`, `tracker.switcher` (one adjustable element: swipe up/down to change tracker; its five buttons are not separate accessibility elements), `tracker.trends`, `tracker.headline`, the `accessibilityID` you pass in `TrackerAction`, `keyboard.done`.
+Accessibility identifiers set by the DS: `tracker.period`, `tracker.switcher` (the page dots: one adjustable element, swipe up/down to change tracker; its five dots `tracker.switcher.<tracker>` are not separate accessibility elements), `tracker.trends`, `tracker.headline`, the `accessibilityID` you pass in `TrackerAction`, `keyboard.done`.
 
 ### Example: Steps page
 ```swift
@@ -146,6 +157,7 @@ struct StepsTrackerPage: View {
                             goal: 10_000,
                             unit: "steps",
                             format: { Format.compact($0) })
+                .frame(maxHeight: .infinity)
             HeroChips([HeroChip(symbol: "flag.fill", value: "10,000", label: "Daily goal"),
                        HeroChip(symbol: "percent", value: "7%", label: "Completed")])
         } sheet: {
@@ -154,6 +166,7 @@ struct StepsTrackerPage: View {
             TrackerStats([TrackerStatItem(value: "0.3", unit: "km", label: "Distance"),
                           TrackerStatItem(value: "24", unit: "kcal", label: "Calories"),
                           TrackerStatItem(value: "0", label: "Floors")])
+        } extras: {
             PastelCard(.lemon) {
                 Text("Your best day this week was Friday").textStyle(.headline)
                 Text("7,214 steps, 2,000 above your average").textStyle(.footnote).foregroundStyle(.secondary)
@@ -202,10 +215,10 @@ extension View {
     func prominentGlassButtonStyle() -> some View              // .glassProminent on iOS 26+, .borderedProminent before
     func glassButtonStyle() -> some View                        // .glass on iOS 26+, .bordered before
     func stepperFeedback(_ value: some Comparable) -> some View // .increase / .decrease haptic, put right after a Stepper
-    func goalCelebration(reached: Bool, title: String) -> some View  // lemon banner + medium impact + VoiceOver when `reached` turns true
+    func goalCelebration(reached: Bool, title: String) -> some View  // lemon banner + success haptic + VoiceOver when `reached` turns true
 }
 ```
-Buttons: `enum ActionEmphasis { case accent, stop }` with `fill(_ tone:)` and `text(_ tone:, in: EnvironmentValues)` (stop text is white or ink, whichever contrasts more with `tone.attention`). `PrimaryButton(title:systemImage:emphasis:isEnabled:action:)` and `TrackerAction(title:systemImage:accessibilityID:emphasis: = .accent, perform:)`. The page-change `.selection` haptic lives in `TodayView` (fired when `TrackerSelection.settled` changes), not in the switcher.
+Buttons: `enum ActionEmphasis { case accent, stop }` with `fill(_ tone:)` and `text(_ tone:, in: EnvironmentValues)` (stop text is white or ink, whichever contrasts more with `tone.attention`). `PrimaryButton(title:systemImage:emphasis:isEnabled:action:)` and `TrackerAction(title:systemImage:accessibilityID:emphasis: = .accent, perform:)`. `TrackerHeadline`'s pill is light glass with a hairline and ink text (`.stop`: attention text and hairline) and plays `Haptics.press()`. A page-dot tap plays `Haptics.selection()`; a swipe plays it once in `TodayView` when the pager settles on a new page.
 
 Trends: `TrendsSheet(tracker: Tracker, period: TrendPeriod = .week)` opens from each tracker page's trends button (`onTrends`). It sets its own sheet chrome; do not add `.formSheetStyle()`.
 `funFactFooter` sets `.scrollBounceBehavior(.always)`, measures bottom overscroll with `onScrollGeometryChange`, fades/scales one fact in under the content, light haptic at 56pt, advances to the next fact after each full reveal (index stored per topic in `UserDefaults`, key `form.funFact.<topic>`). `ScreenScroll` applies `.funFactFooter(.general)` unless you pass a topic: `ScreenScroll(funFact: .you) { summary } content: { ... }` (`funFact` defaults to `.general`; `ScreenScroll { } content: { }` still compiles). `ScreenScroll` also centres its content at 680pt and dismisses the keyboard interactively.

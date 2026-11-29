@@ -101,7 +101,7 @@ struct TrendsSheet: View {
             HStack(spacing: Space.xs) {
                 Text(phrase(period)).textStyle(.title).lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.headline)
                     .accessibilityHidden(true)
             }
             .foregroundStyle(tone.ink)
@@ -174,12 +174,20 @@ struct TrendsSheet: View {
         let shown = figure.value.map(m.format)
         let estimated = m.estimatedDays.contains { $0 >= interval.start && $0 < interval.end }
         let label = period == .day ? (m.dayLabel ?? m.label) : m.label
+        // Walking speed: the slowest to fastest day, with the period's average beside it.
+        if m.showsRange, period != .day, let low = figure.low, let high = figure.high {
+            let lo = m.format(low), hi = m.format(high), mean = figure.dailyAverage.map(m.format)
+            return TrendRow(id: m.id, symbol: m.symbol, label: "\(m.label) range",
+                            value: lo.value == hi.value ? hi.value : "\(lo.value) to \(hi.value)", unit: hi.unit,
+                            side: mean?.value, sideUnit: mean?.unit, sideLabel: m.averageLabel,
+                            provenance: estimated ? .estimated : nil)
+        }
         // An average over the period would repeat the big number, so averaged metrics show how
         // many days it rests on instead.
         if m.kind == .mean, period != .day {
             return TrendRow(id: m.id, symbol: m.symbol, label: label, value: shown?.value, unit: shown?.unit,
                             side: figure.days > 0 ? "\(figure.days)" : nil, sideUnit: nil,
-                            sideLabel: tracker == .sleep ? "Nights" : "Days with data",
+                            sideLabel: tracker == .sleep || m.id == "sleep" ? "Nights" : "Days with data",
                             provenance: estimated ? .estimated : nil)
         }
         let average = TrendsReport.figure(m.daily, kind: m.kind, in: baseline).dailyAverage.map(m.format)
@@ -261,18 +269,18 @@ private struct TrendRowView: View {
                 Numeral(value: row.value ?? Format.missing, unit: row.value == nil ? nil : row.unit, style: .numeralLarge)
                 HStack(spacing: Space.xs) {
                     Image(systemName: row.symbol)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.subheadline)
                         .foregroundStyle(tone.accent)
                         .accessibilityHidden(true)
-                    Text(row.label).textStyle(.body).foregroundStyle(tone.ink)
+                    Text(row.label).textStyle(.subheadline).foregroundStyle(tone.ink)
                     if let provenance = row.provenance { ProvenanceTag(provenance: provenance) }
                 }
             }
             if !stacked { Spacer(minLength: Space.s) }
             VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
-                Numeral(value: row.side ?? Format.missing, unit: row.side == nil ? nil : row.sideUnit, style: .numeralMedium)
+                Numeral(value: row.side ?? Format.missing, unit: row.side == nil ? nil : row.sideUnit, style: .headline)
                 Text(row.sideLabel)
-                    .textStyle(.callout)
+                    .textStyle(.footnote)
                     .foregroundStyle(tone.ink2)
                     .multilineTextAlignment(stacked ? .leading : .trailing)
             }
@@ -340,7 +348,7 @@ private struct YearSection: View {
         }
         return HStack(alignment: .top, spacing: Space.s) {
             Image(systemName: symbol)
-                .font(.system(size: 20, weight: .bold))
+                .font(.title3)
                 .foregroundStyle(tone.onAccent)
                 .frame(width: Size.minTouch, height: Size.minTouch)
                 .background(Circle().fill(tone.accent))
