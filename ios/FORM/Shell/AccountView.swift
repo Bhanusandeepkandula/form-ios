@@ -77,13 +77,15 @@ struct AccountView: View {
             }
             .padding(.horizontal, Space.gutter)
             .padding(.top, Space.xs)
-            .padding(.bottom, Space.xxl)
+            .padding(.bottom, Space.xxl * 2)
         }
         .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.always)
         .tone(.canvas)
         .background(Palette.canvas)
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .sheet(item: $sheet) { item in
             sheetContent(item)

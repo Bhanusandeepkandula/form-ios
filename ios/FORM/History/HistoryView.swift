@@ -52,6 +52,7 @@ struct HistoryView: View {
             }
         }
         .navigationTitle("History")
+        .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.large)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .sheet(item: $selectedDay) { day in
