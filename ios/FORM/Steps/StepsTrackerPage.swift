@@ -13,6 +13,7 @@ struct StepsTrackerPage: View {
     @State private var history: ActivityHistory?
     @State private var showsTrends = false
     @State private var showsGoal = false
+    @State private var showsShare = false
     @AppStorage(StepGoal.storageKey) private var storedGoal: Double = DailyInsights.defaultStepGoal
 
     private var walk: WalkSession { .shared }
@@ -27,8 +28,10 @@ struct StepsTrackerPage: View {
         TrackerPage(tracker: .steps, period: $period, onTrends: { showsTrends = true }) {
             hero(daily, today: live, now: now)
         } sheet: {
-            TrackerHeadline(value: live.map { Format.number($0) } ?? "–", label: "Steps today",
-                            provenance: live == nil ? nil : .measured, action: walkAction(today: live))
+            ShareHeadlineRow(accessibilityID: "steps.share", share: { showsShare = true }) {
+                TrackerHeadline(value: live.map { Format.number($0) } ?? "–", label: "Steps today",
+                                provenance: live == nil ? nil : .measured, action: walkAction(today: live))
+            }
             if walk.isRunning, let startedAt = walk.startedAt {
                 WalkLiveCard(startedAt: startedAt, steps: walk.steps, distance: distance(walk.meters),
                              fraction: (live ?? 0) / goal)
@@ -65,6 +68,7 @@ struct StepsTrackerPage: View {
                          title: "Step goal reached on this walk. Lovely.")
         .sheet(isPresented: $showsTrends) { TrendsSheet(tracker: .steps, period: TrendPeriod(rawValue: period.rawValue) ?? .week) }
         .fullScreenCover(isPresented: $showsGoal) { StepGoalSetter() }
+        .fullScreenCover(isPresented: $showsShare) { StepsShareSheet() }
         .accessibilityIdentifier("steps.page")
     }
 
