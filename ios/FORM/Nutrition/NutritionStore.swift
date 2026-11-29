@@ -288,25 +288,15 @@ final class NutritionStore {
 
     // MARK: Logging
 
-    /// Saves a food log entry and a matching `MealLog` so Today's gauges include it.
+    /// Saves a food log entry and a matching `MealLog` so Today's rings include it. The meal goes
+    /// into `draft.slot`; a still-planned meal in that slot becomes what was eaten. Shows the
+    /// "logged" banner with Undo.
     @discardableResult
-    func log(_ draft: FoodLogDraft, day: Date = .now, context: ModelContext, isDemo: Bool) -> FoodLogEntry {
-        let start = Calendar.current.startOfDay(for: day)
-        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? day
-        let todays = (try? context.fetch(FetchDescriptor<MealLog>(predicate: #Predicate { $0.day >= start && $0.day < end }))) ?? []
-        let nextSlot = (todays.map(\.slot).max() ?? -1) + 1
-        let isEstimate = draft.provenance != .measured
-        let meal = MealLog(day: day, slot: nextSlot, name: draft.name, status: .eaten, kcal: draft.nutrients.kcal.rounded(),
-                           proteinG: draft.nutrients.proteinG.rounded(), isEstimate: isEstimate, isDemo: isDemo)
-        context.insert(meal)
-        let entry = FoodLogEntry(day: day, slot: draft.slot, name: draft.name, foodID: draft.foodID, recipeID: draft.recipeID,
-                                 restaurantDishID: draft.restaurantDishID, grams: draft.grams, servings: draft.servings,
-                                 unit: draft.unit, nutrients: draft.nutrients, kcalRange: draft.kcalRange, source: draft.source,
-                                 provenance: draft.provenance, mealLogID: meal.id, isDemo: isDemo)
-        context.insert(entry)
-        remember(draft, context: context, isDemo: isDemo)
-        try? context.save()
-        return entry
+    func log(_ draft: FoodLogDraft, day: Date = .now, replacePlanned: Bool = true, context: ModelContext,
+             isDemo: Bool) -> FoodLogEntry {
+        let result = MealLogWriter.log(draft, day: day, replacePlanned: replacePlanned, context: context, isDemo: isDemo)
+        LogToastCenter.shared.show(result.receipt)
+        return result.entry
     }
 
     /// Puts today's planned meals on Today as planned entries. They count as eaten only when
@@ -316,12 +306,13 @@ final class NutritionStore {
         let start = Calendar.current.startOfDay(for: now)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? now
         let todays = (try? context.fetch(FetchDescriptor<MealLog>(predicate: #Predicate { $0.day >= start && $0.day < end }))) ?? []
-        var next = (todays.map(\.slot).max() ?? -1) + 1
         var added = 0
-        for meal in day.meals where !todays.contains(where: { $0.name == meal.title }) {
-            context.insert(MealLog(day: now, slot: next, name: meal.title, status: .planned, kcal: meal.nutrition.kcal.rounded(),
-                                   proteinG: meal.nutrition.proteinG.rounded(), isEstimate: true, isDemo: isDemo))
-            next += 1
+        // `MealLog.slot` is the meal's `MealSlot.order`, so Today shows it under the right meal
+        // and logging that slot later replaces it. A slot already on Today is left alone.
+        for meal in day.meals where !todays.contains(where: { $0.name == meal.title || $0.slot == meal.slot.order }) {
+            context.insert(MealLog(day: now, slot: meal.slot.order, name: meal.title, status: .planned,
+                                   kcal: meal.nutrition.kcal.rounded(), proteinG: meal.nutrition.proteinG.rounded(),
+                                   isEstimate: true, isDemo: isDemo))
             added += 1
         }
         try? context.save()
@@ -334,22 +325,6 @@ final class NutritionStore {
         }
         context.delete(entry)
         try? context.save()
-    }
-
-    /// Recent meals are kept automatically so they can be logged again in one tap.
-    private func remember(_ draft: FoodLogDraft, context: ModelContext, isDemo: Bool) {
-        guard draft.source != .restaurant else { return }
-        let name = draft.name
-        let saved = (try? context.fetch(FetchDescriptor<SavedMeal>(predicate: #Predicate { $0.name == name && $0.isDemo == isDemo }))) ?? []
-        if let match = saved.first {
-            match.useCount += 1
-            match.lastUsedAt = .now
-            if draft.isFavourite { match.isFavourite = true }
-        } else {
-            context.insert(SavedMeal(name: draft.name, foodID: draft.foodID, recipeID: draft.recipeID, grams: draft.grams,
-                                     servings: draft.servings, unit: draft.unit, nutrients: draft.nutrients,
-                                     isFavourite: draft.isFavourite, isDemo: isDemo))
-        }
     }
 }
 
@@ -380,15 +355,8 @@ enum NutritionText {
 
     static func weekday(_ date: Date) -> String { date.formatted(.dateTime.weekday(.abbreviated)) }
 
-    static func slot(for date: Date = .now) -> MealSlot {
-        let hour = Calendar.current.component(.hour, from: date)
-        switch hour {
-        case 4..<11: return .breakfast
-        case 11..<16: return .lunch
-        case 16..<19: return .snack
-        default: return .dinner
-        }
-    }
+    /// The slot a log starts on: dinner from 6 pm (`MealLogging.defaultSlot`).
+    static func slot(for date: Date = .now) -> MealSlot { MealLogging.defaultSlot(for: date) }
 
     static func source(_ food: Food) -> String {
         if let id = food.fdcId { return "USDA FoodData Central \(id), not yet verified" }

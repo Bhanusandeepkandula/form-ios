@@ -41,6 +41,9 @@ enum NotificationScheduler {
     /// "form.start") are left alone.
     static let prefix = "form.reminder."
     static let snoozePrefix = "form.snooze."
+    /// The hydration reminder's "Add 250 ml" action. Not a `ReminderAction`, so it is matched first.
+    static let addWaterAction = "form.water.add250"
+    static let addWaterMl = 250.0
 
     static func categoryID(_ kind: ReminderKind) -> String { "form.\(kind.rawValue)" }
 
@@ -60,7 +63,8 @@ enum NotificationScheduler {
     static func registerCategories() {
         let categories = ReminderKind.allCases.map { kind in
             UNNotificationCategory(identifier: categoryID(kind),
-                                   actions: kind.actions.map { action(for: $0, kind: kind) },
+                                   actions: (kind == .hydration ? [addWaterNotificationAction] : [])
+                                       + kind.actions.map { action(for: $0, kind: kind) },
                                    intentIdentifiers: [],
                                    hiddenPreviewsBodyPlaceholder: "Reminder",
                                    options: [])
@@ -79,6 +83,12 @@ enum NotificationScheduler {
         if action == .skip { options.insert(.destructive) }
         return UNNotificationAction(identifier: action.rawValue, title: label.title, options: options,
                                     icon: UNNotificationActionIcon(systemImageName: label.symbol))
+    }
+
+    /// Logs a glass without opening the app. It changes a health record, so it asks for unlock.
+    static var addWaterNotificationAction: UNNotificationAction {
+        UNNotificationAction(identifier: addWaterAction, title: "Add 250 ml", options: [.authenticationRequired],
+                             icon: UNNotificationActionIcon(systemImageName: "drop.fill"))
     }
 
     static func actionLabel(_ action: ReminderAction, kind: ReminderKind) -> (title: String, symbol: String) {
@@ -247,6 +257,13 @@ struct NotificationRoute: Sendable, Equatable {
     static func handle(_ route: NotificationRoute) async {
         guard let kind = route.kind else { return }
         let now = Date.now
+
+        if route.action == NotificationScheduler.addWaterAction {
+            WaterShared.add(ml: NotificationScheduler.addWaterMl, origin: "notification", now: now)
+            await reloadWidgets()
+            await queued()
+            return
+        }
 
         if route.action == ReminderAction.snooze.rawValue {
             let store = ReminderSettingsStore.live

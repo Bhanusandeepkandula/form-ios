@@ -8,6 +8,7 @@ struct FORMWidgetsBundle: WidgetBundle {
         TodayWidget()
         WeightTrendWidget()
         LockScreenWidget()
+        WaterWidget()
         WorkoutLiveActivity()
         MealPrepLiveActivity()
     }

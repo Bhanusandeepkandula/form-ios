@@ -12,11 +12,32 @@ enum PlatformSync {
     /// Applies queued actions exactly once. Returns true when a record changed.
     @discardableResult
     static func applyPendingActions(in context: ModelContext, isDemo: Bool) -> Bool {
+        let water = applyPendingWater(in: context, isDemo: isDemo)
         let store = PendingActionStore.shared
-        guard !store.peek().pending.isEmpty else { return false }
+        guard !store.peek().pending.isEmpty else { return water }
         var applied: [UUID] = []
         store.update { queue in
             applied = queue.drain { action in apply(action, in: context, isDemo: isDemo) }
+        }
+        return water || !applied.isEmpty
+    }
+
+    /// Drinks added by the widget, Siri or a notification become one `WaterLog` each, with the
+    /// queued id, so a replay never doubles a glass.
+    @discardableResult
+    static func applyPendingWater(in context: ModelContext, isDemo: Bool) -> Bool {
+        let store = WaterQueueStore.shared
+        guard !store.peek().pending.isEmpty else { return false }
+        var applied: [UUID] = []
+        store.update { queue in
+            applied = queue.drain { add in
+                let id = add.id
+                var descriptor = FetchDescriptor<WaterLog>(predicate: #Predicate { $0.id == id })
+                descriptor.fetchLimit = 1
+                if let count = try? context.fetchCount(descriptor), count > 0 { return true }
+                context.insert(WaterLog(id: id, date: add.date, ml: add.ml, isDemo: isDemo))
+                return save(context)
+            }
         }
         return !applied.isEmpty
     }
@@ -72,18 +93,60 @@ enum PlatformSync {
             showsDetailOnLockScreen: settings?.policy.showsDetailOnLockScreen ?? false,
             isDemo: model.isDemo, now: now, calendar: calendar)
 
+        let waterChanged = writeWaterSnapshot(context: context, model: model, settings: settings,
+                                              latestWeightKg: weights.last?.kg, now: now)
+
         let store = SnapshotStore.shared
         if var old = store.read() {
             old.generatedAt = snapshot.generatedAt
-            if old == snapshot { return }
+            if old == snapshot {
+                if waterChanged { WidgetCenter.shared.reloadAllTimelines() }
+                return
+            }
         }
         try? store.write(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /// Today's water for the water widgets. Drinks still in the queue are counted, so a write
+    /// before the queue drains never takes a glass back off the widget. Returns true when it changed.
+    @discardableResult
+    static func writeWaterSnapshot(context: ModelContext, model: AppModel, settings: ReminderSettings?,
+                                   latestWeightKg: Double?, now: Date = .now) -> Bool {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: now)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start),
+              let since = calendar.date(byAdding: .day, value: -60, to: start) else { return false }
+        let demo = model.isDemo
+        let descriptor = FetchDescriptor<WaterLog>(predicate: #Predicate { $0.date >= since && $0.date < end && $0.isDemo == demo })
+        let entries = ((try? context.fetch(descriptor)) ?? []).map { DatedValue(date: $0.date, value: $0.ml) }
+        let sessions = FetchDescriptor<WorkoutSessionRecord>(predicate: #Predicate { $0.startedAt >= start && $0.startedAt < end && $0.isDemo == demo })
+        let trained = WaterGoal.isTrainingDay(sessionStatuses: ((try? context.fetch(sessions)) ?? []).map(\.statusRaw),
+                                              nextWorkoutDate: PlatformRouter.shared.nextWorkout?.date, now: now, calendar: calendar)
+        let weight = latestWeightKg ?? model.profile?.weightKg
+        let goal = WaterGoal.goal(weightKg: weight, isTrainingDay: trained)
+        let pending = WaterQueueStore.shared.peek().pendingMl(on: now, calendar: calendar)
+        let consumed = Hydration.total(entries, on: now, calendar: calendar) + pending
+        let streak = Hydration.streak(entries, goalMl: WaterGoal.goal(weightKg: weight, isTrainingDay: false),
+                                      asOf: now, calendar: calendar)
+        let snapshot = WaterSnapshot(day: start, consumedMl: consumed, goalMl: goal, currentStreak: streak.current,
+                                     lastAddedAt: entries.map(\.date).filter { $0 >= start }.max(), isDemo: demo,
+                                     showsDetailOnLockScreen: settings?.policy.showsDetailOnLockScreen ?? false,
+                                     generatedAt: now)
+        let store = WaterSnapshotStore.shared
+        if var old = store.read() {
+            old.generatedAt = snapshot.generatedAt
+            if old == snapshot { return false }
+        }
+        try? store.write(snapshot)
+        return true
+    }
+
     /// For "Delete all my data": removes everything FORM put outside the SwiftData store.
     static func eraseShared() {
         SnapshotStore.shared.delete()
+        WaterSnapshotStore.shared.delete()
+        WaterQueueStore.shared.delete()
         PendingActionStore.shared.update { $0 = SnapshotActionQueue() }
         ReminderSettingsStore.live.delete()
         NotificationScheduler.removeAll()
@@ -106,6 +169,7 @@ struct PlatformHost<Content: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query private var todaysMeals: [MealLog]
     @Query private var recentWeights: [WeightLog]
+    @Query private var todaysWater: [WaterLog]
     private let content: Content
 
     init(@ViewBuilder content: () -> Content) {
@@ -114,6 +178,7 @@ struct PlatformHost<Content: View>: View {
         let since = Calendar.current.date(byAdding: .day, value: -60, to: start) ?? start
         _todaysMeals = Query(filter: #Predicate<MealLog> { $0.day >= start }, sort: \MealLog.slot)
         _recentWeights = Query(filter: #Predicate<WeightLog> { $0.date >= since }, sort: \WeightLog.date)
+        _todaysWater = Query(filter: #Predicate<WaterLog> { $0.date >= start }, sort: \WaterLog.date)
     }
 
     var body: some View {
@@ -147,6 +212,9 @@ struct PlatformHost<Content: View>: View {
         }
         for w in recentWeights where w.supersededBy == nil {
             h.combine(w.id); h.combine(w.kg)
+        }
+        for w in todaysWater {
+            h.combine(w.id); h.combine(w.ml)
         }
         h.combine(model.isDemo)
         h.combine(model.profile?.milestonePercent)

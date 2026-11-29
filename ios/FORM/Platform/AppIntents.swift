@@ -86,6 +86,9 @@ struct FORMShortcuts: AppShortcutsProvider {
         AppShortcut(intent: StartWorkoutIntent(),
                     phrases: ["Start my workout in \(.applicationName)", "Start a \(.applicationName) workout"],
                     shortTitle: "Start workout", systemImageName: "figure.strengthtraining.traditional")
+        AppShortcut(intent: AddWaterIntent(),
+                    phrases: ["Add water in \(.applicationName)", "Log a glass of water in \(.applicationName)"],
+                    shortTitle: "Add water", systemImageName: "drop.fill")
         AppShortcut(intent: ShowTodayIntent(),
                     phrases: ["Show today in \(.applicationName)", "What's my plan in \(.applicationName)"],
                     shortTitle: "Today", systemImageName: "sun.max")

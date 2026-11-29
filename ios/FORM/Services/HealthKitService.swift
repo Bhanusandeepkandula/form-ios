@@ -48,6 +48,25 @@ final class HealthKitService {
         }
     }
 
+    /// Daily step totals for every day from `start` through `end` (inclusive, local days). Days
+    /// without samples are left out, never returned as 0.
+    func dailySteps(from start: Date, through end: Date) async -> [DatedValue] {
+        guard isAvailable else { return [] }
+        let calendar = Calendar.current
+        let from = calendar.startOfDay(for: min(start, end))
+        let to = calendar.startOfDay(for: max(start, end)).addingTimeInterval(86_400)
+        let predicate = HKSamplePredicate.quantitySample(
+            type: HKQuantityType(.stepCount),
+            predicate: HKQuery.predicateForSamples(withStart: from, end: to))
+        let query = HKStatisticsCollectionQueryDescriptor(
+            predicate: predicate, options: .cumulativeSum, anchorDate: from,
+            intervalComponents: DateComponents(day: 1))
+        guard let collection = try? await query.result(for: store) else { return [] }
+        return collection.statistics().compactMap { stats in
+            stats.sumQuantity().map { DatedValue(date: stats.startDate, value: $0.doubleValue(for: .count())) }
+        }
+    }
+
     /// Body-mass samples in kg, newest last.
     func weights(since start: Date) async -> [DatedValue] {
         guard isAvailable else { return [] }

@@ -132,4 +132,6 @@ enum FormLink {
     static var mealPrep: URL { URL(string: "formcoach://nutrition/prep")! }
     static var weighIn: URL { URL(string: "formcoach://journey/weigh-in")! }
     static var weeklyReview: URL { URL(string: "formcoach://journey/review")! }
+    /// Today tab, water sheet. `PlatformRouter` treats unknown paths as plain Today.
+    static var water: URL { URL(string: "formcoach://today/water")! }
 }

@@ -20,6 +20,7 @@ final class PlatformRouter {
         case weighIn
         case weeklyReview
         case notificationSettings
+        case water
     }
 
     private(set) var destination: Destination?
@@ -62,7 +63,7 @@ final class PlatformRouter {
         guard url.scheme == FormLink.scheme, let host = url.host() else { return false }
         let path = url.pathComponents.filter { $0 != "/" }
         switch host {
-        case "today": open(.today)
+        case "today": open(.today, request: path.first == "water" ? .water : nil)
         case "nutrition": open(.nutrition, request: path.first == "prep" ? .mealPrep : nil)
         case "training": open(.training)
         case "journey":

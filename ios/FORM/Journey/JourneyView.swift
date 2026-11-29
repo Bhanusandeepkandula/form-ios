@@ -13,6 +13,7 @@ struct JourneyView: View {
     @State private var showMeasure = false
     @State private var showPhotos = false
     @State private var showReview = false
+    @State private var showHistory = false
 
     enum TimeRange: String, CaseIterable, Identifiable {
         case month = "4W", quarter = "3M", all = "All"
@@ -79,6 +80,11 @@ struct JourneyView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             .formNavigationSubtitle(headline(trend))
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showHistory = true } label: { Image(systemName: "calendar") }
+                        .accessibilityLabel("History")
+                        .accessibilityIdentifier("journey.history")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAddWeight = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add a weigh-in")
@@ -86,6 +92,7 @@ struct JourneyView: View {
                 }
             }
             .navigationDestination(isPresented: $showReview) { WeeklyReviewView() }
+            .navigationDestination(isPresented: $showHistory) { HistoryView() }
             .onChange(of: PlatformRouter.shared.request, initial: true) { _, request in
                 switch request {
                 case .weighIn:
