@@ -153,6 +153,7 @@ struct YouView: View {
                     .accessibilityIdentifier("you.recipePreferences")
                 UnitsRow()
                 TodayLandingRow()
+                WidgetStatusRow()
                 SampleDataRow()
             }
 

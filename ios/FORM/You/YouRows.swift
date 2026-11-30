@@ -88,6 +88,45 @@ struct TodayLandingRow: View {
     }
 }
 
+/// Whether widgets can see FORM's data on this install. Widgets read a shared folder (the App
+/// Group); a free Apple ID sideload can rename or drop it, and then widgets stay empty. Tapping
+/// shows the details to send along.
+struct WidgetStatusRow: View {
+    @State private var showsDetails = false
+
+    var body: some View {
+        let ok = SharedFiles.isGroupAvailable
+        Button {
+            Haptics.tap()
+            showsDetails = true
+        } label: {
+            SettingsRow(symbol: "square.grid.2x2.fill", title: "Widgets") {
+                Label(ok ? "Connected" : "Not connected", systemImage: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .textStyle(.subheadline)
+                    .foregroundStyle(ok ? Palette.success : Palette.attention)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("you.widgetStatus")
+        .alert(ok ? "Widgets are connected" : "Widgets can't see FORM's data", isPresented: $showsDetails) {
+            Button("OK", role: .cancel) { Haptics.tap() }
+        } message: {
+            Text(Self.details(ok: ok))
+        }
+    }
+
+    static func details(ok: Bool) -> String {
+        let groups = AppGroup.provisionedGroups()
+        let lines = [
+            "Group in use: \(AppGroup.identifier)",
+            "Groups this install was signed with: \(groups.isEmpty ? "none" : groups.joined(separator: ", "))",
+            ok ? "Widgets read today's numbers from here. If one looks empty, remove it and add it again."
+               : "The sideload removed the shared folder, so widgets can't read your numbers. Send a screenshot of this.",
+        ]
+        return lines.joined(separator: "\n\n")
+    }
+}
+
 /// Sample data on or off, in place. Turning it off asks first, since it removes the sample logs.
 struct SampleDataRow: View {
     @Environment(AppModel.self) private var model
