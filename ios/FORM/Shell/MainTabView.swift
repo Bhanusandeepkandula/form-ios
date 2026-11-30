@@ -210,26 +210,33 @@ private struct FormTabBar: View {
 /// Liquid Glass on iOS 26+, ultra thin material before; both go solid with Reduce Transparency.
 private struct BarGlass: ViewModifier {
     let circle: Bool
+    /// Soft grey, readable over white and colour alike.
+    static let tint = Color(white: 0.55).opacity(0.22)
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            // About 10% more frost than plain glass, so the icons stand out over busy content.
+            // A light grey tint and a soft shadow, so the bar keeps its edge over white cards
+            // and pastel content as well as over the canvas.
             if circle {
-                content.glassEffect(.regular.tint(Color.white.opacity(0.1)).interactive(), in: Circle())
+                content.glassEffect(.regular.tint(Self.tint).interactive(), in: Circle())
+                    .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
             } else {
-                content.glassEffect(.regular.tint(Color.white.opacity(0.1)).interactive(), in: Capsule())
+                content.glassEffect(.regular.tint(Self.tint).interactive(), in: Capsule())
+                    .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
             }
         } else {
             if circle {
                 content
                     .background(.thinMaterial, in: Circle())
-                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
-                    .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+                    .background(Self.tint, in: Circle())
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
             } else {
                 content
                     .background(.thinMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
-                    .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+                    .background(Self.tint, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
             }
         }
     }
