@@ -31,7 +31,13 @@ enum Haptics {
     }
 
     /// A drag passed its break point and snapped through.
-    static func snap() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1) }
+    static func snap() { snapGenerator.impactOccurred(intensity: 1); snapGenerator.prepare() }
+
+    /// Warm up the snap just before a threshold so it lands with no delay (Apple's guidance:
+    /// prepare shortly before the moment, fire as the threshold is crossed).
+    static func prepareSnap() { snapGenerator.prepare() }
+
+    private static let snapGenerator = UIImpactFeedbackGenerator(style: .heavy)
 
     /// The action failed (network error, invalid input).
     static func error() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
@@ -52,6 +58,7 @@ final class TensionHaptic {
     /// Called on every drag update with the pull from 0 (start) to 1 (break point).
     func update(_ pull: Double) {
         let level = Float(min(max(pull, 0), 1))
+        if level > 0.75 { Haptics.prepareSnap() }
         if player == nil {
             // Wait for a real pull: a flick is over before this point.
             guard level > 0.08 else { return }
