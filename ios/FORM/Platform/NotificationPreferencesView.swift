@@ -30,6 +30,7 @@ struct NotificationPreferencesView: View {
             VStack(alignment: .leading, spacing: Space.xl) {
                 if let binding = Binding($settings) {
                     permissionSection
+                    SmartNudgesSection()
                     remindersSection(binding)
                     quietSection(binding)
                     privacySection(binding)
@@ -235,6 +236,57 @@ struct NotificationPreferencesView: View {
         Task { await NotificationScheduler.reschedule(settings) }
         // Lock-screen privacy also changes what widgets show.
         PlatformRouter.shared.actionQueued()
+    }
+}
+
+// MARK: - Smart nudges
+
+/// The master switch and one switch per smart nudge. Changes plan the nudges again at once.
+private struct SmartNudgesSection: View {
+    @AppStorage(SmartNudgeScheduler.enabledKey) private var isOn = true
+    @State private var kinds = SmartNudgeScheduler.enabledKinds
+
+    var body: some View {
+        PanelSection(title: "Smart nudges",
+                     footer: "Worked out from your own day: how you slept, and where water, steps and protein stand against the clock. At most 3 a day, never in quiet hours, and only when they still apply.") {
+            ReminderRow(identifier: "smart.toggle", symbol: "sparkles", title: "Smart nudges", time: nil,
+                        isOn: $isOn.animation(Motion.tap), editTime: nil)
+            if isOn {
+                ForEach(SmartNudgeKind.allCases, id: \.self) { kind in
+                    ReminderRow(identifier: "smart.\(kind.rawValue)", symbol: Self.symbol(kind), title: kind.title,
+                                time: Self.when(kind), isOn: binding(kind), editTime: nil)
+                }
+            }
+        }
+        .onChange(of: isOn) { SmartNudgeScheduler.replanSoon() }
+    }
+
+    private func binding(_ kind: SmartNudgeKind) -> Binding<Bool> {
+        Binding(get: { kinds.contains(kind) }, set: { on in
+            SmartNudgeScheduler.setKind(kind, on: on)
+            kinds = SmartNudgeScheduler.enabledKinds
+            SmartNudgeScheduler.replanSoon()
+        })
+    }
+
+    static func symbol(_ kind: SmartNudgeKind) -> String {
+        switch kind {
+        case .sleepRecap: "sunrise.fill"
+        case .bedtime: "moon.stars.fill"
+        case .waterPace: "drop.fill"
+        case .stepsPace: "figure.walk"
+        case .protein: "fork.knife"
+        }
+    }
+
+    static func when(_ kind: SmartNudgeKind) -> String {
+        switch kind {
+        case .sleepRecap: "After waking"
+        case .bedtime: "Before bed"
+        case .waterPace: "1 or 5 PM"
+        case .stepsPace: "6 PM"
+        case .protein: "7 PM"
+        }
     }
 }
 

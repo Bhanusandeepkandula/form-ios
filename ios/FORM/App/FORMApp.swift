@@ -8,6 +8,7 @@ struct FORMApp: App {
     @State private var ai = AIServices()
     /// App-level state lives for the process, so the splash shows on cold launch only.
     @State private var showSplash = !LaunchOptions.current.skipsSplash
+    @Environment(\.scenePhase) private var scenePhase
     private let container: ModelContainer
 
     init() {
@@ -55,6 +56,18 @@ struct FORMApp: App {
                 .overlay {
                     if showSplash { SplashView { showSplash = false } }
                 }
+                .onChange(of: scenePhase) { _, phase in
+                    switch phase {
+                    case .active: SmartNudgeScheduler.replanSoon()
+                    case .background: SmartNudgeScheduler.scheduleRefresh()
+                    default: break
+                    }
+                }
+        }
+        // A background refresh plans the smart nudges again with fresh steps and water.
+        .backgroundTask(.appRefresh(SmartNudgeScheduler.refreshTaskID)) {
+            SmartNudgeScheduler.scheduleRefresh()
+            await SmartNudgeScheduler.replan()
         }
     }
 }

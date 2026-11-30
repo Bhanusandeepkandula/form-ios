@@ -102,7 +102,11 @@ enum PlatformSync {
         let start = calendar.startOfDay(for: now)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start),
               let since = calendar.date(byAdding: .day, value: -60, to: start) else { return }
-        defer { WatchBridge.shared.pushFromSharedStores(now: now) }
+        defer {
+            WatchBridge.shared.pushFromSharedStores(now: now)
+            // Smart nudges follow the numbers just written.
+            SmartNudgeScheduler.replanSoon()
+        }
         let meals = (try? context.fetch(FetchDescriptor<MealLog>(predicate: #Predicate { $0.day >= start && $0.day < end }))) ?? []
         let weightDescriptor = FetchDescriptor<WeightLog>(predicate: #Predicate { $0.date >= since && $0.supersededBy == nil },
                                                           sortBy: [SortDescriptor(\.date)])
