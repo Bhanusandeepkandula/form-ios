@@ -84,6 +84,9 @@ final class TrackerSelection {
     var isSwipingPages = false
     /// How far the page on Today has scrolled, so the fixed title and dots scroll away with it.
     var headerOffset: CGFloat = 0
+    /// The page on screen's period and Trends action, for Today's fixed top bar.
+    var headerPeriod: Binding<TrackerPeriod>?
+    var headerTrends: (@MainActor () -> Void)?
 
     /// Starts on the landing tracker chosen in Settings (Steps when none is). Deep links and
     /// `-tab` routes set `current` afterwards and win.
@@ -219,9 +222,18 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
         .toolbar(.hidden, for: .navigationBar)
         .dismissesKeyboardOnTap()
+        .onAppear(perform: publishHeader)
+        .onChange(of: selection?.current) { publishHeader() }
         .onChange(of: selection?.settled) { _, settled in
             if let settled, settled != tracker { scroll.scrollTo(edge: .top) }
         }
+    }
+
+    /// Hands this page's period menu and Trends action to Today's fixed top bar.
+    private func publishHeader() {
+        guard canvasHosted, let selection, selection.current == tracker else { return }
+        selection.headerPeriod = period
+        selection.headerTrends = onTrends
     }
 
     private var canvas: some View {
@@ -429,23 +441,30 @@ private struct FillHeight: Layout {
 
 /// Period pill (left), the page title over small page dots (centre) and one round glass button
 /// (right) on the canvas. The title says which tracker this is; it changes with the page.
-private struct TrackerTopBar: View {
+struct TrackerTopBar: View {
     let tracker: Tracker
     let period: Binding<TrackerPeriod>?
     let onTrends: (@MainActor () -> Void)?
+    /// Drawn by Today above the pages, so it never moves with a page change.
+    var fixed = false
 
     @Environment(\.surfaceTone) private var tone
     @Environment(\.trackerCanvasHosted) private var onToday
 
     var body: some View {
+        // On Today the whole bar is drawn once, fixed above the pages (`fixed`), so the title,
+        // the period menu and the Trends button never slide; the page keeps an empty bar of the
+        // same height so its layout is unchanged.
+        if onToday && !fixed {
+            content.hidden().accessibilityHidden(true)
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         ZStack {
-            // On Today the title and dots are drawn once, fixed above the pages (TodayHeader), so
-            // they never slide with a page; the space stays here so the layout is unchanged.
-            if onToday {
-                TrackerHeaderTitle(tracker: tracker).hidden().accessibilityHidden(true)
-            } else {
-                TrackerHeaderTitle(tracker: tracker)
-            }
+            TrackerHeaderTitle(tracker: tracker)
             HStack {
                 if let period { PeriodPill(period: period) }
                 Spacer(minLength: 0)
@@ -489,7 +508,7 @@ struct TrackerHeaderTitle: View {
     }
 }
 
-private struct PeriodPill: View {
+struct PeriodPill: View {
     let period: Binding<TrackerPeriod>
     @Environment(\.surfaceTone) private var tone
 

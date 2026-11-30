@@ -59,7 +59,8 @@ struct TodayView: View {
             // The title and dots stay put above the changing page: only the dots slide and the
             // name cross-fades. They scroll away with the page's own scroll.
             .overlay(alignment: .top) {
-                TrackerHeaderTitle(tracker: tracker)
+                TrackerTopBar(tracker: tracker, period: selection.headerPeriod, onTrends: selection.headerTrends, fixed: true)
+                    .padding(.horizontal, Space.gutter)
                     .tone(tracker.tone)
                     .animation(reduceMotion ? nil : Self.change, value: tracker)
                     .frame(minHeight: Size.glassControl)
@@ -148,7 +149,7 @@ struct TodayView: View {
                 if abs(dx) >= Self.breakPoint {
                     // Past the break point: snap through now, without waiting for the finger.
                     dragBroke = true
-                    tension.snap()
+                    tension.snapWithTicks()
                     selection.current = next
                 }
             }
@@ -162,7 +163,7 @@ struct TodayView: View {
                 let delta = dx < 0 ? 1 : -1
                 if abs(flung) > 220 && (flung < 0) == (dx < 0), let next = neighbour(delta) {
                     // A quick flick breaks through even before the break point: one snap.
-                    tension.snap()
+                    tension.snapWithTicks()
                     selection.current = next
                 } else {
                     swipeDirection = nil

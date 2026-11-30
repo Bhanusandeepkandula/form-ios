@@ -99,6 +99,39 @@ final class TensionHaptic {
         if flick && !wasRunning { snap() }
     }
 
+    /// The page-change snap: one crisp click, then fine crisp ticks that thin out and fade over
+    /// `settle` seconds while the new page slides into place, like a detent wheel coming to rest.
+    func snapWithTicks(settle: Double = 0.36) {
+        try? player?.stop(atTime: CHHapticTimeImmediate)
+        player = nil
+        do {
+            try prepareEngine()
+            var events = [CHHapticEvent(eventType: .hapticTransient, parameters: [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.85),
+            ], relativeTime: 0)]
+            // Ticks spread out as the page slows, each a little softer.
+            var t = 0.07
+            var gap = 0.035
+            var strength: Float = 0.42
+            while t < settle {
+                events.append(CHHapticEvent(eventType: .hapticTransient, parameters: [
+                    CHHapticEventParameter(parameterID: .hapticIntensity, value: strength),
+                    CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.9),
+                ], relativeTime: t))
+                t += gap
+                gap *= 1.28
+                strength *= 0.8
+            }
+            let pattern = try CHHapticPattern(events: events, parameters: [])
+            guard let made = try engine?.makePlayer(with: pattern) else { throw CocoaError(.featureUnsupported) }
+            clickPlayer = made
+            try made.start(atTime: CHHapticTimeImmediate)
+        } catch {
+            Haptics.snap()
+        }
+    }
+
     /// The snap at a break point: one crisp Core Haptics click (full intensity, high sharpness),
     /// played on the same engine so it follows the rumble with no gap. Falls back to UIKit.
     func snap() {
