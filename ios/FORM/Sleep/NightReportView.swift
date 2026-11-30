@@ -17,30 +17,67 @@ struct NightReportView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.surfaceTone) private var tone
-    @State private var night: NightSession?
+    @State private var nights: [NightSession] = []
+    @State private var summaries: [UUID: NightSummary] = [:]
+    @State private var selectedID: UUID?
     @State private var loaded = false
     @State private var player = NightClipPlayer()
     @State private var confirmDelete = false
     @State private var isSavingToHealth = false
     @State private var healthFailed = false
     @State private var healthAvailable = HKHealthStore.isHealthDataAvailable()
+    @State private var vitals = NightVitals()
+    @State private var healthMessage: String?
+
+    private var calendar: Calendar { .current }
+    private var night: NightSession? { nights.first { $0.id == selectedID } }
+
+    enum Part: String, CaseIterable, Identifiable {
+        case stages, sounds, vitals, diary, environment
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .stages: "Sleep stages"
+            case .sounds: "Sounds"
+            case .vitals: "Vitals"
+            case .diary: "Diary"
+            case .environment: "Environment"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .stages: "bed.double.fill"
+            case .sounds: "waveform"
+            case .vitals: "heart.fill"
+            case .diary: "book.closed.fill"
+            case .environment: "speaker.wave.2.fill"
+            }
+        }
+    }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                if let night {
-                    report(night)
-                } else if loaded {
-                    Text("This night is no longer on this iPhone.")
-                        .textStyle(.body)
-                        .foregroundStyle(tone.ink2)
-                        .frame(maxWidth: .infinity)
-                        .padding(Space.xl)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    if let night, let s = summaries[night.id] {
+                        VStack(spacing: 0) {
+                            header(night, s)
+                            details(night, s, proxy: proxy)
+                        }
+                    } else if loaded {
+                        Text("This night is no longer on this iPhone.")
+                            .textStyle(.body)
+                            .foregroundStyle(Palette.inkSecondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(Space.xl)
+                    }
                 }
+                .background(Palette.surface)
             }
             .navigationTitle(night.map { Self.title($0) } ?? "Night")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Palette.canvasNight, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
@@ -51,54 +88,38 @@ struct NightReportView: View {
                 }
             }
         }
-        .onAppear {
-            guard !loaded else { return }
-            night = NightStore.load(nightID)
-            loaded = true
-        }
+        .onAppear(perform: load)
+        .task(id: selectedID) { await loadVitals() }
         .onDisappear { player.stop() }
         .alert("Delete this night?", isPresented: $confirmDelete) {
             Button("Delete night", role: .destructive) { delete() }
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) { Haptics.tap() }
         } message: {
             Text("Removes the night, its clips and its entry in your sleep log from this iPhone.")
         }
         .accessibilityIdentifier("nightReport")
     }
 
-    @ViewBuilder
-    private func report(_ night: NightSession) -> some View {
-        let summary = NightEstimator.summary(night)
-        VStack(alignment: .leading, spacing: Space.xl) {
-            headline(night, summary)
-            timeline(night, summary)
-            score(summary)
-            comparison(summary)
-            sounds(night, summary)
-            actions(night)
-        }
-        .padding(Space.gutter)
-    }
+    // MARK: Header (night canvas)
 
-    // MARK: Sections
-
-    private func headline(_ night: NightSession, _ s: NightSummary) -> some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                Numeral(value: SleepTrackerPage.duration(s.asleepSeconds), style: .numeralLarge)
-                HStack(spacing: Space.xs) {
-                    Text("Asleep").textStyle(.subheadline).foregroundStyle(tone.ink2)
-                    ProvenanceTag(provenance: .estimated)
+    private func header(_ night: NightSession, _ s: NightSummary) -> some View {
+        let score = NightScore.make(s)
+        let quality = NightQuality.make(s, comparison: comparison(s))
+        let focus = quality.focus(s)
+        return VStack(spacing: Space.l) {
+            weekStrip
+            NightScoreGauge(value: score?.value)
+            VStack(spacing: Space.m) {
+                HStack(spacing: Space.l) {
+                    NightQualityBar(title: "Sufficiency", value: quality.sufficiency)
+                    NightQualityBar(title: "Efficiency", value: quality.efficiency)
+                }
+                HStack(spacing: Space.l) {
+                    NightQualityBar(title: "Recovery", value: quality.recovery)
+                    NightQualityBar(title: "Consistency", value: quality.consistency)
                 }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(SleepAnalysis.durationText(s.asleepSeconds)) asleep, estimate")
-            TrackerStats([
-                TrackerStatItem(value: Self.time(s.fellAsleep), label: "Fell asleep"),
-                TrackerStatItem(value: s.latencySeconds.map { "\(Int(($0 / 60).rounded()))" } ?? "–",
-                                unit: s.latencySeconds == nil ? nil : "min", label: "To fall asleep"),
-                TrackerStatItem(value: Self.time(night.wokeAt ?? s.wokeUp), label: "Woke up"),
-            ])
+            NightFocusCard(focus: focus)
             if night.endedEarly {
                 Notice(text: "Tracking stopped at \(Self.time(night.recordedEnd)), most likely because iOS closed FORM. The night shows up to there.",
                        isAttention: true)
@@ -106,66 +127,134 @@ struct NightReportView: View {
                 Notice(text: "The smart alarm woke you at \(Self.time(woke)), in a lighter moment.")
             }
         }
+        .padding(.horizontal, Space.gutter)
+        .padding(.top, Space.s)
+        .padding(.bottom, Space.xl)
+        .frame(maxWidth: .infinity)
+        .tone(.night)
+        // Reaches up under the bar and past the top when pulled down.
+        .background { Palette.canvasNight.padding(.top, -800) }
     }
 
-    private func timeline(_ night: NightSession, _ s: NightSummary) -> some View {
-        section("Timeline") {
+    /// The seven nights ending with today (or the night shown, if older), each with its score ring.
+    private var weekStrip: some View {
+        let days = stripDays
+        return HStack(spacing: 0) {
+            ForEach(days, id: \.self) { day in
+                let found = session(on: day)
+                let score = found.flatMap { summaries[$0.id] }.flatMap { NightScore.make($0) }?.value
+                NightDayChip(day: day, score: score, hasNight: found != nil, selected: found != nil && found?.id == selectedID) {
+                    guard let found else { return }
+                    Haptics.selection()
+                    player.stop()
+                    withAnimation(.snappy) { selectedID = found.id }
+                }
+            }
+        }
+    }
+
+    // MARK: Details (white)
+
+    private func details(_ night: NightSession, _ s: NightSummary, proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            jumpBar(proxy)
+            VStack(alignment: .leading, spacing: Space.xl) {
+                stages(night, s).id(Part.stages)
+                sounds(night, s).id(Part.sounds)
+                vitalsSection(night).id(Part.vitals)
+                diary(night).id(Part.diary)
+                environment(night).id(Part.environment)
+                comparisonSection(s)
+                scoreDetails(s)
+                actions(night)
+            }
+            .padding(.horizontal, Space.gutter)
+        }
+        .padding(.vertical, Space.l)
+        .tone(.panel)
+    }
+
+    private func jumpBar(_ proxy: ScrollViewProxy) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Space.xs) {
+                ForEach(Part.allCases) { part in
+                    Button {
+                        Haptics.selection()
+                        withAnimation(.snappy) { proxy.scrollTo(part, anchor: .top) }
+                    } label: {
+                        Label(part.title, systemImage: part.symbol)
+                            .textStyle(.subheadline)
+                            .foregroundStyle(Palette.ink)
+                            .padding(.horizontal, Space.m)
+                            .frame(minHeight: Size.minTouch)
+                            .background(Capsule().fill(Palette.elevated))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Scrolls to \(part.title)")
+                }
+            }
+        }
+        .contentMargins(.horizontal, Space.gutter, for: .scrollContent)
+        .scrollIndicators(.hidden)
+    }
+
+    private func stages(_ night: NightSession, _ s: NightSummary) -> some View {
+        let days = stripDays
+        let labels = days.map { $0.formatted(.dateTime.weekday(.narrow)) }
+        let selectedIndex = days.firstIndex { SleepAnalysis.nightKey(for: night.start, calendar: calendar) == $0 } ?? days.count - 1
+        let week = days.map { day in session(on: day).flatMap { summaries[$0.id] } }
+        let asleep = week.map { $0.map { $0.asleepSeconds / 3600 } }
+        let inBed = week.map { $0.map { $0.inBedSeconds / 3600 } }
+        let deep = week.map { w in w.flatMap { $0.motionAvailable && $0.asleepSeconds > 0 ? $0.deepSeconds / $0.asleepSeconds : nil } }
+        let latency = week.map { $0.flatMap(\.latencySeconds).map { $0 / 60 } }
+        return section("Sleep stages") {
             NightTimelineChart(segments: NightEstimator.timeline(night), start: night.start, end: night.recordedEnd, summary: s)
+            HStack(spacing: Space.l) {
+                legend("Awake", s.awakeSeconds, color: Palette.attention)
+                legend("Light", s.lightSeconds, color: Palette.panelAccent.opacity(0.5))
+                if s.motionAvailable { legend("Deep", s.deepSeconds, color: Palette.panelAccent) }
+            }
             Text(s.motionAvailable
                  ? "Estimated from movement and sound."
-                 : "Estimated from sound. The phone felt no movement, so deep sleep can't be told apart.")
+                 : "Estimated from sound. The phone felt no movement, so deep sleep can't be told apart. Put the phone on the mattress next time.")
                 .textStyle(.footnote)
-                .foregroundStyle(tone.ink2)
-        }
-    }
-
-    @ViewBuilder
-    private func score(_ s: NightSummary) -> some View {
-        if let score = NightScore.make(s) {
-            section("Sleep score") {
-                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-                    Numeral(value: "\(score.value)", unit: "of 100", style: .numeralMedium)
-                    ProvenanceTag(provenance: .estimated)
+                .foregroundStyle(Palette.inkSecondary)
+            VStack(spacing: Space.m) {
+                NightMetricCard(symbol: "clock.fill", title: "Time asleep",
+                                value: SleepTrackerPage.duration(s.asleepSeconds), unit: nil,
+                                detail: average(asleep).map { "Week avg \(SleepAnalysis.durationText($0 * 3600))" } ?? "Your first tracked night",
+                                status: NightStatus.asleep(s.asleepSeconds),
+                                bars: asleep, labels: labels, selected: selectedIndex, goal: 7)
+                NightMetricCard(symbol: "alarm.fill", title: "Time in bed",
+                                value: SleepTrackerPage.duration(s.inBedSeconds), unit: nil,
+                                detail: "\(Self.time(night.start)) to \(Self.time(night.recordedEnd))",
+                                status: nil, bars: inBed, labels: labels, selected: selectedIndex, goal: nil)
+                if s.motionAvailable, s.asleepSeconds > 0 {
+                    let share = s.deepSeconds / s.asleepSeconds
+                    NightMetricCard(symbol: "moon.fill", title: "Deep sleep",
+                                    value: "\(Int((share * 100).rounded()))", unit: "%",
+                                    detail: average(deep).map { "Week avg \(Int(($0 * 100).rounded()))%" } ?? "",
+                                    status: NightStatus.deep(share: share),
+                                    bars: deep, labels: labels, selected: selectedIndex, goal: NightQuality.deepTarget)
                 }
-                .accessibilityElement(children: .combine)
-                GroupedPanel(nil) {
-                    ForEach(score.parts) { part in
-                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                            VStack(alignment: .leading, spacing: Space.xxs) {
-                                Text(part.title).textStyle(.body).foregroundStyle(tone.ink)
-                                Text(part.detail).textStyle(.footnote).foregroundStyle(tone.ink2)
-                            }
-                            Spacer(minLength: Space.s)
-                            Text("\(part.points) of \(part.maximum)").textStyle(.body).foregroundStyle(tone.ink)
-                                .monospacedDigit()
-                        }
-                        .padding(.vertical, Space.s)
-                        .accessibilityElement(children: .combine)
-                    }
+                if let l = s.latencySeconds {
+                    NightMetricCard(symbol: "bed.double.fill", title: "Fell asleep in",
+                                    value: "\(Int((l / 60).rounded()))", unit: "min",
+                                    detail: average(latency).map { "Week avg \(Int($0.rounded())) min" } ?? "",
+                                    status: NightStatus.latency(seconds: l),
+                                    bars: latency, labels: labels, selected: selectedIndex, goal: 20)
                 }
-                Text(NightScore.explanation).textStyle(.footnote).foregroundStyle(tone.ink2)
             }
         }
     }
 
-    @ViewBuilder
-    private func comparison(_ s: NightSummary) -> some View {
-        if let bedtime = s.fellAsleep, s.asleepSeconds > 0 {
-            let compared = NightComparison.make(bedtime: bedtime, asleepSeconds: s.asleepSeconds,
-                                                previous: history,
-                                                calendar: .current)
-            section("Your last 7 nights") {
-                if compared.lines.isEmpty {
-                    Text("A few more nights in your sleep log and this night compares with your week.")
-                        .textStyle(.body)
-                        .foregroundStyle(tone.ink2)
-                } else {
-                    ForEach(compared.lines, id: \.self) { line in
-                        Text(line).textStyle(.body).foregroundStyle(tone.ink)
-                    }
-                }
-            }
+    private func legend(_ title: String, _ seconds: Double, color: Color) -> some View {
+        HStack(spacing: Space.xs) {
+            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 12, height: 12).accessibilityHidden(true)
+            Text(title).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+            Text(SleepAnalysis.durationText(seconds)).textStyle(.footnote).foregroundStyle(Palette.ink)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func sounds(_ night: NightSession, _ s: NightSummary) -> some View {
@@ -173,24 +262,27 @@ struct NightReportView: View {
             if !night.soundDetection {
                 Text(night.microphone ? "Sound detection was off." : "The microphone wasn't allowed, so no sounds were checked.")
                     .textStyle(.body)
-                    .foregroundStyle(tone.ink2)
-            } else if night.events.isEmpty {
-                Text("No snoring, sleep talk or coughs heard.").textStyle(.body).foregroundStyle(tone.ink2)
+                    .foregroundStyle(Palette.inkSecondary)
             } else {
                 TrackerStats([
                     TrackerStatItem(value: "\(s.snoringMinutes)", unit: "min", label: "Snoring"),
                     TrackerStatItem(value: "\(s.talkCount)", label: "Sleep talk"),
                     TrackerStatItem(value: "\(s.coughCount)", label: "Coughs"),
                 ])
-                GroupedPanel(nil) {
-                    ForEach(night.events.sorted { $0.start < $1.start }) { event in
-                        eventRow(event, in: night)
+                if night.events.isEmpty {
+                    Text("No snoring, sleep talk or coughs heard.").textStyle(.body).foregroundStyle(Palette.inkSecondary)
+                } else {
+                    Text("Recordings").textStyle(.headline).foregroundStyle(Palette.ink).padding(.top, Space.xs)
+                    GroupedPanel(nil) {
+                        ForEach(night.events.sorted { $0.start < $1.start }) { event in
+                            eventRow(event, in: night)
+                        }
                     }
-                }
-                if night.events.contains(where: { $0.clipFile != nil }) {
-                    Text("Clips stay on this iPhone and are deleted after \(NightStore.clipDays) days.")
+                    Text(night.events.contains(where: { $0.clipFile != nil })
+                         ? "Clips stay on this iPhone and are deleted after \(NightStore.clipDays) days."
+                         : "Turn on Keep clips when you start a night to play these back.")
                         .textStyle(.footnote)
-                        .foregroundStyle(tone.ink2)
+                        .foregroundStyle(Palette.inkSecondary)
                 }
             }
         }
@@ -200,14 +292,14 @@ struct NightReportView: View {
         HStack(spacing: Space.s) {
             Image(systemName: event.kind.symbol)
                 .font(.body)
-                .foregroundStyle(tone.ink)
+                .foregroundStyle(Palette.ink)
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(event.kind.title).textStyle(.body).foregroundStyle(tone.ink)
+                Text(event.kind.title).textStyle(.body).foregroundStyle(Palette.ink)
                 Text("\(Self.time(event.start)), \(Self.seconds(event.duration))")
                     .textStyle(.footnote)
-                    .foregroundStyle(tone.ink2)
+                    .foregroundStyle(Palette.inkSecondary)
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: Space.s)
@@ -219,7 +311,7 @@ struct NightReportView: View {
                 } label: {
                     Image(systemName: playing ? "stop.fill" : "play.fill")
                         .font(.body)
-                        .foregroundStyle(tone.ink)
+                        .foregroundStyle(Palette.ink)
                         .frame(width: Size.minTouch, height: Size.minTouch)
                         .contentShape(Rectangle())
                 }
@@ -228,11 +320,11 @@ struct NightReportView: View {
                 Button {
                     Haptics.warning()
                     if playing { player.stop() }
-                    self.night = NightStore.deleteClip(event.id, in: night)
+                    replace(NightStore.deleteClip(event.id, in: night))
                 } label: {
                     Image(systemName: "trash")
                         .font(.body)
-                        .foregroundStyle(tone.attention)
+                        .foregroundStyle(Palette.attention)
                         .frame(width: Size.minTouch, height: Size.minTouch)
                         .contentShape(Rectangle())
                 }
@@ -245,13 +337,191 @@ struct NightReportView: View {
     }
 
     @ViewBuilder
+    private func vitalsSection(_ night: NightSession) -> some View {
+        section("Nightly vitals") {
+            if !vitals.isEmpty {
+                GroupedPanel(nil) {
+                    if let heart = vitals.heart {
+                        vitalRow("heart.fill", "Heart rate", Format.number(heart.average), "bpm",
+                                 "Low \(Format.number(heart.low)), high \(Format.number(heart.high))")
+                    }
+                    if let breathing = vitals.breathing {
+                        vitalRow("lungs.fill", "Breathing rate", Format.number(breathing.average, decimals: 1), "/min",
+                                 "Low \(Format.number(breathing.low, decimals: 1)), high \(Format.number(breathing.high, decimals: 1))")
+                    }
+                    if let oxygen = vitals.oxygen {
+                        vitalRow("drop.fill", "Blood oxygen", Format.number(oxygen.average * 100), "%",
+                                 "Lowest \(Format.number(oxygen.low * 100))%")
+                    }
+                }
+                Text("From Apple Health, between \(Self.time(night.start)) and \(Self.time(night.recordedEnd)).")
+                    .textStyle(.footnote)
+                    .foregroundStyle(Palette.inkSecondary)
+            } else {
+                Text(isDemo
+                     ? "Sample nights have no vitals. With an Apple Watch on at night, heart rate, breathing rate and blood oxygen show up here."
+                     : "Wear an Apple Watch to bed and FORM reads your heart rate, breathing rate and blood oxygen for the night from Apple Health.")
+                    .textStyle(.body)
+                    .foregroundStyle(Palette.inkSecondary)
+                if !isDemo, healthAvailable {
+                    SecondaryButton(title: "Connect Apple Health", systemImage: "heart.fill") {
+                        Task {
+                            healthMessage = await HealthKitService.shared.connect()
+                            await loadVitals()
+                        }
+                    }
+                    .accessibilityIdentifier("nightReport.vitals.connect")
+                    if let healthMessage {
+                        Text(healthMessage).textStyle(.footnote).foregroundStyle(Palette.attention)
+                    }
+                }
+            }
+        }
+    }
+
+    private func vitalRow(_ symbol: String, _ title: String, _ value: String, _ unit: String, _ detail: String) -> some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: symbol).font(.body).foregroundStyle(Palette.panelAccent).frame(width: 28).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(title).textStyle(.body).foregroundStyle(Palette.ink)
+                Text(detail).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+            }
+            Spacer(minLength: Space.s)
+            Numeral(value: value, unit: unit, style: .numeralMedium)
+        }
+        .padding(.vertical, Space.s)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func diary(_ night: NightSession) -> some View {
+        section("Sleep diary") {
+            Text("How did you wake up?").textStyle(.headline).foregroundStyle(Palette.ink)
+            HStack(spacing: Space.xs) {
+                ForEach(WakeMood.allCases) { mood in
+                    let on = night.mood == mood
+                    Button {
+                        Haptics.selection()
+                        var updated = night
+                        updated.mood = on ? nil : mood
+                        save(updated)
+                    } label: {
+                        VStack(spacing: Space.xxs) {
+                            Image(systemName: mood.symbol).font(.title3)
+                            Text(mood.title).textStyle(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        .foregroundStyle(on ? Palette.onPanelAccent : Palette.ink)
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
+                            .fill(on ? Palette.panelAccent : Palette.elevated))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(mood.title)
+                    .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+                }
+            }
+            if let mood = night.mood {
+                Text(mood.sentence).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
+            }
+            Text("Before bed").textStyle(.headline).foregroundStyle(Palette.ink).padding(.top, Space.xs)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Space.xs)], alignment: .leading, spacing: Space.xs) {
+                ForEach(BedtimeTag.allCases) { tag in
+                    let on = night.tags?.contains(tag) ?? false
+                    Button {
+                        Haptics.selection()
+                        var updated = night
+                        var tags = updated.tags ?? []
+                        if on { tags.removeAll { $0 == tag } } else { tags.append(tag) }
+                        updated.tags = tags
+                        save(updated)
+                    } label: {
+                        Label(tag.title, systemImage: tag.symbol)
+                            .textStyle(.subheadline)
+                            .lineLimit(1)
+                            .foregroundStyle(on ? Palette.onPanelAccent : Palette.ink)
+                            .frame(maxWidth: .infinity, minHeight: Size.minTouch)
+                            .background(Capsule().fill(on ? Palette.panelAccent : Palette.elevated))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+                }
+            }
+            Text("Your notes stay on this iPhone. Over time FORM shows which ones change your nights.")
+                .textStyle(.footnote)
+                .foregroundStyle(Palette.inkSecondary)
+        }
+    }
+
+    private func environment(_ night: NightSession) -> some View {
+        section("Environment") {
+            if let noise = NightNoise.make(night) {
+                Label(noise.verdict.title, systemImage: noise.verdict == .quiet ? "speaker.fill" : "speaker.wave.3.fill")
+                    .textStyle(.headline)
+                    .foregroundStyle(Palette.ink)
+                NightNoiseChart(noise: noise, start: night.start, end: night.recordedEnd)
+                TrackerStats([
+                    TrackerStatItem(value: "\(noise.loudMinutes)", unit: "min", label: "Loud"),
+                    TrackerStatItem(value: Self.time(noise.noisiest), label: "Noisiest"),
+                ])
+                Text("Loudness compared with your room's own quiet level. An iPhone microphone isn't a sound meter, so FORM doesn't show decibels.")
+                    .textStyle(.footnote)
+                    .foregroundStyle(Palette.inkSecondary)
+            } else {
+                Text("The microphone was off, so the room wasn't measured.")
+                    .textStyle(.body)
+                    .foregroundStyle(Palette.inkSecondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func comparisonSection(_ s: NightSummary) -> some View {
+        if let compared = comparison(s) {
+            section("Your last 7 nights") {
+                if compared.lines.isEmpty {
+                    Text("A few more nights in your sleep log and this night compares with your week.")
+                        .textStyle(.body)
+                        .foregroundStyle(Palette.inkSecondary)
+                } else {
+                    ForEach(compared.lines, id: \.self) { line in
+                        Text(line).textStyle(.body).foregroundStyle(Palette.ink)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func scoreDetails(_ s: NightSummary) -> some View {
+        if let score = NightScore.make(s) {
+            section("How the score adds up") {
+                GroupedPanel(nil) {
+                    ForEach(score.parts) { part in
+                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                            VStack(alignment: .leading, spacing: Space.xxs) {
+                                Text(part.title).textStyle(.body).foregroundStyle(Palette.ink)
+                                Text(part.detail).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                            }
+                            Spacer(minLength: Space.s)
+                            Text("\(part.points) of \(part.maximum)").textStyle(.body).foregroundStyle(Palette.ink)
+                                .monospacedDigit()
+                        }
+                        .padding(.vertical, Space.s)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                Text(NightScore.explanation).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+            }
+        }
+    }
+
+    @ViewBuilder
     private func actions(_ night: NightSession) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
             if !isDemo, healthAvailable, !NightEstimator.asleepIntervals(night).isEmpty {
                 if night.savedToHealth {
                     Label("Saved to Apple Health", systemImage: "checkmark")
                         .textStyle(.body)
-                        .foregroundStyle(tone.ink2)
+                        .foregroundStyle(Palette.inkSecondary)
                 } else {
                     // The title says the save is under way; Apple Health can take a moment.
                     SecondaryButton(title: isSavingToHealth ? "Saving to Apple Health" : "Save to Apple Health",
@@ -263,7 +533,7 @@ struct NightReportView: View {
                     Text(healthFailed ? "Apple Health didn't take it. Check FORM's sleep access in the Health app."
                                       : "Saves the estimated asleep times as sleep.")
                         .textStyle(.footnote)
-                        .foregroundStyle(healthFailed ? tone.attention : tone.ink2)
+                        .foregroundStyle(healthFailed ? Palette.attention : Palette.inkSecondary)
                 }
             }
             Button {
@@ -272,7 +542,7 @@ struct NightReportView: View {
             } label: {
                 Label("Delete this night", systemImage: "trash")
                     .textStyle(.headline)
-                    .foregroundStyle(tone.attention)
+                    .foregroundStyle(Palette.attention)
                     .frame(maxWidth: .infinity, minHeight: Size.minTouch)
             }
             .buttonStyle(.plain)
@@ -282,9 +552,68 @@ struct NightReportView: View {
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(title).textStyle(.sectionTitle).foregroundStyle(tone.ink).accessibilityAddTraits(.isHeader)
+            Text(title).textStyle(.sectionTitle).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
             content()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Data
+
+    private func load() {
+        guard !loaded else { return }
+        let all = NightStore.all().filter { $0.end != nil || $0.id == nightID }
+        nights = all
+        summaries = Dictionary(all.map { ($0.id, NightEstimator.summary($0)) }, uniquingKeysWith: { a, _ in a })
+        selectedID = all.contains { $0.id == nightID } ? nightID : nil
+        loaded = true
+    }
+
+    private var stripDays: [Date] {
+        let today = SleepAnalysis.nightKey(for: .now, calendar: calendar)
+        let shown = night.map { SleepAnalysis.nightKey(for: $0.start, calendar: calendar) } ?? today
+        let weekAgo = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+        // A night from this week sits in this week; an older one ends its own week.
+        let last = shown >= weekAgo ? today : shown
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0 - 6, to: last) }
+    }
+
+    /// The newest finished night on that date.
+    private func session(on day: Date) -> NightSession? {
+        nights.first { SleepAnalysis.nightKey(for: $0.start, calendar: calendar) == day }
+    }
+
+    private func average(_ values: [Double?]) -> Double? {
+        let present = values.compactMap { $0 }
+        guard present.count >= 2 else { return nil }
+        return present.reduce(0, +) / Double(present.count)
+    }
+
+    private func comparison(_ s: NightSummary) -> NightComparison? {
+        guard let bedtime = s.fellAsleep, s.asleepSeconds > 0 else { return nil }
+        return NightComparison.make(bedtime: bedtime, asleepSeconds: s.asleepSeconds, previous: history, calendar: calendar)
+    }
+
+    private func save(_ updated: NightSession) {
+        NightStore.save(updated)
+        replace(updated)
+    }
+
+    private func replace(_ updated: NightSession) {
+        if let i = nights.firstIndex(where: { $0.id == updated.id }) { nights[i] = updated }
+    }
+
+    private func loadVitals() async {
+        vitals = NightVitals()
+        guard !isDemo, healthAvailable, let night else { return }
+        let start = night.start, end = night.recordedEnd
+        let health = HealthKitService.shared
+        let perMinute = HKUnit.count().unitDivided(by: .minute())
+        let heart = await health.spread(.heartRate, unit: perMinute, from: start, to: end)
+        let breathing = await health.spread(.respiratoryRate, unit: perMinute, from: start, to: end)
+        let oxygen = await health.spread(.oxygenSaturation, unit: .percent(), from: start, to: end)
+        guard selectedID == night.id else { return }
+        vitals = NightVitals(heart: heart, breathing: breathing, oxygen: oxygen)
     }
 
     // MARK: Actions
@@ -302,8 +631,7 @@ struct NightReportView: View {
         if saved {
             var updated = night
             updated.savedToHealth = true
-            NightStore.save(updated)
-            self.night = updated
+            save(updated)
             Haptics.success()
         } else {
             Haptics.error()
@@ -334,6 +662,14 @@ struct NightReportView: View {
         let s = Int(duration.rounded())
         return s < 60 ? "\(max(1, s)) s" : SleepAnalysis.durationText(duration)
     }
+}
+
+/// Heart rate, breathing rate and blood oxygen for a night, from Apple Health.
+struct NightVitals: Equatable {
+    var heart: VitalSpread?
+    var breathing: VitalSpread?
+    var oxygen: VitalSpread?
+    var isEmpty: Bool { heart == nil && breathing == nil && oxygen == nil }
 }
 
 /// Awake, light and deep lanes across the night (a hypnogram). One element for VoiceOver with

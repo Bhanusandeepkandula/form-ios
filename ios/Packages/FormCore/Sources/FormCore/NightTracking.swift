@@ -160,6 +160,10 @@ public struct NightSession: Codable, Sendable, Hashable, Identifiable {
     public var savedToHealth: Bool
     /// The system alarm (AlarmKit) scheduled as a backstop for the end of the window.
     public var systemAlarmID: UUID?
+    /// How you felt on waking, from the sleep diary in the morning report. nil until answered.
+    public var mood: WakeMood?
+    /// What happened before bed, from the sleep diary. nil until answered.
+    public var tags: [BedtimeTag]?
 
     public init(id: UUID = UUID(), start: Date, wakeWindow: WakeWindow? = nil, soundDetection: Bool = true,
                 keepClips: Bool = false, microphone: Bool = true) {

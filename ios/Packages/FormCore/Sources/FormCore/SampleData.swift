@@ -190,6 +190,13 @@ public enum SampleNight {
             session.wokeBy = .smart
             session.wokeAt = end.addingTimeInterval(-6 * 60)
         }
+        // The sleep diary, answered on most mornings, so the report shows every section.
+        if seed % 4 != 3 {
+            session.mood = WakeMood(rawValue: 1 + abs(seed + Int(asleepHours)) % 5)
+            let tags = BedtimeTag.allCases
+            session.tags = [tags[abs(seed) % tags.count], tags[abs(seed * 3 + 1) % tags.count]]
+                .reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+        }
         return session
     }
 }

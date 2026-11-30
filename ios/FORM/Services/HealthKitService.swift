@@ -119,6 +119,20 @@ final class HealthKitService {
         }
     }
 
+    /// Average, lowest and highest of a discrete quantity (heart rate, breathing rate, blood
+    /// oxygen) between two moments, or nil when Health has no samples or no access.
+    func spread(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from start: Date, to end: Date) async -> VitalSpread? {
+        guard isAvailable, end > start else { return nil }
+        let predicate = HKSamplePredicate.quantitySample(
+            type: HKQuantityType(id),
+            predicate: HKQuery.predicateForSamples(withStart: start, end: end))
+        let query = HKStatisticsQueryDescriptor(predicate: predicate, options: [.discreteAverage, .discreteMin, .discreteMax])
+        guard let stats = try? await query.result(for: store),
+              let average = stats.averageQuantity(), let low = stats.minimumQuantity(), let high = stats.maximumQuantity()
+        else { return nil }
+        return VitalSpread(average: average.doubleValue(for: unit), low: low.doubleValue(for: unit), high: high.doubleValue(for: unit))
+    }
+
     /// Steps, walking + running distance (m), active energy (kcal) and flights, daily.
     func activity(from start: Date, through end: Date) async -> ActivityHistory {
         ActivityHistory(
@@ -193,4 +207,11 @@ struct ActivityHistory: Sendable {
     var distanceMeters: [DatedValue] = []
     var activeKcal: [DatedValue] = []
     var flights: [DatedValue] = []
+}
+
+/// A vital sign over a stretch of time.
+struct VitalSpread: Sendable, Hashable {
+    var average: Double
+    var low: Double
+    var high: Double
 }
