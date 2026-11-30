@@ -92,24 +92,36 @@ struct AppIconsView: View {
     }
 
     private var stickerStep: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
+        VStack(alignment: .leading, spacing: Space.m) {
             stepTitle("1. Sticker")
-            LazyVGrid(columns: columns(5), spacing: Space.s) {
-                ForEach(IconSticker.all) { item in
-                    pick(isSelected: item == sticker, label: item.title) {
-                        sticker = item
-                    } content: {
-                        Image(item.image)
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFit()
-                            .padding(-tileSize * 0.12)  // the art sits inside a full icon canvas
-                            .frame(width: tileSize, height: tileSize)
-                            .background(RoundedRectangle(cornerRadius: tileSize * 0.225, style: .continuous)
-                                .fill(Palette.onCanvas.opacity(0.12)))
-                    }
-                    .accessibilityIdentifier("appIcons.sticker.\(item.prefix.isEmpty ? "Strength" : item.prefix)")
+            ForEach(IconSticker.Group.allCases, id: \.self) { group in
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(group.title)
+                        .textStyle(.subheadline)
+                        .foregroundStyle(Palette.onCanvasSecondary)
+                        .accessibilityAddTraits(.isHeader)
+                    stickerGrid(IconSticker.all.filter { $0.group == group })
                 }
+            }
+        }
+    }
+
+    private func stickerGrid(_ stickers: [IconSticker]) -> some View {
+        LazyVGrid(columns: columns(5), spacing: Space.s) {
+            ForEach(stickers) { item in
+                pick(isSelected: item == sticker, label: item.title) {
+                    sticker = item
+                } content: {
+                    Image(item.image)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .padding(-tileSize * 0.12)  // the art sits inside a full icon canvas
+                        .frame(width: tileSize, height: tileSize)
+                        .background(RoundedRectangle(cornerRadius: tileSize * 0.225, style: .continuous)
+                            .fill(Palette.onCanvas.opacity(0.12)))
+                }
+                .accessibilityIdentifier("appIcons.sticker.\(item.prefix.isEmpty ? "Strength" : item.prefix)")
             }
         }
     }
