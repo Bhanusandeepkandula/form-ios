@@ -409,3 +409,57 @@ extension RecipePreferences: Codable {
         try c.encode(dislikes, forKey: .dislikes)
     }
 }
+
+// MARK: - Soft fit (ranking the built-in library)
+
+extension RecipePreferences {
+    /// How hot a recipe reads from its ingredients: chillies and hot sauces counted, 0 for none.
+    public static func heat(of recipe: Recipe) -> Int {
+        let hot = ["chilli", "chili", "cayenne", "jalapen", "pepper_flake", "pepper flake", "sriracha", "gochujang",
+                   "paprika_hot", "mirchi", "harissa", "habanero"]
+        return recipe.ingredients.filter { i in
+            let text = (i.foodID + " " + (i.note ?? "")).lowercased()
+            return hot.contains { text.contains($0) }
+        }.count
+    }
+
+    /// A ranking score for one built-in recipe against the soft preferences (favourite cuisines,
+    /// spice, time per meal, equipment). Higher fits better; 0 means nothing either way. Hard
+    /// rules are not here: those recipes are already filtered out.
+    public func fitScore(_ recipe: Recipe) -> Int {
+        var score = 0
+        if RecipeEngine.isFavourite(cuisine: recipe.cuisine, in: favouriteCuisines) { score += 3 }
+        if let spice {
+            let h = Self.heat(of: recipe)
+            switch spice {
+            case .mild: score += h == 0 ? 2 : (h >= 2 ? -2 : -1)
+            case .medium: score += h == 1 ? 2 : (h == 0 ? 0 : 1)
+            case .hot: score += h >= 2 ? 2 : (h == 1 ? 1 : -1)
+            }
+        }
+        if let cookTime, cookTime != .sixtyPlus {
+            score += recipe.totalMinutes <= cookTime.rawValue ? 2 : -2
+        }
+        if !equipment.isEmpty {
+            let needs: [(RecipeEquipment, [String])] = [(.oven, ["oven", "bake"]), (.airFryer, ["air fryer", "air-fryer"]),
+                                                        (.blender, ["blender", "mixer", "grinder"]),
+                                                        (.pressureCooker, ["pressure cooker", "instant pot"]),
+                                                        (.microwave, ["microwave"])]
+            let listed = recipe.equipment.map { $0.lowercased() }
+            for (kind, words) in needs where !equipment.contains(kind) {
+                if listed.contains(where: { item in words.contains { item.contains($0) } }) { score -= 3 }
+            }
+        }
+        return score
+    }
+
+    /// The list reordered by `fitScore`, keeping the given order among equal scores.
+    public func ranked(_ recipes: [Recipe]) -> [Recipe] {
+        recipes.enumerated()
+            .sorted { a, b in
+                let sa = fitScore(a.element), sb = fitScore(b.element)
+                return sa != sb ? sa > sb : a.offset < b.offset
+            }
+            .map(\.element)
+    }
+}

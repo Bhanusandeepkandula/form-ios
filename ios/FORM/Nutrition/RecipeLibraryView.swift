@@ -109,7 +109,8 @@ struct RecipeLibraryView: View {
                 && (trimmed.isEmpty || r.name.localizedStandardContains(trimmed) || r.summary.localizedStandardContains(trimmed))
         }
         switch filter.sort {
-        case .name: return favouritesFirst(list.sorted { $0.name < $1.name }) { $0.cuisine }
+        // Best fit to Recipe preferences first (cuisine, spice, time, equipment), then by name.
+        case .name: return model.recipePreferences.ranked(list.sorted { $0.name < $1.name })
         case .protein: return list.sorted { protein($0) > protein($1) }
         case .time: return list.sorted { $0.totalMinutes < $1.totalMinutes }
         }
@@ -188,7 +189,7 @@ struct RecipeLibraryView: View {
             } label: {
                 RecipeGridCard(recipe: recipe, isFavourite: store.isFavourite(recipe.id, saved: saved, isDemo: model.isDemo))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RecipeTileButtonStyle())
             .recipeActions(recipe) { open = .recipe($0) }
             .accessibilityIdentifier("recipes.\(recipe.id)")
         case .mine(let recipe):
@@ -196,7 +197,7 @@ struct RecipeLibraryView: View {
                 Haptics.tap()
                 openMine = recipe
             } label: { UserRecipeGridCard(recipe: recipe) }
-                .buttonStyle(.plain)
+                .buttonStyle(RecipeTileButtonStyle())
                 .contextMenu {
                     Button("Delete", systemImage: "trash", role: .destructive) {
                         Haptics.tap()

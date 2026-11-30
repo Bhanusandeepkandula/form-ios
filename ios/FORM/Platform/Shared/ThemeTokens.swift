@@ -9,6 +9,8 @@ import UIKit
 
 enum ThemeID: String, CaseIterable, Codable, Sendable, Identifiable {
     case cobalt, daylight, sun, ember, berry, jade, lagoon, midnight
+    // Light gradients: pastel two-hue canvases with ink text (deep tinted canvases in dark mode).
+    case peach, mint, lavender, sky, lemon, rose, sage, sorbet
 
     var id: String { rawValue }
 
@@ -25,6 +27,14 @@ enum ThemeID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .jade: "Jade"
         case .lagoon: "Lagoon"
         case .midnight: "Midnight"
+        case .peach: "Peach"
+        case .mint: "Mint"
+        case .lavender: "Lavender"
+        case .sky: "Sky"
+        case .lemon: "Lemon"
+        case .rose: "Rose"
+        case .sage: "Sage"
+        case .sorbet: "Sorbet"
         }
     }
 
@@ -129,6 +139,7 @@ extension ThemeID {
     private var spec: Spec {
         let ink: UInt32 = 0x0B0A1F, white: UInt32 = 0xFFFFFF
         let brightSeries: (UInt32, UInt32, UInt32) = (0xFF9A62, 0x7DE3FF, 0xC7B8FF)
+        let darkSeries: (UInt32, UInt32, UInt32) = (0xC2410C, 0x0B7A50, 0x5B21B6)
         switch self {
         case .cobalt:
             return Spec(canvas: (0x3124F6, 0x2419D6), canvasEnd: (0x2A16D2, 0x1D10B4), onCanvasLight: white, secondary: (0.72, 0.64), track: (0.52, 0.47),
@@ -165,6 +176,46 @@ extension ThemeID {
                         accent: (0xFFB59A, 0xFFB59A), onAccent: (ink, ink), panelAccent: (0x0E6B73, 0x6FD8D2),
                         attention: (0xFFE08A, 0xFFE08A), night: 0x021E21, nightAccent: 0x6FD8D2,
                         series: ((0xFFE08A, 0x7DE3FF, 0xC7B8FF), (0xFFE08A, 0x7DE3FF, 0xC7B8FF)))
+        case .peach:
+            return Spec(canvas: (0xFFE3D3, 0x2A1712), canvasEnd: (0xFFC9DE, 0x2A1020), onCanvasLight: ink, secondary: (0.60, 0.46), track: (0.46, 0.34),
+                        accent: (0xC2410C, 0xFFB08A), onAccent: (white, ink), panelAccent: (0xC2410C, 0xFF9A62),
+                        attention: (0x9A1B1B, 0xFFE08A), night: 0x1E0E0A, nightAccent: 0xFFB08A,
+                        series: (darkSeries, brightSeries))
+        case .mint:
+            return Spec(canvas: (0xD9F7E8, 0x0C2A22), canvasEnd: (0xC8ECFF, 0x0A2230), onCanvasLight: ink, secondary: (0.58, 0.48), track: (0.45, 0.34),
+                        accent: (0x0B7A50, 0x7DF0C0), onAccent: (white, ink), panelAccent: (0x0B7A50, 0x5BE3A9),
+                        attention: (0xB4380A, 0xFFC4A3), night: 0x05201A, nightAccent: 0x7DF0C0,
+                        series: (darkSeries, brightSeries))
+        case .lavender:
+            return Spec(canvas: (0xECE6FF, 0x1A1438), canvasEnd: (0xD8E4FF, 0x12183A), onCanvasLight: ink, secondary: (0.59, 0.46), track: (0.46, 0.34),
+                        accent: (0x5B3DF5, 0xC7B8FF), onAccent: (white, ink), panelAccent: (0x5B3DF5, 0xC7B8FF),
+                        attention: (0xB4380A, 0xFFC4A3), night: 0x120E2E, nightAccent: 0xC7B8FF,
+                        series: (darkSeries, brightSeries))
+        case .sky:
+            return Spec(canvas: (0xDFF1FF, 0x0C1E36), canvasEnd: (0xE9E5FF, 0x14143A), onCanvasLight: ink, secondary: (0.58, 0.46), track: (0.45, 0.34),
+                        accent: (0x1A5FE0, 0x8AB4FF), onAccent: (white, ink), panelAccent: (0x1A5FE0, 0x8AB4FF),
+                        attention: (0xB4380A, 0xFFC4A3), night: 0x0A1630, nightAccent: 0x8AB4FF,
+                        series: (darkSeries, brightSeries))
+        case .lemon:
+            return Spec(canvas: (0xFFF6C7, 0x2A2408), canvasEnd: (0xFFE0C2, 0x2E1A08), onCanvasLight: ink, secondary: (0.58, 0.47), track: (0.45, 0.34),
+                        accent: (0xA34500, 0xFFD23F), onAccent: (white, ink), panelAccent: (0xA34500, 0xFFD23F),
+                        attention: (0x9A1B1B, 0xFFC4A3), night: 0x1E1A04, nightAccent: 0xFFD23F,
+                        series: (darkSeries, brightSeries))
+        case .rose:
+            return Spec(canvas: (0xFFE4EC, 0x2E1020), canvasEnd: (0xF3E0FF, 0x24103A), onCanvasLight: ink, secondary: (0.58, 0.46), track: (0.45, 0.34),
+                        accent: (0xC2106A, 0xFF8EC0), onAccent: (white, ink), panelAccent: (0xC2106A, 0xFF8EC0),
+                        attention: (0xA34500, 0xFFE08A), night: 0x22081A, nightAccent: 0xFF8EC0,
+                        series: (darkSeries, brightSeries))
+        case .sage:
+            return Spec(canvas: (0xE8F0DF, 0x18241A), canvasEnd: (0xD6EBE4, 0x10241E), onCanvasLight: ink, secondary: (0.58, 0.47), track: (0.45, 0.34),
+                        accent: (0x3F6B2A, 0xB8E6A0), onAccent: (white, ink), panelAccent: (0x3F6B2A, 0xA8D890),
+                        attention: (0xB4380A, 0xFFC4A3), night: 0x0E1A10, nightAccent: 0xB8E6A0,
+                        series: (darkSeries, brightSeries))
+        case .sorbet:
+            return Spec(canvas: (0xFFE0D6, 0x2E1410), canvasEnd: (0xFFF2C9, 0x2E2208), onCanvasLight: ink, secondary: (0.58, 0.47), track: (0.45, 0.34),
+                        accent: (0xC4321C, 0xFF9A7A), onAccent: (white, ink), panelAccent: (0xC4321C, 0xFF9A7A),
+                        attention: (0x7A1F8A, 0xFFE08A), night: 0x200C08, nightAccent: 0xFF9A7A,
+                        series: (darkSeries, brightSeries))
         case .midnight:
             return Spec(canvas: (0x111114, 0x000000), canvasEnd: (0x15132A, 0x0A0918), onCanvasLight: white, secondary: (0.46, 0.46), track: (0.34, 0.36),
                         accent: (0xEEFF3A, 0xEEFF3A), onAccent: (ink, ink), panelAccent: (0x3124F6, 0xEEFF3A),

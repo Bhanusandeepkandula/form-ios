@@ -5,8 +5,8 @@ import FormCore
 // Recipe cards for the library grid, and the actions every recipe offers
 // (log, plan, swap, favourite, groceries, share) from a context menu or the recipe page.
 
-/// Compact card in the two-column library grid: a pastel tile like the Overview cards, title
-/// and one quiet meta line on top, the dish art large at the bottom edge.
+/// Compact card in the two-column library grid: a white floating card with the dish art on its
+/// pastel at the top, a glass chip for time and kcal, then the name and the protein line.
 struct RecipeGridCard: View {
     @Environment(NutritionStore.self) private var store
     let recipe: Recipe
@@ -15,75 +15,143 @@ struct RecipeGridCard: View {
     var body: some View {
         let n = RecipeEngine.nutrition(recipe, catalog: store.catalog)
         RecipeTile(title: recipe.name,
-                   meta: RecipeTileStyle.meta(kcal: n?.perServing.kcal, proteinG: n?.perServing.proteinG, minutes: recipe.totalMinutes),
+                   minutes: recipe.totalMinutes,
+                   kcal: n?.perServing.kcal,
+                   detail: RecipeTileStyle.protein(n?.perServing.proteinG),
                    pastel: RecipeTileStyle.pastel(for: recipe.name),
-                   badge: isFavourite ? "heart.fill" : nil) {
-            FoodArt(recipe: recipe, size: 128, backdrop: false)
+                   badge: isFavourite ? .favourite : nil) {
+            FoodArt(recipe: recipe, size: 112, backdrop: false)
         }
         .accessibilityLabel(RecipeCardText.label(recipe, n, isFavourite: isFavourite))
     }
 }
 
-/// The shared recipe tile. `art` sits at the bottom, centred, and may run off the bottom edge.
+/// The shared recipe tile: a white card with continuous corners. The art sits on the recipe's
+/// pastel in the top well (a photo fills it), with a glass chip for time and kcal and an optional
+/// glass badge. Below: the name (two lines reserved, so grid rows line up) and one secondary line.
+/// Fixed sizes only at default text sizes; the text wraps and the card grows with Dynamic Type.
+/// Wrap it in a `Button` with `RecipeTileButtonStyle` for the press scale.
 struct RecipeTile<Art: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
-    let meta: String
+    let minutes: Int
+    let kcal: Double?
+    var detail: String? = nil
     let pastel: Pastel
-    var badge: String? = nil
+    var badge: RecipeTileBadge? = nil
     var fillsArt = false
     @ViewBuilder let art: Art
 
-    /// Card padding from the spacing table (20 all round).
-    private let inset = Space.l - Space.xxs
+    /// The image well sits 8 pt inside the card, so its corners are concentric with the card's.
+    private let wellInset = Space.xs
+    private let artHeight: CGFloat = 132
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xxs) {
-            HStack(alignment: .top, spacing: Space.xxs) {
+        let large = typeSize.isAccessibilitySize
+        VStack(alignment: .leading, spacing: Space.s) {
+            ZStack {
+                pastel.color
+                art
+                    .frame(maxWidth: .infinity, maxHeight: fillsArt ? .infinity : nil)
+            }
+            .frame(height: artHeight)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card - wellInset, style: .continuous))
+            .overlay(alignment: .bottomLeading) { chip.padding(Space.xs) }
+            .overlay(alignment: .topTrailing) {
+                if let badge { badgeView(badge).padding(Space.xs) }
+            }
+
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(title)
                     .textStyle(.headline)
                     .foregroundStyle(Palette.ink)
-                    .lineLimit(2, reservesSpace: true)
+                    .lineLimit(large ? 4 : 2, reservesSpace: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let badge {
-                    Image(systemName: badge)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.ink)
-                        .accessibilityHidden(true)
+                if let detail {
+                    Text(detail)
+                        .textStyle(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.inkSecondary)
+                        .lineLimit(large ? 3 : 1, reservesSpace: true)
                 }
             }
-            Text(meta)
-                .textStyle(.footnote)
-                .monospacedDigit()
-                .foregroundStyle(Palette.inkSecondary)
-                .lineLimit(2, reservesSpace: true)
-            Spacer(minLength: Space.xs)
-            art
-                .frame(maxWidth: .infinity, maxHeight: fillsArt ? 120 : nil, alignment: .bottom)
-                .padding(.horizontal, fillsArt ? -inset : 0)
-                // Unfilled art runs 8 pt past the bottom edge.
-                .padding(.bottom, fillsArt ? -inset : -(inset + Space.xs))
+            .padding(.horizontal, Space.xs)
+            .padding(.bottom, Space.xs)
         }
-        .padding(inset)
-        .frame(maxWidth: .infinity, minHeight: 252, maxHeight: 252, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(pastel.color))
-        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .padding(wellInset)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.surface))
+        .shadow(color: .black.opacity(0.06), radius: 12, y: 4)
         .tone(.panel)
         .environment(\.colorScheme, .light)
         .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
     }
+
+    /// "40 min · 628 kcal" on light glass over the art.
+    private var chip: some View {
+        HStack(spacing: Space.xxs) {
+            Image(systemName: "clock").font(.caption).accessibilityHidden(true)
+            Text(RecipeTileStyle.chip(minutes: minutes, kcal: kcal))
+                .textStyle(.caption)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(Palette.ink)
+        .padding(.horizontal, Space.xs)
+        .padding(.vertical, Space.xxs)
+        .glassBackground(Capsule())
+    }
+
+    private func badgeView(_ badge: RecipeTileBadge) -> some View {
+        Image(systemName: badge.symbol)
+            .font(.footnote)
+            .foregroundStyle(badge == .warning ? Palette.attention : Palette.ink)
+            .frame(width: 32, height: 32)
+            .glassBackground(Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+/// The small glass badge on a recipe tile's art.
+enum RecipeTileBadge: Equatable {
+    case favourite, own, warning
+
+    var symbol: String {
+        switch self {
+        case .favourite: "heart.fill"
+        case .own: "sparkles"
+        case .warning: "exclamationmark.triangle.fill"
+        }
+    }
+}
+
+/// A subtle spring press-down for recipe tiles; no scale with Reduce Motion. The caller's action
+/// plays `Haptics.tap()`.
+struct RecipeTileButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .animation(Motion.tap, value: configuration.isPressed)
+    }
 }
 
 /// Text and colour for a recipe tile.
 enum RecipeTileStyle {
-    /// "628 kcal · 45 g protein · 40 min", shortened to fit a tile.
-    static func meta(kcal: Double?, proteinG: Double?, minutes: Int) -> String {
-        var parts: [String] = []
+    /// "40 min · 628 kcal" for the glass chip.
+    static func chip(minutes: Int, kcal: Double?) -> String {
+        var parts = ["\(minutes) min"]
         if let kcal { parts.append("\(Format.number(kcal)) kcal") }
-        if let proteinG { parts.append("\(Format.number(proteinG))g protein") }
-        parts.append("\(minutes) min")
         return parts.joined(separator: " · ")
+    }
+
+    /// "45g protein", the tile's secondary line.
+    static func protein(_ grams: Double?) -> String? {
+        grams.map { "\(Format.number($0))g protein" }
     }
 
     /// A stable pastel per recipe name, so a recipe keeps its colour between launches.

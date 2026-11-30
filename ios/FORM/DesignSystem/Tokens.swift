@@ -28,7 +28,7 @@ enum Palette {
         let id = ThemeStore.shared.theme
         let black: UInt32 = 0x000000, white: UInt32 = 0xFFFFFF, ink: UInt32 = 0x0B0A1F
         let light: (UInt32, CGFloat) = switch id {
-        case .daylight: (ink, 0.08)
+        case .daylight, .peach, .mint, .lavender, .sky, .lemon, .rose, .sage, .sorbet: (ink, 0.08)
         case .midnight: (white, 0.16)
         default: theme.canvasUsesLightText ? (black, 0.18) : (white, 0.30)
         }

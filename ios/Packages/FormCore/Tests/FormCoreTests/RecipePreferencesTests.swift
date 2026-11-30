@@ -263,3 +263,21 @@ struct RecipePreferencesTests {
         #expect(RecipePreferences().effectiveGoal(planHasProtein: false) == nil)
     }
 }
+
+@Suite struct RecipeSoftFitTests {
+    @Test func spiceAndTimeReorderTheLibrary() {
+        let library = RecipeLibrary.all
+        guard library.count > 3 else { return }
+        var mild = RecipePreferences()
+        mild.spice = .mild
+        let rankedMild = mild.ranked(library)
+        #expect(Set(rankedMild.map(\.id)) == Set(library.map(\.id)))
+        if let first = rankedMild.first { #expect(RecipePreferences.heat(of: first) == 0 || library.allSatisfy { RecipePreferences.heat(of: $0) > 0 }) }
+        var quick = RecipePreferences()
+        quick.cookTime = .fifteen
+        if let first = quick.ranked(library).first, library.contains(where: { $0.totalMinutes <= 15 }) {
+            #expect(first.totalMinutes <= 15)
+        }
+        #expect(RecipePreferences().ranked(library).map(\.id) == library.map(\.id))
+    }
+}

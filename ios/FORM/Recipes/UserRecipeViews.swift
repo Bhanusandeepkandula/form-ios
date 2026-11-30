@@ -15,21 +15,22 @@ struct UserRecipeGridCard: View {
         let photo = RecipePhotoCache.image(recipe.imageFileName)
         let conflict = RecipeGuard.check(recipe.draft, rules: model.recipePreferences.hardRules)
         RecipeTile(title: recipe.name,
-                            meta: RecipeTileStyle.meta(kcal: recipe.kcal, proteinG: recipe.proteinG, minutes: recipe.cookMinutes),
-                            pastel: RecipeTileStyle.pastel(for: recipe.name),
-                            badge: conflict == nil ? "sparkles" : "exclamationmark.triangle.fill",
-                            fillsArt: photo != nil) {
+                   minutes: recipe.cookMinutes,
+                   kcal: recipe.kcal,
+                   detail: RecipeTileStyle.protein(recipe.proteinG),
+                   pastel: RecipeTileStyle.pastel(for: recipe.name),
+                   badge: conflict == nil ? .own : .warning,
+                   fillsArt: photo != nil) {
             if let photo {
                 Image(uiImage: photo)
                     .resizable()
                     .scaledToFill()
-                    .frame(height: 120)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
-                    .overlay(alignment: .bottomLeading) { AIImageTag().padding(Space.xs) }
+                    .overlay(alignment: .topLeading) { AIImageTag().padding(Space.xs) }
                     .accessibilityHidden(true)
             } else {
-                UserRecipeArt(recipe: recipe, size: 128, showsLabel: false)
+                UserRecipeArt(recipe: recipe, size: 112, showsLabel: false)
             }
         }
         .accessibilityLabel(UserRecipeText.label(recipe) + (conflict.map { ". Breaks your preferences. " + $0 } ?? ""))
