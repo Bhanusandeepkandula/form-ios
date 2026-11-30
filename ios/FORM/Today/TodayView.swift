@@ -46,6 +46,8 @@ struct TodayView: View {
             // The page fills the whole screen (status bar included) on its own canvas.
             .ignoresSafeArea(edges: [.top, .bottom])
             .environment(\.trackerCanvasHosted, true)
+            // Each layer of the page adds its own depth to the swipe (parallax).
+            .environment(\.trackerDrag, reduceMotion ? 0 : dragOffset)
             .simultaneousGesture(swipe)
           }
             .onChange(of: selection.current, initial: true) { _, tracker in show(tracker) }

@@ -95,6 +95,53 @@ extension EnvironmentValues {
     /// Today draws the tracker canvas itself, behind the page, so the colour stays put and
     /// cross-fades while the page content changes. Pages shown anywhere else draw their own.
     @Entry var trackerCanvasHosted = false
+    /// Today's live swipe offset, so each layer of the page can move at its own depth.
+    @Entry var trackerDrag: CGFloat = 0
+}
+
+// MARK: - Layers (parallax and arrival)
+
+/// How fast a layer of a tracker page travels relative to the page while it is dragged.
+/// Above 1 runs ahead of the finger, below 1 lags behind.
+struct TrackerDepth: Equatable, Sendable {
+    var rate: Double
+    /// The top bar and title: fastest.
+    static let label = TrackerDepth(rate: 1.35)
+    /// Fun fact and small lines: with the page.
+    static let detail = TrackerDepth(rate: 1.0)
+    /// The white card.
+    static let card = TrackerDepth(rate: 0.9)
+    /// Charts, bottles and illustrations: slowest.
+    static let picture = TrackerDepth(rate: 0.6)
+}
+
+extension View {
+    /// One layer of a tracker page: while Today is swiped it moves at `depth` (parallax), and when
+    /// the page comes on screen it rises and fades in, `step` placing it in a short stagger.
+    /// Both are off with Reduce Motion.
+    func trackerLayer(_ depth: TrackerDepth, step: Int) -> some View {
+        modifier(TrackerLayerModifier(rate: depth.rate, step: step))
+    }
+}
+
+private struct TrackerLayerModifier: ViewModifier {
+    let rate: Double
+    let step: Int
+    @Environment(\.trackerDrag) private var drag
+    @Environment(\.trackerCanvasHosted) private var onToday
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var arrived = false
+
+    func body(content: Content) -> some View {
+        let animate = onToday && !reduceMotion
+        content
+            .offset(x: animate ? drag * (rate - 1) : 0, y: animate && !arrived ? 14 : 0)
+            .opacity(animate && !arrived ? 0 : 1)
+            .onAppear {
+                guard animate, !arrived else { return }
+                withAnimation(.spring(duration: 0.5, bounce: 0.15).delay(Double(max(step, 0)) * 0.075)) { arrived = true }
+            }
+    }
 }
 
 extension View {
@@ -179,10 +226,12 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         FillHeight(minHeight: minHeight, maxHeight: pageTypeSize.isAccessibilitySize || minHeight == 0 ? nil : minHeight) {
             VStack(spacing: Space.m) {
                 TrackerTopBar(tracker: tracker, period: period, onTrends: onTrends)
+                    .trackerLayer(.label, step: 0)
                 // A flexible hero (chart, bottle) takes all the free height; a fixed one sits at
                 // the foot. No spacer, so the leftover height never becomes empty gaps.
                 VStack(spacing: Space.m) { hero }
                     .frame(maxHeight: .infinity, alignment: .bottom)
+                    .trackerLayer(.picture, step: 1)
             }
             .padding(.horizontal, Space.gutter)
             .padding(.top, Space.xs)
@@ -224,10 +273,12 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
                     .frame(minHeight: max(viewport - heroHeight + Self.bottomGap, 0), alignment: .top)
                     .background(RoundedRectangle(cornerRadius: Radius.sheet, style: .continuous).fill(Palette.surface))
                     .padding(.horizontal, Self.cardInset)
+                    .trackerLayer(.card, step: 2)
                 // The fun fact waits on the canvas below the card, out of the way of content.
                 FunFactLine(topic: tracker.funFactTopic)
                     .tone(tracker.tone)
                     .padding(.bottom, Self.barRoom)
+                    .trackerLayer(.detail, step: 3)
             }
         }
         .contentMargins(.bottom, Self.cardInset, for: .scrollContent)
