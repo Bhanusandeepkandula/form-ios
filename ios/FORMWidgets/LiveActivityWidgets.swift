@@ -580,7 +580,7 @@ struct NightLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.center) {
                     ActivityTitle(title: state.isRinging ? "Good morning" : "Tracking your night",
-                                  subtitle: state.isRinging ? "Open FORM to stop the alarm" : state.windowText, style: style)
+                                  subtitle: state.isRinging ? "Open FORM to stop the alarm" : state.wakeRange.map { "Wake \($0)" } ?? "No alarm", style: style)
                 }
             } compactLeading: {
                 Image(systemName: symbol)
@@ -602,13 +602,15 @@ struct NightLiveActivity: Widget {
     }
 }
 
-/// Time since the night started, as a system timer.
+/// Time since the night started, as a system timer. A timer `Text` takes all the width it is
+/// offered, so its alignment is passed in rather than inherited.
 private struct NightElapsed: View {
     let start: Date
+    var alignment: TextAlignment = .trailing
 
     var body: some View {
         Text(timerInterval: start...Date.distantFuture, countsDown: false, showsHours: true)
-            .multilineTextAlignment(.trailing)
+            .multilineTextAlignment(alignment)
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.6)
@@ -616,34 +618,61 @@ private struct NightElapsed: View {
     }
 }
 
+extension NightActivityAttributes.ContentState {
+    /// "6:30 – 7:00 AM", short enough to never truncate; nil without a smart alarm.
+    var wakeRange: String? {
+        guard let start = windowStart, let end = windowEnd else { return nil }
+        return (start..<end).formatted(.interval.hour().minute())
+    }
+}
+
+/// Lock Screen: a title row (moon, "Tracking your night", start time), then the elapsed time as
+/// the one big number on the left and the wake window on the right.
 struct NightLockScreenView: View {
     let attributes: NightActivityAttributes
     let state: NightActivityAttributes.ContentState
     let style: ActivityStyle
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            ActivitySymbol(symbol: state.isRinging ? "alarm.fill" : "moon.zzz.fill", style: style)
-            VStack(alignment: .leading, spacing: 0) {
-                if state.isRinging {
-                    Text("Good morning").font(WidgetFont.numeral(34, relativeTo: .title)).foregroundStyle(style.ink)
-                } else {
-                    NightElapsed(start: attributes.startedAt)
-                        .multilineTextAlignment(.leading)
-                        .font(WidgetFont.numeral(34, relativeTo: .title))
-                        .foregroundStyle(style.ink)
-                }
-                Text(state.isRinging ? "Open FORM to stop the alarm" : "Tracking your night")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                ActivitySymbol(symbol: state.isRinging ? "alarm.fill" : "moon.zzz.fill", style: style, size: 28)
+                Text(state.isRinging ? "Good morning" : "Tracking your night")
+                    .font(WidgetFont.label(15, weight: .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(style.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text("Since \(attributes.startedAt.formatted(date: .omitted, time: .shortened))")
                     .font(WidgetFont.label(13))
                     .foregroundStyle(style.ink2)
+                    .lineLimit(1)
+                    .fixedSize()
             }
-            Spacer(minLength: 8)
-            Label(state.windowText, systemImage: "alarm.fill")
-                .font(WidgetFont.label(15, weight: .semibold, relativeTo: .subheadline))
-                .foregroundStyle(style.accent)
-                .lineLimit(2)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: 130, alignment: .trailing)
+            HStack(alignment: .lastTextBaseline, spacing: 12) {
+                if state.isRinging {
+                    Text("Open FORM to stop the alarm")
+                        .font(WidgetFont.label(17, weight: .semibold, relativeTo: .headline))
+                        .foregroundStyle(style.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    NightElapsed(start: attributes.startedAt, alignment: .leading)
+                        .font(WidgetFont.numeral(44))
+                        .kerning(-0.44)
+                        .foregroundStyle(style.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                VStack(alignment: .trailing, spacing: 2) {
+                    Label(state.wakeRange ?? "Off", systemImage: state.wakeRange == nil ? "alarm" : "alarm.fill")
+                        .font(WidgetFont.numeral(17, relativeTo: .headline))
+                        .foregroundStyle(state.wakeRange == nil ? style.ink2 : style.accent)
+                    Text(state.wakeRange == nil ? "No alarm" : "Wake window")
+                        .font(WidgetFont.label(12))
+                        .foregroundStyle(style.ink2)
+                }
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityElement(children: .combine)
+            }
         }
         .padding(16)
     }
