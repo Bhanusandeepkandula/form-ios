@@ -213,3 +213,7 @@ enum WidgetCountdown {
         return (minutes / 60, minutes % 60)
     }
 }
+
+extension SnapshotEntry {
+    var isDemo: Bool { snapshot?.isDemo ?? water?.isDemo ?? false }
+}

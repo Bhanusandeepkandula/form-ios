@@ -7,18 +7,27 @@ import WidgetKit
 struct FORMWidgetsBundle: WidgetBundle {
     var body: some Widget {
         HomeWidgets().body
+        MoreHomeWidgets().body
         LiveWidgets().body
     }
 }
 
 struct HomeWidgets: WidgetBundle {
     var body: some Widget {
-        TodayWidget()
         StepsWidget()
+        StepsWeekWidget()
+        StepsRulerWidget()
         WaterWidget()
-        FoodWidget()
-        ExerciseWidget()
+        WaterGlassesWidget()
         SleepWidget()
+        FoodWidget()
+        TodayWidget()
+    }
+}
+
+struct MoreHomeWidgets: WidgetBundle {
+    var body: some Widget {
+        ExerciseWidget()
         WeekWidget()
         WeightTrendWidget()
         LockScreenWidget()
