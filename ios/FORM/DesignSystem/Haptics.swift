@@ -11,13 +11,13 @@ import UIKit
 @MainActor
 enum Haptics {
     /// Any button, row, icon or chip press.
-    static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 1) }
+    static func tap() { UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.9) }
 
     /// A deliberate action: Add, Start, End, Save, Send, confirm.
-    static func press() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+    static func press() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.95) }
 
     /// Picking one of several: tabs, segments, pickers, page dots, chart bars, toggles.
-    static func selection() { UISelectionFeedbackGenerator().selectionChanged() }
+    static func selection() { UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.7) }
 
     /// Something was logged, saved or completed (goal reached, workout saved).
     static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
@@ -82,7 +82,7 @@ final class TensionHaptic {
         // - it stays soft and round (low sharpness) until the last stretch, where it tightens,
         //   so the crisp snap that follows stands out.
         let eased = Double(level) * Double(level) * (3 - 2 * Double(level)) // smoothstep
-        let base = 0.12 + 0.8 * pow(eased, 1.3)
+        let base = 0.3 + 0.7 * pow(eased, 1.1)
         let rate = 4 + 10 * Double(level)
         let pulse = 0.88 + 0.12 * sin(2 * .pi * rate * Date.timeIntervalSinceReferenceDate)
         let tightening = max(0, Double(level) - 0.7) / 0.3
@@ -115,7 +115,7 @@ final class TensionHaptic {
             // never as a second click.
             var t = 0.045
             var gap = 0.024
-            var strength: Float = 0.2
+            var strength: Float = 0.32
             while t < settle {
                 events.append(CHHapticEvent(eventType: .hapticTransient, parameters: [
                     CHHapticEventParameter(parameterID: .hapticIntensity, value: strength),

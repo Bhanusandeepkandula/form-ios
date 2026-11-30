@@ -79,7 +79,7 @@ private struct BottomReachedHaptic: ViewModifier {
             return g.contentOffset.y + g.containerSize.height >= g.contentSize.height + g.contentInsets.bottom - 2
         } action: { _, reached in
             guard let reached else { return }
-            if reached && !atBottom { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.8) }
+            if reached && !atBottom { UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.9) }
             atBottom = reached
         }
     }
