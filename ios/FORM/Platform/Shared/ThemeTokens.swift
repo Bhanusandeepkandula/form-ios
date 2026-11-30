@@ -12,7 +12,7 @@ enum ThemeID: String, CaseIterable, Codable, Sendable, Identifiable {
 
     var id: String { rawValue }
 
-    static let appGroup = "group.app.form.coach"
+    static var appGroup: String { AppGroup.identifier }
     static let storageKey = "form.theme"
 
     var displayName: String {

@@ -6,7 +6,38 @@ import FormCore
 // taken outside the app. Health records stay in the app's own SwiftData store.
 
 enum AppGroup {
-    static let identifier = "group.app.form.coach"
+    /// The group the project declares.
+    static let declared = "group.app.form.coach"
+
+    /// The group this install was actually signed with. A free Apple ID sideload (Sideloadly,
+    /// AltStore) can't register `group.app.form.coach` for its own team, so it re-signs the app
+    /// and the widget with a renamed group (for example with the team ID added). The declared
+    /// name then opens no container and widgets show their empty state. The renamed group is
+    /// read from the provisioning profile embedded in this bundle (the app's or the widget's own),
+    /// so both sides find the same shared folder.
+    static let identifier: String = {
+        if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: declared) != nil { return declared }
+        let groups = provisionedGroups()
+        let pick = groups.first { $0.contains("app.form") } ?? groups.first { !$0.contains("*") }
+        if let pick, FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: pick) != nil { return pick }
+        return declared
+    }()
+
+    /// App groups listed in `embedded.mobileprovision`, a signed plist: the XML sits in plain
+    /// text between the CMS header and signature.
+    static func provisionedGroups(bundle: Bundle = .main) -> [String] {
+        guard let url = bundle.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex)
+        else { return [] }
+        let xml = data.subdata(in: start.lowerBound..<end.upperBound)
+        guard let plist = try? PropertyListSerialization.propertyList(from: xml, format: nil) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any],
+              let groups = entitlements["com.apple.security.application-groups"] as? [String]
+        else { return [] }
+        return groups
+    }
 }
 
 enum SharedFiles {
