@@ -164,9 +164,10 @@ struct VoiceInputButton: View {
         .onDisappear { dictation.stop() }
         .alert("Allow microphone and speech", isPresented: $showDenied) {
             Button("Open Settings") {
+                Haptics.tap()
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
-            Button("Not now", role: .cancel) {}
+            Button("Not now", role: .cancel) { Haptics.tap() }
         } message: {
             Text("FORM needs the microphone and speech recognition to type what you say.")
         }
