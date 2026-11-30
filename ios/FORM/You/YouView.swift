@@ -152,6 +152,7 @@ struct YouView: View {
                 YouLinkRow(symbol: "fork.knife", title: "Recipe preferences") { path.append(.recipePreferences) }
                     .accessibilityIdentifier("you.recipePreferences")
                 UnitsRow()
+                AppLandingRow()
                 TodayLandingRow()
                 WidgetStatusRow()
                 SampleDataRow()

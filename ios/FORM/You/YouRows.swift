@@ -67,6 +67,28 @@ struct UnitsRow: View {
 }
 
 /// Which tracker Today opens on. "Last viewed" (stored as empty) reopens the last one on screen.
+/// The tab the app opens on: Today, Overview, Recipes or You, or wherever you left it.
+struct AppLandingRow: View {
+    @AppStorage(MainTabView.landingKey) private var landing = ""
+
+    var body: some View {
+        SettingsRow(symbol: "house.fill", title: "App opens on") {
+            Picker("App opens on", selection: Binding(get: { landing }, set: { value in
+                guard value != landing else { return }
+                Haptics.selection()
+                landing = value
+            })) {
+                Text("Last tab").tag("")
+                ForEach([MainTabView.TabID.today, .overview, .recipes, .you], id: \.self) { Text($0.title).tag($0.rawValue) }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .tint(Palette.panelAccent)
+        }
+        .accessibilityIdentifier("you.appLanding")
+    }
+}
+
 struct TodayLandingRow: View {
     @AppStorage(TrackerSelection.landingKey) private var landing = ""
 

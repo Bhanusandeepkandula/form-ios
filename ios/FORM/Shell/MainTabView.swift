@@ -17,6 +17,10 @@ struct MainTabView: View {
 
     enum TabID: String, CaseIterable { case today, overview, recipes, coach, you }
 
+    /// `@AppStorage` key for the tab the app opens on (a `TabID` raw value; empty means the last
+    /// tab you were on). Set in You, Settings.
+    static let landingKey = "form.app.landing"
+
     var body: some View {
         TabView(selection: $selection) {
             Tab("Today", systemImage: TabID.today.symbol, value: TabID.today) {
@@ -64,6 +68,9 @@ struct MainTabView: View {
         .onAppear {
             // Coach used to be a tab; a restored selection of it lands on Today.
             if selection == .coach { selection = .today }
+            // The tab chosen in Settings (App opens on); a launch route or deep link still wins.
+            let landing = UserDefaults.standard.string(forKey: MainTabView.landingKey) ?? ""
+            if !landing.isEmpty, let tab = TabID(rawValue: landing), tab != .coach { selection = tab }
             if let start = model.launch.startTab { route(start) }
         }
         .task { await model.refreshActivity() }
