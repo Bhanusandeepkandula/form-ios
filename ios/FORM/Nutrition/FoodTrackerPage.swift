@@ -74,6 +74,8 @@ struct FoodTrackerPage: View {
         return [model.plan?.calories.map { "\($0.lower)-\($0.upper)" } ?? "none",
                 model.plan?.protein.map { "\($0.lower)-\($0.upper)" } ?? "none",
                 p?.diet.rawValue ?? "", (p?.allergies ?? []).sorted().joined(separator: ","),
+                // Meats never and the other recipe rules reload the plan at once too.
+                String(describing: p?.recipePreferences),
                 model.isDemo ? "demo" : "real"].joined(separator: "|")
     }
 
