@@ -149,14 +149,13 @@ struct PantryEditSheet: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Haptics.press()
-                        item.grams = grams
-                        item.updatedAt = .now
-                        try? context.save()
-                        dismiss()
-                    }
+            }
+            .bottomBar {
+                PrimaryButton(title: "Save") {
+                    item.grams = grams
+                    item.updatedAt = .now
+                    try? context.save()
+                    dismiss()
                 }
             }
         }
@@ -231,18 +230,16 @@ struct PantryAddSheet: View {
                     }
                     .canvasBarButton()
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        guard let picked else { return }
-                        Haptics.press()
-                        context.insert(PantryItem(foodID: picked.id, name: picked.name, grams: grams, isDemo: model.isDemo))
-                        try? context.save()
-                        dismiss()
-                    }
-                    .disabled(picked == nil)
-                    .canvasBarButton()
-                    .accessibilityIdentifier("pantryAdd.save")
+            }
+            .bottomBar {
+                PrimaryButton(title: "Add") {
+                    guard let picked else { return }
+                    context.insert(PantryItem(foodID: picked.id, name: picked.name, grams: grams, isDemo: model.isDemo))
+                    try? context.save()
+                    dismiss()
                 }
+                .disabled(picked == nil)
+                .accessibilityIdentifier("pantryAdd.save")
             }
         }
     }

@@ -260,14 +260,11 @@ struct PriceEditSheet: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Haptics.press()
-                        save()
-                    }
-                        .disabled(price < 0 || packageG <= 0)
-                        .accessibilityIdentifier("price.save")
-                }
+            }
+            .bottomBar {
+                PrimaryButton(title: "Save") { save() }
+                    .disabled(price < 0 || packageG <= 0)
+                    .accessibilityIdentifier("price.save")
             }
         }
     }

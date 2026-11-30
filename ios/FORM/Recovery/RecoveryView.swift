@@ -380,11 +380,11 @@ private struct CheckInSheet: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(today == nil ? "Save" : "Update") { save() }
-                        .disabled(fatigue == nil || soreness == nil || mood == nil)
-                        .accessibilityIdentifier("checkin.save")
-                }
+            }
+            .bottomBar {
+                PrimaryButton(title: today == nil ? "Save" : "Update", haptic: false) { save() }
+                    .disabled(fatigue == nil || soreness == nil || mood == nil)
+                    .accessibilityIdentifier("checkin.save")
             }
         }
         .onAppear {

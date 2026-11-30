@@ -349,14 +349,11 @@ struct AddMeasurementSheet: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Haptics.press()
-                        save()
-                    }
+            }
+            .bottomBar {
+                PrimaryButton(title: "Save") { save() }
                     .disabled(!canSave)
                     .accessibilityIdentifier("measurements.save")
-                }
             }
         }
         .onAppear { entryUnit = unit }

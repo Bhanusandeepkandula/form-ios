@@ -313,14 +313,11 @@ struct AddJournalEntrySheet: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Haptics.press()
-                        save()
-                    }
+            }
+            .bottomBar {
+                PrimaryButton(title: "Save") { save() }
                     .disabled(!canSave)
                     .accessibilityIdentifier("journal.save")
-                }
             }
             .onChange(of: lab) { _, newLab in
                 Haptics.selection()

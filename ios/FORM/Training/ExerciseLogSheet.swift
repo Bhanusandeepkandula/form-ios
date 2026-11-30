@@ -53,18 +53,13 @@ struct ExerciseLogSheet: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Haptics.press()
-                        Task { await save() }
-                    } label: {
-                        // Apple Health can take a moment; show that the save is under way.
-                        if isSaving { ProgressView() } else { Text("Save") }
-                    }
-                        .disabled(isSaving)
-                        .accessibilityLabel("Save")
-                        .accessibilityIdentifier("exerciseLog.save")
-                }
+            }
+            .bottomBar {
+                // Apple Health can take a moment; show that the save is under way.
+                PrimaryButton(title: isSaving ? "Saving…" : "Save") { Task { await save() } }
+                    .disabled(isSaving)
+                    .accessibilityLabel("Save")
+                    .accessibilityIdentifier("exerciseLog.save")
             }
         }
     }

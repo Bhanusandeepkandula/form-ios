@@ -217,15 +217,14 @@ struct AddWeightSheet: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Haptics.press()
-                        context.insert(WeightLog(date: date, kg: (kg * 10).rounded() / 10, source: isDemo ? .demo : .manual))
-                        try? context.save()
-                        dismiss()
-                    }
-                    .accessibilityIdentifier("weight.save")
+            }
+            .bottomBar {
+                PrimaryButton(title: "Save") {
+                    context.insert(WeightLog(date: date, kg: (kg * 10).rounded() / 10, source: isDemo ? .demo : .manual))
+                    try? context.save()
+                    dismiss()
                 }
+                .accessibilityIdentifier("weight.save")
             }
         }
     }

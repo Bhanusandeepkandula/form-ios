@@ -168,14 +168,13 @@ private struct MemoryEditSheet: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Haptics.press()
-                        onSave(value)
-                        dismiss()
-                    }
-                        .disabled(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .bottomBar {
+                PrimaryButton(title: "Save") {
+                    onSave(value)
+                    dismiss()
                 }
+                .disabled(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .onAppear { value = item.value }
         }

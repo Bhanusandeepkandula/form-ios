@@ -350,14 +350,11 @@ struct AddPhotoSheet: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Haptics.press()
-                        Task { await save() }
-                    }
-                        .disabled(isSaving)
-                        .accessibilityIdentifier("photos.save")
-                }
+            }
+            .bottomBar {
+                PrimaryButton(title: "Save") { Task { await save() } }
+                    .disabled(isSaving)
+                    .accessibilityIdentifier("photos.save")
             }
         }
         .onAppear {

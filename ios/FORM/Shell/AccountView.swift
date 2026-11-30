@@ -316,14 +316,11 @@ struct EditProfileSheet: View {
                     dismiss()
                 }
             }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    Haptics.press()
-                    save()
-                }
-                    .disabled(ageInvalid || weightInvalid)
-                    .accessibilityIdentifier("profile.edit.save")
-            }
+        }
+        .bottomBar {
+            PrimaryButton(title: "Save") { save() }
+                .disabled(ageInvalid || weightInvalid)
+                .accessibilityIdentifier("profile.edit.save")
         }
     }
 
