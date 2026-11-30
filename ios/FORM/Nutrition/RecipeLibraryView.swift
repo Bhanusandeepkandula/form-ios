@@ -136,6 +136,12 @@ struct RecipeLibraryView: View {
             }
         }
         .dismissesKeyboardOnTap()
+        // Create with AI floats above the tab bar, always in reach while you browse.
+        .overlay(alignment: .bottomTrailing) {
+            CreateRecipeFAB { showCreate = true }
+                .padding(.trailing, Space.gutter)
+                .padding(.bottom, Space.s)
+        }
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: filter)
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: query)
         .sheet(isPresented: $showFilters) {
@@ -250,9 +256,6 @@ struct RecipeLibraryView: View {
                 .foregroundStyle(Palette.onCanvasSecondary)
             }
             RecipeSearchField(text: $query)
-            PrimaryButton(title: "Create with AI", systemImage: "sparkles") { showCreate = true }
-                .accessibilityHint("Describe a meal and get complete recipes to add")
-                .accessibilityIdentifier("recipes.createAI")
             ScrollView(.horizontal) {
                 HStack(spacing: Space.xs) {
                     chip("All", id: "all", isOn: filter.slot == nil && !filter.mine) { filter.slot = nil; filter.mine = false }
@@ -625,5 +628,46 @@ struct FactRow: View {
         }
         .frame(minHeight: Size.minTouch)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The floating Create with AI button: an accent capsule with the coach's star, a press spring
+/// and a soft shadow. Collapses to the icon at the largest text sizes so it never covers a tile.
+private struct CreateRecipeFAB: View {
+    let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            Haptics.press()
+            action()
+        } label: {
+            HStack(spacing: Space.xs) {
+                CoachGlyph(size: 22, animated: !reduceMotion)
+                if !typeSize.isAccessibilitySize {
+                    Text("Create with AI").textStyle(.headline).lineLimit(1)
+                }
+            }
+            .foregroundStyle(Palette.onPanelAccent)
+            .padding(.horizontal, typeSize.isAccessibilitySize ? 0 : Space.l - Space.xxs)
+            .frame(minWidth: 56, minHeight: 56)
+            .background(Capsule().fill(Palette.panelAccent))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1))
+            .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(FABPressStyle())
+        .accessibilityLabel("Create with AI")
+        .accessibilityHint("Describe a meal and get complete recipes to add")
+        .accessibilityIdentifier("recipes.createAI")
+    }
+}
+
+private struct FABPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+            .animation(.interpolatingSpring(mass: 0.6, stiffness: 320, damping: 16), value: configuration.isPressed)
     }
 }
