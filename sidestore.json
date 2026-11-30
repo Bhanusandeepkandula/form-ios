@@ -1,0 +1,32 @@
+{
+  "name": "FORM",
+  "identifier": "app.form.coach.source",
+  "subtitle": "Builds of FORM for sideloading",
+  "apps": [
+    {
+      "name": "FORM",
+      "bundleIdentifier": "app.form.coach",
+      "developerName": "FORM",
+      "subtitle": "Steps, water, food, training and sleep",
+      "localizedDescription": "FORM tracks steps, water, food, training and sleep, with a coach and recipes.",
+      "iconURL": "https://raw.githubusercontent.com/Bhanusandeepkandula/form-ios/revamp/v4/ios/FORM/Resources/Assets.xcassets/AppIcon.appiconset/Icon-1024.png",
+      "tintColor": "3124F6",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "buildVersion": "1",
+          "date": "2026-11-30",
+          "localizedDescription": "FORM 5.6\n\nFORM 5.6 for sideloading (Sideloadly, SideStore or AltStore). Use FORM.ipa; FORM-no-watch.ipa if the watch app blocks install.\n\n**Today**\n- Fixed title and page dots: only the dots move when you swipe\n- Swiping loops round (Sleep to Steps)\n- Pull to refresh with a sticker per page (sneaker, bottle, fruit, flame, moon)\n- Haptics: soft rumble that builds while you pull, one crisp snap at the break point, one click on a fast swipe; refresh only on a real pull\n- Soft tap when a page reaches the bottom\n- Theme gradients behind every page, glass edge on the card in dark mode\n\n**App**\n- Premium cooking animation while recipes and meal estimates generate\n- Save buttons moved to the bottom of every form\n- App opens on: pick the tab the app starts on (You > Settings)\n- New Coach AI mark\n- Near-black launch screen (no blue flash)\n- Water bottle keeps its level when you swipe back\n\n**Appearance**\n- App icon builder: 20 stickers (people, objects, food) x 22 backgrounds\n- 8 bright light-gradient themes\n\n**Known**\n- Widgets need an install that keeps the App Group (SideStore or AltStore, or a paid Apple account). Sideloadly with a free Apple ID removes it.\n",
+          "downloadURL": "https://api.codemagic.io/artifacts/.eJwVwd1ugjAYANB38X4JYHHlUigQ3IofIhR6YybKPx0UgsWnX3bOrjr-syUpeUGey2kywlvXn-QGlbQ6QazCkWNitgEIPblS_zW12bxGOHdpq-bF99ghoR5Iu2b4DpqMH2vuDo0yc4cHGSv39gAqO9Noatd1pgfqODW3k5yqEwrlaA0y8TF6jqNA-47t07Cer98fPU8F0S7H97aouY8e1qWeERxJ6oJOEjDfGHlfYYbL9F59NgbEt7IafvIlblnjxLxShc_BRcFgTGcQrUD4WWRm4RB4bDnTO77hQWfxtZY30fyq9wu0wAt2f3XfW38.dzfc5Z7Di6GPZmJjjEjMiuQkm2U",
+          "size": 104991345,
+          "minOSVersion": "18.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
