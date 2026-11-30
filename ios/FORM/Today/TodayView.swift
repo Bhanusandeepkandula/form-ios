@@ -15,6 +15,8 @@ struct TodayView: View {
     @State private var shown: Tracker?
     /// The last change went to a later page (content leaves to the left).
     @State private var forward = true
+    /// Direction of the last swipe, so a loop from the last page to the first still moves forward.
+    @State private var swipeDirection: Bool?
     /// Live swipe feedback: the content follows the finger with resistance.
     @State private var dragOffset: CGFloat = 0
     @State private var dragStart: CGPoint?
@@ -163,15 +165,18 @@ struct TodayView: View {
                     tension.snap()
                     selection.current = next
                 } else {
+                    swipeDirection = nil
                     withAnimation(Self.release(velocity: value.velocity.width)) { dragOffset = 0 }
                 }
             }
     }
 
+    /// The page before or after, looping round: after the last comes the first again.
     private func neighbour(_ delta: Int) -> Tracker? {
         let all = Tracker.allCases
-        let i = selection.current.index + delta
-        return all.indices.contains(i) ? all[i] : nil
+        let i = ((selection.current.index + delta) % all.count + all.count) % all.count
+        swipeDirection = delta > 0
+        return all[i]
     }
 
     /// Plays the change to `tracker`. The direction is set first, in its own update, so the page
@@ -183,7 +188,9 @@ struct TodayView: View {
             finish(tracker)
             return
         }
-        forward = tracker.index > from.index
+        // A swipe knows its direction (it may loop round); dots and deep links go by position.
+        forward = swipeDirection ?? (tracker.index > from.index)
+        swipeDirection = nil
         Task { @MainActor in
             withAnimation(reduceMotion ? .easeInOut(duration: 0.25) : Self.change) {
                 shown = tracker
