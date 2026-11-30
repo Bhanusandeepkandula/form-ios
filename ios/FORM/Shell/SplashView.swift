@@ -199,7 +199,9 @@ private struct SplashObjects: View {
 
 /// An illustration as a die-cut sticker: a white outline traced around its shape (eight white
 /// silhouettes nudged outwards), a soft drop shadow, then the art on top.
-private struct StickerImage: View {
+/// An illustration as a die-cut sticker: the art with a white outline built from eight offset
+/// silhouettes. Used by the splash and the pull to refresh mark.
+struct StickerImage: View {
     let name: String
     let size: CGFloat
 

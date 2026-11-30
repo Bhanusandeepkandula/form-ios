@@ -310,7 +310,7 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
             pulled(new)
         }
         .overlay(alignment: .top) {
-            PullRefreshIndicator(progress: min(pull / Self.refreshPoint, 1), refreshing: refreshing)
+            PullRefreshIndicator(tracker: tracker, progress: min(pull / Self.refreshPoint, 1), refreshing: refreshing)
                 .tone(tracker.tone)
                 .offset(y: max(pull, refreshing ? Self.refreshPoint : 0) * 0.5 - 22)
                 .opacity(pull > 4 || refreshing ? 1 : 0)
@@ -791,34 +791,41 @@ struct HeroChips: View {
     }
 }
 
-/// The pull-to-refresh mark: a ring that fills as you pull, pops on a spring at the refresh point
-/// and spins while the page reloads.
+/// The pull-to-refresh mark: the page's own sticker (a sneaker for Steps, a bottle for Water...).
+/// It grows and swings in on a spring as you pull, tips upright with a pop at the refresh point,
+/// bounces while the page reloads, and drops back when it is done. Spring physics throughout;
+/// still and fading with Reduce Motion.
 private struct PullRefreshIndicator: View {
+    let tracker: Tracker
     let progress: Double
     let refreshing: Bool
-    @Environment(\.surfaceTone) private var tone
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var art: String {
+        switch tracker {
+        case .steps: "Objects/sneaker"
+        case .water: "Objects/water-bottle"
+        case .food: "Food/fruit"
+        case .exercise: "Objects/flame"
+        case .sleep: "Objects/moon-pillow"
+        }
+    }
 
     var body: some View {
         TimelineView(.animation(paused: !refreshing || reduceMotion)) { timeline in
-            let spin = refreshing && !reduceMotion
-                ? Angle.degrees((timeline.date.timeIntervalSinceReferenceDate * 360).truncatingRemainder(dividingBy: 360)) : .zero
-            ZStack {
-                Circle().stroke(tone.ink.opacity(0.18), lineWidth: 3)
-                Circle()
-                    .trim(from: 0, to: refreshing ? 0.28 : progress)
-                    .stroke(tone.ink, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90) + spin + .degrees(progress * 180))
-                Image(systemName: "arrow.down")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(tone.ink)
-                    .rotationEffect(.degrees(progress >= 1 ? 180 : 0))
-                    .opacity(refreshing ? 0 : 1)
-                    .animation(.interpolatingSpring(mass: 0.6, stiffness: 300, damping: 14), value: progress >= 1)
-            }
-            .frame(width: 28, height: 28)
-            .scaleEffect(refreshing ? 1.1 : 0.6 + 0.4 * progress)
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let bounce = refreshing && !reduceMotion ? abs(sin(t * 6)) * 10 : 0
+            let squash = refreshing && !reduceMotion ? 1 - 0.06 * cos(t * 12) : 1
+            StickerImage(name: art, size: 44)
+                .scaleEffect(x: 1, y: squash, anchor: .bottom)
+                .offset(y: -bounce)
+                // Swings in tilted and straightens as the pull reaches the refresh point.
+                .rotationEffect(.degrees(reduceMotion ? 0 : (refreshing ? 0 : (1 - progress) * -35)))
+                .scaleEffect(refreshing ? 1.1 : 0.4 + 0.6 * progress)
+                .shadow(color: .black.opacity(0.18), radius: 6, y: 4)
+                .animation(.interpolatingSpring(mass: 0.7, stiffness: 260, damping: 13), value: progress >= 1)
         }
+        .frame(width: 56, height: 56)
         .accessibilityLabel(refreshing ? "Refreshing" : "Pull to refresh")
     }
 }
