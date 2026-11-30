@@ -12,7 +12,7 @@ struct TintedGlass<S: InsettableShape>: ViewModifier {
 
     func body(content: Content) -> some View {
         let strong = contrast == .increased
-        let opacity = strong ? 0.85 : 0.55
+        let opacity = strong ? 0.9 : 0.75
         Group {
             if reduceTransparency {
                 content.background(shape.fill(tint))
