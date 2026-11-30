@@ -58,8 +58,14 @@ final class CoachScreensTests: XCTestCase {
         snap("coach-consent", app)
         enable.tap()
 
-        XCTAssertTrue(element(app, "coach.ready").waitForExistence(timeout: 10), "Coach should be ready with a key")
-        XCTAssertTrue(element(app, "coach.ready").label.contains("Advice only"), "Direct mode says it's advice only")
+        // The mode now lives in the options menu (the mode pill is gone from the minimal top bar).
+        XCTAssertTrue(app.textFields["coach.input"].waitForExistence(timeout: 10), "Coach should be ready with a key")
+        let options = app.buttons["coach.menu"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        options.tap()
+        let adviceOnly = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Advice only'")).firstMatch
+        XCTAssertTrue(adviceOnly.waitForExistence(timeout: 3), "Direct mode says it's advice only")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() // close the menu
         XCTAssertTrue(element(app, "coach.today").exists)
         sleep(1)
         snap("coach-landing", app)
@@ -114,13 +120,6 @@ final class CoachScreensTests: XCTestCase {
         send.tap()
         XCTAssertTrue(app.buttons["coach.copy"].waitForExistence(timeout: 15), "Stubbed reply never completed")
         snap("coach-reply", app)
-
-        let mode = element(app, "coach.ready")
-        XCTAssertTrue(mode.exists, "Mode pill missing in the chat")
-        mode.tap()
-        sleep(1)
-        snap("coach-mode", app)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() // close the popover
 
         let menu = app.buttons["coach.menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
