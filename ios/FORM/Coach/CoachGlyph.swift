@@ -1,78 +1,82 @@
 import SwiftUI
 
-/// FORM's AI mark for the coach: a sleek four-point spark with two small companions, filled with
-/// a cyan, violet and pink gradient that slowly turns, a soft glow of the same colours behind it,
-/// and a white highlight across the top, like light on glass. Original drawing (not an SF Symbol),
-/// so it reads as "the coach" everywhere it appears. Still with Reduce Motion.
+/// FORM's coach mark: the coach character's face as a small die-cut sticker, in the app's
+/// illustration style (flat colours, dark line, white outline). Long dark hair, a warm brown face,
+/// dot eyes and a small smile, with a small orange spark beside her for "AI". A static drawing, so it costs
+/// nothing to show in the always-visible Coach button.
 struct CoachGlyph: View {
     var size: CGFloat = 24
-    /// Slow gradient turn and a gentle breathing glow; off with Reduce Motion.
+    /// Kept for call sites; the mark is static.
     var animated = true
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let colors = [Color(hex: 0x3FD8FF), Color(hex: 0x6B5BFF), Color(hex: 0xC14BFF),
-                                 Color(hex: 0xFF5FA8), Color(hex: 0xFFB35C), Color(hex: 0x3FD8FF)]
+    private static let ink = Color(hex: 0x14121C)
+    private static let hair = Color(hex: 0x1C1622)
+    private static let skin = Color(hex: 0x8A4B2C)
+    private static let spark = Color(hex: 0xFF6A2B)
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !animated || reduceMotion)) { timeline in
-            let moving = animated && !reduceMotion
-            let t = moving ? timeline.date.timeIntervalSinceReferenceDate : 0
-            let angle = Angle.degrees((t * 45).truncatingRemainder(dividingBy: 360))
-            let breathe = moving ? 0.5 + 0.5 * sin(t * 2) : 0.5
-            let fill = AngularGradient(colors: Self.colors, center: .center, angle: angle)
-            ZStack {
-                // Glow: the same stars, blurred, behind.
-                stars
-                    .foregroundStyle(fill)
-                    .blur(radius: size * 0.12)
-                    .opacity(0.35 + 0.25 * breathe)
-                    .scaleEffect(1.08)
-                stars
-                    .foregroundStyle(fill)
-                // Glass highlight: white fading down, only inside the shapes.
-                stars
-                    .foregroundStyle(LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0)],
-                                                    startPoint: .top, endPoint: .center))
-                    .blendMode(.plusLighter)
-                    .opacity(0.8)
+        Canvas { ctx, canvas in
+            let s = min(canvas.width, canvas.height)
+            let c = CGPoint(x: canvas.width * 0.46, y: canvas.height * 0.54)
+            let r = s * 0.3
+            let line = max(1, s * 0.035)
+
+            // White die-cut outline behind everything.
+            let outline = Path(ellipseIn: CGRect(x: c.x - r * 1.32, y: c.y - r * 1.42, width: r * 2.64, height: r * 2.78))
+            ctx.fill(outline, with: .color(.white))
+
+            // Hair: a rounded cap that falls past the face on both sides.
+            var hair = Path()
+            hair.addRoundedRect(in: CGRect(x: c.x - r * 1.12, y: c.y - r * 1.18, width: r * 2.24, height: r * 2.3),
+                                cornerSize: CGSize(width: r * 1.1, height: r * 1.1))
+            ctx.fill(hair, with: .color(Self.hair))
+
+            // Face.
+            let face = Path(ellipseIn: CGRect(x: c.x - r * 0.78, y: c.y - r * 0.72, width: r * 1.56, height: r * 1.62))
+            ctx.fill(face, with: .color(Self.skin))
+            ctx.stroke(face, with: .color(Self.ink), lineWidth: line)
+
+            // Fringe sweeping across the forehead.
+            var fringe = Path()
+            fringe.move(to: CGPoint(x: c.x - r * 0.82, y: c.y - r * 0.2))
+            fringe.addQuadCurve(to: CGPoint(x: c.x + r * 0.7, y: c.y - r * 0.55),
+                                control: CGPoint(x: c.x - r * 0.2, y: c.y - r * 1.05))
+            fringe.addQuadCurve(to: CGPoint(x: c.x - r * 0.82, y: c.y - r * 0.2),
+                                control: CGPoint(x: c.x - r * 0.1, y: c.y - r * 0.6))
+            ctx.fill(fringe, with: .color(Self.hair))
+
+            // Eyes and smile.
+            let eye = r * 0.13
+            for dx in [-0.32, 0.3] {
+                ctx.fill(Path(ellipseIn: CGRect(x: c.x + r * dx - eye / 2, y: c.y + r * 0.02, width: eye, height: eye * 1.15)),
+                         with: .color(Self.ink))
             }
-            .frame(width: size, height: size)
-            .scaleEffect(moving ? 0.97 + 0.03 * breathe : 1)
+            var smile = Path()
+            smile.move(to: CGPoint(x: c.x - r * 0.26, y: c.y + r * 0.42))
+            smile.addQuadCurve(to: CGPoint(x: c.x + r * 0.24, y: c.y + r * 0.42),
+                               control: CGPoint(x: c.x, y: c.y + r * 0.66))
+            ctx.stroke(smile, with: .color(Self.ink), style: StrokeStyle(lineWidth: line, lineCap: .round))
+
+            // The AI spark, top right, with its own white edge.
+            let sc = CGPoint(x: canvas.width * 0.82, y: canvas.height * 0.2)
+            let sr = s * 0.11
+            ctx.fill(Self.sparkPath(center: sc, radius: sr * 1.35), with: .color(.white))
+            ctx.fill(Self.sparkPath(center: sc, radius: sr), with: .color(Self.spark))
         }
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
-    /// One big spark and two small ones, placed in the glyph's square.
-    private var stars: some View {
-        ZStack {
-            AIStar()
-                .frame(width: size * 0.8, height: size * 0.8)
-                .offset(x: -size * 0.07, y: size * 0.07)
-            AIStar()
-                .frame(width: size * 0.3, height: size * 0.3)
-                .offset(x: size * 0.33, y: -size * 0.3)
-            AIStar()
-                .frame(width: size * 0.16, height: size * 0.16)
-                .offset(x: size * 0.36, y: size * 0.04)
-        }
-    }
-}
-
-/// A slim four-point spark: deeply curved sides that meet in sharp, slightly rounded tips.
-private struct AIStar: Shape {
-    func path(in r: CGRect) -> Path {
-        let c = CGPoint(x: r.midX, y: r.midY)
-        let rx = r.width / 2, ry = r.height / 2
-        let pinch: CGFloat = 0.08 // closer to the centre: a slimmer, sharper spark
-        let tips = [CGPoint(x: c.x, y: c.y - ry), CGPoint(x: c.x + rx, y: c.y),
-                    CGPoint(x: c.x, y: c.y + ry), CGPoint(x: c.x - rx, y: c.y)]
+    /// A four-point spark with curved sides.
+    private static func sparkPath(center c: CGPoint, radius r: CGFloat) -> Path {
+        let tips = [CGPoint(x: c.x, y: c.y - r), CGPoint(x: c.x + r, y: c.y),
+                    CGPoint(x: c.x, y: c.y + r), CGPoint(x: c.x - r, y: c.y)]
         var p = Path()
         p.move(to: tips[0])
         for i in 0..<4 {
             let next = tips[(i + 1) % 4]
-            let control = CGPoint(x: c.x + (tips[i].x - c.x + next.x - c.x) * pinch,
-                                  y: c.y + (tips[i].y - c.y + next.y - c.y) * pinch)
+            let control = CGPoint(x: c.x + (tips[i].x - c.x + next.x - c.x) * 0.12,
+                                  y: c.y + (tips[i].y - c.y + next.y - c.y) * 0.12)
             p.addQuadCurve(to: next, control: control)
         }
         p.closeSubpath()
