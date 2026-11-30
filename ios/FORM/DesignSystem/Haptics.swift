@@ -52,6 +52,8 @@ enum Haptics {
 final class TensionHaptic {
     private var engine: CHHapticEngine?
     private var player: CHHapticAdvancedPatternPlayer?
+    /// Kept until the click has played: an unretained player can be released before it fires.
+    private var clickPlayer: CHHapticPatternPlayer?
 
     /// Above this finger speed (points a second) a drag counts as a fast swipe.
     static let fastSpeed: Double = 650
@@ -99,7 +101,9 @@ final class TensionHaptic {
                 CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.85),
             ], relativeTime: 0)
             let pattern = try CHHapticPattern(events: [click], parameters: [])
-            try engine?.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
+            guard let made = try engine?.makePlayer(with: pattern) else { throw CocoaError(.featureUnsupported) }
+            clickPlayer = made
+            try made.start(atTime: CHHapticTimeImmediate)
         } catch {
             Haptics.snap()
         }
@@ -109,7 +113,8 @@ final class TensionHaptic {
         guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { throw CocoaError(.featureUnsupported) }
         if engine == nil {
             let e = try CHHapticEngine()
-            e.isAutoShutdownEnabled = true
+            // Stay up between the rumble and the click; iOS stops it when the app goes away.
+            e.isAutoShutdownEnabled = false
             engine = e
         }
         try engine?.start()
@@ -120,7 +125,7 @@ final class TensionHaptic {
         do {
             if engine == nil {
                 let e = try CHHapticEngine()
-                e.isAutoShutdownEnabled = true
+                e.isAutoShutdownEnabled = false
                 engine = e
             }
             try engine?.start()
