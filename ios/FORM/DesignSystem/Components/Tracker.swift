@@ -30,7 +30,8 @@ enum Tracker: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var usesNightCanvas: Bool { self == .sleep }
+    // Every tracker, Sleep included, sits on the same theme canvas so Today looks consistent.
+    var usesNightCanvas: Bool { false }
 
     /// Position in the page order (Steps is 0).
     var index: Int { Tracker.allCases.firstIndex(of: self) ?? 0 }
