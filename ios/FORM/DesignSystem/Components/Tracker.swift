@@ -185,6 +185,7 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     @State private var scroll = ScrollPosition(edge: .top)
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
     @Environment(\.trackerCanvasHosted) private var canvasHosted
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(AppModel.self) private var model
     @State private var pull: CGFloat = 0
     @State private var tension = TensionHaptic()
@@ -285,6 +286,16 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
                     .padding(.bottom, Self.barRoom)
                     .frame(minHeight: max(viewport - heroHeight + Self.bottomGap, 0), alignment: .top)
                     .background(RoundedRectangle(cornerRadius: Radius.sheet, style: .continuous).fill(Palette.surface))
+                    // Dark mode: a thin glass edge, brighter at the top like light catching it,
+                    // so the card keeps its shape against the dark canvas.
+                    .overlay {
+                        if colorScheme == .dark {
+                            RoundedRectangle(cornerRadius: Radius.sheet, style: .continuous)
+                                .strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.08), .white.opacity(0.16)],
+                                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                                .allowsHitTesting(false)
+                        }
+                    }
                     .padding(.horizontal, Self.cardInset)
                     .trackerLayer(.card, step: 2)
                 // The fun fact waits on the canvas below the card, out of the way of content.
