@@ -181,6 +181,10 @@ public struct CoachContext: Sendable, Equatable {
     public var allergies: [String]
     /// Safety notes, e.g. "kidney disease, clinician sets protein".
     public var constraints: [String]
+    /// Recipe preferences for recipe cards: `RecipeDrafting.constraintLines` (fixed wording)
+    /// and the person's disliked ingredients.
+    public var recipePreferences: [String] = []
+    public var dislikes: [String] = []
     public var calories: ValueRange?
     public var protein: ValueRange?
     public var milestoneKg: Double?
@@ -262,6 +266,8 @@ public struct CoachContext: Sendable, Equatable {
             if let diet { parts.append("diet \(diet)") }
             lines.append("Profile: " + (parts.isEmpty ? "shared, but mostly empty" : parts.joined(separator: ", ")))
             if !allergies.isEmpty { lines.append("Allergies: " + allergies.prefix(30).joined(separator: ", ")) }
+            if !recipePreferences.isEmpty { lines.append("Recipe preferences: " + recipePreferences.prefix(16).joined(separator: " ")) }
+            if !dislikes.isEmpty { lines.append("Dislikes, leave out of recipes when you can: " + dislikes.prefix(12).joined(separator: ", ")) }
             if !constraints.isEmpty { lines.append("Safety: " + constraints.joined(separator: "; ")) }
             var targets: [String] = []
             if let calories { targets.append("energy \(Self.range(calories)) kcal a day") }

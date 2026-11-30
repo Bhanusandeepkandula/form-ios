@@ -68,7 +68,8 @@ def generate_recipes(body: RecipeGenerateIn, request: Request,
     def compute():
         return 200, ai_recipes.generate_recipes(db, svc.settings, ai, user.id, request=body.prompt, count=body.count,
                                                 diet=body.diet, allergies=list(body.allergies), lite=body.lite,
-                                                request_id=rid(request))
+                                                request_id=rid(request), preferences=list(body.preferences),
+                                                avoid=list(body.avoid), dislikes=list(body.dislikes))
 
     return idempotent(db, request, user, idempotency_key, fingerprint(body.model_dump(mode="json")), compute,
                       svc.settings.idempotency_ttl_hours)

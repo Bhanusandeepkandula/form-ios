@@ -3,12 +3,12 @@ import SwiftData
 import FormCore
 
 /// Create with AI: the person says what they'd like, picks how many (1 to 5), and gets complete
-/// recipes to preview. Each card has its own Add. Photos are opt-in per batch, made after saving,
-/// and never hold a recipe back.
+/// recipes to preview, built around their recipe preferences (shown as chips with Edit) and
+/// checked against the hard ones. Each card has its own Add. Photos are opt-in per batch, made
+/// after saving, and never hold a recipe back.
 struct CreateRecipesSheet: View {
     @Environment(AIServices.self) private var ai
     @Environment(AppModel.self) private var model
-    @Environment(NutritionStore.self) private var store
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -24,6 +24,7 @@ struct CreateRecipesSheet: View {
     @State private var added: Set<Int> = []
     @State private var task: Task<Void, Never>?
     @State private var confirmAgain = false
+    @State private var showPreferences = false
     @FocusState private var fieldFocused: Bool
 
     private static let pastels: [Pastel] = [.pistachio, .lemon, .sky, .peach, .lilac]
@@ -59,6 +60,10 @@ struct CreateRecipesSheet: View {
             .bottomBar { bottomButton }
         }
         .onDisappear { task?.cancel() }
+        .sheet(isPresented: $showPreferences) {
+            NavigationStack { RecipePreferencesView(isSheet: true) }
+                .formSheetStyle()
+        }
         .alert("Leave these recipes?", isPresented: $confirmAgain) {
             Button("Try another idea", role: .destructive) {
                 Haptics.warning()
@@ -126,7 +131,8 @@ struct CreateRecipesSheet: View {
             .accessibilityIdentifier("createRecipes.images")
         }
         .stepperFeedback(count)
-        Label(profileLine, systemImage: "person.crop.circle").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+        RecipePreferenceChips(preferences: model.recipePreferences) { showPreferences = true }
+        Text("Nutrition is an estimate.").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
         if let problem = ai.recipeAIProblem {
             Notice(text: problem.message, isAttention: true)
             if problem != .offline {
@@ -140,12 +146,6 @@ struct CreateRecipesSheet: View {
         if case .failed(let message) = phase {
             Notice(text: message, isAttention: true).accessibilityIdentifier("createRecipes.error")
         }
-    }
-
-    private var profileLine: String {
-        let allergies = store.allergies(model)
-        let a = allergies.isEmpty ? "no allergies listed" : "avoiding " + allergies.sorted().map { $0.title.lowercased() }.joined(separator: ", ")
-        return "Uses your profile: \(store.diet(model).title.lowercased()), \(a). Nutrition is an estimate."
     }
 
     // MARK: Working
@@ -162,9 +162,18 @@ struct CreateRecipesSheet: View {
     @ViewBuilder
     private func results(_ batch: RecipeBatch) -> some View {
         if let note = batch.note { Notice(text: note) }
-        if batch.dropped > 0 {
-            Text(batch.dropped == 1 ? "1 recipe was left out because it didn't fit your profile or our checks."
-                                    : "\(batch.dropped) recipes were left out because they didn't fit your profile or our checks.")
+        if !batch.rejected.isEmpty {
+            // Never silently: say what was thrown away and why.
+            let reasons = Array(Set(batch.rejected)).sorted().prefix(3).joined(separator: " ")
+            Notice(text: (batch.rejected.count == 1 ? "1 recipe broke your preferences and was left out. "
+                                                    : "\(batch.rejected.count) recipes broke your preferences and were left out. ") + reasons,
+                   isAttention: true)
+                .accessibilityIdentifier("createRecipes.rejected")
+        }
+        if batch.dropped > batch.rejected.count {
+            let other = batch.dropped - batch.rejected.count
+            Text(other == 1 ? "1 recipe was left out because it didn't pass our checks."
+                            : "\(other) recipes were left out because they didn't pass our checks.")
                 .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
         }
         if batch.recipes.isEmpty {
@@ -217,13 +226,13 @@ struct CreateRecipesSheet: View {
     private func create() {
         fieldFocused = false
         let text = request.trimmingCharacters(in: .whitespacesAndNewlines)
-        let (n, diet, allergies) = (count, store.diet(model), store.allergies(model))
+        let (n, preferences, protein) = (count, model.recipePreferences, model.plan?.protein)
         phase = .working
         added = []
         task?.cancel()
         task = Task {
             do {
-                let batch = try await ai.createRecipes(request: text, count: n, diet: diet, allergies: allergies)
+                let batch = try await ai.createRecipes(request: text, count: n, preferences: preferences, planProteinG: protein)
                 try Task.checkCancellation()
                 phase = .results(batch)
                 if batch.recipes.isEmpty { Haptics.warning() } else { Haptics.success() }

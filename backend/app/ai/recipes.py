@@ -35,9 +35,11 @@ from app.services.audit import audit
 log = logging.getLogger("form.ai.recipes")
 
 MAX_COUNT = 5
-DIET_TITLES = {"nonVegetarian": "non-vegetarian", "eggetarian": "eggs, no meat", "vegetarian": "vegetarian", "vegan": "vegan"}
+DIET_TITLES = {"nonVegetarian": "non-vegetarian", "eggetarian": "eggs, no meat", "vegetarian": "vegetarian", "vegan": "vegan",
+               "pescatarian": "pescatarian", "jain": "jain"}
 ALLERGEN_TITLES = {"milk": "milk", "egg": "egg", "fish": "fish", "shellfish": "shellfish", "treeNut": "tree nuts",
-                   "peanut": "peanut", "wheat": "wheat or gluten", "soy": "soy", "sesame": "sesame"}
+                   "peanut": "peanut", "wheat": "wheat or gluten", "soy": "soy", "sesame": "sesame", "mustard": "mustard",
+                   "celery": "celery", "lupin": "lupin", "mollusc": "molluscs", "sulphite": "sulphites", "lactose": "lactose"}
 
 
 @lru_cache(maxsize=4)
@@ -50,15 +52,31 @@ def text_format(prompts_dir: str) -> dict[str, Any]:
     return {"type": "json_schema", "name": s["name"], "strict": True, "schema": s["schema"]}
 
 
-def user_message(request: str, count: int, diet: str, allergies: list[str]) -> str:
-    """Matches FormCore RecipeDrafting.userMessage, so both routes ask the same way."""
+def user_message(request: str, count: int, diet: str, allergies: list[str], preferences: list[str] | None = None,
+                 avoid: list[str] | None = None, dislikes: list[str] | None = None) -> str:
+    """Matches FormCore RecipeDrafting.userMessage, so both routes ask the same way.
+
+    `preferences` are the phone's constraint lines (fixed vocabulary from the person's recipe settings);
+    angle brackets are removed so they cannot open or close a data block. The person's own words
+    (`avoid`, `dislikes`) are wrapped as untrusted data."""
     n = max(1, min(count, MAX_COUNT))
     order = list(ALLERGEN_TITLES)
     names = [ALLERGEN_TITLES[a] for a in sorted(set(allergies), key=order.index)]
-    return (f"Write {n} {'recipe' if n == 1 else 'recipes'}.\n"
-            f"Diet: {DIET_TITLES.get(diet, 'non-vegetarian')}\n"
-            f"Allergies: {', '.join(names) if names else 'none given'}\n"
-            "Request:\n" + wrap_untrusted(request.strip()[:300], source="recipe_request"))
+    lines = [f"Write {n} {'recipe' if n == 1 else 'recipes'}.",
+             f"Diet: {DIET_TITLES.get(diet, 'non-vegetarian')}",
+             f"Allergies: {', '.join(names) if names else 'none given'}"]
+    lines += [p.replace("<", "").replace(">", "").strip() for p in (preferences or []) if p.strip()]
+    if avoid:
+        lines += ["Also never use these, in the person's words:", wrap_untrusted(", ".join(_tag(a) for a in avoid), source="recipe_avoid")]
+    if dislikes:
+        lines += ["Ingredients they dislike, leave out when you can:",
+                  wrap_untrusted(", ".join(_tag(d) for d in dislikes), source="recipe_dislikes")]
+    lines += ["Request:", wrap_untrusted(request.strip()[:300], source="recipe_request")]
+    return "\n".join(lines)
+
+
+def _tag(text: str) -> str:
+    return text.strip()[:40].replace("<", "(").replace(">", ")")
 
 
 def parse_batch(text: str, count: int) -> tuple[list[dict[str, Any]], str | None, int]:
@@ -78,7 +96,9 @@ def parse_batch(text: str, count: int) -> tuple[list[dict[str, Any]], str | None
 
 
 def generate_recipes(db: Session, settings: Settings, ai: AIClient, user_id: uuid.UUID, *, request: str, count: int,
-                     diet: str, allergies: list[str], lite: bool, request_id: str | None = None) -> dict[str, Any]:
+                     diet: str, allergies: list[str], lite: bool, request_id: str | None = None,
+                     preferences: list[str] | None = None, avoid: list[str] | None = None,
+                     dislikes: list[str] | None = None) -> dict[str, Any]:
     prompt = load_prompt(settings.prompts_dir, "recipe_create")
     count = max(1, min(count, MAX_COUNT))
     model = settings.openai_cheap_model if lite else settings.openai_coach_model
@@ -87,7 +107,7 @@ def generate_recipes(db: Session, settings: Settings, ai: AIClient, user_id: uui
     max_out = min(900 * count + 400, 5000)
     budget.ensure_within_budget(db, settings, user_id, 2 * budget.estimate_cost(
         db, model, input_chars=len(prompt.text) + 6000, max_output_tokens=max_out))
-    base_input = [{"role": "user", "content": user_message(request, count, diet, allergies)}]
+    base_input = [{"role": "user", "content": user_message(request, count, diet, allergies, preferences, avoid, dislikes)}]
     fmt = text_format(settings.prompts_dir)
     result: tuple[list[dict[str, Any]], str | None, int] | None = None
     last_error = ""

@@ -408,9 +408,17 @@ class RecipeOut(BaseModel):
 class RecipeGenerateIn(Strict):
     prompt: str = Field(min_length=1, max_length=300, description="What the person wants, treated as data")
     count: int = Field(default=3, ge=1, le=5)
-    diet: Literal["nonVegetarian", "eggetarian", "vegetarian", "vegan"] = "nonVegetarian"
-    allergies: list[Literal["milk", "egg", "fish", "shellfish", "treeNut", "peanut", "wheat", "soy", "sesame"]] = Field(
-        default_factory=list, max_length=9)
+    diet: Literal["nonVegetarian", "eggetarian", "vegetarian", "vegan", "pescatarian", "jain"] = "nonVegetarian"
+    allergies: list[Literal["milk", "egg", "fish", "shellfish", "treeNut", "peanut", "wheat", "soy", "sesame",
+                            "mustard", "celery", "lupin", "mollusc", "sulphite", "lactose"]] = Field(
+        default_factory=list, max_length=15)
+    preferences: list[Annotated[str, Field(min_length=1, max_length=600)]] = Field(
+        default_factory=list, max_length=16,
+        description="Constraint lines from FormCore RecipeDrafting.constraintLines (fixed vocabulary, the person's settings)")
+    avoid: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
+        default_factory=list, max_length=12, description="Other allergies in the person's words, treated as data")
+    dislikes: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
+        default_factory=list, max_length=12, description="Disliked ingredients in the person's words, treated as data")
     lite: bool = False
 
 

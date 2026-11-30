@@ -5,16 +5,19 @@ import FormCore
 // The person's own recipes in the Recipes tab: the grid card, the recipe page (rename, servings,
 // log, delete) and the log sheet. Numbers are the model's estimates per serving, always labelled.
 
-/// Grid card that sits beside the built-in recipe cards.
+/// Grid card that sits beside the built-in recipe cards. A recipe that breaks the person's
+/// preferences (saved before they changed) carries a warning badge, never the usual one.
 struct UserRecipeGridCard: View {
+    @Environment(AppModel.self) private var model
     let recipe: UserRecipe
 
     var body: some View {
         let photo = RecipePhotoCache.image(recipe.imageFileName)
+        let conflict = RecipeGuard.check(recipe.draft, rules: model.recipePreferences.hardRules)
         RecipeTile(title: recipe.name,
                             meta: RecipeTileStyle.meta(kcal: recipe.kcal, proteinG: recipe.proteinG, minutes: recipe.cookMinutes),
                             pastel: RecipeTileStyle.pastel(for: recipe.name),
-                            badge: "sparkles",
+                            badge: conflict == nil ? "sparkles" : "exclamationmark.triangle.fill",
                             fillsArt: photo != nil) {
             if let photo {
                 Image(uiImage: photo)
@@ -29,7 +32,7 @@ struct UserRecipeGridCard: View {
                 UserRecipeArt(recipe: recipe, size: 128, showsLabel: false)
             }
         }
-        .accessibilityLabel(UserRecipeText.label(recipe))
+        .accessibilityLabel(UserRecipeText.label(recipe) + (conflict.map { ". Breaks your preferences. " + $0 } ?? ""))
     }
 }
 
@@ -64,7 +67,7 @@ struct UserRecipeDetailView: View {
 
     var body: some View {
         let maker = RecipePhotoMaker.shared
-        let conflict = RecipeDrafting.conflict(recipe.draft, diet: store.diet(model), allergies: store.allergies(model))
+        let conflict = RecipeGuard.check(recipe.draft, rules: model.recipePreferences.hardRules)
         RecipePageFrame(pastel: RecipeTileStyle.pastel(for: recipe.name), closeID: "userRecipe.close",
                         onClose: {
                             commitName()

@@ -3,8 +3,8 @@ import FormCore
 
 /// Create with AI for the Recipes tab, on either route: FORM's server (`POST /v1/recipes/generate`
 /// and `/v1/recipes/generate-image`) or OpenAI with the person's own key. Both return the same
-/// checked `RecipeBatch` (FormCore drops malformed recipes and any that clash with the diet or
-/// allergies). Nothing is saved here.
+/// checked `RecipeBatch` (FormCore drops malformed recipes and any that break the person's
+/// recipe preferences). Nothing is saved here.
 extension AIServices {
     enum RecipeAIProblem: Error, Equatable {
         case needsKey, signedOut, needsConsent, offline
@@ -31,18 +31,38 @@ extension AIServices {
         return nil
     }
 
-    func createRecipes(request: String, count: Int, diet: NutritionDiet, allergies: Set<FoodAllergen>) async throws -> RecipeBatch {
+    /// Recipes for the request, built around every preference and checked against its hard
+    /// rules on the phone (`RecipeGuard`) whichever route wrote them. When recipes break the
+    /// rules and too few are left, it asks once more for the missing ones; anything still
+    /// breaking them is dropped and counted in `rejected`, never shown.
+    func createRecipes(request: String, count: Int, preferences: RecipePreferences, planProteinG: ValueRange?) async throws -> RecipeBatch {
         let n = min(max(count, 1), RecipeDrafting.maxCount)
+        var batch = try await createBatch(request: request, count: n, preferences: preferences, planProteinG: planProteinG, isRetry: false)
+        guard batch.recipes.count < n, !batch.rejected.isEmpty else { return batch }
+        let more = try await createBatch(request: request, count: n - batch.recipes.count, preferences: preferences,
+                                         planProteinG: planProteinG, isRetry: true)
+        let names = Set(batch.recipes.map { $0.name.lowercased() })
+        batch.recipes += more.recipes.filter { !names.contains($0.name.lowercased()) }.prefix(n - batch.recipes.count)
+        batch.dropped += more.dropped
+        batch.rejected += more.rejected
+        batch.note = batch.note ?? more.note
+        return batch
+    }
+
+    private func createBatch(request: String, count n: Int, preferences: RecipePreferences, planProteinG: ValueRange?,
+                             isRetry: Bool) async throws -> RecipeBatch {
+        let rules = preferences.hardRules
         if route == .direct {
             guard let key = openAI.currentKey() else { throw DirectAIFailure.noKey }
-            let body = try RecipeDrafting.body(model: openAI.modelID, request: request, count: n, diet: diet, allergies: allergies)
+            let body = try RecipeDrafting.body(model: openAI.modelID, request: request, count: n, preferences: preferences,
+                                               planProteinG: planProteinG, isRetry: isRetry)
             do {
                 // One retry on an unusable answer, as FORM's server does.
                 for _ in 0..<2 {
                     let text = try await direct.respond(body: body, key: key, stub: Self.stubRecipes)
                     try Task.checkCancellation()
-                    if let batch = RecipeDrafting.decode(text, count: n, diet: diet, allergies: allergies),
-                       !batch.recipes.isEmpty || batch.note != nil {
+                    if let batch = RecipeDrafting.decode(text, count: n, rules: rules),
+                       !batch.recipes.isEmpty || batch.note != nil || !batch.rejected.isEmpty {
                         return batch
                     }
                 }
@@ -53,13 +73,15 @@ extension AIServices {
             }
         }
         await ensureConsentSynced()
-        let body = RecipeGenerateRequest(prompt: String(request.prefix(300)), count: n, diet: diet.rawValue,
-                                         allergies: allergies.sorted().map(\.rawValue), lite: openAI.isLite)
+        let body = RecipeGenerateRequest(prompt: String(request.prefix(300)), count: n, diet: preferences.diet.rawValue,
+                                         allergies: preferences.allergies.sorted().map(\.rawValue),
+                                         preferences: RecipeDrafting.constraintLines(preferences, planProteinG: planProteinG, isRetry: isRetry),
+                                         avoid: preferences.avoidTags, dislikes: preferences.dislikeTags, lite: openAI.isLite)
         var endpoint = try Endpoint.json(.post, RecipeAIPaths.generate, body: body)
         endpoint.timeout = 120
         let data = try await api.sendData(endpoint)
         guard let text = String(data: data, encoding: .utf8),
-              let batch = RecipeDrafting.decode(text, count: n, diet: diet, allergies: allergies) else { throw DirectAIFailure.badResponse }
+              let batch = RecipeDrafting.decode(text, count: n, rules: rules) else { throw DirectAIFailure.badResponse }
         return batch
     }
 
@@ -107,6 +129,11 @@ struct RecipeGenerateRequest: Encodable, Sendable {
     var count: Int
     var diet: String
     var allergies: [String]
+    /// `RecipeDrafting.constraintLines`: the preferences in fixed wording.
+    var preferences: [String]
+    /// The person's own words (other allergies, dislikes); the server wraps them as data.
+    var avoid: [String]
+    var dislikes: [String]
     var lite: Bool
 }
 

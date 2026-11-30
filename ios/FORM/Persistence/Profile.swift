@@ -32,17 +32,15 @@ struct Profile: Codable, Equatable, Sendable {
     var wakeMinutes: Int = 9 * 60             // 9:00 am
     var prefersMetric = false
     var healthKitRequested = false
+    /// Recipes > Preferences beyond diet, allergies and cuisines (those stay in the fields
+    /// above). Optional, so profiles saved before it existed still decode; its own decoder
+    /// never throws.
+    var recipePreferences: RecipePreferences?
 
+    /// Raw values match `NutritionDiet`.
     enum Diet: String, Codable, CaseIterable, Sendable {
-        case nonVegetarian, eggetarian, vegetarian, vegan
-        var title: String {
-            switch self {
-            case .nonVegetarian: "Non-vegetarian"
-            case .eggetarian: "Eggs, no meat"
-            case .vegetarian: "Vegetarian"
-            case .vegan: "Vegan"
-            }
-        }
+        case nonVegetarian, pescatarian, eggetarian, vegetarian, vegan, jain
+        var title: String { NutritionDiet(rawValue: rawValue)?.title ?? rawValue }
     }
 
     var planInput: PlanInput {

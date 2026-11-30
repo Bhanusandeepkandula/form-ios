@@ -125,6 +125,9 @@ public enum FoodAllergen: String, Codable, Sendable, CaseIterable, Hashable, Com
         expanded(Set(profileLabels.compactMap(FoodAllergen.init(profileLabel:))))
     }
 
+    /// The allergens catalog foods are tagged with.
+    public static let catalogTagged: Set<FoodAllergen> = [.milk, .egg, .fish, .shellfish, .treeNut, .peanut, .wheat, .soy, .sesame]
+
     public static func expanded(_ allergens: Set<FoodAllergen>) -> Set<FoodAllergen> {
         allergens.contains(.lactose) ? allergens.union([.milk]) : allergens
     }
@@ -143,7 +146,7 @@ public enum FoodKind: String, Codable, Sendable, CaseIterable, Hashable {
 /// Jain is vegetarian without root vegetables, mushrooms or honey; `RecipeGuard` checks those
 /// by ingredient name, since food kinds can't tell an onion from a tomato.
 public enum NutritionDiet: String, Codable, Sendable, CaseIterable, Hashable {
-    case nonVegetarian, eggetarian, vegetarian, vegan, pescatarian, jain
+    case nonVegetarian, pescatarian, eggetarian, vegetarian, vegan, jain
 
     public func allows(_ kind: FoodKind) -> Bool {
         switch self {

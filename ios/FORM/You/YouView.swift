@@ -16,7 +16,7 @@ struct YouView: View {
 
     enum YouRoute: Hashable {
         case weight, measurements, photos, journal, review, history
-        case health, reminders, openAIKey, aiSharing, privacy, account
+        case health, reminders, recipePreferences, openAIKey, aiSharing, privacy, account
     }
 
     @AppStorage(StepGoal.storageKey) private var stepGoal: Double = DailyInsights.defaultStepGoal
@@ -149,6 +149,8 @@ struct YouView: View {
                     .accessibilityIdentifier("profile.health")
                 YouLinkRow(symbol: "bell", title: "Reminders") { path.append(.reminders) }
                     .accessibilityIdentifier("profile.reminders")
+                YouLinkRow(symbol: "fork.knife", title: "Recipe preferences") { path.append(.recipePreferences) }
+                    .accessibilityIdentifier("you.recipePreferences")
                 UnitsRow()
                 TodayLandingRow()
                 SampleDataRow()
@@ -186,6 +188,7 @@ struct YouView: View {
         case .history: HistoryView()
         case .health: HealthSourcesView()
         case .reminders: NotificationPreferencesView()
+        case .recipePreferences: RecipePreferencesView()
         case .openAIKey: OpenAIKeySettingsView()
         case .aiSharing: ConsentSettingsView()
         case .privacy: PrivacyCenterView(host: .live(model: model, context: context))

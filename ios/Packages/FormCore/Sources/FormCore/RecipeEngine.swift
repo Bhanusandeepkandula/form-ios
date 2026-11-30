@@ -176,7 +176,10 @@ public enum RecipeEngine {
     /// diet is always checked by ingredient name.
     public static func blockReason(_ recipe: Recipe, diet: NutritionDiet, allergies: Set<FoodAllergen>,
                                    catalog: FoodCatalog = .standard, rules: RecipeHardRules? = nil) -> String? {
-        let named = rules ?? (diet == .jain ? RecipeHardRules(diet: diet, allergies: allergies) : nil)
+        // Food names are checked when the catalog's tags can't tell: a Jain diet, or allergens
+        // the catalog doesn't tag (mustard, celery, lupin, molluscs, sulphites).
+        let byName = diet == .jain || !allergies.isSubset(of: FoodAllergen.catalogTagged)
+        let named = rules ?? (byName ? RecipeHardRules(diet: diet, allergies: allergies) : nil)
         for item in recipe.ingredients {
             guard let food = catalog.food(item.foodID) else { return "Uses a food that is not in the catalog." }
             if !diet.allows(food.kind) { return "Contains \(food.name.lowercased()), outside your diet." }

@@ -24,6 +24,10 @@ extension CoachContext {
             context.activity = profile.activity?.title.lowercased()
             context.diet = profile.diet.title.lowercased()
             context.allergies = profile.allergies
+            // Recipe preferences, so the coach's recipe cards follow them like Create with AI.
+            let preferences = model.recipePreferences
+            context.recipePreferences = RecipeDrafting.constraintLines(preferences, planProteinG: plan?.protein)
+            context.dislikes = preferences.dislikeTags
             // Same wording FORM's server receives (CoachSync.swift).
             context.constraints = ProfileSyncPatch(profile: profile).medicalConstraints ?? []
             context.calories = plan?.calories

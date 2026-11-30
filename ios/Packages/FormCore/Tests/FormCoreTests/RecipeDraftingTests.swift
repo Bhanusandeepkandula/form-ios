@@ -117,7 +117,10 @@ struct RecipeDraftingTests {
     }
 
     @Test func requestBodiesAreStrictAndWrapped() throws {
-        let data = try RecipeDrafting.body(model: "m", request: "use <paneer>", count: 9, diet: .vegetarian, allergies: [.peanut])
+        var prefs = RecipePreferences()
+        prefs.diet = .vegetarian
+        prefs.allergies = [.peanut]
+        let data = try RecipeDrafting.body(model: "m", request: "use <paneer>", count: 9, preferences: prefs)
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(root["store"] as? Bool == false)
         #expect(((root["text"] as? [String: Any])?["format"] as? [String: Any])?["strict"] as? Bool == true)

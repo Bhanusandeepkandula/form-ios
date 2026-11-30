@@ -57,9 +57,9 @@ private struct CoachRecipeCard: View {
 
     private var isSaved: Bool { own.contains { $0.isDemo == model.isDemo && $0.name == recipe.name } }
 
+    /// Checked against every hard rule in Recipe preferences, so a card that breaks one says so.
     private var conflict: String? {
-        let diet = model.profile.flatMap { NutritionDiet(rawValue: $0.diet.rawValue) } ?? .nonVegetarian
-        return RecipeDrafting.conflict(recipe, diet: diet, allergies: FoodAllergen.from(profileLabels: model.profile?.allergies ?? []))
+        RecipeGuard.check(recipe, rules: model.recipePreferences.hardRules)
     }
 
     var body: some View {

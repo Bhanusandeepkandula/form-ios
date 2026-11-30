@@ -29,10 +29,10 @@ final class NutritionStore {
 
     func budget(_ model: AppModel) -> Double? { model.profile?.weeklyBudgetUSD }
 
-    /// Recipes that fit the profile right now. Allergy changes apply immediately.
+    /// Recipes that fit the profile and recipe preferences right now. Changes apply immediately.
     func library(_ model: AppModel) -> [Recipe] {
         RecipeEngine.library(recipes, diet: diet(model), allergies: allergies(model), catalog: catalog,
-                             preferred: plan?.request.foodSwaps ?? [])
+                             preferred: plan?.request.foodSwaps ?? [], rules: model.recipeRuleExtras)
     }
 
     func recipe(_ id: String, model: AppModel) -> Recipe? {
@@ -50,7 +50,8 @@ final class NutritionStore {
     func request(_ model: AppModel, swaps: [FoodSubstitution] = []) -> NutritionPlanRequest? {
         guard let calories = model.plan?.calories else { return nil }
         return NutritionPlanRequest(calories: calories, protein: model.plan?.protein, diet: diet(model),
-                                    allergies: allergies(model), startDate: Self.weekStart(), days: 7, foodSwaps: swaps)
+                                    allergies: allergies(model), startDate: Self.weekStart(), days: 7, foodSwaps: swaps,
+                                    rules: model.recipeRuleExtras)
     }
 
     // MARK: Plan

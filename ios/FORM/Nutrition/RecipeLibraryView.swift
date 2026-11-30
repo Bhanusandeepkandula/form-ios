@@ -58,8 +58,17 @@ struct RecipeLibraryView: View {
     @State private var pendingDelete: UserRecipe?
     @State private var confirmDelete: UserRecipe?
     @State private var showCreate = false
+    @State private var showPreferences = false
 
     private var all: [Recipe] { store.library(model) }
+
+    /// Favourite cuisines from Recipe preferences first, keeping the order within each group.
+    private func favouritesFirst<T>(_ list: [T], cuisine: @escaping (T) -> String) -> [T] {
+        let favourites = model.recipePreferences.favouriteCuisines
+        guard !favourites.isEmpty else { return list }
+        let isFavourite: (T) -> Bool = { RecipeEngine.isFavourite(cuisine: cuisine($0), in: favourites) }
+        return list.filter(isFavourite) + list.filter { !isFavourite($0) }
+    }
 
     private var mine: [UserRecipe] { ownRecipes.filter { $0.isDemo == model.isDemo } }
 
@@ -75,7 +84,7 @@ struct RecipeLibraryView: View {
                 && (trimmed.isEmpty || r.name.localizedStandardContains(trimmed) || r.summary.localizedStandardContains(trimmed))
         }
         switch filter.sort {
-        case .name: return list.sorted { $0.name < $1.name }
+        case .name: return favouritesFirst(list.sorted { $0.name < $1.name }) { $0.cuisine }
         case .protein: return list.sorted { $0.proteinG > $1.proteinG }
         case .time: return list.sorted { $0.cookMinutes < $1.cookMinutes }
         }
@@ -100,7 +109,7 @@ struct RecipeLibraryView: View {
                 && (trimmed.isEmpty || r.name.localizedStandardContains(trimmed) || r.summary.localizedStandardContains(trimmed))
         }
         switch filter.sort {
-        case .name: return list.sorted { $0.name < $1.name }
+        case .name: return favouritesFirst(list.sorted { $0.name < $1.name }) { $0.cuisine }
         case .protein: return list.sorted { protein($0) > protein($1) }
         case .time: return list.sorted { $0.totalMinutes < $1.totalMinutes }
         }
@@ -134,6 +143,10 @@ struct RecipeLibraryView: View {
         .sheet(isPresented: $showCreate) {
             CreateRecipesSheet()
                 .environment(store)
+                .formSheetStyle()
+        }
+        .sheet(isPresented: $showPreferences) {
+            NavigationStack { RecipePreferencesView(isSheet: true) }
                 .formSheetStyle()
         }
         .sheet(item: $openMine, onDismiss: {
@@ -212,6 +225,10 @@ struct RecipeLibraryView: View {
                     Text("Recipes").textStyle(.display).foregroundStyle(Palette.onCanvas)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: Space.s)
+                    GlassIconButton(systemImage: "slider.horizontal.3", accessibilityLabel: "Recipe preferences") {
+                        showPreferences = true
+                    }
+                    .accessibilityIdentifier("recipes.preferences")
                     GlassIconButton(systemImage: filter.extraCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease",
                                     accessibilityLabel: LocalizedStringKey(filter.extraCount > 0 ? "Filters, \(filter.extraCount) on" : "Filters")) {
                         showFilters = true
