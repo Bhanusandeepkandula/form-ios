@@ -80,6 +80,8 @@ final class TrackerSelection {
     /// True while a control inside a page (the water amount slider) owns a horizontal drag, so
     /// Today does not treat that drag as a page swipe. See `locksTrackerSwipe()`.
     var swipeLocked = false
+    /// True while Today is being swiped sideways, so the page's vertical scroll holds still.
+    var isSwipingPages = false
 
     /// Starts on the landing tracker chosen in Settings (Steps when none is). Deep links and
     /// `-tab` routes set `current` afterwards and win.
@@ -106,13 +108,13 @@ extension EnvironmentValues {
 struct TrackerDepth: Equatable, Sendable {
     var rate: Double
     /// The top bar and title: fastest.
-    static let label = TrackerDepth(rate: 1.35)
+    static let label = TrackerDepth(rate: 1.5)
     /// Fun fact and small lines: with the page.
     static let detail = TrackerDepth(rate: 1.0)
     /// The white card.
-    static let card = TrackerDepth(rate: 0.9)
+    static let card = TrackerDepth(rate: 0.85)
     /// Charts, bottles and illustrations: slowest.
-    static let picture = TrackerDepth(rate: 0.6)
+    static let picture = TrackerDepth(rate: 0.45)
 }
 
 extension View {
@@ -135,11 +137,13 @@ private struct TrackerLayerModifier: ViewModifier {
     func body(content: Content) -> some View {
         let animate = onToday && !reduceMotion
         content
-            .offset(x: animate ? drag * (rate - 1) : 0, y: animate && !arrived ? 14 : 0)
+            .offset(x: animate ? drag * (rate - 1) : 0, y: animate && !arrived ? 32 : 0)
+            .scaleEffect(animate && !arrived ? 0.96 : 1, anchor: .bottom)
             .opacity(animate && !arrived ? 0 : 1)
             .onAppear {
                 guard animate, !arrived else { return }
-                withAnimation(.spring(duration: 0.5, bounce: 0.15).delay(Double(max(step, 0)) * 0.075)) { arrived = true }
+                // A clear cascade: each layer lands about a beat after the one above it.
+                withAnimation(.spring(duration: 0.6, bounce: 0.22).delay(0.05 + Double(max(step, 0)) * 0.12)) { arrived = true }
             }
     }
 }
@@ -284,6 +288,8 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         .contentMargins(.bottom, Self.cardInset, for: .scrollContent)
         .ignoresSafeArea(edges: .bottom)
         .scrollPosition($scroll)
+        // A sideways swipe owns the finger: no vertical drift while it lasts.
+        .scrollDisabled(selection?.isSwipingPages ?? false)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .tone(.panel)
@@ -303,6 +309,8 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
                 .frame(maxWidth: .infinity)
             ScrollView { sheetBody(minHeight: 0) }
                 .scrollPosition($scroll)
+        // A sideways swipe owns the finger: no vertical drift while it lasts.
+        .scrollDisabled(selection?.isSwipingPages ?? false)
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
                 .background(Palette.surface, in: sheetShape)

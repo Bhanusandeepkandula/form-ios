@@ -24,6 +24,14 @@ enum Haptics {
     /// About to lose something: delete, discard, end without saving.
     static func warning() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
 
+    /// Tension building under a drag: `level` 0...1 sets the strength, from a faint tick to firm.
+    static func tension(_ level: Double) {
+        UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: CGFloat(min(max(0.3 + level * 0.7, 0.3), 1)))
+    }
+
+    /// A drag passed its break point and snapped through.
+    static func snap() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1) }
+
     /// The action failed (network error, invalid input).
     static func error() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
 }

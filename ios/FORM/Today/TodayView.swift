@@ -19,6 +19,12 @@ struct TodayView: View {
     @State private var dragOffset: CGFloat = 0
     @State private var dragStart: CGPoint?
     @State private var dragIsSwipe = false
+    /// The drag already snapped through to the next page; the rest of it is ignored.
+    @State private var dragBroke = false
+    /// Tension ticks already played in this drag (0 to 3).
+    @State private var tensionTicks = 0
+    /// Travel at which the swipe breaks through to the next page.
+    private static let breakPoint: CGFloat = 110
     @GestureState private var dragging = false
 
     /// Snappy change spring, about 0.35 s.
@@ -53,7 +59,10 @@ struct TodayView: View {
             .onChange(of: selection.current, initial: true) { _, tracker in show(tracker) }
             .onChange(of: dragging) { _, isDragging in
                 // A swipe the system cancelled (no end event) springs back too.
-                if !isDragging, dragOffset != 0 { withAnimation(Self.change) { dragOffset = 0 } }
+                if !isDragging {
+                    selection.isSwipingPages = false
+                    if dragOffset != 0 { withAnimation(Self.change) { dragOffset = 0 } }
+                }
             }
             .toolbar(.hidden, for: .navigationBar)
             .logToastHost()
@@ -99,22 +108,44 @@ struct TodayView: View {
                 if dragStart != value.startLocation {
                     // A new drag: decide once whether it is a page swipe.
                     dragStart = value.startLocation
+                    dragBroke = false
+                    tensionTicks = 0
                     let t = value.translation
                     dragIsSwipe = abs(t.width) > abs(t.height) * 1.2 && !selection.swipeLocked
+                    if dragIsSwipe { selection.isSwipingPages = true }
                 }
-                guard dragIsSwipe else { return }
+                guard dragIsSwipe, !dragBroke else { return }
                 let dx = value.translation.width
-                // Resistance; much stiffer past the first or last page (no wrap).
-                dragOffset = dx * (neighbour(dx < 0 ? 1 : -1) == nil ? 0.08 : 0.25)
+                guard let next = neighbour(dx < 0 ? 1 : -1) else {
+                    // First or last page: a stiff rubber band, no tension ticks.
+                    dragOffset = dx * 0.08
+                    return
+                }
+                // Tension: the content follows less and less as the pull grows (rubber band),
+                // with three ticks that get firmer on the way to the break point.
+                let pull = min(abs(dx) / Self.breakPoint, 1)
+                dragOffset = (dx < 0 ? -1 : 1) * Self.breakPoint * 0.45 * (1 - pow(1 - pull, 2))
+                let ticks = Int(pull * 3.999)
+                if ticks > tensionTicks, ticks < 4 {
+                    tensionTicks = ticks
+                    Haptics.tension(Double(ticks) / 3)
+                }
+                if abs(dx) >= Self.breakPoint {
+                    // Past the break point: snap through now, without waiting for the finger.
+                    dragBroke = true
+                    Haptics.snap()
+                    selection.current = next
+                }
             }
             .onEnded { value in
-                defer { dragStart = nil; dragIsSwipe = false }
-                guard dragIsSwipe else { return }
+                defer { dragStart = nil; dragIsSwipe = false; dragBroke = false; selection.isSwipingPages = false }
+                guard dragIsSwipe, !dragBroke else { return }
                 let dx = value.translation.width
                 let flung = value.predictedEndTranslation.width
                 let delta = dx < 0 ? 1 : -1
-                if abs(dx) > 70 || (abs(flung) > 180 && (flung < 0) == (dx < 0)), let next = neighbour(delta) {
-                    Haptics.selection()
+                if abs(flung) > 220 && (flung < 0) == (dx < 0), let next = neighbour(delta) {
+                    // A quick flick breaks through even before the break point.
+                    Haptics.snap()
                     selection.current = next
                 } else {
                     withAnimation(Self.change) { dragOffset = 0 }
