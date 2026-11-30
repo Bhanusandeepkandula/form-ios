@@ -23,6 +23,8 @@ struct CreateRecipesSheet: View {
     @State private var phase: Phase = .form
     @State private var added: Set<Int> = []
     @State private var task: Task<Void, Never>?
+    /// The loader plays its finish (sparkle and check) before the results replace it.
+    @State private var cookingDone = false
     @State private var confirmAgain = false
     @State private var showPreferences = false
     @FocusState private var fieldFocused: Bool
@@ -151,7 +153,7 @@ struct CreateRecipesSheet: View {
     // MARK: Working
 
     private var working: some View {
-        CookingProgressView(title: count == 1 ? "Cooking up your recipe" : "Cooking up \(count) recipes")
+        CookingProgressView(title: count == 1 ? "Cooking up your recipe" : "Cooking up \(count) recipes", isDone: cookingDone)
             .frame(maxWidth: .infinity, minHeight: 280)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("createRecipes.working")
@@ -228,12 +230,18 @@ struct CreateRecipesSheet: View {
         let text = request.trimmingCharacters(in: .whitespacesAndNewlines)
         let (n, preferences, protein) = (count, model.recipePreferences, model.plan?.protein)
         phase = .working
+        cookingDone = false
         added = []
         task?.cancel()
         task = Task {
             do {
                 let batch = try await ai.createRecipes(request: text, count: n, preferences: preferences, planProteinG: protein)
                 try Task.checkCancellation()
+                // Let the loader's finish play (about 0.9 s) before the results swap in.
+                cookingDone = true
+                if !reduceMotion {
+                    try await Task.sleep(for: .seconds(0.9))
+                }
                 phase = .results(batch)
                 if batch.recipes.isEmpty { Haptics.warning() } else { Haptics.success() }
             } catch is CancellationError {

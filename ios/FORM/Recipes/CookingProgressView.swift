@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Waiting state while the AI works: a sticker-style pot with ingredients springing in, steam curling
-/// up and a spoon stirring, over a slow rotating glow in the theme accent. Status lines cross-fade on a
+/// up and a spoon stirring (at a calm, slowed pace), over a still soft glow in the theme accent. Status lines cross-fade on a
 /// clock (the request reports no real progress), and the capsule eases toward 90 % without ever
 /// claiming to finish. Pass `isDone` to play the finish: a sparkle burst, a check and a full capsule.
 /// Reduce Motion shows a calm still pot and the status without animation.
@@ -13,6 +13,9 @@ struct CookingProgressView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date.now
     @State private var doneAt: Date?
+
+    /// The pot scene runs slower than real time, so it reads calm rather than busy.
+    private static let sceneSpeed = 0.6
 
     private static let stages: [(name: String, at: TimeInterval)] = [
         ("Reading your preferences", 0),
@@ -28,9 +31,9 @@ struct CookingProgressView: View {
             let stage = currentStage(elapsed)
             VStack(spacing: Space.l) {
                 ZStack {
-                    GlowRing(t: reduceMotion ? 0 : elapsed, accent: Palette.panelAccent)
+                    GlowRing(accent: Palette.panelAccent)
                     Canvas { ctx, size in
-                        CookingScene.draw(in: &ctx, size: size, t: elapsed, still: reduceMotion,
+                        CookingScene.draw(in: &ctx, size: size, t: elapsed * Self.sceneSpeed, still: reduceMotion,
                                           sinceDone: sinceDone, accent: Palette.panelAccent, ink: Palette.ink)
                     }
                 }
@@ -88,23 +91,18 @@ struct CookingProgressView: View {
     }
 }
 
-/// Apple Intelligence-style aura: an angular gradient ring in accent tones, stacked sharp and blurred,
-/// rotating slowly and breathing on the same clock.
+/// A soft, still glow in accent tones behind the pot (no rotation, no breathing).
 private struct GlowRing: View {
-    let t: TimeInterval
     let accent: Color
 
     var body: some View {
         let gradient = AngularGradient(colors: [accent, accent.opacity(0.25), Color(hex: 0xFF9A3D).opacity(0.7), accent.opacity(0.5), accent],
-                                       center: .center, angle: .degrees(t * 24))
-        let breathe = 1 + sin(t * 1.4) * 0.03
+                                       center: .center)
         ZStack {
             Circle().stroke(gradient, lineWidth: 18).blur(radius: 22).opacity(0.55)
             Circle().stroke(gradient, lineWidth: 8).blur(radius: 8).opacity(0.5)
-            Circle().stroke(gradient, lineWidth: 2).opacity(0.35)
         }
         .frame(width: 170, height: 170)
-        .scaleEffect(breathe)
     }
 }
 

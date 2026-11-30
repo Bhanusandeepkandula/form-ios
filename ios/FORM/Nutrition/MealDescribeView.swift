@@ -25,6 +25,8 @@ struct MealDescribeView: View {
     @State private var usedAI = false
     @State private var dropped = 0
     @State private var task: Task<Void, Never>?
+    /// The loader plays its finish (sparkle and check) before the review replaces it.
+    @State private var cookingDone = false
     @State private var didSetUp = false
     @State private var showKey = false
     @State private var showConsent = false
@@ -113,7 +115,7 @@ struct MealDescribeView: View {
     // MARK: Working
 
     private var working: some View {
-        CookingProgressView(title: "Estimating your meal", subtitle: "This takes a few seconds.")
+        CookingProgressView(title: "Estimating your meal", subtitle: "This takes a few seconds.", isDone: cookingDone)
             .frame(maxWidth: .infinity, minHeight: 280)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("describe.working")
@@ -232,6 +234,7 @@ struct MealDescribeView: View {
         guard !description.isEmpty else { return }
         focused = false
         phase = .working
+        cookingDone = false
         task?.cancel()
         task = Task {
             do {
@@ -241,6 +244,11 @@ struct MealDescribeView: View {
                     phase = .failed(estimate.note ?? "No food found in that. Try naming each dish.")
                     Haptics.error()
                     return
+                }
+                // Let the loader's finish play (about 0.9 s) before the review swaps in.
+                cookingDone = true
+                if !reduceMotion {
+                    try await Task.sleep(for: .seconds(0.9))
                 }
                 items = MealReview.items(from: estimate)
                 dropped = estimate.dropped

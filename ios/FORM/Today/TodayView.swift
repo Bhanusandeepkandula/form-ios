@@ -37,7 +37,7 @@ struct TodayView: View {
         .interpolatingSpring(mass: 0.9, stiffness: 300, damping: 22, initialVelocity: Double(velocity / 300))
     }
     /// How far the content travels as it slides out and in.
-    private static let travel: CGFloat = 56
+    private static let travel: CGFloat = 24
 
     var body: some View {
         NavigationStack {
@@ -64,8 +64,6 @@ struct TodayView: View {
             // The page fills the whole screen (status bar included) on its own canvas.
             .ignoresSafeArea(edges: [.top, .bottom])
             .environment(\.trackerCanvasHosted, true)
-            // Each layer of the page adds its own depth to the swipe (parallax).
-            .environment(\.trackerDrag, reduceMotion ? 0 : dragOffset)
             .simultaneousGesture(swipe)
           }
             .onChange(of: selection.current, initial: true) { _, tracker in show(tracker) }
@@ -102,12 +100,12 @@ struct TodayView: View {
     }
 
     /// Outgoing content slides a short way in the swipe direction and fades; incoming content
-    /// comes from the other side, fading and growing into place. Reduce Motion: cross-fade only.
+    /// comes from the other side, fading in. Reduce Motion: cross-fade only.
     private var pageTransition: AnyTransition {
         if reduceMotion { return .opacity }
         let d: CGFloat = forward ? 1 : -1
         return .asymmetric(
-            insertion: .offset(x: Self.travel * d).combined(with: .scale(scale: 0.96)).combined(with: .opacity),
+            insertion: .offset(x: Self.travel * d).combined(with: .opacity),
             removal: .offset(x: -Self.travel * d).combined(with: .opacity)
         )
     }
@@ -149,6 +147,7 @@ struct TodayView: View {
                     // Past the break point: snap through now, without waiting for the finger.
                     dragBroke = true
                     tension.snapWithTicks()
+                    swipeDirection = dx < 0
                     selection.current = next
                 }
             }
@@ -163,9 +162,9 @@ struct TodayView: View {
                 if abs(flung) > 220 && (flung < 0) == (dx < 0), let next = neighbour(delta) {
                     // A quick flick breaks through even before the break point: one snap.
                     tension.snapWithTicks()
+                    swipeDirection = delta > 0
                     selection.current = next
                 } else {
-                    swipeDirection = nil
                     withAnimation(Self.release(velocity: value.velocity.width)) { dragOffset = 0 }
                 }
             }
@@ -175,7 +174,6 @@ struct TodayView: View {
     private func neighbour(_ delta: Int) -> Tracker? {
         let all = Tracker.allCases
         let i = ((selection.current.index + delta) % all.count + all.count) % all.count
-        swipeDirection = delta > 0
         return all[i]
     }
 

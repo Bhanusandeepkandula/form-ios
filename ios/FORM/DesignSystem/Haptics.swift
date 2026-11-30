@@ -51,8 +51,7 @@ enum Haptics {
 @MainActor
 final class TensionHaptic {
     /// One engine for the whole app: every tracker page, Today and each sheet has its own
-    /// TensionHaptic, and a CHHapticEngine is costly to create and keeps running (auto shutdown
-    /// is off), so they share it instead of each starting their own.
+    /// TensionHaptic, and a CHHapticEngine is costly to create, so they share it instead of each starting their own.
     private static var sharedEngine: CHHapticEngine?
     private static let supportsHaptics = CHHapticEngine.capabilitiesForHardware().supportsHaptics
     private var engine: CHHapticEngine? {
@@ -164,24 +163,37 @@ final class TensionHaptic {
 
     private func prepareEngine() throws {
         guard Self.supportsHaptics else { throw CocoaError(.featureUnsupported) }
+        // A reset (media server restart) invalidates the engine and its players: make a new one.
+        if Self.needsRecreate {
+            Self.needsRecreate = false
+            engine = nil
+            player = nil
+            clickPlayer = nil
+        }
         if engine == nil {
             let e = try CHHapticEngine()
-            // Stay up between the rumble and the click; iOS stops it when the app goes away.
+            // Shuts itself down when idle; `start()` below brings it back (also after a
+            // background trip or an audio interruption stopped it).
             e.isAutoShutdownEnabled = true
+            e.resetHandler = Self.makeResetHandler()
             engine = e
         }
         try engine?.start()
     }
 
+    /// Set from the engine's reset handler; the next prepare recreates the engine.
+    private static var needsRecreate = false
+
+    /// Formed in nonisolated code: Core Haptics calls it on its own queue, so it must not be
+    /// main-actor isolated. It only hops to the main actor to flag the reset.
+    nonisolated private static func makeResetHandler() -> @Sendable () -> Void {
+        { Task { @MainActor in TensionHaptic.needsRecreate = true } }
+    }
+
     private func start() {
         guard Self.supportsHaptics else { return }
         do {
-            if engine == nil {
-                let e = try CHHapticEngine()
-                e.isAutoShutdownEnabled = true
-                engine = e
-            }
-            try engine?.start()
+            try prepareEngine()
             let event = CHHapticEvent(eventType: .hapticContinuous, parameters: [
                 CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
                 CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.2),

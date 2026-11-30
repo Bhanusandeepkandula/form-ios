@@ -9,17 +9,21 @@ import FormCore
 /// Island, StandBy without a background), where a light theme's ink accent would vanish.
 struct WidgetTheme {
     let colors: ThemeColors
+    /// The accent chosen in You > Appearance (App Group `form.accent`); nil keeps the theme's.
+    var accentOverride: AccentChoice.Colors? = nil
 
-    static var current: WidgetTheme { WidgetTheme(colors: ThemeID.current.colors) }
+    static var current: WidgetTheme {
+        WidgetTheme(colors: ThemeID.current.colors, accentOverride: AccentChoice.current.colors)
+    }
 
     var canvas: Color { colors.canvas }
     var onCanvas: Color { colors.onCanvas }
-    var accent: Color { colors.accent }
-    var onAccent: Color { colors.onAccent }
+    var accent: Color { accentOverride?.accent ?? colors.accent }
+    var onAccent: Color { accentOverride?.onAccent ?? colors.onAccent }
     var night: Color { colors.night }
     var nightAccent: Color { colors.nightAccent }
-    var accentOnDark: Color { Self.dark(colors.accent) }
-    var onAccentOnDark: Color { Self.dark(colors.onAccent) }
+    var accentOnDark: Color { Self.dark(accent) }
+    var onAccentOnDark: Color { Self.dark(onAccent) }
 
     /// A dynamic colour pinned to its dark value.
     static func dark(_ color: Color) -> Color {

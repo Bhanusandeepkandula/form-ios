@@ -103,55 +103,23 @@ extension EnvironmentValues {
     /// Today draws the tracker canvas itself, behind the page, so the colour stays put and
     /// cross-fades while the page content changes. Pages shown anywhere else draw their own.
     @Entry var trackerCanvasHosted = false
-    /// Today's live swipe offset, so each layer of the page can move at its own depth.
-    @Entry var trackerDrag: CGFloat = 0
 }
 
-// MARK: - Layers (parallax and arrival)
+// MARK: - Layers
 
-/// How fast a layer of a tracker page travels relative to the page while it is dragged.
-/// Above 1 runs ahead of the finger, below 1 lags behind.
+/// How a layer of a tracker page relates to the page. Layers no longer move on their own (no
+/// parallax, no staggered arrival): the whole page moves as one, so the values are labels only.
 struct TrackerDepth: Equatable, Sendable {
     var rate: Double
-    /// The top bar and title: fastest.
-    static let label = TrackerDepth(rate: 1.5)
-    /// Fun fact and small lines: with the page.
-    static let detail = TrackerDepth(rate: 1.0)
-    /// The white card.
-    static let card = TrackerDepth(rate: 0.85)
-    /// Charts, bottles and illustrations: slowest.
-    static let picture = TrackerDepth(rate: 0.45)
+    static let label = TrackerDepth(rate: 1)
+    static let detail = TrackerDepth(rate: 1)
+    static let card = TrackerDepth(rate: 1)
+    static let picture = TrackerDepth(rate: 1)
 }
 
 extension View {
-    /// One layer of a tracker page: while Today is swiped it moves at `depth` (parallax), and when
-    /// the page comes on screen it rises and fades in, `step` placing it in a short stagger.
-    /// Both are off with Reduce Motion.
-    func trackerLayer(_ depth: TrackerDepth, step: Int) -> some View {
-        modifier(TrackerLayerModifier(rate: depth.rate, step: step))
-    }
-}
-
-private struct TrackerLayerModifier: ViewModifier {
-    let rate: Double
-    let step: Int
-    @Environment(\.trackerDrag) private var drag
-    @Environment(\.trackerCanvasHosted) private var onToday
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var arrived = false
-
-    func body(content: Content) -> some View {
-        let animate = onToday && !reduceMotion
-        content
-            .offset(x: animate ? drag * (rate - 1) : 0, y: animate && !arrived ? 32 : 0)
-            .scaleEffect(animate && !arrived ? 0.96 : 1, anchor: .bottom)
-            .opacity(animate && !arrived ? 0 : 1)
-            .onAppear {
-                guard animate, !arrived else { return }
-                // A clear cascade: each layer lands about a beat after the one above it.
-                withAnimation(.spring(duration: 0.6, bounce: 0.22).delay(0.05 + Double(max(step, 0)) * 0.12)) { arrived = true }
-            }
-    }
+    /// One layer of a tracker page. It stays static on appear and moves with the page.
+    func trackerLayer(_ depth: TrackerDepth, step: Int) -> some View { self }
 }
 
 extension View {
@@ -847,7 +815,7 @@ struct HeroChips: View {
 
 /// The pull-to-refresh mark: the page's own sticker (a sneaker for Steps, a bottle for Water...).
 /// It grows and swings in on a spring as you pull, tips upright with a pop at the refresh point,
-/// bounces while the page reloads, and drops back when it is done. Spring physics throughout;
+/// holds still while the page reloads, and drops back when it is done. Spring physics throughout;
 /// still and fading with Reduce Motion.
 private struct PullRefreshIndicator: View {
     let tracker: Tracker
@@ -866,19 +834,14 @@ private struct PullRefreshIndicator: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: !refreshing || reduceMotion)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let bounce = refreshing && !reduceMotion ? abs(sin(t * 6)) * 10 : 0
-            let squash = refreshing && !reduceMotion ? 1 - 0.06 * cos(t * 12) : 1
-            StickerImage(name: art, size: 44)
-                .scaleEffect(x: 1, y: squash, anchor: .bottom)
-                .offset(y: -bounce)
-                // Swings in tilted and straightens as the pull reaches the refresh point.
-                .rotationEffect(.degrees(reduceMotion ? 0 : (refreshing ? 0 : (1 - progress) * -35)))
-                .scaleEffect(refreshing ? 1.1 : 0.4 + 0.6 * progress)
-                .shadow(color: .black.opacity(0.18), radius: 6, y: 4)
-                .animation(.interpolatingSpring(mass: 0.7, stiffness: 260, damping: 13), value: progress >= 1)
-        }
+        StickerImage(name: art, size: 44)
+            // Swings in tilted and straightens as the pull reaches the refresh point.
+            .rotationEffect(.degrees(reduceMotion ? 0 : (refreshing ? 0 : (1 - progress) * -35)))
+            .scaleEffect(refreshing ? 1.1 : 0.4 + 0.6 * progress)
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 4)
+            // While the page reloads the sticker holds still at a softened opacity, no loop.
+            .opacity(refreshing ? 0.75 : 1)
+            .animation(.interpolatingSpring(mass: 0.7, stiffness: 260, damping: 13), value: progress >= 1)
         .frame(width: 56, height: 56)
         .accessibilityLabel(refreshing ? "Refreshing" : "Pull to refresh")
     }
