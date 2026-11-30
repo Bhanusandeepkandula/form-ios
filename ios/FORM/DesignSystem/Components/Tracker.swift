@@ -322,8 +322,7 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         tension.update(Double(distance / Self.refreshPoint))
         if distance >= Self.refreshPoint {
             refreshing = true
-            tension.stop()
-            Haptics.snap()
+            tension.snap()
             Task {
                 let started = Date.now
                 await model.refreshActivity()

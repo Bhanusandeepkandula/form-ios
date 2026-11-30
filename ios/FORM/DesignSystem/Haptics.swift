@@ -75,7 +75,7 @@ final class TensionHaptic {
         }
         // Intensity rises faster than the pull so the build-up is easy to feel; sharpness too.
         let intensity = CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: 0.15 + 0.85 * pow(level, 1.4), relativeTime: 0)
-        let sharpness = CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: 0.1 + 0.6 * level, relativeTime: 0)
+        let sharpness = CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: 0.05 + 0.35 * level, relativeTime: 0)
         try? player?.sendParameters([intensity, sharpness], atTime: CHHapticTimeImmediate)
     }
 
@@ -84,7 +84,35 @@ final class TensionHaptic {
         let wasRunning = player != nil
         try? player?.stop(atTime: CHHapticTimeImmediate)
         player = nil
-        if flick && !wasRunning { Haptics.snap() }
+        if flick && !wasRunning { snap() }
+    }
+
+    /// The snap at a break point: one crisp Core Haptics click (full intensity, high sharpness),
+    /// played on the same engine so it follows the rumble with no gap. Falls back to UIKit.
+    func snap() {
+        try? player?.stop(atTime: CHHapticTimeImmediate)
+        player = nil
+        do {
+            try prepareEngine()
+            let click = CHHapticEvent(eventType: .hapticTransient, parameters: [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.85),
+            ], relativeTime: 0)
+            let pattern = try CHHapticPattern(events: [click], parameters: [])
+            try engine?.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
+        } catch {
+            Haptics.snap()
+        }
+    }
+
+    private func prepareEngine() throws {
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { throw CocoaError(.featureUnsupported) }
+        if engine == nil {
+            let e = try CHHapticEngine()
+            e.isAutoShutdownEnabled = true
+            engine = e
+        }
+        try engine?.start()
     }
 
     private func start() {

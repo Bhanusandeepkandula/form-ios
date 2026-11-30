@@ -50,7 +50,7 @@ private struct SwipeDownToDismiss: ViewModifier {
                 tension.stop()
                 let pull = value.translation.height
                 if pull > Self.breakPoint || value.predictedEndTranslation.height > Self.breakPoint * 2.5 {
-                    Haptics.snap()
+                    tension.snap()
                     dismiss()
                 } else {
                     withAnimation(.interpolatingSpring(mass: 0.9, stiffness: 300, damping: 24,
