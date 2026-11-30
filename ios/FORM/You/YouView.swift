@@ -141,6 +141,7 @@ struct YouView: View {
                 }
                 .padding(.vertical, Space.m)
                 .accessibilityIdentifier("you.theme")
+                AccentSettings()
                 AppIconLinkRow()
             }
 

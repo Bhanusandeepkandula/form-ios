@@ -121,9 +121,8 @@ private struct ShareCardsContent: View {
                 } label: {
                     Image(systemName: "xmark")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(tone.ink)
                         .frame(width: Size.glassControl, height: Size.glassControl)
-                        .glassBackground(Circle())
+                        .controlGlass(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")

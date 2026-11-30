@@ -152,6 +152,8 @@ private struct FormTabBar: View {
     private let tabs: [MainTabView.TabID] = [.today, .overview, .recipes, .you]
     private let height: CGFloat = 62
 
+    private var tinted: Bool { ThemeStore.shared.tintedGlass }
+
     var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 0) {
@@ -196,12 +198,13 @@ private struct FormTabBar: View {
                     .font(.system(size: 10, weight: .bold))
                     .lineLimit(1)
             }
-            .foregroundStyle(selected ? Palette.panelAccent : Color.primary)
+            .foregroundStyle(itemColor(selected: selected))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
                 if selected {
                     Capsule()
-                        .fill(Color.primary.opacity(0.1))
+                        // Tinted glass: the selected tab sits on the bright canvas accent.
+                        .fill(tinted ? Palette.volt : Color.primary.opacity(0.1))
                         .matchedGeometryEffect(id: "selected", in: highlight)
                 }
             }
@@ -213,16 +216,29 @@ private struct FormTabBar: View {
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
         .accessibilityShowsLargeContentViewer { Label(tab.title, systemImage: tab.symbol) }
     }
+
+    /// Plain: the selected tab in `panelAccent`. Tinted glass: on-colours of the accent under them.
+    private func itemColor(selected: Bool) -> Color {
+        if tinted { return selected ? Palette.onVolt : Palette.onPanelAccent }
+        return selected ? Palette.panelAccent : Color.primary
+    }
 }
 
 /// Liquid Glass on iOS 26+, ultra thin material before; both go solid with Reduce Transparency.
+/// With tinted glass on, the Photos-style `panelAccent` glass instead.
 private struct BarGlass: ViewModifier {
     let circle: Bool
     /// Soft grey, readable over white and colour alike.
     static let tint = Color(white: 0.55).opacity(0.22)
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if ThemeStore.shared.tintedGlass {
+            if circle {
+                content.tintedGlass(Circle(), tint: Palette.panelAccent)
+            } else {
+                content.tintedGlass(Capsule(), tint: Palette.panelAccent)
+            }
+        } else if #available(iOS 26.0, *) {
             // A light grey tint and a soft shadow, so the bar keeps its edge over white cards
             // and pastel content as well as over the canvas.
             if circle {

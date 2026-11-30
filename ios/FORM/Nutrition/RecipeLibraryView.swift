@@ -652,15 +652,27 @@ private struct CreateRecipeFAB: View {
             .foregroundStyle(Palette.onPanelAccent)
             .padding(.horizontal, typeSize.isAccessibilitySize ? 0 : Space.l - Space.xxs)
             .frame(minWidth: 56, minHeight: 56)
-            .background(Capsule().fill(Palette.panelAccent))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1))
-            .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
+            .modifier(FABSurface())
             .contentShape(Capsule())
         }
         .buttonStyle(FABPressStyle())
         .accessibilityLabel("Create with AI")
         .accessibilityHint("Describe a meal and get complete recipes to add")
         .accessibilityIdentifier("recipes.createAI")
+    }
+}
+
+/// The solid accent capsule, or Photos-style accent glass with tinted glass on.
+private struct FABSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        if ThemeStore.shared.tintedGlass {
+            content.tintedGlass(Capsule(), tint: Palette.panelAccent)
+        } else {
+            content
+                .background(Capsule().fill(Palette.panelAccent))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1))
+                .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
+        }
     }
 }
 

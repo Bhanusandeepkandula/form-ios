@@ -47,22 +47,38 @@ struct PrimaryButton: View {
     let action: @MainActor () -> Void
 
     var body: some View {
-        Button {
-            if haptic { Haptics.press() }
-            action()
-        } label: {
-            Group {
-                if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
+        if ThemeStore.shared.tintedGlass {
+            // Photos-style tinted glass: same fill and on-colour pair, drawn by `TintedGlass`.
+            Button(action: tap) {
+                label(minHeight: Size.pill)
+                    .tintedGlass(Capsule(), tint: emphasis.fill(tone))
+                    .contentShape(Capsule())
             }
-            .textStyle(.headline)
-            .foregroundStyle(emphasis.text(tone, in: environment))
-            .frame(maxWidth: .infinity, minHeight: Size.pill - 14)
+            .buttonStyle(.plain)
+            .opacity(isEnabled ? 1 : 0.45)
+            .disabled(!isEnabled)
+        } else {
+            Button(action: tap) { label(minHeight: Size.pill - 14) }
+                .prominentGlassButtonStyle()
+                .buttonBorderShape(.capsule)
+                .tint(emphasis.fill(tone))
+                .controlSize(.large)
+                .disabled(!isEnabled)
         }
-        .prominentGlassButtonStyle()
-        .buttonBorderShape(.capsule)
-        .tint(emphasis.fill(tone))
-        .controlSize(.large)
-        .disabled(!isEnabled)
+    }
+
+    private func tap() {
+        if haptic { Haptics.press() }
+        action()
+    }
+
+    private func label(minHeight: CGFloat) -> some View {
+        Group {
+            if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
+        }
+        .textStyle(.headline)
+        .foregroundStyle(emphasis.text(tone, in: environment))
+        .frame(maxWidth: .infinity, minHeight: minHeight)
     }
 }
 
@@ -106,15 +122,35 @@ struct GlassIconButton: View {
             Haptics.tap()
             action()
         } label: {
-            Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(tone.ink)
-                .frame(width: 32, height: 32)
+            if ThemeStore.shared.tintedGlass {
+                Image(systemName: systemImage)
+                    .font(.body.weight(.semibold))
+                    .frame(width: Size.glassControl, height: Size.glassControl)
+                    .controlGlass(Circle())
+                    .contentShape(Circle())
+            } else {
+                Image(systemName: systemImage)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(tone.ink)
+                    .frame(width: 32, height: 32)
+            }
         }
-        .glassButtonStyle()
-        .buttonBorderShape(.circle)
+        .modifier(GlassIconButtonStyle(tinted: ThemeStore.shared.tintedGlass))
         .tint(tone.accent)
         .accessibilityLabel(accessibilityLabel)
+    }
+}
+
+/// Plain when the label draws its own tinted glass, the system glass button otherwise.
+private struct GlassIconButtonStyle: ViewModifier {
+    let tinted: Bool
+
+    func body(content: Content) -> some View {
+        if tinted {
+            content.buttonStyle(.plain)
+        } else {
+            content.glassButtonStyle().buttonBorderShape(.circle)
+        }
     }
 }
 

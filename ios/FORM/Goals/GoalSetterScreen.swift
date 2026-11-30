@@ -96,9 +96,8 @@ private struct GoalSetterContent<Detail: View, Extra: View>: View {
             } label: {
                 Image(systemName: "arrow.left")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(tone.ink)
                     .frame(width: Size.glassControl, height: Size.glassControl)
-                    .glassBackground(Circle())
+                    .controlGlass(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Back")

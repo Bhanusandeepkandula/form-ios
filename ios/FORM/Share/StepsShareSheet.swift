@@ -68,9 +68,8 @@ struct ShareHeadlineRow<Headline: View>: View {
             } label: {
                 Image(systemName: "square.and.arrow.up")
                     .font(.headline)
-                    .foregroundStyle(tone.ink)
                     .frame(width: Size.pill, height: Size.pill)
-                    .glassBackground(Circle())
+                    .controlGlass(Circle())
                     .overlay(Circle().strokeBorder(tone.hairline, lineWidth: 1))
                     .contentShape(Circle())
             }

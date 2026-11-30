@@ -476,9 +476,8 @@ struct TrackerTopBar: View {
                     } label: {
                         Image(systemName: "chart.bar.fill")
                             .font(.body.weight(.semibold))
-                            .foregroundStyle(tone.ink)
                             .frame(width: Size.glassControl, height: Size.glassControl)
-                            .glassBackground(Circle())
+                            .controlGlass(Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Trends")
@@ -523,11 +522,10 @@ struct PeriodPill: View {
                 Text(period.wrappedValue.title).textStyle(.headline)
                 Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
             }
-            .foregroundStyle(tone.ink)
             .lineLimit(1)
             .padding(.horizontal, Space.m)
             .frame(minHeight: Size.pill)
-            .glassBackground(Capsule())
+            .controlGlass(Capsule())
         }
         .tint(Palette.panelAccent)
         .readableSystemControls()
@@ -671,18 +669,20 @@ private struct ActionPill: View {
 
     var body: some View {
         let isStop = action.emphasis == .stop
+        let tinted = ThemeStore.shared.tintedGlass
         Button {
             if action.haptic { Haptics.press() }
             action.perform()
         } label: {
             Label(action.title, systemImage: action.systemImage)
                 .textStyle(.headline)
-                .foregroundStyle(isStop ? Color.white : tone.ink)
+                .foregroundStyle(isStop ? Color.white : (tinted ? tone.onAccent : tone.ink))
                 .fixedSize()
                 .contentTransition(.symbolEffect(.replace))
                 .padding(.horizontal, Space.m + Space.xxs)
                 .frame(minHeight: Size.pill)
-                .modifier(PillSurface(isStop: isStop, red: Self.stopRed, hairline: tone.hairline))
+                .modifier(PillSurface(isStop: isStop, red: Self.stopRed, hairline: tone.hairline,
+                                      tint: tinted ? tone.accent : nil))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -690,15 +690,19 @@ private struct ActionPill: View {
     }
 }
 
-/// Light glass with a hairline for most actions; bright red glass (solid red before iOS 26) for
+/// Light glass with a hairline for most actions (accent-tinted glass when tinted glass is on); bright red glass (solid red before iOS 26) for
 /// End and Stop.
 private struct PillSurface: ViewModifier {
     let isStop: Bool
     let red: Color
     let hairline: Color
+    /// With tinted glass on: the surface accent for the Photos-style glass.
+    var tint: Color? = nil
 
     func body(content: Content) -> some View {
-        if isStop {
+        if !isStop, let tint {
+            content.tintedGlass(Capsule(), tint: tint)
+        } else if isStop {
             if #available(iOS 26.0, *) {
                 content.glassEffect(.regular.tint(red).interactive(), in: Capsule())
             } else {

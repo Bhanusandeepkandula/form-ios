@@ -19,6 +19,7 @@ struct TintedGlass<S: InsettableShape>: ViewModifier {
             } else if #available(iOS 26.0, *) {
                 content.glassEffect(.regular.tint(tint.opacity(opacity)).interactive(), in: shape)
             } else {
+                // Before iOS 26: material under the accent overlay.
                 content
                     .background(shape.fill(tint.opacity(opacity)))
                     .background(.ultraThinMaterial, in: shape)
