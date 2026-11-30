@@ -38,6 +38,25 @@ Secondary text and muted bars on a canvas are the on-canvas colour at the measur
 
 **Panels**: `surface` white, `elevated #F1F1F8`, `hairline #E4E4EE`, `ink #0B0A1F`, `inkSecondary #5A5975`, `inkTertiary #6B6A86`, `attention #BF3F0A`, `success #0F7B4A`. Dark: Cobalt keeps navy (`#12102F` / `#1C1A44` / `#2A2850`), the others near-black (`#16161C` / `#222229` / `#2E2E36`).
 
+**Accent override** (You > Appearance > Accent colour, `AccentChoice`, App Group `form.accent`): "Theme default" or one of ten accents. It replaces `volt`/`onVolt` and `panelAccent`/`onPanelAccent` app-wide (widgets can read it; they do not yet). On-colours are chosen by measured WCAG contrast. `onPanelAccent` is white in light mode and ink in dark mode.
+
+| Accent | Accent (on accent, contrast) | panelAccent light (on white · white on it) | panelAccent dark (on `#16161C` · on `#12102F`) |
+|---|---|---|---|
+| Electric blue | `#2563EB` (white 5.17) | `#2563EB` 5.17 | `#7FA6FF` 7.55 · 7.71 |
+| Violet | `#8B5CF6` (ink 4.60) | `#6D3BE8` 6.10 | `#B39BFF` 7.76 · 7.93 |
+| Hot pink | `#FF3D9A` (ink 5.93) | `#C8106A` 5.62 | `#FF3D9A` 5.48 · 5.60 |
+| Coral | `#FF6B5A` (ink 6.96) | `#C2321C` 5.57 | `#FF6B5A` 6.44 · 6.58 |
+| Tangerine | `#FF8A1F` (ink 8.27) | `#A34A00` 5.94 | `#FF8A1F` 7.64 · 7.81 |
+| Sunflower | `#FFD21F` (ink 13.45) | `#8A5A00` 5.93 | `#FFD21F` 12.43 · 12.70 |
+| Lime | `#B6F23A` (ink 14.62) | `#4A7A00` 5.15 | `#B6F23A` 13.51 · 13.81 |
+| Mint | `#3DEBB0` (ink 12.72) | `#0B7A50` 5.37 | `#3DEBB0` 11.76 · 12.02 |
+| Teal | `#14C8C8` (ink 9.40) | `#0B6E70` 6.04 | `#14C8C8` 8.69 · 8.88 |
+| Ice | `#8FE3FF` (ink 13.55) | `#0B6A9A` 5.93 | `#8FE3FF` 12.52 · 12.80 |
+
+Ink on every dark panelAccent is 4.6:1 or better. The canvas accent against each theme's canvas is not guaranteed (for example, Electric blue on Cobalt), so these accents are for fills under their on-colour, not for text on the canvas.
+
+**Tinted glass buttons** (You > Appearance, `form.tintedGlass`, off by default): `PrimaryButton`, the tracker action pill, the Create with AI button, round glass controls (`GlassIconButton`, `.controlGlass`) and the floating bar use Photos-style glass (`TintedGlass`): Liquid Glass tinted with the surface accent at 55 % (85 % at Increase Contrast), a 0.5pt white rim and a soft shadow, with the on-accent label. Before iOS 26 it is ultra thin material under the accent. Reduce Transparency draws the solid accent, the measured pair. In dark mode the floating bar and the Coach circle sit on a dark layer (white 0.08 at 60 %) with a deeper shadow whether the toggle is on or off, so a pale card behind them cannot tint the glass.
+
 **Pastels** (insight cards, same in light and dark, always ink text): lemon `#FFF59A`, pistachio `#D4F7A8`, mint `#C9F5E0`, blush `#FFD9E6`, lilac `#E3DCFF`, sky `#D4ECFF`, peach `#FFE1CF`.
 
 **Surface tones.** Every component reads `\.surfaceTone` (`.canvas`, `.panel`, `.night`) and picks `ink ink2 ink3 accent onAccent track hairline muted attention unselected background` itself, so a chart works on the canvas, the Sleep night canvas and a white sheet.

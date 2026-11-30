@@ -228,39 +228,49 @@ private struct FormTabBar: View {
 /// With tinted glass on, the Photos-style `panelAccent` glass instead.
 private struct BarGlass: ViewModifier {
     let circle: Bool
-    /// Soft grey, readable over white and colour alike.
-    static let tint = Color(white: 0.55).opacity(0.22)
+    @Environment(\.colorScheme) private var colorScheme
+    /// Soft grey in light mode, readable over white and colour alike. In dark mode a dark tint,
+    /// so the glass never takes the colour of a pale card behind it and white labels hold.
+    private var tint: Color {
+        colorScheme == .dark ? Color(white: 0.08).opacity(0.6) : Color(white: 0.55).opacity(0.22)
+    }
 
     func body(content: Content) -> some View {
         if ThemeStore.shared.tintedGlass {
+            // Dark mode: a dark layer under the accent glass, so content behind cannot tint it.
+            let under = colorScheme == .dark ? Color(white: 0.08).opacity(0.6) : Color.clear
             if circle {
                 content.tintedGlass(Circle(), tint: Palette.panelAccent)
+                    .background(Circle().fill(under))
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0), radius: 12, y: 4)
             } else {
                 content.tintedGlass(Capsule(), tint: Palette.panelAccent)
+                    .background(Capsule().fill(under))
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0), radius: 12, y: 4)
             }
         } else if #available(iOS 26.0, *) {
             // A light grey tint and a soft shadow, so the bar keeps its edge over white cards
             // and pastel content as well as over the canvas.
             if circle {
-                content.glassEffect(.regular.tint(Self.tint).interactive(), in: Circle())
-                    .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                content.glassEffect(.regular.tint(tint).interactive(), in: Circle())
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.14), radius: 10, y: 4)
             } else {
-                content.glassEffect(.regular.tint(Self.tint).interactive(), in: Capsule())
-                    .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                content.glassEffect(.regular.tint(tint).interactive(), in: Capsule())
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.14), radius: 10, y: 4)
             }
         } else {
             if circle {
                 content
                     .background(.thinMaterial, in: Circle())
-                    .background(Self.tint, in: Circle())
+                    .background(tint, in: Circle())
                     .overlay(Circle().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
-                    .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.14), radius: 10, y: 4)
             } else {
                 content
                     .background(.thinMaterial, in: Capsule())
-                    .background(Self.tint, in: Capsule())
+                    .background(tint, in: Capsule())
                     .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
-                    .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.14), radius: 10, y: 4)
             }
         }
     }
