@@ -6,20 +6,43 @@ struct IconSticker: Identifiable, Hashable, Sendable {
     let title: String
     /// The sticker alone on a transparent icon canvas (IconSticker folder), for live previews.
     let image: String
+    let group: Group
+
+    enum Group: CaseIterable, Sendable {
+        case people, objects, food
+
+        var title: String {
+            switch self {
+            case .people: "People"
+            case .objects: "Objects"
+            case .food: "Food"
+            }
+        }
+    }
 
     var id: String { image }
 
     static let all: [IconSticker] = [
-        IconSticker(prefix: "", title: "Strength", image: "IconSticker/Strength"),
-        IconSticker(prefix: "Habits-", title: "Small steps", image: "IconSticker/SmallSteps"),
-        IconSticker(prefix: "Sneaker-", title: "Sneaker", image: "IconSticker/Sneaker"),
-        IconSticker(prefix: "Bottle-", title: "Water bottle", image: "IconSticker/Bottle"),
-        IconSticker(prefix: "Flame-", title: "Flame", image: "IconSticker/Flame"),
-        IconSticker(prefix: "Moon-", title: "Moon", image: "IconSticker/Moon"),
-        IconSticker(prefix: "Trophy-", title: "Trophy", image: "IconSticker/Trophy"),
-        IconSticker(prefix: "Pin-", title: "Map pin", image: "IconSticker/Pin"),
-        IconSticker(prefix: "Plane-", title: "Paper plane", image: "IconSticker/Plane"),
-        IconSticker(prefix: "Chat-", title: "Sparkle chat", image: "IconSticker/Chat"),
+        IconSticker(prefix: "", title: "Strength", image: "IconSticker/Strength", group: .people),
+        IconSticker(prefix: "Habits-", title: "Small steps", image: "IconSticker/SmallSteps", group: .people),
+        IconSticker(prefix: "Sneaker-", title: "Sneaker", image: "IconSticker/Sneaker", group: .objects),
+        IconSticker(prefix: "Bottle-", title: "Water bottle", image: "IconSticker/Bottle", group: .objects),
+        IconSticker(prefix: "Flame-", title: "Flame", image: "IconSticker/Flame", group: .objects),
+        IconSticker(prefix: "Moon-", title: "Moon", image: "IconSticker/Moon", group: .objects),
+        IconSticker(prefix: "Trophy-", title: "Trophy", image: "IconSticker/Trophy", group: .objects),
+        IconSticker(prefix: "Pin-", title: "Map pin", image: "IconSticker/Pin", group: .objects),
+        IconSticker(prefix: "Plane-", title: "Paper plane", image: "IconSticker/Plane", group: .objects),
+        IconSticker(prefix: "Chat-", title: "Sparkle chat", image: "IconSticker/Chat", group: .objects),
+        IconSticker(prefix: "Ready-", title: "Ready", image: "IconSticker/Ready", group: .people),
+        IconSticker(prefix: "Heart-", title: "Heart", image: "IconSticker/Heart", group: .people),
+        IconSticker(prefix: "Coach-", title: "Coach", image: "IconSticker/Coach", group: .people),
+        IconSticker(prefix: "Thinker-", title: "Thinker", image: "IconSticker/Thinker", group: .people),
+        IconSticker(prefix: "Apple-", title: "Apple", image: "IconSticker/Apple", group: .food),
+        IconSticker(prefix: "Banana-", title: "Banana", image: "IconSticker/Banana", group: .food),
+        IconSticker(prefix: "Burger-", title: "Burger", image: "IconSticker/Burger", group: .food),
+        IconSticker(prefix: "Chai-", title: "Chai", image: "IconSticker/Chai", group: .food),
+        IconSticker(prefix: "Shake-", title: "Protein shake", image: "IconSticker/Shake", group: .food),
+        IconSticker(prefix: "Smoothie-", title: "Smoothie", image: "IconSticker/Smoothie", group: .food),
     ]
 
     static func logo(_ logo: AppLogo) -> IconSticker {
