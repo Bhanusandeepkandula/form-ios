@@ -237,7 +237,7 @@ struct FoodLogSheet: View {
 
     private var entryTiles: some View {
         VStack(spacing: Space.s) {
-            FoodEntryTile(art: "describe-meal", symbol: "text.bubble", title: "Describe it",
+            FoodEntryTile(art: "meal-logged", symbol: "text.bubble", title: "Describe it",
                           detail: "AI estimate, checked against the food database") {
                 searchFocused = false
                 path.append(.describe)
