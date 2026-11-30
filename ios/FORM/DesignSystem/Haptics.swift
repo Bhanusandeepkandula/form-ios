@@ -111,17 +111,19 @@ final class TensionHaptic {
                 CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.85),
             ], relativeTime: 0)]
             // Ticks spread out as the page slows, each a little softer.
-            var t = 0.07
-            var gap = 0.035
-            var strength: Float = 0.42
+            // Start close behind the click and much lighter, so they read as one click settling,
+            // never as a second click.
+            var t = 0.045
+            var gap = 0.024
+            var strength: Float = 0.2
             while t < settle {
                 events.append(CHHapticEvent(eventType: .hapticTransient, parameters: [
                     CHHapticEventParameter(parameterID: .hapticIntensity, value: strength),
-                    CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.9),
+                    CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.7),
                 ], relativeTime: t))
                 t += gap
-                gap *= 1.28
-                strength *= 0.8
+                gap *= 1.22
+                strength *= 0.82
             }
             let pattern = try CHHapticPattern(events: events, parameters: [])
             guard let made = try engine?.makePlayer(with: pattern) else { throw CocoaError(.featureUnsupported) }
