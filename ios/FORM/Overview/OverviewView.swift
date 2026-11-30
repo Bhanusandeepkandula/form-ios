@@ -58,7 +58,7 @@ struct OverviewView: View {
         }
         .sheet(item: $tip) { OverviewTipArticle(tip: $0).formSheetStyle() }
         .fullScreenCover(isPresented: $showWeekSummary) {
-            if let context { WeeklySummaryView(context: context) }
+            if let context { WeeklySummaryView(context: context).swipeDownToDismiss() }
         }
         .task(id: "\(model.isDemo)-\(model.health.accessRevision)") { await load() }
         .onChange(of: scenePhase) { _, phase in

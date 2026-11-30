@@ -58,6 +58,7 @@ struct MainTabView: View {
         .fullScreenCover(isPresented: $showsCoach) {
             CoachView(host: .live(model: model, context: context), onClose: { showsCoach = false })
                 .environment(trackers)
+                .swipeDownToDismiss()
         }
         .environment(trackers)
         .onAppear {

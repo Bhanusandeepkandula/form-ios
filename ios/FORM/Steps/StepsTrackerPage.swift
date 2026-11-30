@@ -67,8 +67,8 @@ struct StepsTrackerPage: View {
         .goalCelebration(reached: walk.isRunning && Double(walk.baseSteps) < goal && (live ?? 0) >= goal,
                          title: "Step goal reached on this walk. Lovely.")
         .sheet(isPresented: $showsTrends) { TrendsSheet(tracker: .steps, period: TrendPeriod(rawValue: period.rawValue) ?? .week) }
-        .fullScreenCover(isPresented: $showsGoal) { StepGoalSetter() }
-        .fullScreenCover(isPresented: $showsShare) { StepsShareSheet() }
+        .fullScreenCover(isPresented: $showsGoal) { StepGoalSetter().swipeDownToDismiss() }
+        .fullScreenCover(isPresented: $showsShare) { StepsShareSheet().swipeDownToDismiss() }
         .accessibilityIdentifier("steps.page")
     }
 

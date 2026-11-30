@@ -103,13 +103,14 @@ struct WaterTrackerPage: View {
             .formSheetStyle()
         }
         .fullScreenCover(isPresented: $showsBottles) {
-            WaterBottlesView(fraction: day.fraction)
+            WaterBottlesView(fraction: day.fraction).swipeDownToDismiss()
         }
         .fullScreenCover(isPresented: $showsGoal) {
             WaterGoalSetter(goalOverride: $goalOverride,
                             suggestedMl: WaterGoal.goal(weightKg: weightKg, isTrainingDay: false, overrideMl: 0),
                             basedOnWeight: weightKg != nil,
                             isTrainingDay: day.isTrainingDay)
+                .swipeDownToDismiss()
         }
         .accessibilityIdentifier("water.screen")
     }
