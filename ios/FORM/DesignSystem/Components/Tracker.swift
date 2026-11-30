@@ -32,6 +32,9 @@ enum Tracker: String, CaseIterable, Identifiable, Sendable {
 
     var usesNightCanvas: Bool { self == .sleep }
 
+    /// Position in the page order (Steps is 0).
+    var index: Int { Tracker.allCases.firstIndex(of: self) ?? 0 }
+
     var tone: SurfaceTone { usesNightCanvas ? .night : .canvas }
 
     var funFactTopic: FunFactTopic {
@@ -63,15 +66,55 @@ enum TrackerPeriod: String, CaseIterable, Identifiable, Sendable {
 @MainActor
 @Observable
 final class TrackerSelection {
-    /// The page the person asked for: a swipe that settled, a switcher tap or a deep link.
-    var current: Tracker = .steps
-    /// The page the pager last came to rest on. Every other page scrolls back to its top then,
-    /// while it is off screen, so each page opens at the top.
-    var settled: Tracker = .steps
-    /// Live pager position in pages (0 is Steps, 1.5 is halfway from Water to Food), so the page
-    /// dots follow the finger during a swipe.
-    var progress: Double = 0
-    init() {}
+    /// `@AppStorage` key for the tracker Today opens on (a `Tracker` raw value; empty means the
+    /// last one viewed). Set in You, Settings.
+    static let landingKey = "form.today.landing"
+    /// The tracker last on screen, for the "Last viewed" landing.
+    static let lastViewedKey = "form.today.lastViewed"
+
+    /// The page the person asked for: a swipe, a page-dot tap or a deep link.
+    var current: Tracker
+    /// The page on screen once its change has finished animating.
+    var settled: Tracker
+    /// Index of the page on screen (0 is Steps), animated with the change so the page dots glide.
+    var progress: Double
+    /// True while a control inside a page (the water amount slider) owns a horizontal drag, so
+    /// Today does not treat that drag as a page swipe. See `locksTrackerSwipe()`.
+    var swipeLocked = false
+
+    /// Starts on the landing tracker chosen in Settings, or the last one viewed. Deep links and
+    /// `-tab` routes set `current` afterwards and win.
+    init() {
+        let defaults = UserDefaults.standard
+        let landing = defaults.string(forKey: Self.landingKey) ?? ""
+        let start = Tracker(rawValue: landing.isEmpty ? (defaults.string(forKey: Self.lastViewedKey) ?? "") : landing) ?? .steps
+        current = start
+        settled = start
+        progress = Double(start.index)
+    }
+}
+
+extension EnvironmentValues {
+    /// Today draws the tracker canvas itself, behind the page, so the colour stays put and
+    /// cross-fades while the page content changes. Pages shown anywhere else draw their own.
+    @Entry var trackerCanvasHosted = false
+}
+
+extension View {
+    /// Marks a control that drags horizontally (a slider) so a drag on it never changes the
+    /// Today page.
+    func locksTrackerSwipe() -> some View { modifier(TrackerSwipeLock()) }
+}
+
+private struct TrackerSwipeLock: ViewModifier {
+    @Environment(TrackerSelection.self) private var selection: TrackerSelection?
+    @GestureState private var touching = false
+
+    func body(content: Content) -> some View {
+        content
+            .simultaneousGesture(DragGesture(minimumDistance: 0).updating($touching) { _, state, _ in state = true })
+            .onChange(of: touching) { _, touching in selection?.swipeLocked = touching }
+    }
 }
 
 /// A tracker page at GO Club parity (docs/revamp/HIERARCHY.md section 3): the canvas holds the
@@ -91,6 +134,7 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     @Environment(\.dynamicTypeSize) private var pageTypeSize
     @State private var scroll = ScrollPosition(edge: .top)
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
+    @Environment(\.trackerCanvasHosted) private var canvasHosted
 
     /// Share of the visible height (between the status bar and the tab bar) the canvas takes.
     private static var heroShare: CGFloat { 0.64 }
@@ -113,7 +157,7 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         Group {
             if isWide { wideLayout } else { stackedLayout }
         }
-        .background { canvas.ignoresSafeArea() }
+        .background { if !canvasHosted { canvas.ignoresSafeArea() } }
         .onGeometryChange(for: Bool.self) { $0.size.width >= 700 } action: { isWide = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
         .toolbar(.hidden, for: .navigationBar)
@@ -258,7 +302,8 @@ private struct FillHeight: Layout {
     }
 }
 
-/// Period pill (left), page dots (centre) and one round glass button (right) on the canvas.
+/// Period pill (left), the page title over small page dots (centre) and one round glass button
+/// (right) on the canvas. The title says which tracker this is; it changes with the page.
 private struct TrackerTopBar: View {
     let tracker: Tracker
     let period: Binding<TrackerPeriod>?
@@ -268,7 +313,15 @@ private struct TrackerTopBar: View {
 
     var body: some View {
         ZStack {
-            TrackerPageDots(tracker: tracker)
+            VStack(spacing: Space.xxs) {
+                Text(tracker.title)
+                    .textStyle(.headline)
+                    .foregroundStyle(tone.ink)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("tracker.title")
+                TrackerPageDots(tracker: tracker)
+            }
             HStack {
                 if let period { PeriodPill(period: period) }
                 Spacer(minLength: 0)
@@ -323,8 +376,8 @@ private struct PeriodPill: View {
 }
 
 /// Small page dots for the five trackers: the current one in ink, the rest in the track colour.
-/// Tap a dot to jump (selection haptic); a swipe plays its haptic once, in `TodayView`, when the
-/// pager settles. One adjustable element for VoiceOver.
+/// Tap a dot to jump (selection haptic); a swipe plays its haptic once, in `TodayView`, when it
+/// commits. One adjustable element for VoiceOver.
 private struct TrackerPageDots: View {
     let tracker: Tracker
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
@@ -332,8 +385,8 @@ private struct TrackerPageDots: View {
     @ScaledMetric(relativeTo: .caption) private var dot: CGFloat = 6
 
     var body: some View {
-        // Every page draws the same dots from the shared live position, so while two pages
-        // cross-fade the dots stay put and only the active capsule glides between them.
+        // Both pages in a change draw the dots from the shared animated position, so the active
+        // capsule glides to the new page.
         let position = selection?.progress ?? Double(Tracker.allCases.firstIndex(of: tracker) ?? 0)
         HStack(spacing: 0) {
             ForEach(Array(Tracker.allCases.enumerated()), id: \.element) { index, item in
@@ -352,6 +405,9 @@ private struct TrackerPageDots: View {
                         .padding(.horizontal, 3)
                         .frame(height: Size.minTouch)
                         .contentShape(Rectangle())
+                        // Laid out at the dot's own height under the title, so the top bar stays
+                        // 48 pt tall; the 44 pt tap area still reaches past it.
+                        .padding(.vertical, -(Size.minTouch - dot) / 2)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tracker.switcher.\(item.rawValue)")
@@ -373,7 +429,7 @@ private struct TrackerPageDots: View {
         .accessibilityIdentifier("tracker.switcher")
     }
 
-    /// `TodayView` scrolls the pager to the new page with the one page animation.
+    /// `TodayView` changes the page with the one page transition.
     private func select(_ item: Tracker) {
         selection?.current = item
     }
