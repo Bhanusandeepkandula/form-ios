@@ -7,6 +7,8 @@ import SwiftUI
 
 enum Palette {
     private static var theme: ThemeColors { ThemeStore.shared.theme.colors }
+    /// The person's accent from You > Appearance, when they picked one over the theme's.
+    private static var accentOverride: AccentChoice.Colors? { ThemeStore.shared.accent.colors }
 
     // Canvas: the theme screen everything sits on.
     static var canvas: Color { theme.canvas }
@@ -16,8 +18,8 @@ enum Palette {
     /// Secondary text on the canvas (measured 4.5:1 minimum).
     static var onCanvasSecondary: Color { theme.onCanvas2 }
     /// The accent on the canvas. Named "volt" since v3; it is the theme's canvas accent and is never drawn on white.
-    static var volt: Color { theme.accent }
-    static var onVolt: Color { theme.onAccent }
+    static var volt: Color { accentOverride?.accent ?? theme.accent }
+    static var onVolt: Color { accentOverride?.onAccent ?? theme.onAccent }
     static var attentionOnCanvas: Color { theme.attentionOnCanvas }
     /// Fill behind text on the canvas (tags, notices, unselected choices, the glass fallback).
     /// Saturated canvases are shaded away from their text, so the text gains contrast instead of
@@ -50,8 +52,8 @@ enum Palette {
     static var ink: Color { Color(light: 0x0B0A1F, dark: 0xF5F5FA) }
     static var inkSecondary: Color { Color(light: 0x5A5975, dark: 0xABAACB) }
     static var inkTertiary: Color { Color(light: 0x6B6A86, dark: 0x8988AC) }
-    static var panelAccent: Color { theme.panelAccent }
-    static var onPanelAccent: Color { theme.onPanelAccent }
+    static var panelAccent: Color { accentOverride?.panelAccent ?? theme.panelAccent }
+    static var onPanelAccent: Color { accentOverride?.onPanelAccent ?? theme.onPanelAccent }
     static var attention: Color { Color(light: 0xBF3F0A, dark: 0xFF7A45) }
     static var success: Color { Color(light: 0x0F7B4A, dark: 0x3DDC97) }
 

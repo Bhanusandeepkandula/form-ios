@@ -15,6 +15,26 @@ final class ThemeStore: @unchecked Sendable {
     static let shared = ThemeStore()
 
     private(set) var theme: ThemeID = .current
+    /// An accent that replaces the theme's own; `.theme` keeps the theme's.
+    private(set) var accent: AccentChoice = .current
+    /// Photos-style accent-tinted glass on action buttons and the floating bar.
+    private(set) var tintedGlass: Bool = ThemeID.defaults?.bool(forKey: ThemeStore.tintedGlassKey) ?? false
+
+    static let tintedGlassKey = "form.tintedGlass"
+
+    @MainActor
+    func selectAccent(_ accent: AccentChoice) {
+        guard accent != self.accent else { return }
+        ThemeID.defaults?.set(accent.rawValue, forKey: AccentChoice.storageKey)
+        self.accent = accent
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    @MainActor
+    func setTintedGlass(_ on: Bool) {
+        ThemeID.defaults?.set(on, forKey: Self.tintedGlassKey)
+        tintedGlass = on
+    }
 
     /// Crossfades from a snapshot of the current screen to the new theme. `matchingIcon` (first
     /// run only) then sets the Classic icon in that colour, after the fade so the system's icon

@@ -47,6 +47,73 @@ enum ThemeID: String, CaseIterable, Codable, Sendable, Identifiable {
     nonisolated(unsafe) static let defaults = UserDefaults(suiteName: appGroup)
 }
 
+/// An optional accent that replaces the theme's own (You > Appearance > Accent colour). Stored
+/// in the App Group next to the theme so widgets can follow. Every on-colour was picked by
+/// measured WCAG contrast (DESIGN.md, Accent override): `onAccent` is ink or white, whichever
+/// is 4.5:1 or better; `panelAccent` is deepened on the white panel (light) and lightened on
+/// the dark panel where the vivid accent misses 4.5:1 as text.
+enum AccentChoice: String, CaseIterable, Codable, Sendable, Identifiable {
+    case theme, electricBlue, violet, hotPink, coral, tangerine, sunflower, lime, mint, teal, ice
+
+    var id: String { rawValue }
+    static let storageKey = "form.accent"
+
+    static var current: AccentChoice {
+        ThemeID.defaults?.string(forKey: storageKey).flatMap(AccentChoice.init(rawValue:)) ?? .theme
+    }
+
+    var displayName: String {
+        switch self {
+        case .theme: "Theme default"
+        case .electricBlue: "Electric blue"
+        case .violet: "Violet"
+        case .hotPink: "Hot pink"
+        case .coral: "Coral"
+        case .tangerine: "Tangerine"
+        case .sunflower: "Sunflower"
+        case .lime: "Lime"
+        case .mint: "Mint"
+        case .teal: "Teal"
+        case .ice: "Ice"
+        }
+    }
+
+    struct Colors: Sendable {
+        let accent: Color
+        let onAccent: Color
+        let panelAccent: Color
+        let onPanelAccent: Color
+    }
+
+    /// nil for `.theme`: the theme's own accent applies.
+    var colors: Colors? {
+        guard let s = spec else { return nil }
+        let white: UInt32 = 0xFFFFFF, ink: UInt32 = 0x0B0A1F
+        return Colors(accent: Color(hex: s.accent),
+                      onAccent: Color(hex: s.onAccent),
+                      panelAccent: Color(light: s.panel.0, dark: s.panel.1),
+                      onPanelAccent: Color(light: white, dark: ink))
+    }
+
+    /// (accent, on accent, panelAccent light / dark). Keep in step with DESIGN.md.
+    private var spec: (accent: UInt32, onAccent: UInt32, panel: (UInt32, UInt32))? {
+        let white: UInt32 = 0xFFFFFF, ink: UInt32 = 0x0B0A1F
+        switch self {
+        case .theme: return nil
+        case .electricBlue: return (0x2563EB, white, (0x2563EB, 0x7FA6FF))
+        case .violet: return (0x8B5CF6, ink, (0x6D3BE8, 0xB39BFF))
+        case .hotPink: return (0xFF3D9A, ink, (0xC8106A, 0xFF3D9A))
+        case .coral: return (0xFF6B5A, ink, (0xC2321C, 0xFF6B5A))
+        case .tangerine: return (0xFF8A1F, ink, (0xA34A00, 0xFF8A1F))
+        case .sunflower: return (0xFFD21F, ink, (0x8A5A00, 0xFFD21F))
+        case .lime: return (0xB6F23A, ink, (0x4A7A00, 0xB6F23A))
+        case .mint: return (0x3DEBB0, ink, (0x0B7A50, 0x3DEBB0))
+        case .teal: return (0x14C8C8, ink, (0x0B6E70, 0x14C8C8))
+        case .ice: return (0x8FE3FF, ink, (0x0B6A9A, 0x8FE3FF))
+        }
+    }
+}
+
 /// Resolved colours for one theme. Every value is a light/dark dynamic colour.
 struct ThemeColors: Sendable {
     // Canvas: the saturated theme screen.
