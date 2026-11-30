@@ -34,28 +34,19 @@ struct TodayView: View {
             let tracker = shown ?? selection.current
             ZStack {
                 canvas(tracker)
-                    .id(tracker)
-                    .transition(.opacity)
                 ZStack {
                     pageView(tracker)
                         .id(tracker)
                         .transition(pageTransition)
                 }
                 .safeAreaPadding(.top, outer.safeAreaInsets.top)
-                .offset(x: dragOffset)
+                .offset(x: reduceMotion ? 0 : dragOffset)
                 .opacity(1 - min(abs(dragOffset) / 200, 0.2))
             }
             // The page fills the whole screen (status bar included) on its own canvas.
             .ignoresSafeArea(edges: [.top, .bottom])
             .environment(\.trackerCanvasHosted, true)
             .simultaneousGesture(swipe)
-            .accessibilityScrollAction { edge in
-                switch edge {
-                case .trailing: step(1)
-                case .leading: step(-1)
-                default: break
-                }
-            }
           }
             .onChange(of: selection.current, initial: true) { _, tracker in show(tracker) }
             .onChange(of: dragging) { _, isDragging in
@@ -131,22 +122,15 @@ struct TodayView: View {
 
     private func neighbour(_ delta: Int) -> Tracker? {
         let all = Tracker.allCases
-        let i = (shown ?? selection.current).index + delta
+        let i = selection.current.index + delta
         return all.indices.contains(i) ? all[i] : nil
-    }
-
-    /// VoiceOver three-finger swipe: same as a swipe, with its haptic.
-    private func step(_ delta: Int) {
-        guard let next = neighbour(delta) else { return }
-        Haptics.selection()
-        selection.current = next
     }
 
     /// Plays the change to `tracker`. The direction is set first, in its own update, so the page
     /// leaving picks up the new direction before it is removed. `settled` follows once the change
     /// has finished, so it always names the page on screen.
     private func show(_ tracker: Tracker) {
-        guard let from = shown, from != tracker, !reduceMotion || true else {
+        guard let from = shown, from != tracker else {
             shown = tracker
             finish(tracker)
             return
@@ -166,15 +150,18 @@ struct TodayView: View {
     private func finish(_ tracker: Tracker) {
         selection.progress = Double(tracker.index)
         selection.settled = tracker
-        UserDefaults.standard.set(tracker.rawValue, forKey: TrackerSelection.lastViewedKey)
     }
 
+    /// One solid layer whose colour animates (so nothing behind it ever shows through), with the
+    /// night glow fading in and out over it for Sleep.
     private func canvas(_ tracker: Tracker) -> some View {
-        ZStack {
-            tracker.tone.background
-            if tracker.usesNightCanvas { GlowBackground(.dusk) }
-        }
-        .ignoresSafeArea()
+        Rectangle()
+            .fill(tracker.tone.background)
+            .overlay {
+                if tracker.usesNightCanvas { GlowBackground(.dusk).transition(.opacity) }
+            }
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder

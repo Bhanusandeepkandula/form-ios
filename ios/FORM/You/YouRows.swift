@@ -66,6 +66,28 @@ struct UnitsRow: View {
     }
 }
 
+/// Which tracker Today opens on. "Last viewed" (stored as empty) reopens the last one on screen.
+struct TodayLandingRow: View {
+    @AppStorage(TrackerSelection.landingKey) private var landing = ""
+
+    var body: some View {
+        SettingsRow(symbol: "figure.walk", title: "Today opens on") {
+            Picker("Today opens on", selection: Binding(get: { landing }, set: { value in
+                guard value != landing else { return }
+                Haptics.selection()
+                landing = value
+            })) {
+                Text("Last viewed").tag("")
+                ForEach(Tracker.allCases) { Text($0.title).tag($0.rawValue) }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .tint(Palette.panelAccent)
+        }
+        .accessibilityIdentifier("you.todayLanding")
+    }
+}
+
 /// Sample data on or off, in place. Turning it off asks first, since it removes the sample logs.
 struct SampleDataRow: View {
     @Environment(AppModel.self) private var model

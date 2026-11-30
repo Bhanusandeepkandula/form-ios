@@ -66,11 +66,10 @@ enum TrackerPeriod: String, CaseIterable, Identifiable, Sendable {
 @MainActor
 @Observable
 final class TrackerSelection {
-    /// `@AppStorage` key for the tracker Today opens on (a `Tracker` raw value; empty means the
-    /// last one viewed). Set in You, Settings.
+    /// `@AppStorage` key for the tracker Today opens on (a `Tracker` raw value; empty means
+    /// "Last viewed": the selection simply stays where it was, Steps on a fresh launch). Set in
+    /// You, Settings.
     static let landingKey = "form.today.landing"
-    /// The tracker last on screen, for the "Last viewed" landing.
-    static let lastViewedKey = "form.today.lastViewed"
 
     /// The page the person asked for: a swipe, a page-dot tap or a deep link.
     var current: Tracker
@@ -82,12 +81,10 @@ final class TrackerSelection {
     /// Today does not treat that drag as a page swipe. See `locksTrackerSwipe()`.
     var swipeLocked = false
 
-    /// Starts on the landing tracker chosen in Settings, or the last one viewed. Deep links and
+    /// Starts on the landing tracker chosen in Settings (Steps when none is). Deep links and
     /// `-tab` routes set `current` afterwards and win.
     init() {
-        let defaults = UserDefaults.standard
-        let landing = defaults.string(forKey: Self.landingKey) ?? ""
-        let start = Tracker(rawValue: landing.isEmpty ? (defaults.string(forKey: Self.lastViewedKey) ?? "") : landing) ?? .steps
+        let start = Tracker(rawValue: UserDefaults.standard.string(forKey: Self.landingKey) ?? "") ?? .steps
         current = start
         settled = start
         progress = Double(start.index)

@@ -73,6 +73,7 @@ struct WaterTrackerPage: View {
                             action: TrackerAction(title: "Add", systemImage: "plus", accessibilityID: "water.add",
                                                   haptic: false) { add(pickedMl) })
             WaterAmountSlider(index: $amountIndex, unit: unit)
+                .locksTrackerSwipe()
         } extras: {
             DemoBanner()
         }
