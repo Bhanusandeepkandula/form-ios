@@ -61,14 +61,19 @@ private struct WaterBody: View {
     let tilt: WaterTilt?
     let moving: Bool
 
+    /// The wave only runs for a few seconds after the bottle appears, fills or tilts, then the
+    /// water rests still, so the page draws nothing while you just look at it (keeps the phone cool).
+    @State private var awake = true
+    @State private var sleeper: Task<Void, Never>?
+
     var body: some View {
         let angle = tilt?.angle ?? 0
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !moving || !awake)) { context in
             let t = moving ? context.date.timeIntervalSinceReferenceDate : 0
             // Each phase wraps at a full turn, so the waves never jump.
             let front = (t * 1.4).truncatingRemainder(dividingBy: 2 * .pi)
             let back = (t * 1.1).truncatingRemainder(dividingBy: 2 * .pi)
-            let wave: CGFloat = moving ? 0.008 : 0
+            let wave: CGFloat = moving && awake ? 0.008 : 0
             ZStack {
                 WaterSurface(level: level, tilt: angle, phase: -back + 1.7, waveHeight: wave, span: span)
                     .fill(WaterTint.fill.opacity(0.35))
@@ -81,6 +86,20 @@ private struct WaterBody: View {
                 WaterSurface(level: level, tilt: angle, phase: front, waveHeight: wave, span: span, surfaceOnly: true)
                     .stroke(WaterTint.surface, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
             }
+        }
+        .onAppear { wake() }
+        .onChange(of: level) { wake() }
+        // A real tilt (about 3 degrees) wakes the wave; sensor noise does not.
+        .onChange(of: Int((angle * 180 / .pi) / 3)) { wake() }
+        .onDisappear { sleeper?.cancel() }
+    }
+
+    private func wake() {
+        awake = true
+        sleeper?.cancel()
+        sleeper = Task {
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { awake = false }
         }
     }
 }
@@ -170,7 +189,7 @@ final class WaterTilt {
         velocity = 0
         lastTime = nil
         isRunning = true
-        motion.deviceMotionUpdateInterval = 1.0 / 30
+        motion.deviceMotionUpdateInterval = 1.0 / 20
         // The handler runs on `queue`. It is formed in nonisolated code and only hands plain
         // numbers to the main actor, so no main-actor closure ever runs off the main thread.
         motion.startDeviceMotionUpdates(to: queue, withHandler: Self.handler { [weak self] sample in

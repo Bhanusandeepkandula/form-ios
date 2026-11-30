@@ -167,7 +167,7 @@ final class TensionHaptic {
         if engine == nil {
             let e = try CHHapticEngine()
             // Stay up between the rumble and the click; iOS stops it when the app goes away.
-            e.isAutoShutdownEnabled = false
+            e.isAutoShutdownEnabled = true
             engine = e
         }
         try engine?.start()
@@ -178,7 +178,7 @@ final class TensionHaptic {
         do {
             if engine == nil {
                 let e = try CHHapticEngine()
-                e.isAutoShutdownEnabled = false
+                e.isAutoShutdownEnabled = true
                 engine = e
             }
             try engine?.start()
