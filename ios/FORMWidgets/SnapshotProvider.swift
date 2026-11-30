@@ -6,6 +6,7 @@ struct SnapshotEntry: TimelineEntry, Sendable {
     let date: Date
     let snapshot: WidgetSnapshot?
     let water: WaterSnapshot?
+    var bedtime: BedtimeSnapshot? = nil
 
     /// Today's snapshot only. Totals from an earlier day are never shown as today's.
     var today: WidgetSnapshot? {
@@ -39,7 +40,8 @@ struct SnapshotEntry: TimelineEntry, Sendable {
 /// Reads only the App Group snapshots (`snapshot.json`, `water.json`). No health records, no network.
 struct SnapshotProvider: TimelineProvider {
     func placeholder(in context: Context) -> SnapshotEntry {
-        SnapshotEntry(date: .now, snapshot: SnapshotBuilder.sample(), water: WaterSnapshot.sample())
+        SnapshotEntry(date: .now, snapshot: SnapshotBuilder.sample(), water: WaterSnapshot.sample(),
+                      bedtime: BedtimeSnapshot(hour: 22, minute: 30))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
@@ -47,7 +49,8 @@ struct SnapshotProvider: TimelineProvider {
         let water = WaterSnapshotStore.shared.read()
         let sample = context.isPreview && stored == nil
         completion(SnapshotEntry(date: .now, snapshot: sample ? SnapshotBuilder.sample() : stored,
-                                 water: sample ? WaterSnapshot.sample() : water))
+                                 water: sample ? WaterSnapshot.sample() : water,
+                                 bedtime: sample ? BedtimeSnapshot(hour: 22, minute: 30) : BedtimeStore.shared.read()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
@@ -55,10 +58,14 @@ struct SnapshotProvider: TimelineProvider {
         let calendar = Calendar.current
         let snapshot = SnapshotStore.shared.read()
         let water = WaterSnapshotStore.shared.read()
+        let bedtime = BedtimeStore.shared.read()
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(86_400)
-        // A second entry at midnight flips the widget to the new day instead of showing yesterday's totals.
-        let entries = [SnapshotEntry(date: now, snapshot: snapshot, water: water),
-                       SnapshotEntry(date: tomorrow, snapshot: snapshot, water: water)]
+        // An entry every 15 minutes keeps the bedtime countdown current; the one at midnight flips
+        // the widget to the new day instead of showing yesterday's totals.
+        var dates = [now]
+        while let last = dates.last, last.addingTimeInterval(900) < tomorrow { dates.append(last.addingTimeInterval(900)) }
+        dates.append(tomorrow)
+        let entries = dates.map { SnapshotEntry(date: $0, snapshot: snapshot, water: water, bedtime: bedtime) }
         completion(Timeline(entries: entries, policy: .after(tomorrow.addingTimeInterval(3600))))
     }
 }
@@ -161,5 +168,48 @@ extension SnapshotEntry {
                                   fraction: minutes / max(goal, 1), caption: "last night",
                                   accessibility: "Slept \(text) last night")
         }
+    }
+}
+
+// MARK: - Helpers for the GO-style widgets
+
+extension SnapshotEntry {
+    /// Seven days of steps ending today, oldest first. Empty when the week is unknown.
+    var weekSteps: [Double?] {
+        guard let week = today?.trackers?.week, week.count == 7 else { return [] }
+        return week.map(\.steps)
+    }
+
+    /// Average steps over the six days before today that have a value.
+    var stepsAverage: Double? {
+        let known = weekSteps.dropLast().compactMap { $0 }
+        return known.isEmpty ? nil : known.reduce(0, +) / Double(known.count)
+    }
+
+    /// Today's steps against the six-day average, as a signed fraction (0.6 is 60% more).
+    var stepsTrend: Double? {
+        guard let steps = today?.trackers?.steps, let average = stepsAverage, average > 0 else { return nil }
+        return steps / average - 1
+    }
+
+    var stepGoal: Double { today?.trackers?.stepGoal ?? DailyInsights.defaultStepGoal }
+
+    /// The next bedtime from `date`, when the person has set one.
+    var nextBedtime: Date? { bedtime?.next(after: date) }
+
+    /// Glasses toward today's water goal, at 250 ml a glass, at most 24.
+    var waterGlasses: (filled: Int, total: Int)? {
+        guard let w = waterToday else { return nil }
+        let total = min(max(Int((w.goalMl / 250).rounded()), 1), 24)
+        return (min(Int(w.consumedMl / 250), total), total)
+    }
+}
+
+enum WidgetCountdown {
+    /// "02 hrs 10 mins" until `target`, or nil once it has passed.
+    static func parts(from now: Date, to target: Date) -> (hours: Int, minutes: Int)? {
+        let minutes = Int(target.timeIntervalSince(now) / 60)
+        guard minutes > 0 else { return nil }
+        return (minutes / 60, minutes % 60)
     }
 }

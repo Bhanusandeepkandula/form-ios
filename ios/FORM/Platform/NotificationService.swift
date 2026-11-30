@@ -25,6 +25,8 @@ struct ReminderSettingsStore: Sendable {
         values.isExcludedFromBackup = true
         var mutable = url
         try mutable.setResourceValues(values)
+        let bedtime = settings.policy.quietHours.start
+        try? BedtimeStore.shared.write(BedtimeSnapshot(hour: bedtime.hour, minute: bedtime.minute))
     }
 
     func delete() { try? FileManager.default.removeItem(at: url) }
