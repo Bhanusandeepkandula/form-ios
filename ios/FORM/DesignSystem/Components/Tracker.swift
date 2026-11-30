@@ -183,6 +183,10 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     @State private var scroll = ScrollPosition(edge: .top)
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
     @Environment(\.trackerCanvasHosted) private var canvasHosted
+    @Environment(AppModel.self) private var model
+    @State private var pull: CGFloat = 0
+    @State private var pullTicks = 0
+    @State private var refreshing = false
 
     /// Share of the visible height (between the status bar and the tab bar) the canvas takes.
     private static var heroShare: CGFloat { 0.64 }
@@ -292,7 +296,48 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         .scrollDisabled(selection?.isSwipingPages ?? false)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
+        .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { _, new in
+            pulled(new)
+        }
+        .overlay(alignment: .top) {
+            PullRefreshIndicator(progress: min(pull / Self.refreshPoint, 1), refreshing: refreshing)
+                .tone(tracker.tone)
+                .offset(y: max(pull, refreshing ? Self.refreshPoint : 0) * 0.5 - 22)
+                .opacity(pull > 4 || refreshing ? 1 : 0)
+                .animation(.interpolatingSpring(mass: 1, stiffness: 260, damping: 20), value: refreshing)
+                .allowsHitTesting(false)
+        }
         .tone(.panel)
+    }
+
+    /// Overscroll that triggers a refresh.
+    private static var refreshPoint: CGFloat { 90 }
+
+    /// Pull to refresh: three firming ticks on the way down, a snap at the refresh point, then the
+    /// page's data reloads (activity from Health or the motion chip, smart nudges) and a success tap.
+    private func pulled(_ distance: CGFloat) {
+        pull = distance
+        if distance < 4 { pullTicks = 0; return }
+        guard !refreshing else { return }
+        let ticks = Int(min(distance / Self.refreshPoint, 1) * 3.999)
+        if ticks > pullTicks, ticks < 4 {
+            pullTicks = ticks
+            Haptics.tension(Double(ticks) / 3)
+        }
+        if distance >= Self.refreshPoint {
+            refreshing = true
+            Haptics.snap()
+            Task {
+                let started = Date.now
+                await model.refreshActivity()
+                SmartNudgeScheduler.replanSoon()
+                // Long enough to read as a refresh, even when the data comes back at once.
+                let left = 0.7 - Date.now.timeIntervalSince(started)
+                if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+                refreshing = false
+                Haptics.success()
+            }
+        }
     }
 
     /// Card margin from the screen edges.
@@ -719,5 +764,37 @@ struct HeroChips: View {
         .minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity, minHeight: Size.minTouch, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The pull-to-refresh mark: a ring that fills as you pull, pops on a spring at the refresh point
+/// and spins while the page reloads.
+private struct PullRefreshIndicator: View {
+    let progress: Double
+    let refreshing: Bool
+    @Environment(\.surfaceTone) private var tone
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(paused: !refreshing || reduceMotion)) { timeline in
+            let spin = refreshing && !reduceMotion
+                ? Angle.degrees((timeline.date.timeIntervalSinceReferenceDate * 360).truncatingRemainder(dividingBy: 360)) : .zero
+            ZStack {
+                Circle().stroke(tone.ink.opacity(0.18), lineWidth: 3)
+                Circle()
+                    .trim(from: 0, to: refreshing ? 0.28 : progress)
+                    .stroke(tone.ink, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90) + spin + .degrees(progress * 180))
+                Image(systemName: "arrow.down")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(tone.ink)
+                    .rotationEffect(.degrees(progress >= 1 ? 180 : 0))
+                    .opacity(refreshing ? 0 : 1)
+                    .animation(.interpolatingSpring(mass: 0.6, stiffness: 300, damping: 14), value: progress >= 1)
+            }
+            .frame(width: 28, height: 28)
+            .scaleEffect(refreshing ? 1.1 : 0.6 + 0.4 * progress)
+        }
+        .accessibilityLabel(refreshing ? "Refreshing" : "Pull to refresh")
     }
 }

@@ -28,7 +28,12 @@ struct TodayView: View {
     @GestureState private var dragging = false
 
     /// Snappy change spring, about 0.35 s.
-    private static var change: Animation { .spring(response: 0.35, dampingFraction: 0.86) }
+    /// The page change, as a physical spring (mass, stiffness, damping) rather than a timed curve.
+    private static var change: Animation { .interpolatingSpring(mass: 1, stiffness: 240, damping: 26) }
+    /// Spring back after a released pull, carrying the finger's speed into the motion.
+    private static func release(velocity: CGFloat) -> Animation {
+        .interpolatingSpring(mass: 0.9, stiffness: 300, damping: 22, initialVelocity: Double(velocity / 300))
+    }
     /// How far the content travels as it slides out and in.
     private static let travel: CGFloat = 56
 
@@ -148,7 +153,7 @@ struct TodayView: View {
                     Haptics.snap()
                     selection.current = next
                 } else {
-                    withAnimation(Self.change) { dragOffset = 0 }
+                    withAnimation(Self.release(velocity: value.velocity.width)) { dragOffset = 0 }
                 }
             }
     }
