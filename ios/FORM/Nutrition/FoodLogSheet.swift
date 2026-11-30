@@ -23,6 +23,8 @@ enum LogRoute: Hashable {
     /// A planned `MealLog`, eaten in another amount.
     case planned(UUID)
     case quickAdd
+    /// Describe the meal in words: AI estimate next to the food database.
+    case describe
 }
 
 /// "Log meal" in three steps: what did you eat (type, scan, recent, favourite or the plan), how
@@ -138,6 +140,8 @@ struct FoodLogSheet: View {
             PlannedPortionView(mealID: id, onLogged: finish)
         case .quickAdd:
             FoodQuickAddView(slot: $slot, initialName: trimmed, onLogged: finish)
+        case .describe:
+            MealDescribeView(slot: $slot, initialText: query.trimmingCharacters(in: .whitespacesAndNewlines), onLogged: finish)
         }
     }
 
@@ -232,9 +236,17 @@ struct FoodLogSheet: View {
     }
 
     private var entryTiles: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.s) { tiles }
-            VStack(spacing: Space.s) { tiles }
+        VStack(spacing: Space.s) {
+            FoodEntryTile(art: "describe-meal", symbol: "text.bubble", title: "Describe it",
+                          detail: "AI estimate, checked against the food database") {
+                searchFocused = false
+                path.append(.describe)
+            }
+            .accessibilityIdentifier("foodLog.describe")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.s) { tiles }
+                VStack(spacing: Space.s) { tiles }
+            }
         }
     }
 

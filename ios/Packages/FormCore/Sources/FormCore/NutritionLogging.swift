@@ -2,6 +2,8 @@ import Foundation
 
 public enum FoodLogSource: String, Codable, Sendable, Hashable {
     case catalog, recipe, plan, restaurant, manual, demo
+    /// A meal described in words: AI estimate checked against the food database (`MealReview`).
+    case described
 }
 
 /// A meal on a day with both the plan and what actually happened.
