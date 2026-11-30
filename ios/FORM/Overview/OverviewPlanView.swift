@@ -52,7 +52,7 @@ struct OverviewPlanView: View {
         }
         .scrollIndicators(.hidden)
         .tone(.canvas)
-        .background(Palette.canvas.ignoresSafeArea())
+        .background { ThemeCanvasBackground() }
         .canvasNavigationBar()
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showHistory) { HistoryView() }

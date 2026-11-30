@@ -54,6 +54,18 @@ struct TodayView: View {
                 .offset(x: reduceMotion ? 0 : dragOffset)
                 .opacity(1 - min(abs(dragOffset) / 200, 0.2))
             }
+            // The title and dots stay put above the changing page: only the dots slide and the
+            // name cross-fades. They scroll away with the page's own scroll.
+            .overlay(alignment: .top) {
+                TrackerHeaderTitle(tracker: tracker)
+                    .tone(tracker.tone)
+                    .animation(reduceMotion ? nil : Self.change, value: tracker)
+                    .frame(minHeight: Size.glassControl)
+                    .padding(.top, outer.safeAreaInsets.top + Space.xs)
+                    .offset(y: -selection.headerOffset)
+                    .opacity(selection.headerOffset > Size.glassControl ? 0 : 1)
+                    .animation(.easeOut(duration: 0.15), value: selection.headerOffset > Size.glassControl)
+            }
             // The page fills the whole screen (status bar included) on its own canvas.
             .ignoresSafeArea(edges: [.top, .bottom])
             .environment(\.trackerCanvasHosted, true)
@@ -184,6 +196,7 @@ struct TodayView: View {
     }
 
     private func finish(_ tracker: Tracker) {
+        selection.headerOffset = 0
         selection.progress = Double(tracker.index)
         selection.settled = tracker
     }
@@ -191,8 +204,11 @@ struct TodayView: View {
     /// One solid layer whose colour animates (so nothing behind it ever shows through), with the
     /// night glow fading in and out over it for Sleep.
     private func canvas(_ tracker: Tracker) -> some View {
-        Rectangle()
-            .fill(tracker.tone.background)
+        ZStack {
+            // The theme's gradient on the colour pages; the night pages keep their own.
+            ThemeCanvasBackground()
+            Rectangle().fill(tracker.tone.background).opacity(tracker.usesNightCanvas ? 1 : 0)
+        }
             .overlay {
                 if tracker.usesNightCanvas { GlowBackground(.dusk).transition(.opacity) }
             }

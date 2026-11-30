@@ -50,7 +50,7 @@ struct OverviewView: View {
         .scrollIndicators(.hidden)
         .funFactFooter(.general)
         .tone(.canvas)
-        .background(Palette.canvas.ignoresSafeArea())
+        .background { ThemeCanvasBackground() }
         .canvasNavigationBar()
         .navigationDestination(isPresented: $showPlan) { OverviewPlanView(context: context) }
         .navigationDestination(isPresented: $showStreak) {

@@ -60,7 +60,7 @@ struct OverviewStreakPage: View {
         }
         .scrollIndicators(.hidden)
         .tone(.canvas)
-        .background(Palette.canvas.ignoresSafeArea())
+        .background { ThemeCanvasBackground() }
         .canvasNavigationBar()
         .navigationBarTitleDisplayMode(.inline)
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: monthOffset)

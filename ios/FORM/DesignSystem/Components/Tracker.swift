@@ -82,6 +82,8 @@ final class TrackerSelection {
     var swipeLocked = false
     /// True while Today is being swiped sideways, so the page's vertical scroll holds still.
     var isSwipingPages = false
+    /// How far the page on Today has scrolled, so the fixed title and dots scroll away with it.
+    var headerOffset: CGFloat = 0
 
     /// Starts on the landing tracker chosen in Settings (Steps when none is). Deep links and
     /// `-tab` routes set `current` afterwards and win.
@@ -221,8 +223,12 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
 
     private var canvas: some View {
         ZStack {
-            tracker.tone.background
-            if tracker.usesNightCanvas { GlowBackground(.dusk) }
+            if tracker.usesNightCanvas {
+                tracker.tone.background
+                GlowBackground(.dusk)
+            } else {
+                ThemeCanvasBackground()
+            }
         }
     }
 
@@ -234,7 +240,6 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         FillHeight(minHeight: minHeight, maxHeight: pageTypeSize.isAccessibilitySize || minHeight == 0 ? nil : minHeight) {
             VStack(spacing: Space.m) {
                 TrackerTopBar(tracker: tracker, period: period, onTrends: onTrends)
-                    .trackerLayer(.label, step: 0)
                 // A flexible hero (chart, bottle) takes all the free height; a fixed one sits at
                 // the foot. No spacer, so the leftover height never becomes empty gaps.
                 VStack(spacing: Space.m) { hero }
@@ -296,6 +301,10 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         .scrollDisabled(selection?.isSwipingPages ?? false)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+            // Today's fixed title and dots follow this page's scroll.
+            if canvasHosted { selection?.headerOffset = max(0, offset) }
+        }
         .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { _, new in
             pulled(new)
         }
@@ -407,17 +416,16 @@ private struct TrackerTopBar: View {
     let onTrends: (@MainActor () -> Void)?
 
     @Environment(\.surfaceTone) private var tone
+    @Environment(\.trackerCanvasHosted) private var onToday
 
     var body: some View {
         ZStack {
-            VStack(spacing: Space.xxs) {
-                Text(tracker.title)
-                    .textStyle(.headline)
-                    .foregroundStyle(tone.ink)
-                    .lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("tracker.title")
-                TrackerPageDots(tracker: tracker)
+            // On Today the title and dots are drawn once, fixed above the pages (TodayHeader), so
+            // they never slide with a page; the space stays here so the layout is unchanged.
+            if onToday {
+                TrackerHeaderTitle(tracker: tracker).hidden().accessibilityHidden(true)
+            } else {
+                TrackerHeaderTitle(tracker: tracker)
             }
             HStack {
                 if let period { PeriodPill(period: period) }
@@ -440,6 +448,25 @@ private struct TrackerTopBar: View {
             }
         }
         .frame(minHeight: Size.glassControl)
+    }
+}
+
+/// The page name with the tracker dots under it.
+struct TrackerHeaderTitle: View {
+    let tracker: Tracker
+    @Environment(\.surfaceTone) private var tone
+
+    var body: some View {
+        VStack(spacing: Space.xxs) {
+            Text(tracker.title)
+                .textStyle(.headline)
+                .foregroundStyle(tone.ink)
+                .lineLimit(1)
+                .contentTransition(.opacity)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("tracker.title")
+            TrackerPageDots(tracker: tracker)
+        }
     }
 }
 
@@ -475,7 +502,7 @@ private struct PeriodPill: View {
 /// Small page dots for the five trackers: the current one in ink, the rest in the track colour.
 /// Tap a dot to jump (selection haptic); a swipe plays its haptic once, in `TodayView`, when it
 /// commits. One adjustable element for VoiceOver.
-private struct TrackerPageDots: View {
+struct TrackerPageDots: View {
     let tracker: Tracker
     @Environment(TrackerSelection.self) private var selection: TrackerSelection?
     @Environment(\.surfaceTone) private var tone

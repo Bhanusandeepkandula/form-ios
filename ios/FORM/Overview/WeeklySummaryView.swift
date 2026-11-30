@@ -77,7 +77,7 @@ struct WeeklySummaryView: View {
 private struct WeeklySummaryBackground: View {
     var body: some View {
         ZStack {
-            Palette.canvas
+            ThemeCanvasBackground()
             GlowBackground(.sunset)
         }
     }

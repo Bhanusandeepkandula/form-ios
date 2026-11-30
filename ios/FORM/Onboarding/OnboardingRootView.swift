@@ -10,7 +10,7 @@ struct OnboardingRootView: View {
 
     var body: some View {
         ZStack {
-            Palette.canvas.ignoresSafeArea()
+            ThemeCanvasBackground()
             content
                 .id(store.phase)
                 .transition(stepTransition)

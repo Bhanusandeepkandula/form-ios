@@ -184,7 +184,7 @@ private struct GoalSetterBackground: View {
 
     var body: some View {
         ZStack {
-            Palette.canvas
+            ThemeCanvasBackground()
             LinearGradient(stops: [.init(color: .black.opacity(0.94), location: 0),
                                    .init(color: .black.opacity(0.94), location: 0.25),
                                    .init(color: .black.opacity(0), location: 1)],
