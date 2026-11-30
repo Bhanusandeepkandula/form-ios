@@ -190,6 +190,8 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     @State private var pull: CGFloat = 0
     @State private var tension = TensionHaptic()
     @State private var refreshing = false
+    /// The finger is on the scroll view. A momentum bounce past the top is not a pull.
+    @State private var dragging = false
 
     /// Share of the visible height (between the status bar and the tab bar) the canvas takes.
     private static var heroShare: CGFloat { 0.64 }
@@ -317,6 +319,10 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
             // Today's fixed title and dots follow this page's scroll.
             if canvasHosted { selection?.headerOffset = max(0, offset) }
         }
+        .onScrollPhaseChange { _, phase in
+            dragging = phase == .interacting
+            if !dragging { tension.stop() }
+        }
         .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { _, new in
             pulled(new)
         }
@@ -339,7 +345,8 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     private func pulled(_ distance: CGFloat) {
         pull = distance
         if distance < 4 { tension.stop(); return }
-        guard !refreshing else { return }
+        // Only a real pull: scrolling back up fast bounces past the top on its own.
+        guard !refreshing, dragging else { tension.stop(); return }
         tension.update(Double(distance / Self.refreshPoint))
         if distance >= Self.refreshPoint {
             refreshing = true
