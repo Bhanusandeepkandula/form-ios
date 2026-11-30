@@ -463,7 +463,7 @@ struct SleepDuration: View {
 }
 
 /// "02 hrs 10 mins" to bedtime. `stacked` puts hours and minutes on two lines.
-struct BedtimeCountdown: View {
+struct WidgetBedtimeCountdown: View {
     let entry: SnapshotEntry
     let size: CGFloat
     var stacked = false
@@ -511,7 +511,7 @@ struct SleepSmallView: View {
                         SleepDuration(minutes: minutes, size: 36, colors: c)
                         Spacer(minLength: 6)
                         GOLabel(text: "Bedtime in", colors: c)
-                        BedtimeCountdown(entry: entry, size: 22, colors: c)
+                        WidgetBedtimeCountdown(entry: entry, size: 22, colors: c)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
@@ -545,7 +545,7 @@ struct SleepMediumView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         GOLabel(text: "Bedtime in", colors: c)
                         Spacer(minLength: 4)
-                        BedtimeCountdown(entry: entry, size: 32, stacked: true, colors: c)
+                        WidgetBedtimeCountdown(entry: entry, size: 32, stacked: true, colors: c)
                         Spacer(minLength: 0)
                         if let bed = entry.nextBedtime {
                             Text(bed, style: .time).font(WidgetFont.label(12)).foregroundStyle(c.ink2)
