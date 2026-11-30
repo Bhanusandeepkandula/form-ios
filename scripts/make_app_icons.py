@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
-"""Builds FORM's gradient app icons and every in-app icon preview.
+"""Builds FORM's app icons: every sticker on every background, plus the sticker art the in-app
+icon builder draws its live preview from.
 
-The two stickers (Strength, Small steps) are lifted from the committed Classic Cobalt icons, so
-the art, its white die-cut outline and its placement match the Classic set exactly:
+Stickers. Strength and Small steps are lifted from the committed Classic Cobalt icons, so the
+art, its white die-cut outline and its placement match the Classic set exactly:
   * the tinted icon is the sticker in grey on black, which gives the silhouette and the
     anti-aliased edge (outline grey = coverage);
   * the light icon gives the colours inside the silhouette.
-Each gradient icon is that sticker, with a soft drop shadow, on its gradient field plus the same
-top glow as the Classic icons. Dark variants use a deepened field; tinted variants reuse the
-sticker's tinted image.
+The eight objects come from Objects/<name>.imageset (@3x), scaled up to the same footprint and
+given the same white die-cut outline (as SplashView's StickerImage draws it).
+
+Each icon is a sticker, with a soft drop shadow, on its background plus the Classic top glow.
 
 Writes, under ios/FORM/Resources/Assets.xcassets:
-  AppIcon-<Name>.appiconset and AppIcon-Habits-<Name>.appiconset (light, dark, tinted 1024)
-  IconPreview/<Name>.imageset and IconPreview/Habits-<Name>.imageset (420 px, Classic included)
+  * The original 28 names stay as they were: AppIcon-<Background> is Strength and
+    AppIcon-Habits-<Background> is Small steps. The 12 Classic ones are committed art and never
+    rewritten; the 16 gradient ones get light, dark and tinted 1024 images.
+  * Every other combination is AppIcon-<Sticker>-<Background>.appiconset (light 1024 only,
+    palette-quantised to keep the app small), Strength included as AppIcon-<Background>.
+  * IconSticker/<Sticker>.imageset: the sticker alone on a transparent 512 px icon canvas.
 Then checks that every alternate icon is listed in ios/project.yml.
 
 Run from the repo root: python3 scripts/make_app_icons.py   (needs Pillow and numpy)
-Keep GRADIENTS in step with AppIconChoice.all in ios/FORM/DesignSystem/AppIconCatalog.swift.
+Keep STICKERS and BACKGROUNDS in step with ios/FORM/DesignSystem/AppIconCatalog.swift.
 """
 import json, os, re, sys
 import numpy as np
@@ -25,8 +31,44 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 XC = os.path.join(ROOT, "ios/FORM/Resources/Assets.xcassets")
 S = 1024
-PREVIEW = 420  # 140 pt hero preview at 3x; grid tiles downscale it.
-CLASSIC = ["Cobalt", "Daylight", "Ember", "Jade", "Berry", "Midnight"]
+THUMB = 512  # sticker art for the in-app preview (hero 140 pt at 3x)
+
+# (asset prefix, art name, source). The prefix makes AppIcon-<prefix><Background>.
+STICKERS = [
+    ("", "Strength", "icon:AppIcon"),
+    ("Habits-", "SmallSteps", "icon:AppIcon-Habits-Cobalt"),
+    ("Sneaker-", "Sneaker", "obj:sneaker"),
+    ("Bottle-", "Bottle", "obj:water-bottle"),
+    ("Flame-", "Flame", "obj:flame"),
+    ("Moon-", "Moon", "obj:moon-pillow"),
+    ("Trophy-", "Trophy", "obj:trophy"),
+    ("Pin-", "Pin", "obj:map-pin"),
+    ("Plane-", "Plane", "obj:paper-plane"),
+    ("Chat-", "Chat", "obj:sparkle-chat"),
+]
+
+# The Classic solids, as sampled from the committed Classic icons (top and bottom of the field).
+CLASSIC = {
+    "Cobalt":   (["#3B2CF7", "#291ED1"], 90),
+    "Daylight": (["#99C2F7", "#6B88D8"], 90),
+    "Ember":    (["#F76C25", "#D84C1A"], 90),
+    "Jade":     (["#1AED99", "#12A66B"], 90),
+    "Berry":    (["#EA1380", "#A40D5A"], 90),
+    "Midnight": (["#2D2D37", "#202027"], 90),
+}
+
+# The light-theme canvases (canvas -> canvasEnd in ThemeTokens.swift). Sky is "Azure" here, as
+# the Subtle set already has a Sky.
+BRIGHT = {
+    "Peach":    (["#FFB38A", "#FF8FC0"], 90),
+    "Mint":     (["#6FEFB8", "#7DD3FF"], 90),
+    "Lavender": (["#B8A3FF", "#9DC2FF"], 90),
+    "Azure":    (["#7FCBFF", "#B3A3FF"], 90),
+    "Lemon":    (["#FFE84A", "#FFB566"], 90),
+    "Rose":     (["#FF98C2", "#D7A0FF"], 90),
+    "Sage":     (["#B6E38A", "#74E0C2"], 90),
+    "Sorbet":   (["#FF9B7D", "#FFD95E"], 90),
+}
 
 # name: (stops top-leading to bottom-trailing, angle). Angle 90 is top to bottom, 135 is diagonal.
 GRADIENTS = {
@@ -41,6 +83,14 @@ GRADIENTS = {
     "Lilac":    (["#F2EDFF", "#D3C6FA"], 90),
     "Graphite": (["#5A5D68", "#2A2B32"], 90),
 }
+
+LIGHT_ONLY = """{
+  "images" : [
+    { "filename" : "Icon-1024.png", "idiom" : "universal", "platform" : "ios", "size" : "1024x1024" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}
+"""
 
 CONTENTS = """{
   "images" : [
@@ -130,47 +180,80 @@ def compose(sticker, stops, angle, deepen=0.0):
     return img.convert("RGB")  # light icons must be opaque
 
 
-def write_preview(name, image):
-    folder = os.path.join(XC, "IconPreview", name + ".imageset")
+def object_sticker(name):
+    """RGBA sticker from an Objects imageset: the art scaled to the people stickers' footprint
+    (about 640 px across) with a white die-cut outline, on a 1024 canvas."""
+    art = Image.open(os.path.join(XC, "Objects", name + ".imageset", name + "@3x.png")).convert("RGBA")
+    art = art.crop(art.getbbox())
+    scale = 600 / max(art.size)
+    art = art.resize((round(art.width * scale), round(art.height * scale)), Image.LANCZOS)
+    canvas = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    canvas.paste(art, ((S - art.width) // 2, (S - art.height) // 2 - 10))
+    # Outline: the silhouette grown by ~26 px with round corners, then softened for anti-aliasing.
+    a = canvas.split()[3].point(lambda v: 255 if v > 24 else 0)
+    grown = a.filter(ImageFilter.GaussianBlur(14)).point(lambda v: 255 if v > 8 else 0)
+    grown = grown.filter(ImageFilter.GaussianBlur(1.2))
+    out = Image.new("RGBA", (S, S), (255, 255, 255, 0))
+    out.putalpha(grown)
+    out.alpha_composite(canvas)
+    return out
+
+
+def quantised(img):
+    """Palette PNG (256 colours, dithered): about a quarter of the size of a full-colour one."""
+    return img.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+
+
+def write_sticker_art(name, sticker):
+    folder = os.path.join(XC, "IconSticker", name + ".imageset")
     os.makedirs(folder, exist_ok=True)
-    for f in os.listdir(folder):
-        if f.endswith(".png"):
-            os.remove(os.path.join(folder, f))
-    image.resize((PREVIEW, PREVIEW), Image.LANCZOS).save(os.path.join(folder, name + ".png"), optimize=True)
+    small = sticker.resize((THUMB, THUMB), Image.LANCZOS)
+    small.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(
+        os.path.join(folder, name + ".png"), optimize=True)
     with open(os.path.join(folder, "Contents.json"), "w") as f:
         json.dump({"images": [{"filename": name + ".png", "idiom": "universal"}],
                    "info": {"author": "xcode", "version": 1}}, f)
 
 
 def main():
-    stickers = {
-        "": lift_sticker(iconset("AppIcon")),                   # Strength
-        "Habits-": lift_sticker(iconset("AppIcon-Habits-Cobalt")),  # Small steps
-    }
+    backgrounds = {**CLASSIC, **GRADIENTS, **BRIGHT}
+    ns = os.path.join(XC, "IconSticker")
+    os.makedirs(ns, exist_ok=True)
+    with open(os.path.join(ns, "Contents.json"), "w") as f:
+        f.write('{\n  "info" : { "author" : "xcode", "version" : 1 },\n  "properties" : { "provides-namespace" : true }\n}\n')
     alternates = []
-    for name, (stops, angle) in GRADIENTS.items():
-        for prefix, (sticker, tinted) in stickers.items():
+    for prefix, art, source in STICKERS:
+        kind, ref = source.split(":")
+        if kind == "icon":
+            sticker, tinted = lift_sticker(iconset(ref))
+        else:
+            sticker, tinted = object_sticker(ref), None
+        write_sticker_art(art, sticker)
+        for name, (stops, angle) in backgrounds.items():
             set_name = f"AppIcon-{prefix}{name}"
+            if set_name == "AppIcon-Cobalt":
+                continue  # the primary icon, "AppIcon"
+            alternates.append(set_name)
+            if tinted is not None and name in CLASSIC:
+                continue  # committed Classic art
             folder = iconset(set_name)
             os.makedirs(folder, exist_ok=True)
             light = compose(sticker, stops, angle)
-            light.save(os.path.join(folder, "Icon-1024.png"), optimize=True)
-            compose(sticker, stops, angle, deepen=0.55).save(os.path.join(folder, "Icon-Dark-1024.png"), optimize=True)
-            tinted.save(os.path.join(folder, "Icon-Tinted-1024.png"), optimize=True)
+            if tinted is not None and name in GRADIENTS:
+                light.save(os.path.join(folder, "Icon-1024.png"), optimize=True)
+                compose(sticker, stops, angle, deepen=0.55).save(os.path.join(folder, "Icon-Dark-1024.png"), optimize=True)
+                tinted.save(os.path.join(folder, "Icon-Tinted-1024.png"), optimize=True)
+                contents = CONTENTS
+            else:
+                quantised(light).save(os.path.join(folder, "Icon-1024.png"), optimize=True)
+                contents = LIGHT_ONLY
             with open(os.path.join(folder, "Contents.json"), "w") as f:
-                f.write(CONTENTS)
-            write_preview(prefix + name, light)
-            alternates.append(set_name)
-    # Classic previews, sharper than before, straight from the committed icons.
-    for theme in CLASSIC:
-        for prefix in ("", "Habits-"):
-            set_name = "AppIcon" if (theme == "Cobalt" and not prefix) else f"AppIcon-{prefix}{theme}"
-            write_preview(prefix + theme, Image.open(os.path.join(iconset(set_name), "Icon-1024.png")).convert("RGB"))
+                f.write(contents)
 
     listed = re.search(r'ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "([^"]*)"',
                        open(os.path.join(ROOT, "ios/project.yml")).read()).group(1).split()
     missing = [a for a in alternates if a not in listed]
-    print(f"{len(alternates)} gradient icons, {len(CLASSIC) * 2} classic previews written")
+    print(f"{len(alternates)} alternate icons, {len(STICKERS)} sticker images")
     if missing:
         print("not in project.yml ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES:", " ".join(missing))
         return 1

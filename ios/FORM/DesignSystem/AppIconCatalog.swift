@@ -1,82 +1,121 @@
 import UIKit
 
-/// One home screen icon. Icons and themes are separate choices: picking one never changes the
-/// other (onboarding is the one place that matches a first icon to a first theme).
-///
-/// The system remembers the chosen alternate icon across launches and updates, so
-/// `UIApplication.alternateIconName` is the stored choice. People who picked a theme before the
-/// two were split keep the icon that theme set, now as their own pick.
-///
-/// Every `id` except "AppIcon" must be an appiconset listed in project.yml
-/// (ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES). Gradient art: scripts/make_app_icons.py.
-struct AppIconChoice: Identifiable, Hashable, Sendable {
+/// A sticker the app icon can carry. `prefix` names its icons: AppIcon-<prefix><Background>.
+struct IconSticker: Identifiable, Hashable, Sendable {
+    let prefix: String
+    let title: String
+    /// The sticker alone on a transparent icon canvas (IconSticker folder), for live previews.
+    let image: String
+
+    var id: String { image }
+
+    static let all: [IconSticker] = [
+        IconSticker(prefix: "", title: "Strength", image: "IconSticker/Strength"),
+        IconSticker(prefix: "Habits-", title: "Small steps", image: "IconSticker/SmallSteps"),
+        IconSticker(prefix: "Sneaker-", title: "Sneaker", image: "IconSticker/Sneaker"),
+        IconSticker(prefix: "Bottle-", title: "Water bottle", image: "IconSticker/Bottle"),
+        IconSticker(prefix: "Flame-", title: "Flame", image: "IconSticker/Flame"),
+        IconSticker(prefix: "Moon-", title: "Moon", image: "IconSticker/Moon"),
+        IconSticker(prefix: "Trophy-", title: "Trophy", image: "IconSticker/Trophy"),
+        IconSticker(prefix: "Pin-", title: "Map pin", image: "IconSticker/Pin"),
+        IconSticker(prefix: "Plane-", title: "Paper plane", image: "IconSticker/Plane"),
+        IconSticker(prefix: "Chat-", title: "Sparkle chat", image: "IconSticker/Chat"),
+    ]
+
+    static func logo(_ logo: AppLogo) -> IconSticker {
+        logo == .strength ? all[0] : all[1]
+    }
+}
+
+/// A background the app icon sits on: a Classic solid, a gradient or a bright theme canvas.
+struct IconBackground: Identifiable, Hashable, Sendable {
     enum Kind: CaseIterable, Sendable {
-        case classic, gradients, subtle
+        case classic, gradients, subtle, bright
 
         var title: String {
             switch self {
             case .classic: "Classic"
             case .gradients: "Gradients"
             case .subtle: "Subtle"
+            case .bright: "Bright"
             }
         }
     }
 
-    /// The appiconset name. "AppIcon" is the primary icon (Cobalt, Strength).
+    /// The name, and the end of the icon's asset name ("Sunset").
     let id: String
-    /// The colour or gradient name ("Cobalt", "Sunset").
-    let colour: String
-    let sticker: AppLogo
     let kind: Kind
-    /// The in-app preview image (420 px, IconPreview folder).
-    let previewImage: String
+    /// Stops, top-leading to bottom-trailing (the same values as scripts/make_app_icons.py).
+    let stops: [UInt32]
+    /// Diagonal (135 degrees) rather than top to bottom.
+    let diagonal: Bool
 
-    private init(_ id: String, _ colour: String, _ sticker: AppLogo, _ kind: Kind, _ previewImage: String) {
+    init(_ id: String, _ kind: Kind, _ stops: [UInt32], diagonal: Bool = false) {
         self.id = id
-        self.colour = colour
-        self.sticker = sticker
         self.kind = kind
-        self.previewImage = previewImage
+        self.stops = stops
+        self.diagonal = diagonal
+    }
+
+    static let all: [IconBackground] = [
+        IconBackground("Cobalt", .classic, [0x3B2CF7, 0x291ED1]),
+        IconBackground("Daylight", .classic, [0x99C2F7, 0x6B88D8]),
+        IconBackground("Ember", .classic, [0xF76C25, 0xD84C1A]),
+        IconBackground("Jade", .classic, [0x1AED99, 0x12A66B]),
+        IconBackground("Berry", .classic, [0xEA1380, 0xA40D5A]),
+        IconBackground("Midnight", .classic, [0x2D2D37, 0x202027]),
+
+        IconBackground("Sunset", .gradients, [0xFF9A3C, 0xFF5468, 0xF23A93], diagonal: true),
+        IconBackground("Aurora", .gradients, [0x3DE0A0, 0x2E8BFF, 0x7A4DFF], diagonal: true),
+        IconBackground("Neon", .gradients, [0xD4FF3A, 0x5BF29A, 0x1ED8E6], diagonal: true),
+        IconBackground("Candy", .gradients, [0xFF8AD0, 0xC46BFF, 0x7C5CFF], diagonal: true),
+
+        IconBackground("Sand", .subtle, [0xF7EDDC, 0xE6D2B3]),
+        IconBackground("Sky", .subtle, [0xEAF5FF, 0xBFDCFA]),
+        IconBackground("Lilac", .subtle, [0xF2EDFF, 0xD3C6FA]),
+        IconBackground("Graphite", .subtle, [0x5A5D68, 0x2A2B32]),
+
+        // The light-theme canvases (ThemeTokens). The Sky theme's is "Azure": Subtle has a Sky.
+        IconBackground("Peach", .bright, [0xFFB38A, 0xFF8FC0]),
+        IconBackground("Mint", .bright, [0x6FEFB8, 0x7DD3FF]),
+        IconBackground("Lavender", .bright, [0xB8A3FF, 0x9DC2FF]),
+        IconBackground("Azure", .bright, [0x7FCBFF, 0xB3A3FF]),
+        IconBackground("Lemon", .bright, [0xFFE84A, 0xFFB566]),
+        IconBackground("Rose", .bright, [0xFF98C2, 0xD7A0FF]),
+        IconBackground("Sage", .bright, [0xB6E38A, 0x74E0C2]),
+        IconBackground("Sorbet", .bright, [0xFF9B7D, 0xFFD95E]),
+    ]
+}
+
+/// One home screen icon: a sticker on a background. Icons and themes are separate choices:
+/// picking one never changes the other (onboarding is the one place that matches a first icon to
+/// a first theme).
+///
+/// The system remembers the chosen alternate icon across launches and updates, so
+/// `UIApplication.alternateIconName` is the stored choice. iOS cannot draw an icon at runtime, so
+/// every sticker and background pair ships as an appiconset (scripts/make_app_icons.py), and
+/// every `id` except "AppIcon" is listed in project.yml (ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES).
+/// The original names still work: AppIcon-<Background> is Strength, AppIcon-Habits-<Background>
+/// is Small steps.
+struct AppIconChoice: Identifiable, Hashable, Sendable {
+    let sticker: IconSticker
+    let background: IconBackground
+
+    /// The appiconset name. "AppIcon" is the primary icon (Strength on Cobalt).
+    var id: String {
+        let name = "AppIcon-\(sticker.prefix)\(background.id)"
+        return name == "AppIcon-Cobalt" ? "AppIcon" : name
     }
 
     /// "Sunset Small steps".
-    var name: String { "\(colour) \(sticker.title)" }
+    var name: String { "\(background.id) \(sticker.title)" }
 
     /// nil for the primary icon, as `setAlternateIconName` expects.
     var alternateIconName: String? { id == "AppIcon" ? nil : id }
 
-    static let all: [AppIconChoice] = [
-        .init("AppIcon", "Cobalt", .strength, .classic, "IconPreview/Cobalt"),
-        .init("AppIcon-Habits-Cobalt", "Cobalt", .habits, .classic, "IconPreview/Habits-Cobalt"),
-        .init("AppIcon-Daylight", "Daylight", .strength, .classic, "IconPreview/Daylight"),
-        .init("AppIcon-Habits-Daylight", "Daylight", .habits, .classic, "IconPreview/Habits-Daylight"),
-        .init("AppIcon-Ember", "Ember", .strength, .classic, "IconPreview/Ember"),
-        .init("AppIcon-Habits-Ember", "Ember", .habits, .classic, "IconPreview/Habits-Ember"),
-        .init("AppIcon-Jade", "Jade", .strength, .classic, "IconPreview/Jade"),
-        .init("AppIcon-Habits-Jade", "Jade", .habits, .classic, "IconPreview/Habits-Jade"),
-        .init("AppIcon-Berry", "Berry", .strength, .classic, "IconPreview/Berry"),
-        .init("AppIcon-Habits-Berry", "Berry", .habits, .classic, "IconPreview/Habits-Berry"),
-        .init("AppIcon-Midnight", "Midnight", .strength, .classic, "IconPreview/Midnight"),
-        .init("AppIcon-Habits-Midnight", "Midnight", .habits, .classic, "IconPreview/Habits-Midnight"),
-
-        .init("AppIcon-Sunset", "Sunset", .strength, .gradients, "IconPreview/Sunset"),
-        .init("AppIcon-Habits-Sunset", "Sunset", .habits, .gradients, "IconPreview/Habits-Sunset"),
-        .init("AppIcon-Aurora", "Aurora", .strength, .gradients, "IconPreview/Aurora"),
-        .init("AppIcon-Habits-Aurora", "Aurora", .habits, .gradients, "IconPreview/Habits-Aurora"),
-        .init("AppIcon-Neon", "Neon", .strength, .gradients, "IconPreview/Neon"),
-        .init("AppIcon-Habits-Neon", "Neon", .habits, .gradients, "IconPreview/Habits-Neon"),
-        .init("AppIcon-Candy", "Candy", .strength, .gradients, "IconPreview/Candy"),
-        .init("AppIcon-Habits-Candy", "Candy", .habits, .gradients, "IconPreview/Habits-Candy"),
-
-        .init("AppIcon-Sand", "Sand", .strength, .subtle, "IconPreview/Sand"),
-        .init("AppIcon-Habits-Sand", "Sand", .habits, .subtle, "IconPreview/Habits-Sand"),
-        .init("AppIcon-Sky", "Sky", .strength, .subtle, "IconPreview/Sky"),
-        .init("AppIcon-Habits-Sky", "Sky", .habits, .subtle, "IconPreview/Habits-Sky"),
-        .init("AppIcon-Lilac", "Lilac", .strength, .subtle, "IconPreview/Lilac"),
-        .init("AppIcon-Habits-Lilac", "Lilac", .habits, .subtle, "IconPreview/Habits-Lilac"),
-        .init("AppIcon-Graphite", "Graphite", .strength, .subtle, "IconPreview/Graphite"),
-        .init("AppIcon-Habits-Graphite", "Graphite", .habits, .subtle, "IconPreview/Habits-Graphite"),
-    ]
+    static let all: [AppIconChoice] = IconSticker.all.flatMap { sticker in
+        IconBackground.all.map { AppIconChoice(sticker: sticker, background: $0) }
+    }
 
     /// The icon on the home screen now.
     @MainActor static var current: AppIconChoice {
@@ -86,7 +125,8 @@ struct AppIconChoice: Identifiable, Hashable, Sendable {
 
     /// The Classic icon in a theme's colour, if that theme has one (Sun and Lagoon do not).
     static func classic(_ theme: ThemeID, sticker: AppLogo) -> AppIconChoice? {
-        all.first { $0.kind == .classic && $0.colour == theme.displayName && $0.sticker == sticker }
+        let s = IconSticker.logo(sticker)
+        return all.first { $0.background.kind == .classic && $0.background.id == theme.displayName && $0.sticker == s }
     }
 
     /// Sets the home screen icon. The system shows its own confirmation alert.

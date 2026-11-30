@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Every literal asset name in Swift (Image("Folder/name"), UIImage(named:), "IconPreview/..." etc.)
+"""Every literal asset name in Swift (Image("Folder/name"), UIImage(named:), "IconSticker/..." etc.)
 must exist in ios/FORM/Resources/Assets.xcassets. Also checks Food/ against FoodArtCategory.
 Exit 1 on any missing name."""
 import glob, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOG = os.path.join(ROOT, "ios/FORM/Resources/Assets.xcassets")
-FOLDERS = ("Food", "Logging", "Scenes", "IconPreview", "Articles", "Objects")
+FOLDERS = ("Food", "Logging", "Scenes", "IconSticker", "Articles", "Objects")
 
 
 def catalog_names():
@@ -45,10 +45,16 @@ def dynamic_names():
             part = part.strip()
             raw = re.search(r'"(.+)"', part)
             out["Food/" + (raw.group(1) if raw else part)] = "FoodArtCategory"
-    # App icons: every AppIconChoice id is an appiconset (its preview is a literal, checked above).
+    # App icons: every sticker on every background (AppIconChoice.all) is an appiconset,
+    # AppIcon-<prefix><Background>, with Strength on Cobalt as the primary "AppIcon".
     icons = open(os.path.join(ROOT, "ios/FORM/DesignSystem/AppIconCatalog.swift"), encoding="utf-8").read()
-    for name in re.findall(r'\.init\("(AppIcon[A-Za-z\-]*)"', icons):
-        out[name] = "AppIconChoice.all"
+    prefixes = re.findall(r'IconSticker\(prefix: "([A-Za-z\-]*)"', icons)
+    backgrounds = re.findall(r'IconBackground\("([A-Za-z]+)"', icons)
+    assert prefixes and backgrounds, "AppIconCatalog.swift: no stickers or backgrounds found"
+    for p in prefixes:
+        for b in backgrounds:
+            name = f"AppIcon-{p}{b}"
+            out["AppIcon" if name == "AppIcon-Cobalt" else name] = "AppIconChoice.all"
     for vessel in ("cup", "glass", "bottle", "flask"):
         out["Logging/water-" + vessel] = "WaterVessel.imageName"
     out["AppIcon"] = "project.yml"
