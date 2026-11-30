@@ -12,11 +12,15 @@ public struct NutritionPlanRequest: Codable, Sendable, Equatable {
     public var excludedRecipeIDs: Set<String>
     /// Ingredient swaps the user accepted, such as a cheaper protein from the budget check.
     public var foodSwaps: [FoodSubstitution]
+    /// Recipe preferences beyond diet and allergies (meats never, own allergy words). nil in
+    /// plans saved before preferences existed, and when there are none.
+    public var rules: RecipeHardRules?
 
     public init(calories: ValueRange, protein: ValueRange?, diet: NutritionDiet = .nonVegetarian,
                 allergies: Set<FoodAllergen> = [], startDate: Date, days: Int = 7, excludedRecipeIDs: Set<String> = [],
-                foodSwaps: [FoodSubstitution] = []) {
+                foodSwaps: [FoodSubstitution] = [], rules: RecipeHardRules? = nil) {
         self.foodSwaps = foodSwaps
+        self.rules = rules
         self.calories = calories
         self.protein = protein
         self.diet = diet
@@ -177,7 +181,7 @@ public enum NutritionWeekPlanner {
             var map: [String: Recipe] = [:]
             var nutrition: [String: Nutrients] = [:]
             for r in RecipeEngine.library(recipes, diet: request.diet, allergies: request.allergies, catalog: catalog,
-                                          preferred: request.foodSwaps)
+                                          preferred: request.foodSwaps, rules: request.rules)
             where !request.excludedRecipeIDs.contains(r.id) {
                 guard let n = RecipeEngine.nutrition(r, catalog: catalog) else { continue }
                 map[r.id] = r

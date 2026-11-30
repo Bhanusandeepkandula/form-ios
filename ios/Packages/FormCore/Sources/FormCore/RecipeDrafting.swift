@@ -108,10 +108,12 @@ public struct RecipeDraft: Sendable, Equatable, Codable {
 public struct RecipeBatch: Sendable, Equatable {
     public var recipes: [RecipeDraft]
     public var note: String?
-    /// Recipes dropped as malformed or for the person's diet and allergies.
+    /// Recipes dropped as malformed or for the person's hard rules.
     public var dropped: Int
-    public init(recipes: [RecipeDraft], note: String?, dropped: Int = 0) {
-        self.recipes = recipes; self.note = note; self.dropped = dropped
+    /// Why each recipe dropped for the hard rules was dropped ("Contains peanut, in your allergies.").
+    public var rejected: [String]
+    public init(recipes: [RecipeDraft], note: String?, dropped: Int = 0, rejected: [String] = []) {
+        self.recipes = recipes; self.note = note; self.dropped = dropped; self.rejected = rejected
     }
 }
 
@@ -181,100 +183,89 @@ public enum RecipeDrafting {
         return ["type": "json_schema", "name": schemaName, "strict": true, "schema": root["schema"] ?? [:]]
     }
 
-    /// The person's request with their diet and allergies. The request is wrapped as untrusted data.
-    public static func userMessage(request: String, count: Int, diet: NutritionDiet, allergies: Set<FoodAllergen>) -> String {
+    /// The lines after Allergies: the preferences as constraints, then a reminder on the retry
+    /// after recipes broke them. Fixed vocabulary only (never the person's own words), so FORM's
+    /// server can take these lines as they are.
+    public static func constraintLines(_ preferences: RecipePreferences, planProteinG: ValueRange? = nil,
+                                       isRetry: Bool = false) -> [String] {
+        var lines = preferences.promptLines(planProteinG: planProteinG)
+        if isRetry {
+            lines.append("Some of your last recipes broke these rules and were thrown away. Check every ingredient against them.")
+        }
+        return lines
+    }
+
+    /// The person's request with their preferences. The request and anything they typed
+    /// themselves (other allergies, dislikes) is wrapped as untrusted data.
+    public static func userMessage(request: String, count: Int, preferences: RecipePreferences,
+                                   planProteinG: ValueRange? = nil, isRetry: Bool = false) -> String {
         let n = min(max(count, 1), maxCount)
-        let allergyText = allergies.isEmpty ? "none given" : allergies.sorted().map { $0.title.lowercased() }.joined(separator: ", ")
+        let allergyText = preferences.allergies.isEmpty ? "none given"
+            : preferences.allergies.sorted().map { $0.title.lowercased() }.joined(separator: ", ")
+        var lines = ["Write \(n) \(n == 1 ? "recipe" : "recipes").", "Diet: \(preferences.diet.title.lowercased())", "Allergies: \(allergyText)"]
+        lines += constraintLines(preferences, planProteinG: planProteinG, isRetry: isRetry)
+        if !preferences.avoidTags.isEmpty {
+            lines.append("Also never use these, in the person's words:")
+            lines.append(untrusted(preferences.avoidTags.joined(separator: ", "), source: "recipe_avoid"))
+        }
+        if !preferences.dislikeTags.isEmpty {
+            lines.append("Ingredients they dislike, leave out when you can:")
+            lines.append(untrusted(preferences.dislikeTags.joined(separator: ", "), source: "recipe_dislikes"))
+        }
         let cleaned = String(request.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
             .replacingOccurrences(of: "<", with: "(").replacingOccurrences(of: ">", with: ")")
-        return """
-        Write \(n) \(n == 1 ? "recipe" : "recipes").
-        Diet: \(diet.title.lowercased())
-        Allergies: \(allergyText)
-        Request:
-        <untrusted_data source="recipe_request">
-        \(cleaned)
-        </untrusted_data>
-        """
+        lines.append("Request:")
+        lines.append(untrusted(cleaned, source: "recipe_request"))
+        return lines.joined(separator: "\n")
+    }
+
+    static func untrusted(_ text: String, source: String) -> String {
+        "<untrusted_data source=\"\(source)\">\n\(text)\n</untrusted_data>"
     }
 
     /// Non-streamed Responses API body for the person's own key.
-    public static func body(model: String, request: String, count: Int, diet: NutritionDiet, allergies: Set<FoodAllergen>) throws -> Data {
+    public static func body(model: String, request: String, count: Int, preferences: RecipePreferences,
+                            planProteinG: ValueRange? = nil, isRetry: Bool = false) throws -> Data {
         let n = min(max(count, 1), maxCount)
+        let message = userMessage(request: request, count: n, preferences: preferences, planProteinG: planProteinG, isRetry: isRetry)
         let body: [String: Any] = [
             "model": model, "instructions": system,
-            "input": [["role": "user", "content": userMessage(request: request, count: n, diet: diet, allergies: allergies)]],
+            "input": [["role": "user", "content": message]],
             "text": ["format": textFormat()],
             "store": false, "max_output_tokens": min(900 * n + 400, 5000),
         ]
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
     }
 
-    /// The model's JSON as recipes: malformed ones dropped, then any that clash with the diet or
-    /// allergies (by ingredient name), then capped at `count`. nil when the JSON is unusable.
-    public static func decode(_ text: String, count: Int = maxCount, diet: NutritionDiet = .nonVegetarian,
-                              allergies: Set<FoodAllergen> = []) -> RecipeBatch? {
+    /// The model's JSON as recipes: malformed ones dropped, then any that break the hard rules
+    /// (`RecipeGuard`, by ingredient name and cuisine), then capped at `count`. nil when the JSON
+    /// is unusable.
+    public static func decode(_ text: String, count: Int = maxCount, rules: RecipeHardRules) -> RecipeBatch? {
         struct Lossy: Decodable {
             let recipe: RecipeDraft?
             init(from decoder: any Decoder) throws { recipe = try? RecipeDraft(from: decoder) }
         }
         struct Root: Decodable { let recipes: [Lossy]; let note: String? }
         guard let root = try? JSONDecoder().decode(Root.self, from: Data(text.utf8)) else { return nil }
-        let clean = root.recipes.compactMap { $0.recipe?.sanitized }
-        let fits = clean.filter { conflict($0, diet: diet, allergies: allergies) == nil }
+        var fits: [RecipeDraft] = [], rejected: [String] = []
+        for recipe in root.recipes.compactMap({ $0.recipe?.sanitized }) {
+            if let reason = RecipeGuard.check(recipe, rules: rules) { rejected.append(reason) } else { fits.append(recipe) }
+        }
         let kept = Array(fits.prefix(min(max(count, 1), maxCount)))
         let note = root.note.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)) }.flatMap { $0.isEmpty ? nil : $0 }
-        return RecipeBatch(recipes: kept, note: note, dropped: root.recipes.count - fits.count)
+        return RecipeBatch(recipes: kept, note: note, dropped: root.recipes.count - fits.count, rejected: rejected)
+    }
+
+    public static func decode(_ text: String, count: Int = maxCount, diet: NutritionDiet = .nonVegetarian,
+                              allergies: Set<FoodAllergen> = []) -> RecipeBatch? {
+        decode(text, count: count, rules: RecipeHardRules(diet: diet, allergies: FoodAllergen.expanded(allergies)))
     }
 
     // MARK: Diet and allergy check
 
-    static let allergenWords: [FoodAllergen: [String]] = [
-        .milk: ["milk", "paneer", "curd", "yogurt", "yoghurt", "dahi", "ghee", "butter", "cream", "cheese", "khoa", "khoya",
-                "buttermilk", "raita", "malai", "whey", "lassi"],
-        .egg: ["egg", "eggs", "mayonnaise"],
-        .fish: ["fish", "salmon", "tuna", "sardine", "mackerel", "pomfret", "anchovy", "cod", "tilapia", "rohu", "basa"],
-        .shellfish: ["prawn", "prawns", "shrimp", "crab", "lobster", "mussel", "clam", "oyster", "squid", "scallop"],
-        .treeNut: ["almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "pistachio", "pistachios", "hazelnut", "pecan", "badam", "kaju"],
-        .peanut: ["peanut", "peanuts", "groundnut", "groundnuts"],
-        .wheat: ["wheat", "atta", "maida", "semolina", "rava", "sooji", "suji", "bread", "pasta", "noodles", "roti", "chapati",
-                 "couscous", "barley", "seitan", "flour", "dalia"],
-        .soy: ["soy", "soya", "tofu", "edamame", "tempeh", "miso"],
-        .sesame: ["sesame", "til", "tahini", "gingelly"],
-    ]
-    static let meatWords = ["chicken", "mutton", "lamb", "goat", "beef", "pork", "bacon", "ham", "turkey", "keema", "sausage", "duck"]
-
-    /// Why a recipe doesn't fit the person, in one sentence, or nil. Matches ingredient names at
-    /// word starts ("eggplant" is not egg, "rice flour" is flagged for wheat only by "flour"
-    /// when no "rice", "gram", "chickpea", "ragi" or "millet" comes with it).
+    /// Why a recipe doesn't fit the diet and allergies, in one sentence, or nil. See `RecipeGuard`.
     public static func conflict(_ recipe: RecipeDraft, diet: NutritionDiet, allergies: Set<FoodAllergen>) -> String? {
-        for item in recipe.ingredients {
-            let words = Set(item.name.lowercased().split { !$0.isLetter }.map(String.init))
-            for allergen in allergies.sorted() {
-                guard let list = allergenWords[allergen] else { continue }
-                var hits = list.filter(words.contains)
-                if allergen == .wheat, hits == ["flour"], !words.isDisjoint(with: ["rice", "gram", "chickpea", "besan", "ragi", "millet", "corn", "almond", "coconut"]) {
-                    hits = []
-                }
-                if allergen == .milk, !hits.isEmpty, !words.isDisjoint(with: ["coconut", "oat", "soy", "almond", "peanut", "cocoa"]) {
-                    hits = hits.filter { $0 != "milk" && $0 != "butter" && $0 != "cream" && $0 != "yogurt" && $0 != "curd" }
-                }
-                if !hits.isEmpty { return "Contains \(allergen.title.lowercased()), in your allergies." }
-            }
-            let meat = !words.isDisjoint(with: meatWords)
-            let fish = !words.isDisjoint(with: allergenWords[.fish]! + allergenWords[.shellfish]!)
-            let egg = !words.isDisjoint(with: allergenWords[.egg]!)
-            let dairy = !words.isDisjoint(with: allergenWords[.milk]!)
-                && words.isDisjoint(with: ["coconut", "oat", "soy", "almond", "peanut", "cocoa"])
-            switch diet {
-            case .nonVegetarian: break
-            case .eggetarian where meat || fish: return "Has meat or fish, outside your diet."
-            case .vegetarian where meat || fish || egg: return "Has meat, fish or egg, outside your diet."
-            case .vegan where meat || fish || egg || dairy: return "Has an animal product, outside your diet."
-            default: break
-            }
-        }
-        return nil
+        RecipeGuard.check(recipe, rules: RecipeHardRules(diet: diet, allergies: FoodAllergen.expanded(allergies)))
     }
 
     // MARK: Images

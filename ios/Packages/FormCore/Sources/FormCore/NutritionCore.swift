@@ -70,9 +70,13 @@ public enum NutritionRules {
     public static let foodSafetySource = "USDA FSIS, Leftovers and Food Safety; Safe Minimum Internal Temperature Chart"
 }
 
-/// The nine major allergens tracked by FORM (US FALCPA list plus sesame, FASTER Act 2021).
+/// The nine major allergens tracked by FORM (US FALCPA list plus sesame, FASTER Act 2021), then
+/// the rest of the EU and UK 14 (mustard, celery, lupin, molluscs, sulphites) and lactose
+/// intolerance. Catalog foods are tagged with the first nine only, so `from(profileLabels:)`
+/// adds milk whenever lactose is listed.
 public enum FoodAllergen: String, Codable, Sendable, CaseIterable, Hashable, Comparable {
     case milk, egg, fish, shellfish, treeNut, peanut, wheat, soy, sesame
+    case mustard, celery, lupin, mollusc, sulphite, lactose
 
     public var title: String {
         switch self {
@@ -85,6 +89,12 @@ public enum FoodAllergen: String, Codable, Sendable, CaseIterable, Hashable, Com
         case .wheat: "Wheat or gluten"
         case .soy: "Soy"
         case .sesame: "Sesame"
+        case .mustard: "Mustard"
+        case .celery: "Celery"
+        case .lupin: "Lupin"
+        case .mollusc: "Molluscs"
+        case .sulphite: "Sulphites"
+        case .lactose: "Lactose"
         }
     }
 
@@ -92,19 +102,31 @@ public enum FoodAllergen: String, Codable, Sendable, CaseIterable, Hashable, Com
     public init?(profileLabel: String) {
         let s = profileLabel.lowercased()
         if s.contains("shellfish") || s.contains("shrimp") || s.contains("prawn") { self = .shellfish }
+        else if s.contains("mollusc") || s.contains("mollusk") { self = .mollusc }
         else if s.contains("peanut") || s.contains("groundnut") { self = .peanut }
         else if s.contains("tree") || s.contains("almond") || s.contains("cashew") { self = .treeNut }
-        else if s.contains("milk") || s.contains("dairy") || s.contains("lactose") { self = .milk }
+        else if s.contains("lactose") { self = .lactose }
+        else if s.contains("milk") || s.contains("dairy") { self = .milk }
         else if s.contains("egg") { self = .egg }
         else if s.contains("wheat") || s.contains("gluten") { self = .wheat }
         else if s.contains("soy") { self = .soy }
         else if s.contains("fish") { self = .fish }
         else if s.contains("sesame") { self = .sesame }
+        else if s.contains("mustard") { self = .mustard }
+        else if s.contains("celery") || s.contains("celeriac") { self = .celery }
+        else if s.contains("lupin") { self = .lupin }
+        else if s.contains("sulphite") || s.contains("sulfite") { self = .sulphite }
         else { return nil }
     }
 
+    /// The allergens to check food against: lactose also rules out milk, since catalog foods
+    /// carry only the milk tag.
     public static func from(profileLabels: [String]) -> Set<FoodAllergen> {
-        Set(profileLabels.compactMap(FoodAllergen.init(profileLabel:)))
+        expanded(Set(profileLabels.compactMap(FoodAllergen.init(profileLabel:))))
+    }
+
+    public static func expanded(_ allergens: Set<FoodAllergen>) -> Set<FoodAllergen> {
+        allergens.contains(.lactose) ? allergens.union([.milk]) : allergens
     }
 
     public static func < (lhs: FoodAllergen, rhs: FoodAllergen) -> Bool {
@@ -118,14 +140,17 @@ public enum FoodKind: String, Codable, Sendable, CaseIterable, Hashable {
 }
 
 /// Mirrors `Profile.Diet` raw values so the app can map with `NutritionDiet(rawValue:)`.
+/// Jain is vegetarian without root vegetables, mushrooms or honey; `RecipeGuard` checks those
+/// by ingredient name, since food kinds can't tell an onion from a tomato.
 public enum NutritionDiet: String, Codable, Sendable, CaseIterable, Hashable {
-    case nonVegetarian, eggetarian, vegetarian, vegan
+    case nonVegetarian, eggetarian, vegetarian, vegan, pescatarian, jain
 
     public func allows(_ kind: FoodKind) -> Bool {
         switch self {
         case .nonVegetarian: true
+        case .pescatarian: kind != .meat
         case .eggetarian: kind != .meat && kind != .fish
-        case .vegetarian: kind == .dairy || kind == .plant
+        case .vegetarian, .jain: kind == .dairy || kind == .plant
         case .vegan: kind == .plant
         }
     }
@@ -133,9 +158,11 @@ public enum NutritionDiet: String, Codable, Sendable, CaseIterable, Hashable {
     public var title: String {
         switch self {
         case .nonVegetarian: "Non-vegetarian"
+        case .pescatarian: "Pescatarian"
         case .eggetarian: "Eggs, no meat"
         case .vegetarian: "Vegetarian"
         case .vegan: "Vegan"
+        case .jain: "Jain"
         }
     }
 

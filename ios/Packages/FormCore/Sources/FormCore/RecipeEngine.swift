@@ -167,33 +167,46 @@ public enum RecipeEngine {
     }
 
     public static func isAllowed(_ recipe: Recipe, diet: NutritionDiet, allergies: Set<FoodAllergen>,
-                                 catalog: FoodCatalog = .standard) -> Bool {
-        blockReason(recipe, diet: diet, allergies: allergies, catalog: catalog) == nil
+                                 catalog: FoodCatalog = .standard, rules: RecipeHardRules? = nil) -> Bool {
+        blockReason(recipe, diet: diet, allergies: allergies, catalog: catalog, rules: rules) == nil
     }
 
-    /// Why a recipe is not shown, in one plain sentence, or nil when it fits.
+    /// Why a recipe is not shown, in one plain sentence, or nil when it fits. `rules` adds the
+    /// person's recipe preferences (meats never, own allergy words, cuisines to avoid); a Jain
+    /// diet is always checked by ingredient name.
     public static func blockReason(_ recipe: Recipe, diet: NutritionDiet, allergies: Set<FoodAllergen>,
-                                   catalog: FoodCatalog = .standard) -> String? {
+                                   catalog: FoodCatalog = .standard, rules: RecipeHardRules? = nil) -> String? {
+        let named = rules ?? (diet == .jain ? RecipeHardRules(diet: diet, allergies: allergies) : nil)
         for item in recipe.ingredients {
             guard let food = catalog.food(item.foodID) else { return "Uses a food that is not in the catalog." }
             if !diet.allows(food.kind) { return "Contains \(food.name.lowercased()), outside your diet." }
             if let hit = food.allergens.intersection(allergies).sorted().first {
                 return "Contains \(hit.title.lowercased())."
             }
+            if let named, let reason = RecipeGuard.reason(for: food.name, rules: named) { return reason }
+        }
+        if let named, let cuisine = RecipeCuisine(label: recipe.cuisine), named.avoidCuisines.contains(cuisine) {
+            return "It's \(cuisine.title), a cuisine you avoid."
         }
         return nil
     }
 
-    /// Valid recipes that fit the diet and allergies, adapted with substitutions where possible.
-    /// Allergy changes take effect immediately because nothing is cached.
+    /// Valid recipes that fit the diet, allergies and hard rules, adapted with substitutions
+    /// where possible. Changes take effect immediately because nothing is cached.
     public static func library(_ recipes: [Recipe] = RecipeLibrary.all, diet: NutritionDiet, allergies: Set<FoodAllergen>,
-                               catalog: FoodCatalog = .standard, preferred: [FoodSubstitution] = []) -> [Recipe] {
+                               catalog: FoodCatalog = .standard, preferred: [FoodSubstitution] = [],
+                               rules: RecipeHardRules? = nil) -> [Recipe] {
         recipes.compactMap { recipe in
             guard let adapted = adapted(recipe, diet: diet, allergies: allergies, catalog: catalog, preferred: preferred),
-                  isAllowed(adapted, diet: diet, allergies: allergies, catalog: catalog),
+                  isAllowed(adapted, diet: diet, allergies: allergies, catalog: catalog, rules: rules),
                   evaluate(adapted, catalog: catalog).isValid else { return nil }
             return adapted
         }
+    }
+
+    /// True when a cuisine label ("South Indian home style") is one of the favourites.
+    public static func isFavourite(cuisine: String, in favourites: Set<RecipeCuisine>) -> Bool {
+        RecipeCuisine(label: cuisine).map(favourites.contains) ?? false
     }
 
     /// Estimated cost of the food eaten in one serving (not the checkout cost of whole packages).
