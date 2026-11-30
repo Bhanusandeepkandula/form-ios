@@ -21,9 +21,11 @@ enum WatchPalette {
     private static var theme: (canvas: UInt32, accent: UInt32) {
         switch WatchSnapshotCache.theme {
         case "daylight": (0x0E1630, 0x8AB4FF)
+        case "sun": (0x5C4300, 0xFFD23F)
         case "ember": (0xA8360B, 0xFFE1CF)
+        case "berry": (0x8E0B4D, 0xA6FFD9)
         case "jade": (0x0B7A50, 0xB8FFDC)
-        case "berry": (0x8E0B4D, 0xFFD3E8)
+        case "lagoon": (0x0A4D53, 0xFFB59A)
         case "midnight": (0x000000, 0xEEFF3A)
         default: (0x2419D6, 0xEEFF3A)
         }

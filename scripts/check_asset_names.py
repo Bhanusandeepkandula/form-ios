@@ -35,7 +35,7 @@ def referenced():
 
 
 def dynamic_names():
-    """Names built from code: FoodArtCategory raw values, ThemeID preview images, water vessels."""
+    """Names built from code: FoodArtCategory raw values, app icon sets, water vessels."""
     out = {}
     core = open(os.path.join(ROOT, "ios/Packages/FormCore/Sources/FormCore/NutritionInsights.swift"), encoding="utf-8").read()
     enum = core[core.index("public enum FoodArtCategory"):]
@@ -45,19 +45,29 @@ def dynamic_names():
             part = part.strip()
             raw = re.search(r'"(.+)"', part)
             out["Food/" + (raw.group(1) if raw else part)] = "FoodArtCategory"
-    for theme in ("Cobalt", "Daylight", "Ember", "Jade", "Berry", "Midnight"):
-        out["IconPreview/" + theme] = "ThemeID.previewImageName"
-        if theme != "Cobalt":
-            out["AppIcon-" + theme] = "ThemeID.alternateIconName"
+    # App icons: every AppIconChoice id is an appiconset (its preview is a literal, checked above).
+    icons = open(os.path.join(ROOT, "ios/FORM/DesignSystem/AppIconCatalog.swift"), encoding="utf-8").read()
+    for name in re.findall(r'\.init\("(AppIcon[A-Za-z\-]*)"', icons):
+        out[name] = "AppIconChoice.all"
     for vessel in ("cup", "glass", "bottle", "flask"):
         out["Logging/water-" + vessel] = "WaterVessel.imageName"
     out["AppIcon"] = "project.yml"
     return out
 
 
+def unlisted_icons(names):
+    """Alternate icons that project.yml does not list, so setAlternateIconName would fail."""
+    yml = open(os.path.join(ROOT, "ios/project.yml"), encoding="utf-8").read()
+    listed = set(re.search(r'ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "([^"]*)"', yml).group(1).split())
+    return sorted(n for n in names if n.startswith("AppIcon-") and n not in listed)
+
+
 def main():
     have = catalog_names()
-    missing = {n: w for n, w in {**referenced(), **dynamic_names()}.items() if n not in have}
+    dynamic = dynamic_names()
+    missing = {n: w for n, w in {**referenced(), **dynamic}.items() if n not in have}
+    for name in unlisted_icons(dynamic):
+        missing[name + " in project.yml ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES"] = "AppIconChoice.all"
     for name, where in sorted(missing.items()):
         print(f"missing asset {name} (used in {where})")
     print(f"{len(have)} catalog entries checked, {len(missing)} missing")

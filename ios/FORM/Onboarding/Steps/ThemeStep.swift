@@ -1,104 +1,79 @@
 import SwiftUI
 
-/// Theme and app icon. The choice is applied when onboarding finishes.
+/// Theme (and, on this first run only, the matching Classic app icon). Applied when onboarding finishes.
 struct ThemeStep: View {
     @Bindable var store: OnboardingStore
 
     var body: some View {
         OnboardingScaffold(store: store, scene: "onboard-theme", title: "Pick your colour",
-                           subtitle: "The app icon changes to match. Switch any time in You.") {
+                           subtitle: "Change the colours or the app icon any time in You.") {
             VStack(spacing: Space.l) {
                 ThemeCanvasPreview(theme: store.theme)
-                ThemeIconPicker(selection: $store.theme)
+                ThemeSwatchPicker(selection: $store.theme)
             }
         }
     }
 }
 
-/// Six themes with their app icon previews. Shared by onboarding and the You appearance sheet.
-struct ThemeIconPicker: View {
+/// Theme swatches: each tile is the theme's canvas gradient with its accent dot, and the name.
+/// Shared by onboarding (on the canvas) and You > Appearance (in a panel). Never shows icons.
+struct ThemeSwatchPicker: View {
     @Environment(\.surfaceTone) private var tone
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var selection: ThemeID
 
     var body: some View {
-        VStack(spacing: Space.m) {
-            LogoPicker()
-            grid
-        }
-    }
-
-    private var grid: some View {
-        let _ = ThemeStore.shared.logoRevision
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: Space.s)], spacing: Space.m) {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Space.s),
+                            count: typeSize.isAccessibilitySize ? 2 : (typeSize > .large ? 3 : 4))
+        LazyVGrid(columns: columns, spacing: Space.m) {
             ForEach(ThemeID.allCases) { theme in
-                let isSelected = theme == selection
-                Button {
-                    Haptics.selection()
-                    selection = theme
-                } label: {
-                    VStack(spacing: Space.xs) {
-                        Image(theme.previewImageName)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 68, height: 68)
-                            .clipShape(RoundedRectangle(cornerRadius: Radius.well, style: .continuous))
-                            .padding(Space.xxs)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
-                                    .strokeBorder(isSelected ? tone.accent : .clear, lineWidth: 3)
-                            }
-                        Text(theme.displayName)
-                            .textStyle(.subheadline)
-                            .foregroundStyle(isSelected ? tone.ink : tone.ink2)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: Size.minTouch)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(theme.displayName)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityIdentifier("theme.\(theme.rawValue)")
+                swatch(theme, isSelected: theme == selection)
             }
         }
     }
-}
 
-/// Which sticker the app icon carries (Strength or Small steps). The theme sets its colour.
-private struct LogoPicker: View {
-    @Environment(\.surfaceTone) private var tone
-
-    var body: some View {
-        let current = AppLogo.current
-        let _ = ThemeStore.shared.logoRevision
-        HStack(spacing: Space.s) {
-            ForEach(AppLogo.allCases) { logo in
-                let isSelected = logo == current
-                Button {
-                    Haptics.selection()
-                    Task { await ThemeStore.shared.selectLogo(logo) }
-                } label: {
-                    HStack(spacing: Space.xs) {
-                        Image(ThemeStore.shared.theme.previewImageName(logo: logo))
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 40, height: 40)
-                            .clipShape(RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
-                        Text(logo.title)
-                            .textStyle(.subheadline)
-                            .foregroundStyle(isSelected ? tone.ink : tone.ink2)
+    private func swatch(_ theme: ThemeID, isSelected: Bool) -> some View {
+        let colors = theme.colors
+        let shape = RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
+        return Button {
+            Haptics.selection()
+            selection = theme
+        } label: {
+            VStack(spacing: Space.xs) {
+                shape
+                    .fill(LinearGradient(colors: [colors.canvas, colors.canvasEnd], startPoint: .top, endPoint: .bottom))
+                    .overlay(alignment: .bottomTrailing) {
+                        Capsule().fill(colors.accent).frame(width: 22, height: 10).padding(Space.xs)
                     }
-                    .padding(Space.xs)
-                    .frame(maxWidth: .infinity, minHeight: Size.minTouch)
-                    .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
-                        .strokeBorder(isSelected ? tone.accent : tone.hairline, lineWidth: isSelected ? 2.5 : 1))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(logo.title) icon")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityIdentifier("logo.\(logo.rawValue)")
+                    .overlay { shape.strokeBorder(tone.hairline, lineWidth: 1) }
+                    .overlay(alignment: .topTrailing) {
+                        if isSelected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.body)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(tone.onAccent, tone.accent)
+                                .padding(Space.xxs)
+                        }
+                    }
+                    .frame(height: 56)
+                    .padding(Space.xxs)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Radius.well + Space.xxs, style: .continuous)
+                            .strokeBorder(isSelected ? tone.accent : .clear, lineWidth: 2.5)
+                    }
+                Text(theme.displayName)
+                    .textStyle(.subheadline)
+                    .foregroundStyle(isSelected ? tone.ink : tone.ink2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+            .frame(maxWidth: .infinity, minHeight: Size.minTouch)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(theme.displayName) theme")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("theme.\(theme.rawValue)")
     }
 }
 
@@ -132,7 +107,7 @@ struct ThemeCanvasPreview: View {
                 .fill(Palette.surface))
         }
         .frame(maxWidth: 280)
-        .background(colors.canvas)
+        .background(LinearGradient(colors: [colors.canvas, colors.canvasEnd], startPoint: .top, endPoint: .bottom))
         .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 1))
         .frame(maxWidth: .infinity)

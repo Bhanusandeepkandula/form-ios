@@ -1,7 +1,7 @@
 ---
 version: 4.0.0
 name: FORM
-description: "Saturated colour canvas, white sheets rising from the bottom, huge Space Grotesk numerals, tall capsule charts, round glass controls and flat pastel insight cards. Six colour themes, each with a matching app icon. Simple: three tabs, one tracker per page."
+description: "Saturated colour canvas, white sheets rising from the bottom, huge Space Grotesk numerals, tall capsule charts, round glass controls and flat pastel insight cards. Eight colour themes, and a separate app icon choice. Simple: three tabs, one tracker per page."
 lineage: "v1 copied GO Club wholesale. v2 went near-black and lime and read as generic. v3 brought back GO Club's colour energy with Apple type. v4 (owner's direction, 2026-11-29) adopts GO Club's design language (layout rhythm, Space Grotesk, white sheets on colour, capsule charts, pastel cards) while every name, mark, illustration and sentence stays FORM's own."
 platform: "iOS 18.0+ SwiftUI. Liquid Glass on iOS 26+ behind #available with flat fallbacks. Adaptive from compact iPhone to the foldable's inner display."
 ---
@@ -15,18 +15,26 @@ platform: "iOS 18.0+ SwiftUI. Liquid Glass on iOS 26+ behind #available with fla
 6. **Kind and brief.** Short warm copy, a little cheeky, never shaming. Sentence case, no eyebrows, no em dashes, no colons joining clauses.
 
 ## 2. Colour (`ThemeTokens.swift`, `Tokens.swift`)
-Six themes (`ThemeID`), persisted in the App Group (`form.theme`), each with an alternate app icon. Panels are shared; the canvas family changes. All pairs measured (WCAG 2.x).
+Eight themes (`ThemeID`), persisted in the App Group (`form.theme`). Panels are shared; the canvas family changes. The theme never changes the app icon (see App icons below). Every pair is measured on BOTH canvas stops (WCAG 2.x) with `scripts/measure_themes.py`.
 
-| Theme | Canvas light / dark | On canvas | Accent / on accent (light) | panelAccent light / dark | Night / night accent |
-|---|---|---|---|---|---|
-| Cobalt (default) | `#3124F6` / `#2419D6` | white | `#EEFF3A` / `#0B0A1F` | `#3124F6` / `#EEFF3A` | `#100C52` / `#C7B8FF` |
-| Daylight | `#EEF3FF` / `#0E1630` | ink / white | `#1A5FE0` / white | `#1A5FE0` / `#8AB4FF` | `#0E1630` / `#8AB4FF` |
-| Ember | `#FF5A1F` / `#A8360B` | ink / white | ink / white | `#C2410C` / `#FF8A5B` | `#2B0D04` / `#FF8A5B` |
-| Jade | `#16C47F` / `#0B7A50` | ink / white | ink / white | `#0B7A50` / `#5BE3A9` | `#03281A` / `#5BE3A9` |
-| Berry | `#C2106A` / `#8E0B4D` | white | `#FFD3E8` / ink | `#C2106A` / `#FF8EC0` | `#2E0619` / `#FF8EC0` |
-| Midnight | `#111114` / `#000000` | white | `#EEFF3A` / ink | `#3124F6` / `#EEFF3A` | `#000000` / `#C7B8FF` |
+| Theme | Canvas light / dark | Canvas end light / dark | On canvas | Accent light / dark (on accent) | panelAccent light / dark | Night / night accent |
+|---|---|---|---|---|---|---|
+| Cobalt (default) | `#3124F6` / `#2419D6` | `#2A16D2` / `#1D10B4` | white | `#EEFF3A` / same (ink) | `#3124F6` / `#EEFF3A` | `#100C52` / `#C7B8FF` |
+| Daylight | `#EEF3FF` / `#0E1630` | `#F8F4FF` / `#0A0F24` | ink / white | `#1A5FE0` (white) / `#8AB4FF` (ink) | `#1A5FE0` / `#8AB4FF` | `#0E1630` / `#8AB4FF` |
+| Sun (new) | `#FFD23F` / `#5C4300` | `#FFE070` / `#463200` | ink / white | `#3124F6` (white) / `#FFD23F` (ink) | `#3124F6` / `#FFD23F` | `#221A02` / `#FFD23F` |
+| Ember | `#FF5A1F` / `#A8360B` | `#FF4F3A` / `#8C2A06` | ink / white | ink (white) / `#FFE1CF` (ink) | `#C2410C` / `#FF8A5B` | `#2B0D04` / `#FF8A5B` |
+| Berry | `#C2106A` / `#8E0B4D` | `#A60D78` / `#760A52` | white | `#A6FFD9` mint / same (ink) | `#C2106A` / `#FF8EC0` | `#2E0619` / `#FF8EC0` |
+| Jade | `#16C47F` / `#0B7A50` | `#2DD3A0` / `#086245` | ink / white | ink (white) / `#B8FFDC` (ink) | `#0B7A50` / `#5BE3A9` | `#03281A` / `#5BE3A9` |
+| Lagoon (new) | `#0E6B73` / `#0A4D53` | `#0B5866` / `#073A44` | white | `#FFB59A` coral / same (ink) | `#0E6B73` / `#6FD8D2` | `#021E21` / `#6FD8D2` |
+| Midnight | `#111114` / `#000000` | `#15132A` / `#0A0918` | white | `#EEFF3A` / same (ink) | `#3124F6` / `#EEFF3A` | `#000000` / `#C7B8FF` |
 
-Secondary text and muted bars on a canvas are the on-canvas colour at the measured minimum opacity (secondary 4.5:1 / muted 3:1): Cobalt 0.72/0.52 (dark 0.64/0.47), Daylight 0.57/0.45 (0.46/0.34), Ember 0.75/0.55 (0.77/0.55), Jade 0.66/0.50 (0.88/0.61), Berry 0.85/0.63 (0.65/0.48), Midnight 0.45/0.33 (0.46/0.36), every night canvas 0.47/0.35. No fainter third tier on a canvas.
+Measured minimums over both stops, light / dark (text on canvas · accent on canvas · on-accent on accent · panelAccent on its panel): Cobalt 7.74 · 7.00 · 17.6 · 7.74 / 9.61 · 8.70 · 17.6 · 16.7; Daylight 17.5 · 5.03 · 5.59 · 5.59 / 17.9 · 8.55 · 9.33 · 8.62; Sun 13.5 · 5.36 · 7.74 · 7.74 / 9.30 · 6.44 · 13.5 · 12.5; Ember 5.97 · 5.97 · 19.5 · 5.18 / 6.57 · 5.29 · 15.7 · 7.75; Berry 5.87 · 5.01 · 16.6 · 5.87 / 9.11 · 7.78 · 16.6 · 8.48; Jade 8.57 · 8.57 · 19.5 · 5.37 / 5.37 · 4.69 · 17.1 · 11.2; Lagoon 6.23 · 3.66 · 11.4 · 6.23 / 9.55 · 5.61 · 11.4 · 10.7; Midnight 18.1 · 16.4 · 17.6 · 7.74 / 19.7 · 17.8 · 17.6 · 16.3. Attention on canvas is 4.5:1 or better and every data series 3:1 or better on both stops of every theme.
+
+**Canvas gradient** (`ThemeCanvasBackground`, `ThemeColors.canvasEnd`): canvas at the top, canvas end at the bottom, a soft linear shift. The end always moves away from the on-canvas text (deeper under white text, lighter under ink), so a pair that passes on the flat canvas passes on the whole gradient. Flat under Increase Contrast. Drawn by `ScreenScroll`; other canvases can adopt it.
+
+Secondary text and muted bars on a canvas are the on-canvas colour at the measured minimum opacity over both stops (secondary 4.5:1 / muted 3:1): Cobalt 0.72/0.52 (dark 0.64/0.47), Daylight 0.57/0.45 (0.46/0.34), Sun 0.60/0.46 (0.61/0.45), Ember 0.77/0.56 (0.77/0.55), Berry 0.85/0.63 (0.65/0.48), Jade 0.66/0.50 (0.88/0.61), Lagoon 0.80/0.55 (0.62/0.44), Midnight 0.46/0.34 (0.46/0.36), every night canvas 0.47/0.35. No fainter third tier on a canvas.
+
+**App icons** (You > Appearance > App icon, `AppIconChoice`, all free): a separate choice from the theme. Classic is the Strength and Small steps stickers on the six original theme colours; Gradients (Sunset, Aurora, Neon, Candy) and Subtle (Sand, Sky, Lilac, Graphite) put the same stickers on gradient fields. Generated by `scripts/make_app_icons.py`. Onboarding alone sets the Classic icon matching the first theme.
 
 **Panels**: `surface` white, `elevated #F1F1F8`, `hairline #E4E4EE`, `ink #0B0A1F`, `inkSecondary #5A5975`, `inkTertiary #6B6A86`, `attention #BF3F0A`, `success #0F7B4A`. Dark: Cobalt keeps navy (`#12102F` / `#1C1A44` / `#2A2850`), the others near-black (`#16161C` / `#222229` / `#2E2E36`).
 
@@ -34,7 +42,7 @@ Secondary text and muted bars on a canvas are the on-canvas colour at the measur
 
 **Surface tones.** Every component reads `\.surfaceTone` (`.canvas`, `.panel`, `.night`) and picks `ink ink2 ink3 accent onAccent track hairline muted attention unselected background` itself, so a chart works on the canvas, the Sleep night canvas and a white sheet.
 
-**Gradients** (canvas only, never under body text on panels): streak glow (accent 55 % from the top, warm `#FF6A2B` 45 % from bottom-left), Sleep dusk (night canvas, 12 % lighter at the top), app icons. Pastel cards stay flat.
+**Gradients** (canvas only, never under body text on panels): the canvas gradient above, streak glow (accent 55 % from the top, warm `#FF6A2B` 45 % from bottom-left), Sleep dusk (night canvas, 12 % lighter at the top), app icons. Pastel cards stay flat.
 
 ## 3. Typography: Space Grotesk
 Bundled static TTFs (OFL): `SpaceGrotesk-Regular`, `-Medium`, `-SemiBold`, `-Bold`, registered in the app and the widget extension. Every role is `Font.custom(name, size:, relativeTo:)`, so Dynamic Type scales it.

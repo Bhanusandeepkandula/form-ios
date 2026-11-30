@@ -43,7 +43,7 @@ struct OnboardingRootView: View {
     private func finish() {
         store.draft.startDate = .now
         let theme = store.theme
-        Task { await ThemeStore.shared.select(theme) }
+        Task { await ThemeStore.shared.select(theme, matchingIcon: true) }
         onFinish(store.draft, isDemo)
     }
 }

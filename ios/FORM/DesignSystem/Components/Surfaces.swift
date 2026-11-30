@@ -25,7 +25,7 @@ struct ScreenScroll<Summary: View, Content: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .funFactFooter(funFact)
         .tone(.canvas)
-        .background(Palette.canvas)
+        .background { ThemeCanvasBackground() }
     }
 }
 

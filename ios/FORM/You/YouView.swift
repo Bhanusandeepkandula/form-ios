@@ -133,10 +133,15 @@ struct YouView: View {
     private var settings: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
             GroupedPanel("Appearance") {
-                ThemeIconPicker(selection: Binding(get: { ThemeStore.shared.theme },
-                                                   set: { theme in Task { await ThemeStore.shared.select(theme) } }))
-                    .padding(.vertical, Space.m)
-                    .accessibilityIdentifier("you.theme")
+                VStack(alignment: .leading, spacing: Space.s) {
+                    Text("Theme").textStyle(.body).foregroundStyle(Palette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    ThemeSwatchPicker(selection: Binding(get: { ThemeStore.shared.theme },
+                                                         set: { theme in Task { await ThemeStore.shared.select(theme) } }))
+                }
+                .padding(.vertical, Space.m)
+                .accessibilityIdentifier("you.theme")
+                AppIconLinkRow()
             }
 
             GroupedPanel("Settings") {

@@ -8,7 +8,7 @@ import UIKit
 // Every pair below was measured for WCAG contrast; keep the values and the minimum opacities.
 
 enum ThemeID: String, CaseIterable, Codable, Sendable, Identifiable {
-    case cobalt, daylight, ember, jade, berry, midnight
+    case cobalt, daylight, sun, ember, berry, jade, lagoon, midnight
 
     var id: String { rawValue }
 
@@ -19,27 +19,13 @@ enum ThemeID: String, CaseIterable, Codable, Sendable, Identifiable {
         switch self {
         case .cobalt: "Cobalt"
         case .daylight: "Daylight"
+        case .sun: "Sun"
         case .ember: "Ember"
-        case .jade: "Jade"
         case .berry: "Berry"
+        case .jade: "Jade"
+        case .lagoon: "Lagoon"
         case .midnight: "Midnight"
         }
-    }
-
-    /// nil means the primary icon (Cobalt, Strength).
-    var alternateIconName: String? { alternateIconName(logo: .current) }
-
-    func alternateIconName(logo: AppLogo) -> String? {
-        switch logo {
-        case .strength: self == .cobalt ? nil : "AppIcon-\(displayName)"
-        case .habits: "AppIcon-Habits-\(displayName)"
-        }
-    }
-
-    var previewImageName: String { previewImageName(logo: .current) }
-
-    func previewImageName(logo: AppLogo) -> String {
-        logo == .strength ? "IconPreview/\(displayName)" : "IconPreview/Habits-\(displayName)"
     }
 
     /// The persisted theme (App Group defaults, so widgets follow the app).
@@ -55,6 +41,9 @@ enum ThemeID: String, CaseIterable, Codable, Sendable, Identifiable {
 struct ThemeColors: Sendable {
     // Canvas: the saturated theme screen.
     let canvas: Color
+    /// The bottom stop of the canvas's soft top-to-bottom gradient (`ThemeCanvasBackground`).
+    /// Always shifted away from the on-canvas text, so every canvas pair holds on both stops.
+    let canvasEnd: Color
     let onCanvas: Color
     /// Secondary (and tertiary) text on the canvas, at the measured 4.5:1 minimum opacity.
     let onCanvas2: Color
@@ -97,6 +86,7 @@ extension ThemeID {
         let darkPanel: (UInt32, UInt32, UInt32) = self == .cobalt ? (0x12102F, 0x1C1A44, 0x2A2850) : (0x16161C, 0x222229, 0x2E2E36)
         return ThemeColors(
             canvas: Color(light: s.canvas.0, dark: s.canvas.1),
+            canvasEnd: Color(light: s.canvasEnd.0, dark: s.canvasEnd.1),
             onCanvas: Color(light: s.onCanvasLight, dark: white),
             onCanvas2: Color(light: s.onCanvasLight, lightAlpha: s.secondary.0, dark: white, darkAlpha: s.secondary.1),
             track: Color(light: s.onCanvasLight, lightAlpha: s.track.0, dark: white, darkAlpha: s.track.1),
@@ -122,6 +112,7 @@ extension ThemeID {
 
     private struct Spec {
         var canvas: (UInt32, UInt32)
+        var canvasEnd: (UInt32, UInt32)
         var onCanvasLight: UInt32
         var secondary: (CGFloat, CGFloat)
         var track: (CGFloat, CGFloat)
@@ -140,32 +131,42 @@ extension ThemeID {
         let brightSeries: (UInt32, UInt32, UInt32) = (0xFF9A62, 0x7DE3FF, 0xC7B8FF)
         switch self {
         case .cobalt:
-            return Spec(canvas: (0x3124F6, 0x2419D6), onCanvasLight: white, secondary: (0.72, 0.64), track: (0.52, 0.47),
+            return Spec(canvas: (0x3124F6, 0x2419D6), canvasEnd: (0x2A16D2, 0x1D10B4), onCanvasLight: white, secondary: (0.72, 0.64), track: (0.52, 0.47),
                         accent: (0xEEFF3A, 0xEEFF3A), onAccent: (ink, ink), panelAccent: (0x3124F6, 0xEEFF3A),
                         attention: (0xFFC4A3, 0xFFC4A3), night: 0x100C52, nightAccent: 0xC7B8FF,
                         series: (brightSeries, brightSeries))
         case .daylight:
-            return Spec(canvas: (0xEEF3FF, 0x0E1630), onCanvasLight: ink, secondary: (0.57, 0.46), track: (0.45, 0.34),
+            return Spec(canvas: (0xEEF3FF, 0x0E1630), canvasEnd: (0xF8F4FF, 0x0A0F24), onCanvasLight: ink, secondary: (0.57, 0.46), track: (0.45, 0.34),
                         accent: (0x1A5FE0, 0x8AB4FF), onAccent: (white, ink), panelAccent: (0x1A5FE0, 0x8AB4FF),
                         attention: (0xBF3F0A, 0xFFC4A3), night: 0x0E1630, nightAccent: 0x8AB4FF,
                         series: ((0xC2410C, 0x0B7A50, 0x5B21B6), brightSeries))
+        case .sun:
+            return Spec(canvas: (0xFFD23F, 0x5C4300), canvasEnd: (0xFFE070, 0x463200), onCanvasLight: ink, secondary: (0.60, 0.61), track: (0.46, 0.45),
+                        accent: (0x3124F6, 0xFFD23F), onAccent: (white, ink), panelAccent: (0x3124F6, 0xFFD23F),
+                        attention: (ink, 0xFFE1CF), night: 0x221A02, nightAccent: 0xFFD23F,
+                        series: ((0xC2410C, 0x0B7A50, 0x5B21B6), brightSeries))
         case .ember:
-            return Spec(canvas: (0xFF5A1F, 0xA8360B), onCanvasLight: ink, secondary: (0.75, 0.77), track: (0.55, 0.55),
+            return Spec(canvas: (0xFF5A1F, 0xA8360B), canvasEnd: (0xFF4F3A, 0x8C2A06), onCanvasLight: ink, secondary: (0.77, 0.77), track: (0.56, 0.55),
                         accent: (ink, 0xFFE1CF), onAccent: (white, ink), panelAccent: (0xC2410C, 0xFF8A5B),
                         attention: (ink, 0xFFE1CF), night: 0x2B0D04, nightAccent: 0xFF8A5B,
                         series: ((white, 0x5A1A00, 0x2E0619), brightSeries))
         case .jade:
-            return Spec(canvas: (0x16C47F, 0x0B7A50), onCanvasLight: ink, secondary: (0.66, 0.88), track: (0.50, 0.61),
+            return Spec(canvas: (0x16C47F, 0x0B7A50), canvasEnd: (0x2DD3A0, 0x086245), onCanvasLight: ink, secondary: (0.66, 0.88), track: (0.50, 0.61),
                         accent: (ink, 0xB8FFDC), onAccent: (white, ink), panelAccent: (0x0B7A50, 0x5BE3A9),
                         attention: (ink, 0xFFFFFF), night: 0x03281A, nightAccent: 0x5BE3A9,
                         series: ((0x5A1A00, 0x03281A, 0x5B21B6), (0xFFE08A, 0x7DE3FF, 0xC7B8FF)))
         case .berry:
-            return Spec(canvas: (0xC2106A, 0x8E0B4D), onCanvasLight: white, secondary: (0.85, 0.65), track: (0.63, 0.48),
-                        accent: (0xFFD3E8, 0xFFD3E8), onAccent: (ink, ink), panelAccent: (0xC2106A, 0xFF8EC0),
+            return Spec(canvas: (0xC2106A, 0x8E0B4D), canvasEnd: (0xA60D78, 0x760A52), onCanvasLight: white, secondary: (0.85, 0.65), track: (0.63, 0.48),
+                        accent: (0xA6FFD9, 0xA6FFD9), onAccent: (ink, ink), panelAccent: (0xC2106A, 0xFF8EC0),
                         attention: (0xFFE08A, 0xFFC4A3), night: 0x2E0619, nightAccent: 0xFF8EC0,
                         series: ((0xFFC4A3, 0x7DE3FF, 0xFFE08A), (0xFFC4A3, 0x7DE3FF, 0xFFE08A)))
+        case .lagoon:
+            return Spec(canvas: (0x0E6B73, 0x0A4D53), canvasEnd: (0x0B5866, 0x073A44), onCanvasLight: white, secondary: (0.80, 0.62), track: (0.55, 0.44),
+                        accent: (0xFFB59A, 0xFFB59A), onAccent: (ink, ink), panelAccent: (0x0E6B73, 0x6FD8D2),
+                        attention: (0xFFE08A, 0xFFE08A), night: 0x021E21, nightAccent: 0x6FD8D2,
+                        series: ((0xFFE08A, 0x7DE3FF, 0xC7B8FF), (0xFFE08A, 0x7DE3FF, 0xC7B8FF)))
         case .midnight:
-            return Spec(canvas: (0x111114, 0x000000), onCanvasLight: white, secondary: (0.45, 0.46), track: (0.33, 0.36),
+            return Spec(canvas: (0x111114, 0x000000), canvasEnd: (0x15132A, 0x0A0918), onCanvasLight: white, secondary: (0.46, 0.46), track: (0.34, 0.36),
                         accent: (0xEEFF3A, 0xEEFF3A), onAccent: (ink, ink), panelAccent: (0x3124F6, 0xEEFF3A),
                         attention: (0xFFC4A3, 0xFFC4A3), night: 0x000000, nightAccent: 0xC7B8FF,
                         series: (brightSeries, brightSeries))
@@ -219,7 +220,8 @@ extension Color {
     init(hex: UInt32) { self.init(light: hex, dark: hex) }
 }
 
-/// Which sticker the app icon shows; the theme picks its background colour.
+/// The two stickers the app icons carry (`AppIconChoice`). The "form.logo" setting from the
+/// old sticker picker is only read by onboarding, to match a first Classic icon to the first theme.
 enum AppLogo: String, CaseIterable, Identifiable, Sendable {
     case strength, habits
     var id: String { rawValue }
