@@ -16,6 +16,8 @@ struct FoodTrackerPage: View {
     @State private var store = NutritionStore()
     @State private var period: TrackerPeriod = .day
     @State private var sheet: NutritionSheet?
+    /// The meal being edited from its ••• menu.
+    @State private var editing: MealLog?
     @State private var showsTrends = false
     @State private var prepDays: [NutritionPrepDay] = []
     @State private var weekSpendUSD: Double?
@@ -49,6 +51,9 @@ struct FoodTrackerPage: View {
             insightCards(now: now)
             mealsList(today)
             links(today)
+        }
+        .sheet(item: $editing, onDismiss: { Task { await refreshWeek() } }) { meal in
+            MealEditSheet(meal: meal, entry: entry(for: meal)).formSheetStyle()
         }
         .sheet(item: $sheet, onDismiss: { Task { await refreshWeek() } }) { which in
             sheetContent(which).environment(store)
@@ -223,11 +228,17 @@ struct FoodTrackerPage: View {
         } else {
             GroupedPanel("Today's meals") {
                 ForEach(today) { meal in
-                    FoodMealRow(meal: meal, open: { sheet = .log(plannedID: meal.id) }, delete: { delete(meal) })
+                    FoodMealRow(meal: meal, open: { sheet = .log(plannedID: meal.id) }, edit: { editing = meal },
+                                delete: { delete(meal) })
                 }
             }
             .accessibilityIdentifier("nutrition.today")
         }
+    }
+
+    private func entry(for meal: MealLog) -> FoodLogEntry? {
+        let id = meal.id
+        return entries.first { $0.mealLogID == id }
     }
 
     private func delete(_ meal: MealLog) {
@@ -305,6 +316,7 @@ struct FoodMealRow: View {
     @Environment(\.surfaceTone) private var tone
     let meal: MealLog
     let open: @MainActor () -> Void
+    let edit: @MainActor () -> Void
     let delete: @MainActor () -> Void
     @State private var confirmDelete = false
 
@@ -318,6 +330,12 @@ struct FoodMealRow: View {
             content
             // Delete in plain sight, for eaten and planned meals alike (long-press still works).
             Menu {
+                if !isPlanned {
+                    Button("Edit", systemImage: "pencil") {
+                        Haptics.tap()
+                        edit()
+                    }
+                }
                 Button(isPlanned ? "Remove from today" : "Delete", systemImage: "trash", role: .destructive) {
                     Haptics.tap()
                     confirmDelete = true
