@@ -330,7 +330,7 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
             PullRefreshIndicator(tracker: tracker, progress: min(pull / Self.refreshPoint, 1), refreshing: refreshing)
                 .tone(tracker.tone)
                 .offset(y: max(pull, refreshing ? Self.refreshPoint : 0) * 0.5 - 22)
-                .opacity(pull > 4 || refreshing ? 1 : 0)
+                .opacity((pull > 4 && dragging) || refreshing ? 1 : 0)
                 .animation(.interpolatingSpring(mass: 1, stiffness: 260, damping: 20), value: refreshing)
                 .allowsHitTesting(false)
         }
