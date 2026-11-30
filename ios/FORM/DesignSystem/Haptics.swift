@@ -50,7 +50,15 @@ enum Haptics {
 /// Phones without Core Haptics (or with system haptics off) stay silent.
 @MainActor
 final class TensionHaptic {
-    private var engine: CHHapticEngine?
+    /// One engine for the whole app: every tracker page, Today and each sheet has its own
+    /// TensionHaptic, and a CHHapticEngine is costly to create and keeps running (auto shutdown
+    /// is off), so they share it instead of each starting their own.
+    private static var sharedEngine: CHHapticEngine?
+    private static let supportsHaptics = CHHapticEngine.capabilitiesForHardware().supportsHaptics
+    private var engine: CHHapticEngine? {
+        get { Self.sharedEngine }
+        set { Self.sharedEngine = newValue }
+    }
     private var player: CHHapticAdvancedPatternPlayer?
     /// Kept until the click has played: an unretained player can be released before it fires.
     private var clickPlayer: CHHapticPatternPlayer?
@@ -155,7 +163,7 @@ final class TensionHaptic {
     }
 
     private func prepareEngine() throws {
-        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { throw CocoaError(.featureUnsupported) }
+        guard Self.supportsHaptics else { throw CocoaError(.featureUnsupported) }
         if engine == nil {
             let e = try CHHapticEngine()
             // Stay up between the rumble and the click; iOS stops it when the app goes away.
@@ -166,7 +174,7 @@ final class TensionHaptic {
     }
 
     private func start() {
-        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
+        guard Self.supportsHaptics else { return }
         do {
             if engine == nil {
                 let e = try CHHapticEngine()

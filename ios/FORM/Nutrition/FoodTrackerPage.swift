@@ -11,7 +11,10 @@ struct FoodTrackerPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
     @Query(sort: \MealLog.slot) private var allMeals: [MealLog]
-    @Query(sort: \FoodLogEntry.createdAt, order: .reverse) private var entries: [FoodLogEntry]
+    /// Only the entries this page uses (today's, and the one behind each of today's meals), not
+    /// every entry ever logged. From yesterday's start, so a page left open past midnight still
+    /// holds the new day.
+    @Query private var entries: [FoodLogEntry]
     @Query private var pantryItems: [PantryItem]
     @State private var store = NutritionStore()
     @State private var period: TrackerPeriod = .day
@@ -21,6 +24,13 @@ struct FoodTrackerPage: View {
     @State private var showsTrends = false
     @State private var prepDays: [NutritionPrepDay] = []
     @State private var weekSpendUSD: Double?
+
+    init() {
+        let cal = Calendar.current
+        let from = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: .now)) ?? .distantPast
+        _entries = Query(filter: #Predicate<FoodLogEntry> { $0.day >= from },
+                         sort: \FoodLogEntry.createdAt, order: .reverse)
+    }
 
     private var calendar: Calendar { .current }
     private var meals: [MealLog] { allMeals.filter { $0.isDemo == model.isDemo } }

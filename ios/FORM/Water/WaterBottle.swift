@@ -19,6 +19,7 @@ enum WaterTint {
 /// along it. Reduce Motion: a flat, still surface and a fade instead of the spring.
 struct WaterBottle: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     var style: WaterBottleStyle = .squareBottle
     let fraction: Double
     var tilt: WaterTilt? = nil
@@ -36,7 +37,7 @@ struct WaterBottle: View {
 
     var body: some View {
         ZStack {
-            WaterBody(span: style.span, level: shown, tilt: reduceMotion ? nil : tilt, moving: !reduceMotion)
+            WaterBody(span: style.span, level: shown, tilt: reduceMotion ? nil : tilt, moving: !reduceMotion && scenePhase == .active && !LowPowerMode.shared.isOn)
                 .mask { Image(style.maskImage).resizable().scaledToFit() }
             Image(style.glassImage).resizable().scaledToFit()
         }

@@ -59,15 +59,7 @@ struct TodayView: View {
             // The title and dots stay put above the changing page: only the dots slide and the
             // name cross-fades. They scroll away with the page's own scroll.
             .overlay(alignment: .top) {
-                TrackerTopBar(tracker: tracker, period: selection.headerPeriod, onTrends: selection.headerTrends, fixed: true)
-                    .padding(.horizontal, Space.gutter)
-                    .tone(tracker.tone)
-                    .animation(reduceMotion ? nil : Self.change, value: tracker)
-                    .frame(minHeight: Size.glassControl)
-                    .padding(.top, outer.safeAreaInsets.top + Space.xs)
-                    .offset(y: -selection.headerOffset)
-                    .opacity(selection.headerOffset > Size.glassControl ? 0 : 1)
-                    .animation(.easeOut(duration: 0.15), value: selection.headerOffset > Size.glassControl)
+                TodayFixedHeader(tracker: tracker, topInset: outer.safeAreaInsets.top, change: reduceMotion ? nil : Self.change)
             }
             // The page fills the whole screen (status bar included) on its own canvas.
             .ignoresSafeArea(edges: [.top, .bottom])
@@ -133,6 +125,13 @@ struct TodayView: View {
                     let t = value.translation
                     dragIsSwipe = abs(t.width) > abs(t.height) * 1.2 && !selection.swipeLocked
                     if dragIsSwipe { selection.isSwipingPages = true }
+                }
+                // A control that drags sideways took the touch after all: give the drag back.
+                if dragIsSwipe, selection.swipeLocked {
+                    dragIsSwipe = false
+                    selection.isSwipingPages = false
+                    tension.stop()
+                    if dragOffset != 0 { withAnimation(Self.change) { dragOffset = 0 } }
                 }
                 guard dragIsSwipe, !dragBroke else { return }
                 let dx = value.translation.width
@@ -233,5 +232,37 @@ struct TodayView: View {
         case .exercise: ExerciseTrackerPage()
         case .sleep: SleepTrackerPage()
         }
+    }
+}
+
+/// Today's fixed title and dots. Its own view so the per-frame reads of `headerOffset` (the
+/// page's scroll) invalidate only this small header, not all of TodayView's body.
+private struct TodayFixedHeader: View {
+    @Environment(TrackerSelection.self) private var selection
+    let tracker: Tracker
+    let topInset: CGFloat
+    let change: Animation?
+
+    var body: some View {
+        TrackerTopBar(tracker: tracker, period: selection.headerPeriod, onTrends: selection.headerTrends, fixed: true)
+            .padding(.horizontal, Space.gutter)
+            .tone(tracker.tone)
+            .animation(change, value: tracker)
+            .frame(minHeight: Size.glassControl)
+            .padding(.top, topInset + Space.xs)
+            .modifier(HeaderScrollAway())
+    }
+}
+
+/// Reads `headerOffset` in the narrowest possible body, so a scroll frame re-renders only this.
+private struct HeaderScrollAway: ViewModifier {
+    @Environment(TrackerSelection.self) private var selection
+
+    func body(content: Content) -> some View {
+        let offset = selection.headerOffset
+        content
+            .offset(y: -offset)
+            .opacity(offset > Size.glassControl ? 0 : 1)
+            .animation(.easeOut(duration: 0.15), value: offset > Size.glassControl)
     }
 }

@@ -166,8 +166,16 @@ private struct TrackerSwipeLock: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .simultaneousGesture(DragGesture(minimumDistance: 0).updating($touching) { _, state, _ in state = true })
-            .onChange(of: touching) { _, touching in selection?.swipeLocked = touching }
+            // Set the lock synchronously on touch-down: it must be in place before Today's swipe
+            // (20pt minimum) makes its first decision, and onChange only runs on the next update.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($touching) { _, state, _ in state = true }
+                    .onChanged { _ in if selection?.swipeLocked == false { selection?.swipeLocked = true } }
+                    .onEnded { _ in selection?.swipeLocked = false }
+            )
+            // A cancelled drag has no end event; the gesture state resetting clears the lock then.
+            .onChange(of: touching) { _, touching in if !touching { selection?.swipeLocked = false } }
     }
 }
 
@@ -330,7 +338,11 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
             // Today's fixed title and dots follow this page's scroll.
-            if canvasHosted { selection?.headerOffset = max(0, offset) }
+            // Clamped just past the point where the header is hidden, and written only on change,
+            // so a long scroll stops invalidating the header once it has gone.
+            guard canvasHosted, let selection else { return }
+            let clamped = min(max(0, offset), Size.glassControl + 1)
+            if selection.headerOffset != clamped { selection.headerOffset = clamped }
         }
         .onScrollPhaseChange { _, phase in
             dragging = phase == .interacting

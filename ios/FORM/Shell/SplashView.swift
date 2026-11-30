@@ -106,7 +106,7 @@ private struct BrandMark: View {
 /// background moves gently behind the mark instead of sitting flat.
 private struct SplashMeshBackground: View {
     var body: some View {
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: LowPowerMode.shared.isOn)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let a = Float(sin(t * 1.3) * 0.08), b = Float(cos(t * 1.1) * 0.08)
             MeshGradient(width: 3, height: 3, points: [
@@ -174,7 +174,7 @@ private struct SplashObjects: View {
     ]
 
     var body: some View {
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: LowPowerMode.shared.isOn)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             GeometryReader { geo in
                 let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)

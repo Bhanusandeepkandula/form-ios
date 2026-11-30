@@ -80,8 +80,10 @@ struct RecipeTile<Art: View>: View {
         }
         .padding(wellInset)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.surface))
-        .shadow(color: .black.opacity(0.06), radius: 12, y: 4)
+        // The shadow on the card shape only, not the whole tile: SwiftUI then shadows one rounded
+        // rectangle instead of rendering every image and label offscreen to find their outline.
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.surface)
+            .shadow(color: .black.opacity(0.06), radius: 12, y: 4))
         .tone(.panel)
         .environment(\.colorScheme, .light)
         .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
