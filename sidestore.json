@@ -1,6 +1,6 @@
 {
   "name": "FORM",
-  "identifier": "app.form.coach.source",
+  "identifier": "app.form.coach.releases",
   "subtitle": "Builds of FORM for sideloading",
   "apps": [
     {
@@ -34,7 +34,7 @@
     }
   ],
   "news": [],
-  "sourceURL": "https://raw.githubusercontent.com/Bhanusandeepkandula/form-ios/revamp/v4/sidestore.json",
+  "sourceURL": "https://raw.githubusercontent.com/Bhanusandeepkandula/form-ios/revamp/v4/form-source.json",
   "website": "https://github.com/Bhanusandeepkandula/form-ios",
   "iconURL": "https://raw.githubusercontent.com/Bhanusandeepkandula/form-ios/revamp/v4/ios/FORM/Resources/Assets.xcassets/AppIcon.appiconset/Icon-1024.png"
 }
