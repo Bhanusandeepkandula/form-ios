@@ -120,7 +120,7 @@ struct ActiveWorkoutView: View {
                 .accessibilityIdentifier("workout.finish")
             }
         }
-        .confirmationDialog("Finish workout?", isPresented: $showFinish, titleVisibility: .visible) {
+        .alert("Finish workout?", isPresented: $showFinish) {
             Button("Finish, skip the rest") {
                 Haptics.press()
                 finish()
@@ -129,6 +129,7 @@ struct ActiveWorkoutView: View {
                 Haptics.warning()
                 discard()
             }
+            Button("Keep going", role: .cancel) { Haptics.tap() }
         } message: {
             Text(pendingCount == 1 ? "1 set left." : "\(pendingCount) sets left.")
         }

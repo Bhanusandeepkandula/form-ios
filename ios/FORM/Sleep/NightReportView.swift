@@ -57,7 +57,7 @@ struct NightReportView: View {
             loaded = true
         }
         .onDisappear { player.stop() }
-        .confirmationDialog("Delete this night?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .alert("Delete this night?", isPresented: $confirmDelete) {
             Button("Delete night", role: .destructive) { delete() }
             Button("Cancel", role: .cancel) {}
         } message: {

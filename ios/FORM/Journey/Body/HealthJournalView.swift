@@ -222,11 +222,12 @@ struct JournalRow: View {
             .accessibilityLabel("Options for \(entry.title)")
         }
         .padding(.vertical, Space.s)
-        .confirmationDialog("Delete this entry?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .alert("Delete this entry?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) {
                 Haptics.warning()
                 onDelete()
             }
+            Button("Cancel", role: .cancel) { Haptics.tap() }
         } message: {
             Text("It's removed from this iPhone for good.")
         }

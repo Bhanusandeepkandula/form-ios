@@ -59,7 +59,7 @@ struct CreateRecipesSheet: View {
             .bottomBar { bottomButton }
         }
         .onDisappear { task?.cancel() }
-        .confirmationDialog("Leave these recipes?", isPresented: $confirmAgain, titleVisibility: .visible) {
+        .alert("Leave these recipes?", isPresented: $confirmAgain) {
             Button("Try another idea", role: .destructive) {
                 Haptics.warning()
                 startOver()

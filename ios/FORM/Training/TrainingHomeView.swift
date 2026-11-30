@@ -99,7 +99,7 @@ struct TrainingHomeView: View {
             .sheet(item: $sheet, onDismiss: { startPending() }) { item in
                 sheetContent(item, readiness: readiness)
             }
-            .confirmationDialog(missTitle, isPresented: missBinding, titleVisibility: .visible, presenting: pendingMiss) { session in
+            .alert(missTitle, isPresented: missBinding, presenting: pendingMiss) { session in
                 if let target = WeekRebalancer.rescheduleTarget(for: session.id, in: week, after: today, completedIDs: completedIDs) {
                     Button("Move to \(target.title)") {
                         Haptics.tap()
@@ -110,6 +110,7 @@ struct TrainingHomeView: View {
                     Haptics.warning()
                     miss(session, .drop)
                 }
+                Button("Not now", role: .cancel) { Haptics.tap() }
             } message: { _ in
                 Text("Missed sessions are never doubled up.")
             }

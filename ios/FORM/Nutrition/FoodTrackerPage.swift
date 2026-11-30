@@ -330,7 +330,7 @@ struct FoodMealRow: View {
             }
         }
         .accessibilityIdentifier("nutrition.meal.\(meal.id.uuidString)")
-        .confirmationDialog("Delete \(meal.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .alert("Delete \(meal.name)?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) {
                 Haptics.warning()
                 delete()

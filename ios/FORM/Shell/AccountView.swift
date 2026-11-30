@@ -59,7 +59,7 @@ struct AccountView: View {
             sheetContent(item)
                 .formSheetStyle(detents: [.large])
         }
-        .confirmationDialog("Leave sample data?", isPresented: $confirmLeaveDemo, titleVisibility: .visible) {
+        .alert("Leave sample data?", isPresented: $confirmLeaveDemo) {
             Button("Leave sample data", role: .destructive) {
                 Haptics.warning()
                 leaveSampleData()

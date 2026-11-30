@@ -36,7 +36,7 @@ struct GroceryListView: View {
             }
         }
         .tone(.canvas)
-        .confirmationDialog("Add the checked items to your pantry?", isPresented: $confirmPantry, titleVisibility: .visible) {
+        .alert("Add the checked items to your pantry?", isPresented: $confirmPantry) {
             Button("Add to pantry") {
                 store.addCheckedToPantry(items, pantryItems: pantry, context: context, isDemo: model.isDemo)
                 Haptics.success()

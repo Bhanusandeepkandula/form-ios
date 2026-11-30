@@ -71,8 +71,8 @@ struct AccountDeletionView: View {
         }
         .navigationTitle(signedIn ? "Delete account" : "Delete data")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(signedIn ? "Delete your account and data?" : "Delete your data?",
-                            isPresented: $confirming, titleVisibility: .visible) {
+        .alert(signedIn ? "Delete your account and data?" : "Delete your data?",
+                            isPresented: $confirming) {
             Button("Delete everything", role: .destructive) {
                 Haptics.warning()
                 proceed()

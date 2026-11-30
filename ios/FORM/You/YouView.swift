@@ -285,7 +285,7 @@ private struct YouHeader: View {
             })
             .ignoresSafeArea()
         }
-        .confirmationDialog("Remove your profile photo?", isPresented: $confirmRemove, titleVisibility: .visible) {
+        .alert("Remove your profile photo?", isPresented: $confirmRemove) {
             Button("Remove photo", role: .destructive) {
                 Haptics.warning()
                 ProfilePhoto.delete()

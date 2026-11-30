@@ -95,12 +95,13 @@ struct CoachView: View {
                 .sheet(item: $sheet) { sheet in
                     sheetContent(sheet)
                 }
-                .confirmationDialog("Delete this chat?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                .alert("Delete this chat?", isPresented: $confirmDelete) {
                     Button("Delete chat", role: .destructive) {
                         Haptics.warning()
                         deleteCurrentChat()
                     }
                         .accessibilityIdentifier("coach.clear.confirm")
+                    Button("Cancel", role: .cancel) { Haptics.tap() }
                 } message: {
                     Text("It's removed from this iPhone.")
                 }

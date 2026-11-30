@@ -99,7 +99,7 @@ struct UserRecipeDetailView: View {
         .tone(.panel)
         .onAppear { name = recipe.name }
         .stepperFeedback(recipe.servings)
-        .confirmationDialog("Delete \(recipe.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .alert("Delete \(recipe.name)?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) {
                 Haptics.warning()
                 onDelete()
@@ -110,7 +110,7 @@ struct UserRecipeDetailView: View {
         } message: {
             Text("It leaves your recipe book. Meals you already logged stay.")
         }
-        .confirmationDialog("Make an AI photo of this dish?", isPresented: $confirmPhoto, titleVisibility: .visible) {
+        .alert("Make an AI photo of this dish?", isPresented: $confirmPhoto) {
             Button("Make photo") {
                 Haptics.press()
                 maker.make(for: recipe, ai: ai, context: context)

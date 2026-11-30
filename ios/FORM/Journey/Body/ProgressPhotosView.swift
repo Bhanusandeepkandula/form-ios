@@ -536,11 +536,12 @@ struct PhotoDetailSheet: View {
                     .accessibilityIdentifier("photos.delete")
                 }
             }
-            .confirmationDialog("Delete this photo?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            .alert("Delete this photo?", isPresented: $confirmDelete) {
                 Button("Delete photo", role: .destructive) {
                     Haptics.warning()
                     delete()
                 }
+                Button("Cancel", role: .cancel) { Haptics.tap() }
             } message: {
                 Text("It's removed from this iPhone for good.")
             }

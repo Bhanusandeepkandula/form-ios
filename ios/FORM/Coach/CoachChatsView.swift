@@ -60,13 +60,14 @@ struct CoachChatsView: View {
             }
             Button("Cancel", role: .cancel) { Haptics.tap() }
         }
-        .confirmationDialog("Delete this chat?", isPresented: isPresented($deleting), titleVisibility: .visible,
+        .alert("Delete this chat?", isPresented: isPresented($deleting),
                             presenting: deleting) { chat in
             Button("Delete chat", role: .destructive) {
                 Haptics.warning()
                 onDelete(chat.id)
             }
             .accessibilityIdentifier("coach.chats.delete.confirm")
+            Button("Cancel", role: .cancel) { Haptics.tap() }
         } message: { _ in
             Text("It's removed from this iPhone.")
         }

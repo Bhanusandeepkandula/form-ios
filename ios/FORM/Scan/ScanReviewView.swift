@@ -211,7 +211,7 @@ struct ScanReviewView: View {
                 .accessibilityIdentifier("scan.save")
         }
         .accessibilityIdentifier("scan.review")
-        .confirmationDialog("Retake the photo?", isPresented: $confirmRetake, titleVisibility: .visible) {
+        .alert("Retake the photo?", isPresented: $confirmRetake) {
             Button("Retake", role: .destructive) {
                 Haptics.warning()
                 onRetake()

@@ -210,11 +210,12 @@ struct MeasurementRow: View {
             .accessibilityLabel("Options for \(session.date.formatted(date: .abbreviated, time: .omitted))")
         }
         .padding(.vertical, Space.s)
-        .confirmationDialog("Delete these measurements?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .alert("Delete these measurements?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) {
                 Haptics.warning()
                 onDelete()
             }
+            Button("Cancel", role: .cancel) { Haptics.tap() }
         } message: {
             Text("They're removed from this iPhone for good.")
         }

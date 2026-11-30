@@ -96,7 +96,7 @@ struct SampleDataRow: View {
         .padding(.vertical, Space.s)
         .frame(minHeight: 52)
         .accessibilityIdentifier("you.sampleData")
-        .confirmationDialog("Remove sample data?", isPresented: $confirmOff, titleVisibility: .visible) {
+        .alert("Remove sample data?", isPresented: $confirmOff) {
             Button("Remove sample data", role: .destructive) {
                 Haptics.warning()
                 model.setSampleData(false)

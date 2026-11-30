@@ -60,7 +60,7 @@ struct WeeklyPlanView: View {
                 .accessibilityIdentifier("plan.rebuild")
             }
         }
-        .confirmationDialog("Rebuild this week's plan?", isPresented: $confirmRebuild, titleVisibility: .visible) {
+        .alert("Rebuild this week's plan?", isPresented: $confirmRebuild) {
             Button("Rebuild") {
                 Haptics.press()
                 Task {

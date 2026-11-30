@@ -340,12 +340,13 @@ struct OpenAIKeySettingsView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("OpenAI API key")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Remove your key?", isPresented: $confirmRemove, titleVisibility: .visible) {
+        .alert("Remove your key?", isPresented: $confirmRemove) {
             Button("Remove key", role: .destructive) {
                 Haptics.warning()
                 ai.removeOpenAIKey()
             }
                 .accessibilityIdentifier("openai.key.remove.confirm")
+            Button("Cancel", role: .cancel) { Haptics.tap() }
         } message: {
             Text("The coach stops until you add a key again.")
         }

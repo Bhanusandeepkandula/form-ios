@@ -146,9 +146,8 @@ struct RecipeLibraryView: View {
                 .environment(store)
                 .formSheetStyle()
         }
-        .confirmationDialog("Delete \(confirmDelete?.name ?? "this recipe")?",
-                            isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
-                            titleVisibility: .visible, presenting: confirmDelete) { recipe in
+        .alert("Delete \(confirmDelete?.name ?? "this recipe")?",
+                            isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), presenting: confirmDelete) { recipe in
             Button("Delete", role: .destructive) {
                 Haptics.warning()
                 RecipeBook.delete(recipe, context: context)
@@ -373,8 +372,8 @@ struct RecipeDetailView: View {
             }
             .environment(store)
         }
-        .confirmationDialog("Take \(NutritionText.servings(scaled.servings)) of ingredients out of the pantry?",
-                            isPresented: $confirmCooked, titleVisibility: .visible) {
+        .alert("Take \(NutritionText.servings(scaled.servings)) of ingredients out of the pantry?",
+                            isPresented: $confirmCooked) {
             Button("Update pantry") {
                 Haptics.success()
                 store.useFromPantry(recipe, servings: scaled.servings,

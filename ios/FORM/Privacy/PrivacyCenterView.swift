@@ -99,7 +99,7 @@ struct PrivacyCenterView: View {
         .tint(Palette.panelAccent)
         .navigationTitle("Privacy")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Sign out of FORM?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+        .alert("Sign out of FORM?", isPresented: $confirmSignOut) {
             Button("Sign out", role: .destructive) {
                 Haptics.warning()
                 Task { await ai.auth.signOut() }

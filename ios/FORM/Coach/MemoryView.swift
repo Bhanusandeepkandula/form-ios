@@ -53,11 +53,12 @@ struct MemoryView: View {
             }
             .formSheet()
         }
-        .confirmationDialog("Delete everything the coach remembers?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
+        .alert("Delete everything the coach remembers?", isPresented: $confirmDeleteAll) {
             Button("Delete all", role: .destructive) {
                 Haptics.warning()
                 Task { await model.deleteAll(using: ai) }
             }
+            Button("Cancel", role: .cancel) { Haptics.tap() }
         } message: {
             Text("Your logs and plan stay as they are.")
         }

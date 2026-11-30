@@ -65,7 +65,7 @@ private struct CoachRecipeCard: View {
     var body: some View {
         RecipeDraftCard(draft: recipe, pastel: .pistachio, conflict: conflict, actionTitle: "Save to recipes", isDone: isSaved,
                         identifier: "coach.recipe.\(index)") { confirming = true }
-            .confirmationDialog("Save \(recipe.name) to your recipes?", isPresented: $confirming, titleVisibility: .visible) {
+            .alert("Save \(recipe.name) to your recipes?", isPresented: $confirming) {
                 Button("Save to recipes") {
                     RecipeBook.save(recipe, source: .coach, isDemo: model.isDemo, context: context)
                     Haptics.success()
@@ -401,7 +401,7 @@ private struct CoachActionButton: View {
                 }
             }
         }
-        .confirmationDialog(CoachActionRunner.question(action), isPresented: $confirming, titleVisibility: .visible) {
+        .alert(CoachActionRunner.question(action), isPresented: $confirming) {
             Button(CoachActionRunner.confirmTitle(action)) {
                 let outcome = CoachActionRunner.perform(action, model: model, context: context)
                 Haptics.success()
