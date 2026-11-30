@@ -312,6 +312,39 @@ struct FoodMealRow: View {
     private var isPlanned: Bool { meal.status == .planned }
 
     var body: some View {
+        // The ••• menu sits beside the row, not inside it, so it stays tappable on planned meals
+        // (whose row is itself a button).
+        HStack(spacing: 0) {
+            content
+            // Delete in plain sight, for eaten and planned meals alike (long-press still works).
+            Menu {
+                Button(isPlanned ? "Remove from today" : "Delete", systemImage: "trash", role: .destructive) {
+                    Haptics.tap()
+                    confirmDelete = true
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(tone.ink2)
+                    .frame(width: Size.minTouch, height: Size.minTouch)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("More for \(meal.name)")
+            .accessibilityIdentifier("nutrition.meal.more")
+        }
+        .accessibilityIdentifier("nutrition.meal.\(meal.id.uuidString)")
+        .alert(isPlanned ? "Remove \(meal.name)?" : "Delete \(meal.name)?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) {
+                Haptics.warning()
+                delete()
+            }
+            Button("Keep it", role: .cancel) { Haptics.tap() }
+        } message: {
+            Text(isPlanned ? "It comes off today's plan." : "It comes off today's total.")
+        }
+    }
+
+    private var content: some View {
         Group {
             if isPlanned {
                 Button {
@@ -330,16 +363,6 @@ struct FoodMealRow: View {
                     }
                     .accessibilityAction(named: "Delete") { confirmDelete = true }
             }
-        }
-        .accessibilityIdentifier("nutrition.meal.\(meal.id.uuidString)")
-        .alert("Delete \(meal.name)?", isPresented: $confirmDelete) {
-            Button("Delete", role: .destructive) {
-                Haptics.warning()
-                delete()
-            }
-            Button("Keep it", role: .cancel) { Haptics.tap() }
-        } message: {
-            Text("It comes off today's total.")
         }
     }
 
