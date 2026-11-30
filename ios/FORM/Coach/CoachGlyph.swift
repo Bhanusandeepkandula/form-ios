@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// FORM's coach mark: one bold four-point spark, filled with a cyan, violet and pink gradient.
+/// FORM's coach mark: one bold four-point spark in the current foreground colour (no gradient).
 /// A single chunky shape to match the nav bar's filled icons. Static, so it costs nothing in the
 /// always-visible Coach button.
 struct CoachGlyph: View {
@@ -8,13 +8,10 @@ struct CoachGlyph: View {
     /// Kept for call sites; the mark is static.
     var animated = true
 
-    private static let fill = LinearGradient(
-        colors: [Color(hex: 0x3FD8FF), Color(hex: 0x6B5BFF), Color(hex: 0xC14BFF), Color(hex: 0xFF5FA8)],
-        startPoint: .topLeading, endPoint: .bottomTrailing)
-
     var body: some View {
         Spark()
-            .fill(Self.fill)
+            // Plain, in the surrounding text colour, like the other nav icons.
+            .fill(.primary)
             .frame(width: size * 0.92, height: size * 0.92)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
