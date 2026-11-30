@@ -3,7 +3,9 @@ import SwiftData
 import FormCore
 
 // The paged hero under the slot row: energy, water and training. Each page sits straight on the
-// canvas (no panel), leads with one big number, and the custom dots below show where you are.
+// canvas (no panel), leads with one big number, and the dots below show where you are. Every
+// element is a `pageLayer`: it moves at its own depth while swiping and rises in, counts up or
+// fills the first time its card is shown (`pageHasArrived`), then stays as it is.
 // The meal timing lives in the slot row's mini timeline, so there is no separate day page.
 
 enum TodayPage: String, CaseIterable, Identifiable, Hashable {
@@ -20,62 +22,17 @@ enum TodayPage: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-/// Full-width paged carousel with page dots (active page is a short capsule).
+/// The Today hero pager. The canvas stays put; each card's pieces travel at their own depth and
+/// play their arrival once (`LayeredPager`). Pages run edge to edge so a swipe is not clipped by
+/// the screen gutter.
 struct TodayCarousel<Page: View>: View {
     @Binding var selection: TodayPage
     @ViewBuilder let page: @MainActor (TodayPage) -> Page
 
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 240
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
-        VStack(spacing: Space.s) {
-            TabView(selection: $selection) {
-                ForEach(TodayPage.allCases) { item in
-                    page(item)
-                        .padding(.horizontal, Space.gutter)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .tag(item)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: min(height, 440))
-            // Pages run edge to edge so a swipe is not clipped by the screen gutter.
+        LayeredPager(pages: TodayPage.allCases, selection: $selection, pagePadding: Space.gutter,
+                     dotsIdentifier: "today.pages", dotLabel: { "\($0.title) card" }, page: page)
             .padding(.horizontal, -Space.gutter)
-            PageDots(selection: $selection)
-        }
-        .animation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion), value: selection)
-        .sensoryFeedback(.selection, trigger: selection)
-    }
-}
-
-/// Dots for the carousel. VoiceOver swipes up or down on it to change page.
-struct PageDots: View {
-    @Binding var selection: TodayPage
-
-    private var pages: [TodayPage] { TodayPage.allCases }
-    private var index: Int { pages.firstIndex(of: selection) ?? 0 }
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(pages) { item in
-                Capsule()
-                    .fill(Palette.onCanvas.opacity(item == selection ? 1 : 0.4))
-                    .frame(width: item == selection ? 22 : 6, height: 6)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 16)
-        .accessibilityElement()
-        .accessibilityLabel("\(selection.title) card")
-        .accessibilityValue("\(index + 1) of \(pages.count)")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: selection = pages[min(index + 1, pages.count - 1)]
-            case .decrement: selection = pages[max(index - 1, 0)]
-            @unknown default: break
-            }
-        }
-        .accessibilityIdentifier("today.pages")
     }
 }
 
@@ -88,7 +45,8 @@ struct TodayEnergyPage: View {
     let stepsToday: Double?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
+    /// False until the card is first shown; the number counts up and the bar fills from zero.
+    @Environment(\.pageHasArrived) private var arrived
 
     private var progress: Double? {
         DayTimeline.energyProgress(eatenKcal: ledger.eatenKcal, plannedRemainingKcal: ledger.plannedRemainingKcal,
@@ -98,19 +56,22 @@ struct TodayEnergyPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             headline
+                .pageLayer(.number, step: 0)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Space.m) { stats }
                 VStack(alignment: .leading, spacing: Space.xs) { stats }
             }
-            TickProgressBar(progress: shown ? min(progress ?? 0, 1) : 0)
+            .pageLayer(.detail, step: 1)
+            TickProgressBar(progress: arrived ? min(progress ?? 0, 1) : 0)
                 .frame(height: 30)
-                .animation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion), value: shown)
                 .animation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion), value: progress)
+                .animation(PageArrival.fill(step: 2), value: arrived)
+                .pageLayer(.picture, step: 2)
             if ledger.estimatedKcal > 0 {
                 ProvenanceTag(provenance: .estimated)
+                    .pageLayer(.detail, step: 3)
             }
         }
-        .onAppear { shown = true }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(summary)
         .accessibilityIdentifier("today.energy")
@@ -119,10 +80,14 @@ struct TodayEnergyPage: View {
     @ViewBuilder
     private var headline: some View {
         if let progress {
+            let percent = Int((progress * 100).rounded())
+            let shownPercent = arrived ? percent : 0
             HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                Text(verbatim: "\(Int((progress * 100).rounded()))")
+                Text(verbatim: "\(shownPercent)")
                     .textStyle(.numeralDisplay)
-                    .contentTransition(.numericText(value: progress))
+                    .contentTransition(.numericText(value: Double(shownPercent)))
+                    .animation(Motion.resolve(Motion.number, reduceMotion: reduceMotion), value: percent)
+                    .animation(PageArrival.fill(step: 0), value: arrived)
                 Text(verbatim: "%").textStyle(.numeralLarge).foregroundStyle(Palette.onCanvas.opacity(0.8))
                 Text("done").textStyle(.sectionTitle).foregroundStyle(Palette.onCanvas.opacity(0.8))
             }
@@ -166,7 +131,8 @@ struct TodayWaterPage: View {
     @Query private var sessions: [WorkoutSessionRecord]
     @AppStorage(WaterGoal.overrideKey) private var goalOverride: Double = 0
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var shown = false
+    /// False until the card is first shown; litres count up and the level rises from zero.
+    @Environment(\.pageHasArrived) private var arrived
     @State private var addCount = 0
 
     private static let quickMl = 250.0
@@ -187,6 +153,7 @@ struct TodayWaterPage: View {
     var body: some View {
         let day = WaterDay(logs: logs, isDemo: model.isDemo, weightKg: latestWeight.first?.kg ?? model.profile?.weightKg,
                            sessions: sessions, overrideMl: goalOverride)
+        let shownMl = arrived ? day.consumed : 0
         VStack(alignment: .leading, spacing: Space.m) {
             // Number and +250 side by side; stacked at accessibility text sizes so neither truncates.
             let layout = typeSize.isAccessibilitySize
@@ -195,9 +162,10 @@ struct TodayWaterPage: View {
             layout {
                 Button(action: open) {
                     HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                        Text(Hydration.litresValue(day.consumed))
+                        Text(Hydration.litresValue(shownMl))
                             .textStyle(.numeralDisplay)
-                            .contentTransition(.numericText(value: day.consumed))
+                            .contentTransition(.numericText(value: shownMl))
+                            .animation(PageArrival.fill(step: 0), value: arrived)
                         Text("/ \(Hydration.litres(day.goal))")
                             .textStyle(.sectionTitle)
                             .foregroundStyle(Palette.onCanvas.opacity(0.8))
@@ -211,6 +179,7 @@ struct TodayWaterPage: View {
                 .accessibilityLabel("Water, \(Hydration.volume(day.consumed)) of \(Hydration.litres(day.goal)), \(day.percent) percent")
                 .accessibilityHint("Opens water")
                 .accessibilityIdentifier("today.water")
+                .pageLayer(.number, step: 0)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: Space.xs) }
                 Button(action: add) {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
@@ -228,13 +197,15 @@ struct TodayWaterPage: View {
                 .accessibilityLabel("Add \(Int(Self.quickMl)) millilitres")
                 .accessibilityInputLabels([Text("Add \(Int(Self.quickMl))"), Text("Add water")])
                 .accessibilityIdentifier("today.water.add")
+                .pageLayer(.control, step: 1)
             }
-            TickProgressBar(progress: shown ? day.fraction : 0, fill: Palette.seriesMove)
+            // The level rises on arrival; +250 later fills it with the normal spring.
+            TickProgressBar(progress: arrived ? day.fraction : 0, fill: Palette.seriesMove)
                 .frame(height: 30)
-                .animation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion), value: shown)
                 .animation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion), value: day.fraction)
+                .animation(PageArrival.fill(step: 2), value: arrived)
+                .pageLayer(.picture, step: 2)
         }
-        .onAppear { shown = true }
         .sensoryFeedback(.increase, trigger: addCount)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today.waterPage")
@@ -278,6 +249,9 @@ struct TodayTrainingPage: View {
     let summary: TodayTrainingSummary?
     let open: @MainActor () -> Void
 
+    /// False until the card is first shown; the week capsules grow in left to right.
+    @Environment(\.pageHasArrived) private var arrived
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             if let summary {
@@ -294,13 +268,16 @@ struct TodayTrainingPage: View {
                         .accessibilityLabel(summary.state == .planned ? "Start workout" : "Open training")
                         .accessibilityIdentifier("today.training")
                 }
+                .pageLayer(.label, step: 0)
                 if summary.state != .rest {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: Space.m) { stats(summary) }
                         VStack(alignment: .leading, spacing: Space.xs) { stats(summary) }
                     }
+                    .pageLayer(.detail, step: 1)
                 }
                 weekStrip(summary.week)
+                    .pageLayer(.picture, step: 2)
             } else {
                 HStack(spacing: Space.s) {
                     SymbolTile(symbol: "figure.strengthtraining.traditional", tint: Palette.volt, size: 44)
@@ -310,6 +287,7 @@ struct TodayTrainingPage: View {
                         .accessibilityLabel("Open training")
                         .accessibilityIdentifier("today.training")
                 }
+                .pageLayer(.label, step: 0)
             }
         }
         .accessibilityElement(children: .contain)
@@ -336,16 +314,18 @@ struct TodayTrainingPage: View {
 
     private func weekStrip(_ days: [TodayTrainingSummary.Day]) -> some View {
         HStack(alignment: .bottom, spacing: Space.xs) {
-            ForEach(days) { day in
+            ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                 VStack(spacing: Space.xxs) {
                     Capsule()
                         .fill(day.isDone ? Palette.volt : Palette.canvasTrack.opacity(day.isTraining ? 1 : 0.45))
-                        .frame(height: day.isTraining ? 28 : 10)
+                        .frame(height: arrived ? (day.isTraining ? 28 : 10) : 4)
                         .overlay {
                             if day.isToday {
                                 Capsule().strokeBorder(Palette.onCanvas.opacity(0.7), lineWidth: 1.5)
                             }
                         }
+                        // Grows in left to right on the card's first appearance.
+                        .animation(PageArrival.fill(step: 2, extra: Double(index) * 0.05), value: arrived)
                     Text(String(day.weekday.short.prefix(1)))
                         .textStyle(.caption)
                         .fontWeight(day.isToday ? .bold : .medium)
