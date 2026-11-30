@@ -23,7 +23,16 @@ struct WaterBottle: View {
     let fraction: Double
     var tilt: WaterTilt? = nil
 
-    @State private var shown: Double = 0
+    /// Starts at today's level, so swiping back to Water shows the bottle as it is instead of
+    /// refilling it from empty. Logging a drink still springs the water up.
+    @State private var shown: Double
+
+    init(style: WaterBottleStyle = .squareBottle, fraction: Double, tilt: WaterTilt? = nil) {
+        self.style = style
+        self.fraction = fraction
+        self.tilt = tilt
+        _shown = State(initialValue: min(max(fraction, 0), 1))
+    }
 
     var body: some View {
         ZStack {
@@ -32,7 +41,6 @@ struct WaterBottle: View {
             Image(style.glassImage).resizable().scaledToFit()
         }
         .aspectRatio(WaterBottleStyle.canvasAspect, contentMode: .fit)
-        .onAppear { fill(to: fraction) }
         .onChange(of: fraction) { _, value in fill(to: value) }
         .accessibilityHidden(true)
     }
