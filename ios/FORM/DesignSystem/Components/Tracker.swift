@@ -597,44 +597,99 @@ struct TrackerAction {
     }
 }
 
-/// First thing inside the sheet: the big number with its unit, a short label, one action pill.
+/// First thing inside the sheet. Row 1: the big number on the left, the action pill (and an
+/// optional round share button) on the right, centred on the number. Row 2, full width: the label
+/// on one line with the provenance tag right after it. At accessibility text sizes the actions
+/// stack under row 2 at full width. The sheet puts Space.l between this and the stats.
 struct TrackerHeadline: View {
     private let value: String
     private let unit: String?
     private let label: String
     private let provenance: Provenance?
     private let action: TrackerAction?
+    private let share: TrackerShare?
 
     @Environment(\.surfaceTone) private var tone
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(value: String, unit: String? = nil, label: String, provenance: Provenance? = nil, action: TrackerAction? = nil) {
+    init(value: String, unit: String? = nil, label: String, provenance: Provenance? = nil, action: TrackerAction? = nil,
+         share: TrackerShare? = nil) {
         self.value = value
         self.unit = unit
         self.label = label
         self.provenance = provenance
         self.action = action
+        self.share = share
     }
 
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s))
-        layout {
-            VStack(alignment: .leading, spacing: Space.xxs) {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            HStack(alignment: .center, spacing: Space.s) {
                 Numeral(value: value, unit: unit, style: .numeralLarge)
-                HStack(spacing: Space.xs) {
-                    Text(label).textStyle(.subheadline).foregroundStyle(tone.ink2)
-                    if let provenance { ProvenanceTag(provenance: provenance) }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(accessibilityText))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("tracker.headline")
+                if !stacked {
+                    Spacer(minLength: Space.xs)
+                    actions
                 }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("tracker.headline")
-            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
-            if let action { ActionPill(action: action) }
+            HStack(spacing: Space.xs) {
+                Text(label).textStyle(.subheadline).foregroundStyle(tone.ink2).lineLimit(1)
+                if let provenance { ProvenanceTag(provenance: provenance) }
+                Spacer(minLength: 0)
+            }
+            .accessibilityHidden(true)
+            if stacked {
+                VStack(alignment: .leading, spacing: Space.s) { actions }
+                    .padding(.top, Space.s)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var accessibilityText: String {
+        var parts = [[value, unit].compactMap { $0 }.joined(separator: " "), label]
+        if let provenance { parts.append(provenance.tagTitle) }
+        return parts.joined(separator: ", ")
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if let action { ActionPill(action: action) }
+        if let share { ShareCircleButton(share: share) }
+    }
+}
+
+/// The round share button beside a headline's action (Steps: a poster of your steps).
+struct TrackerShare {
+    let accessibilityID: String
+    var hint: String = "Makes a poster of your steps"
+    let perform: @MainActor () -> Void
+}
+
+private struct ShareCircleButton: View {
+    let share: TrackerShare
+    @Environment(\.surfaceTone) private var tone
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            share.perform()
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+                .font(.headline)
+                .frame(width: Size.pill, height: Size.pill)
+                .controlGlass(Circle())
+                .overlay(Circle().strokeBorder(tone.hairline, lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Share")
+        .accessibilityHint(share.hint)
+        .accessibilityIdentifier(share.accessibilityID)
     }
 }
 

@@ -167,6 +167,8 @@ private struct FormTabBar: View {
 
             Button(action: onCoach) {
                 CoachGlyph(size: 28)
+                    // On the tinted accent glass, the accent's on-colour like the tab labels.
+                    .foregroundStyle(tinted ? Palette.onPanelAccent : Color.primary)
                     .frame(width: height, height: height)
                     .contentShape(Circle())
             }

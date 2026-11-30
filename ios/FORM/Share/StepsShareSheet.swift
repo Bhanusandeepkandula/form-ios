@@ -45,38 +45,3 @@ struct StepsShareSheet: View {
         return kept.isEmpty ? nil : kept.reduce(0) { $0 + $1.value }
     }
 }
-
-/// A tracker headline with a round share button beside its action pill: light glass with a
-/// hairline and an ink symbol, like the pill. Stacks under the headline at accessibility sizes.
-struct ShareHeadlineRow<Headline: View>: View {
-    let accessibilityID: String
-    let share: @MainActor () -> Void
-    @ViewBuilder var headline: Headline
-
-    @Environment(\.surfaceTone) private var tone
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s))
-        layout {
-            headline
-            Button {
-                Haptics.tap()
-                share()
-            } label: {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.headline)
-                    .frame(width: Size.pill, height: Size.pill)
-                    .controlGlass(Circle())
-                    .overlay(Circle().strokeBorder(tone.hairline, lineWidth: 1))
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Share")
-            .accessibilityHint("Makes a poster of your steps")
-            .accessibilityIdentifier(accessibilityID)
-        }
-    }
-}

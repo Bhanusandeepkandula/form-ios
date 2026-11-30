@@ -44,19 +44,18 @@ struct SplashView: View {
 
     private func run() async {
         withAnimation(.easeOut(duration: 0.25)) { tinted = true }
+        // The whole splash stays within about 1 s.
         if reduceMotion {
             // Just the mark, then a cross-fade.
-            try? await Task.sleep(for: .milliseconds(700))
+            try? await Task.sleep(for: .milliseconds(600))
         } else {
-            try? await Task.sleep(for: .milliseconds(80))
+            try? await Task.sleep(for: .milliseconds(60))
             started = true // letters and dot run their own staggered springs
-            try? await Task.sleep(for: .milliseconds(640)) // the dot lands
-            withAnimation(.easeOut(duration: 0.18)) { glow = true }
-            try? await Task.sleep(for: .milliseconds(220))
-            withAnimation(.easeInOut(duration: 0.4)) { glow = false }
-            try? await Task.sleep(for: .milliseconds(560))
+            try? await Task.sleep(for: .milliseconds(520)) // the dot lands
+            withAnimation(.easeOut(duration: 0.14)) { glow = true }
+            try? await Task.sleep(for: .milliseconds(140))
         }
-        let fade = reduceMotion ? 0.3 : 0.45
+        let fade = reduceMotion ? 0.3 : 0.28
         withAnimation(.easeInOut(duration: fade)) { leaving = true }
         try? await Task.sleep(for: .milliseconds(Int(fade * 1000)))
         onFinish()
@@ -72,7 +71,7 @@ private struct BrandMark: View {
 
     private static let letters = ["f", "o", "r", "m"]
     private static let size: CGFloat = 76
-    private static let stagger = 0.08
+    private static let stagger = 0.05
 
     private var visible: Bool { started || reduceMotion }
 
@@ -85,7 +84,7 @@ private struct BrandMark: View {
                     .offset(y: visible ? 0 : 18)
                     .blur(radius: visible ? 0 : 6)
                     .opacity(visible ? 1 : 0)
-                    .animation(reduceMotion ? nil : Animation.spring(duration: 0.55, bounce: 0.2).delay(Double(i) * Self.stagger), value: started)
+                    .animation(reduceMotion ? nil : Animation.spring(duration: 0.45, bounce: 0.2).delay(Double(i) * Self.stagger), value: started)
             }
             Circle()
                 .fill(Palette.volt)
@@ -97,28 +96,24 @@ private struct BrandMark: View {
                 .offset(y: visible ? 0 : -Self.size * 0.6)
                 .scaleEffect(visible ? 1 : 0.4)
                 .opacity(visible ? 1 : 0)
-                .animation(reduceMotion ? nil : Animation.spring(duration: 0.45, bounce: 0.5).delay(Double(Self.letters.count) * Self.stagger + 0.12), value: started)
+                .animation(reduceMotion ? nil : Animation.spring(duration: 0.4, bounce: 0.5).delay(Double(Self.letters.count) * Self.stagger + 0.06), value: started)
         }
     }
 }
 
-/// A slow, breathing mesh of the canvas colour with a lighter top glow and a warm corner, so the
-/// background moves gently behind the mark instead of sitting flat.
+/// A still mesh of the canvas colour with a lighter top glow and a warm corner, so the
+/// background is not flat behind the mark.
 private struct SplashMeshBackground: View {
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: LowPowerMode.shared.isOn)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let a = Float(sin(t * 1.3) * 0.08), b = Float(cos(t * 1.1) * 0.08)
-            MeshGradient(width: 3, height: 3, points: [
-                [0, 0], [0.5 + a, 0], [1, 0],
-                [0, 0.5 + b], [0.5 - a, 0.48 + b], [1, 0.5 - b],
-                [0, 1], [0.5 + b, 1], [1, 1],
-            ], colors: [
-                Palette.canvas, Color.white.opacity(0.35).blend(over: Palette.canvas), Palette.canvas,
-                Palette.canvas, Palette.canvas, Palette.glowWarm.opacity(0.55).blend(over: Palette.canvas),
-                Color.black.opacity(0.25).blend(over: Palette.canvas), Palette.canvas, Palette.canvas,
-            ])
-        }
+        MeshGradient(width: 3, height: 3, points: [
+            [0, 0], [0.5, 0], [1, 0],
+            [0, 0.5], [0.5, 0.48], [1, 0.5],
+            [0, 1], [0.5, 1], [1, 1],
+        ], colors: [
+            Palette.canvas, Color.white.opacity(0.35).blend(over: Palette.canvas), Palette.canvas,
+            Palette.canvas, Palette.canvas, Palette.glowWarm.opacity(0.55).blend(over: Palette.canvas),
+            Color.black.opacity(0.25).blend(over: Palette.canvas), Palette.canvas, Palette.canvas,
+        ])
     }
 }
 
@@ -148,7 +143,7 @@ private struct SplashGrain: View {
 }
 
 /// FORM's own illustrations (Objects folder) floating in a loose ring around the mark: they pop
-/// in one after another, drift a little, and fly outwards as the splash leaves.
+/// in one after another, hold still, and fly outwards as the splash leaves.
 private struct SplashObjects: View {
     let started: Bool
     let leaving: Bool
@@ -174,24 +169,20 @@ private struct SplashObjects: View {
     ]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: LowPowerMode.shared.isOn)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            GeometryReader { geo in
-                let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-                ForEach(Self.items.indices, id: \.self) { i in
-                    let item = Self.items[i]
-                    let rad = item.angle * .pi / 180
-                    let push: CGFloat = leaving ? 1.6 : (started ? 1 : 0.55)
-                    let bob = CGFloat(sin(t * 1.6 + Double(i))) * 6
-                    StickerImage(name: item.name, size: item.size)
-                        .rotationEffect(.degrees(item.tilt + sin(t + Double(i)) * 4))
-                        .scaleEffect(started ? 1 : 0.2)
-                        .opacity(started && !leaving ? 1 : 0)
-                        .position(x: center.x + cos(rad) * item.radius * push,
-                                  y: center.y + sin(rad) * item.radius * push + bob)
-                        .animation(.spring(duration: 0.6, bounce: 0.35).delay(Double(i) * 0.05), value: started)
-                        .animation(.easeIn(duration: 0.4), value: leaving)
-                }
+        GeometryReader { geo in
+            let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+            ForEach(Self.items.indices, id: \.self) { i in
+                let item = Self.items[i]
+                let rad = item.angle * .pi / 180
+                let push: CGFloat = leaving ? 1.6 : (started ? 1 : 0.55)
+                StickerImage(name: item.name, size: item.size)
+                    .rotationEffect(.degrees(item.tilt))
+                    .scaleEffect(started ? 1 : 0.2)
+                    .opacity(started && !leaving ? 1 : 0)
+                    .position(x: center.x + cos(rad) * item.radius * push,
+                              y: center.y + sin(rad) * item.radius * push)
+                    .animation(.spring(duration: 0.45, bounce: 0.3).delay(Double(i) * 0.03), value: started)
+                    .animation(.easeIn(duration: 0.28), value: leaving)
             }
         }
     }

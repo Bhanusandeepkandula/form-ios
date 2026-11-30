@@ -28,10 +28,9 @@ struct StepsTrackerPage: View {
         TrackerPage(tracker: .steps, period: $period, onTrends: { showsTrends = true }) {
             hero(daily, today: live, now: now)
         } sheet: {
-            ShareHeadlineRow(accessibilityID: "steps.share", share: { showsShare = true }) {
-                TrackerHeadline(value: live.map { Format.number($0) } ?? "–", label: "Steps today",
-                                provenance: live == nil ? nil : .measured, action: walkAction(today: live))
-            }
+            TrackerHeadline(value: live.map { Format.number($0) } ?? "–", label: "Steps today",
+                            provenance: live == nil ? nil : .measured, action: walkAction(today: live),
+                            share: TrackerShare(accessibilityID: "steps.share") { showsShare = true })
             if walk.isRunning, let startedAt = walk.startedAt {
                 WalkLiveCard(startedAt: startedAt, steps: walk.steps, distance: distance(walk.meters),
                              fraction: (live ?? 0) / goal)

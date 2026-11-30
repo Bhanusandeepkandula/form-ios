@@ -4,9 +4,8 @@ import FormCore
 
 // MARK: - Shared hero layout
 
-/// The coach's large animated symbol. Breathes while shown; still with Reduce Motion.
+/// The coach's large symbol, still (no idle breathing).
 struct CoachHeroSymbol: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 52
     var symbol = "sparkles"
 
@@ -15,7 +14,6 @@ struct CoachHeroSymbol: View {
             .font(.system(size: size, weight: .semibold))
             .symbolRenderingMode(.hierarchical)
             .foregroundStyle(Palette.volt)
-            .symbolEffect(.breathe, isActive: !reduceMotion)
             .frame(minHeight: size * 1.3)
             .accessibilityHidden(true)
     }

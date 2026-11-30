@@ -201,7 +201,8 @@ private final class MannequinScene: NSObject, UIGestureRecognizerDelegate {
 
         if reduceMotion != newReduceMotion {
             reduceMotion = newReduceMotion
-            setIdle(on: !newReduceMotion)
+            // No idle sway: decorative motion that loops forever while visible.
+            setIdle(on: false)
         }
 
         if shapes?.start != start || shapes?.current != current {

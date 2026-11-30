@@ -11,12 +11,10 @@ struct NightModeView: View {
     /// Ends the night (hold to end or stop alarm). The Sleep page saves it and opens the report.
     let onEnd: @MainActor () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dimmed = false
     @State private var touched = Date.now
     @State private var charging = false
     @State private var holdProgress: CGFloat = 0
-    @State private var breathe = false
     @State private var isEnding = false
 
     private var tracker: NightTracker { .shared }
@@ -52,7 +50,6 @@ struct NightModeView: View {
         .onAppear {
             UIDevice.current.isBatteryMonitoringEnabled = true
             updateCharging()
-            if !reduceMotion { breathe = true }
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
@@ -74,9 +71,8 @@ struct NightModeView: View {
             .fill(RadialGradient(colors: [Palette.nightAccent.opacity(0.35), .clear], center: .center,
                                  startRadius: 0, endRadius: 200))
             .frame(width: 400, height: 400)
-            .scaleEffect(breathe ? 1 : 0.8)
-            .opacity(breathe ? 0.9 : 0.55)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 5).repeatForever(autoreverses: true), value: breathe)
+            .scaleEffect(0.9)
+            .opacity(0.75)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

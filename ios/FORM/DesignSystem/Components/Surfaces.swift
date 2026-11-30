@@ -62,17 +62,20 @@ struct ProvenanceTag: View {
 
     var body: some View {
         // On the canvas the track (3:1) left ink2 text under 2:1, so tags use the well and ink there.
-        Text(title)
+        Text(provenance.tagTitle)
             .textStyle(.caption)
             .foregroundStyle(tone == .panel ? tone.ink2 : tone.ink)
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(Capsule().fill(tone.well))
             .fixedSize()
-            .accessibilityLabel(title)
+            .accessibilityLabel(provenance.tagTitle)
     }
+}
 
-    private var title: String {
-        switch provenance {
+extension Provenance {
+    /// The short tag word (Measured, Estimate...), shown and read out.
+    var tagTitle: String {
+        switch self {
         case .measured: "Measured"
         case .estimated: "Estimate"
         case .planned: "Planned"
