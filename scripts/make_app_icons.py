@@ -8,7 +8,10 @@ art, its white die-cut outline and its placement match the Classic set exactly:
     anti-aliased edge (outline grey = coverage);
   * the light icon gives the colours inside the silhouette.
 The eight objects come from Objects/<name>.imageset (@3x), scaled up to the same footprint and
-given the same white die-cut outline (as SplashView's StickerImage draws it).
+given the same white die-cut outline (as SplashView's StickerImage draws it). The people and
+foods are rendered from design/illustrations/<scenes|food>/<name>.svg with headless Chrome
+(google-chrome on PATH), without the scenes' pale backdrop blob; loose sparkles and confetti
+are dropped so the die-cut hugs the one subject.
 
 Each icon is a sticker, with a soft drop shadow, on its background plus the Classic top glow.
 
@@ -45,6 +48,16 @@ STICKERS = [
     ("Pin-", "Pin", "obj:map-pin"),
     ("Plane-", "Plane", "obj:paper-plane"),
     ("Chat-", "Chat", "obj:sparkle-chat"),
+    ("Ready-", "Ready", "svg:scenes/onboard-ready"),
+    ("Heart-", "Heart", "svg:scenes/onboard-health"),
+    ("Coach-", "Coach", "svg:scenes/coach-hello"),
+    ("Thinker-", "Thinker", "svg:scenes/coach-thinking"),
+    ("Apple-", "Apple", "svg:food/apple"),
+    ("Banana-", "Banana", "svg:food/banana"),
+    ("Burger-", "Burger", "svg:food/burger"),
+    ("Chai-", "Chai", "svg:food/chai"),
+    ("Shake-", "Shake", "svg:food/protein-shake"),
+    ("Smoothie-", "Smoothie", "svg:food/smoothie"),
 ]
 
 # The Classic solids, as sampled from the committed Classic icons (top and bottom of the field).
@@ -180,10 +193,48 @@ def compose(sticker, stops, angle, deepen=0.0):
     return img.convert("RGB")  # light icons must be opaque
 
 
-def object_sticker(name):
-    """RGBA sticker from an Objects imageset: the art scaled to the people stickers' footprint
-    (about 640 px across) with a white die-cut outline, on a 1024 canvas."""
-    art = Image.open(os.path.join(XC, "Objects", name + ".imageset", name + "@3x.png")).convert("RGBA")
+def render_svg(ref):
+    """RGBA render (1024 px) of design/illustrations/<ref>.svg, minus a scene's backdrop blob."""
+    import subprocess, tempfile
+    svg = open(os.path.join(ROOT, "design/illustrations", ref + ".svg"), encoding="utf-8").read()
+    svg = re.sub(r'<path fill="#F6F4EE"[^>]*/>', "", svg, count=1)
+    svg = re.sub(r'width="\d+" height="\d+"', 'width="100%" height="100%"', svg, count=1)
+    with tempfile.TemporaryDirectory() as tmp:
+        html, png = os.path.join(tmp, "a.html"), os.path.join(tmp, "a.png")
+        with open(html, "w") as f:
+            f.write(f'<html><body style="margin:0;background:transparent;width:{S}px;height:{S}px">{svg}</body></html>')
+        subprocess.run(["google-chrome", "--headless", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
+                        "--default-background-color=00000000", f"--window-size={S},{S}",
+                        f"--screenshot={png}", "file://" + html], check=True, capture_output=True)
+        return Image.open(png).convert("RGBA")
+
+
+def main_subject(art):
+    """Keeps the art's large connected parts (grown by a few px so a figure's limbs join) and
+    drops small loose bits such as sparkles and confetti."""
+    small = art.split()[3].resize((256, 256)).point(lambda v: 255 if v > 24 else 0)
+    small = small.filter(ImageFilter.MaxFilter(5))
+    parts, seen = [], small.copy()
+    px = seen.load()
+    for y in range(256):
+        for x in range(256):
+            if px[x, y] == 255:
+                before = np.asarray(seen) == 128
+                ImageDraw.floodfill(seen, (x, y), 128)
+                parts.append((np.asarray(seen) == 128) & ~before)
+    biggest = max(p.sum() for p in parts)
+    keep = sum(p for p in parts if p.sum() >= biggest * 0.15) > 0
+    keep = Image.fromarray((keep * 255).astype(np.uint8)).resize(art.size)
+    out = art.copy()
+    out.putalpha(ImageChops.multiply(art.split()[3], keep))
+    return out
+
+
+def object_sticker(name=None, art=None):
+    """RGBA sticker from an Objects imageset (or given art): scaled to the people stickers'
+    footprint (about 640 px across) with a white die-cut outline, on a 1024 canvas."""
+    if art is None:
+        art = Image.open(os.path.join(XC, "Objects", name + ".imageset", name + "@3x.png")).convert("RGBA")
     art = art.crop(art.getbbox())
     scale = 600 / max(art.size)
     art = art.resize((round(art.width * scale), round(art.height * scale)), Image.LANCZOS)
@@ -226,6 +277,8 @@ def main():
         kind, ref = source.split(":")
         if kind == "icon":
             sticker, tinted = lift_sticker(iconset(ref))
+        elif kind == "svg":
+            sticker, tinted = object_sticker(art=main_subject(render_svg(ref))), None
         else:
             sticker, tinted = object_sticker(ref), None
         write_sticker_art(art, sticker)
