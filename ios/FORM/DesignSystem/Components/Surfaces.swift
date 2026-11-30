@@ -21,6 +21,7 @@ struct ScreenScroll<Summary: View, Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .readableWidth()
         }
+        .bottomReachedHaptic()
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .funFactFooter(funFact)

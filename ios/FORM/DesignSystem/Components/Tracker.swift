@@ -297,6 +297,7 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         .contentMargins(.bottom, Self.cardInset, for: .scrollContent)
         .ignoresSafeArea(edges: .bottom)
         .scrollPosition($scroll)
+        .bottomReachedHaptic()
         // A sideways swipe owns the finger: no vertical drift while it lasts.
         .scrollDisabled(selection?.isSwipingPages ?? false)
         .scrollIndicators(.hidden)

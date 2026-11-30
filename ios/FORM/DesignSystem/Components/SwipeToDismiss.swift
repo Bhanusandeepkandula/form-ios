@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 extension View {
     /// Lets a full-screen page close with a swipe down, like a sheet, as well as with its close
@@ -57,5 +58,29 @@ private struct SwipeDownToDismiss: ViewModifier {
                                                        initialVelocity: Double(value.velocity.height / 300))) { offset = 0 }
                 }
             }
+    }
+}
+
+extension View {
+    /// A soft tap when this scroll view reaches its very bottom (once per arrival; it re-arms
+    /// after scrolling back up a little). Silent for content that fits without scrolling.
+    func bottomReachedHaptic() -> some View {
+        modifier(BottomReachedHaptic())
+    }
+}
+
+private struct BottomReachedHaptic: ViewModifier {
+    @State private var atBottom = true
+
+    func body(content: Content) -> some View {
+        content.onScrollGeometryChange(for: Bool?.self) { g in
+            // nil while the content fits: nothing to reach.
+            guard g.contentSize.height > g.containerSize.height + 1 else { return nil }
+            return g.contentOffset.y + g.containerSize.height >= g.contentSize.height + g.contentInsets.bottom - 2
+        } action: { _, reached in
+            guard let reached else { return }
+            if reached && !atBottom { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.8) }
+            atBottom = reached
+        }
     }
 }
