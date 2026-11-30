@@ -21,8 +21,8 @@ struct TodayView: View {
     @State private var dragIsSwipe = false
     /// The drag already snapped through to the next page; the rest of it is ignored.
     @State private var dragBroke = false
-    /// Tension ticks already played in this drag (0 to 3).
-    @State private var tensionTicks = 0
+    /// Continuous vibration that grows with the pull.
+    @State private var tension = TensionHaptic()
     /// Travel at which the swipe breaks through to the next page.
     private static let breakPoint: CGFloat = 110
     @GestureState private var dragging = false
@@ -65,6 +65,7 @@ struct TodayView: View {
             .onChange(of: dragging) { _, isDragging in
                 // A swipe the system cancelled (no end event) springs back too.
                 if !isDragging {
+                    tension.stop()
                     selection.isSwipingPages = false
                     if dragOffset != 0 { withAnimation(Self.change) { dragOffset = 0 } }
                 }
@@ -114,7 +115,6 @@ struct TodayView: View {
                     // A new drag: decide once whether it is a page swipe.
                     dragStart = value.startLocation
                     dragBroke = false
-                    tensionTicks = 0
                     let t = value.translation
                     dragIsSwipe = abs(t.width) > abs(t.height) * 1.2 && !selection.swipeLocked
                     if dragIsSwipe { selection.isSwipingPages = true }
@@ -122,35 +122,33 @@ struct TodayView: View {
                 guard dragIsSwipe, !dragBroke else { return }
                 let dx = value.translation.width
                 guard let next = neighbour(dx < 0 ? 1 : -1) else {
-                    // First or last page: a stiff rubber band, no tension ticks.
+                    // First or last page: a stiff rubber band, no tension.
                     dragOffset = dx * 0.08
                     return
                 }
                 // Tension: the content follows less and less as the pull grows (rubber band),
-                // with three ticks that get firmer on the way to the break point.
+                // with a continuous vibration that grows on the way to the break point.
                 let pull = min(abs(dx) / Self.breakPoint, 1)
                 dragOffset = (dx < 0 ? -1 : 1) * Self.breakPoint * 0.45 * (1 - pow(1 - pull, 2))
-                let ticks = Int(pull * 3.999)
-                if ticks > tensionTicks, ticks < 4 {
-                    tensionTicks = ticks
-                    Haptics.tension(Double(ticks) / 3)
-                }
+                tension.update(pull)
                 if abs(dx) >= Self.breakPoint {
                     // Past the break point: snap through now, without waiting for the finger.
                     dragBroke = true
+                    tension.stop()
                     Haptics.snap()
                     selection.current = next
                 }
             }
             .onEnded { value in
                 defer { dragStart = nil; dragIsSwipe = false; dragBroke = false; selection.isSwipingPages = false }
-                guard dragIsSwipe, !dragBroke else { return }
+                guard dragIsSwipe, !dragBroke else { tension.stop(); return }
+                let flick = abs(value.predictedEndTranslation.width) > 220
+                tension.stop(flick: flick)
                 let dx = value.translation.width
                 let flung = value.predictedEndTranslation.width
                 let delta = dx < 0 ? 1 : -1
                 if abs(flung) > 220 && (flung < 0) == (dx < 0), let next = neighbour(delta) {
-                    // A quick flick breaks through even before the break point.
-                    Haptics.snap()
+                    // A quick flick breaks through even before the break point (one tick, above).
                     selection.current = next
                 } else {
                     withAnimation(Self.release(velocity: value.velocity.width)) { dragOffset = 0 }

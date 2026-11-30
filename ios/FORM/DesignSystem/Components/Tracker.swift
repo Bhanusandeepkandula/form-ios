@@ -185,7 +185,7 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     @Environment(\.trackerCanvasHosted) private var canvasHosted
     @Environment(AppModel.self) private var model
     @State private var pull: CGFloat = 0
-    @State private var pullTicks = 0
+    @State private var tension = TensionHaptic()
     @State private var refreshing = false
 
     /// Share of the visible height (between the status bar and the tab bar) the canvas takes.
@@ -313,19 +313,16 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     /// Overscroll that triggers a refresh.
     private static var refreshPoint: CGFloat { 90 }
 
-    /// Pull to refresh: three firming ticks on the way down, a snap at the refresh point, then the
+    /// Pull to refresh: a vibration that grows on the way down, a snap at the refresh point, then the
     /// page's data reloads (activity from Health or the motion chip, smart nudges) and a success tap.
     private func pulled(_ distance: CGFloat) {
         pull = distance
-        if distance < 4 { pullTicks = 0; return }
+        if distance < 4 { tension.stop(); return }
         guard !refreshing else { return }
-        let ticks = Int(min(distance / Self.refreshPoint, 1) * 3.999)
-        if ticks > pullTicks, ticks < 4 {
-            pullTicks = ticks
-            Haptics.tension(Double(ticks) / 3)
-        }
+        tension.update(Double(distance / Self.refreshPoint))
         if distance >= Self.refreshPoint {
             refreshing = true
+            tension.stop()
             Haptics.snap()
             Task {
                 let started = Date.now

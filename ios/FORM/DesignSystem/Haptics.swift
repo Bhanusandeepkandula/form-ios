@@ -1,3 +1,4 @@
+import CoreHaptics
 import UIKit
 
 /// Touch feedback for the whole app. Call it first thing inside a control's action.
@@ -34,4 +35,60 @@ enum Haptics {
 
     /// The action failed (network error, invalid input).
     static func error() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+}
+
+
+/// A continuous vibration whose strength follows a drag (Core Haptics), instead of separate
+/// ticks: it starts soft when a slow pull begins, grows smoothly with the pull, keeps going while
+/// the finger holds, and stops on release. A quick flick never starts it and gets one tick.
+/// Phones without Core Haptics (or with system haptics off) stay silent.
+@MainActor
+final class TensionHaptic {
+    private var engine: CHHapticEngine?
+    private var player: CHHapticAdvancedPatternPlayer?
+
+    init() {}
+
+    /// Called on every drag update with the pull from 0 (start) to 1 (break point).
+    func update(_ pull: Double) {
+        let level = Float(min(max(pull, 0), 1))
+        if player == nil {
+            // Wait for a real pull: a flick is over before this point.
+            guard level > 0.08 else { return }
+            start()
+        }
+        // Intensity rises faster than the pull so the build-up is easy to feel; sharpness too.
+        let intensity = CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: 0.15 + 0.85 * pow(level, 1.4), relativeTime: 0)
+        let sharpness = CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: 0.1 + 0.6 * level, relativeTime: 0)
+        try? player?.sendParameters([intensity, sharpness], atTime: CHHapticTimeImmediate)
+    }
+
+    /// Ends the vibration. `flick` is true when the gesture was a flick that never built up.
+    func stop(flick: Bool = false) {
+        let wasRunning = player != nil
+        try? player?.stop(atTime: CHHapticTimeImmediate)
+        player = nil
+        if flick && !wasRunning { Haptics.tap() }
+    }
+
+    private func start() {
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
+        do {
+            if engine == nil {
+                let e = try CHHapticEngine()
+                e.isAutoShutdownEnabled = true
+                engine = e
+            }
+            try engine?.start()
+            let event = CHHapticEvent(eventType: .hapticContinuous, parameters: [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.3),
+            ], relativeTime: 0, duration: 30)
+            let pattern = try CHHapticPattern(events: [event], parameters: [])
+            player = try engine?.makeAdvancedPlayer(with: pattern)
+            try player?.start(atTime: CHHapticTimeImmediate)
+        } catch {
+            player = nil
+        }
+    }
 }
