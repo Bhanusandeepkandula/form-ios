@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The animated part of the launch. It starts on the static launch screen's colour
-/// (`LaunchBackground`, Cobalt) so the first frame matches exactly, eases to the active theme's
-/// canvas, plays the brand mark, then fades away over the app, which has been loading underneath
+/// (`LaunchBackground`, near-black, so no theme colour flashes before the person's own theme)
+/// so the first frame matches exactly, eases to the active theme's canvas, plays the brand mark, then fades away over the app, which has been loading underneath
 /// the whole time. Hidden from VoiceOver and never takes touches, so it delays nothing.
 /// Shown once per cold launch by `FORMApp`; `onFinish` removes it.
 struct SplashView: View {
