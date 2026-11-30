@@ -42,12 +42,12 @@ private struct SwipeDownToDismiss: ViewModifier {
                 let pull = max(0, value.translation.height)
                 // Rubber band: easy at first, heavier the further it goes.
                 offset = reduceMotion ? 0 : pull * (1 - min(pull / 1200, 0.5))
-                tension.update(Double(pull / Self.breakPoint))
+                tension.update(Double(pull / Self.breakPoint), speed: abs(value.velocity.height))
             }
             .onEnded { value in
                 defer { tracking = nil }
                 guard tracking == true else { return }
-                tension.stop(flick: value.predictedEndTranslation.height > Self.breakPoint * 2.5)
+                tension.stop()
                 let pull = value.translation.height
                 if pull > Self.breakPoint || value.predictedEndTranslation.height > Self.breakPoint * 2.5 {
                     Haptics.snap()

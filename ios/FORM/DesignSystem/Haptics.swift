@@ -46,23 +46,32 @@ enum Haptics {
 
 /// A continuous vibration whose strength follows a drag (Core Haptics), instead of separate
 /// ticks: it starts soft when a slow pull begins, grows smoothly with the pull, keeps going while
-/// the finger holds, and stops on release. A quick flick never starts it and gets one tick.
+/// the finger holds, and stops on release. A fast swipe never starts it and gets one firm snap.
 /// Phones without Core Haptics (or with system haptics off) stay silent.
 @MainActor
 final class TensionHaptic {
     private var engine: CHHapticEngine?
     private var player: CHHapticAdvancedPatternPlayer?
 
+    /// Above this finger speed (points a second) a drag counts as a fast swipe.
+    static let fastSpeed: Double = 650
+
     init() {}
 
-    /// Called on every drag update with the pull from 0 (start) to 1 (break point).
-    func update(_ pull: Double) {
+    /// Called on every drag update with the pull from 0 (start) to 1 (break point) and the
+    /// finger's speed in points a second. A fast swipe never starts the vibration: it gets the
+    /// single snap when it lands. Only a slow, deliberate pull vibrates continuously.
+    func update(_ pull: Double, speed: Double = 0) {
         let level = Float(min(max(pull, 0), 1))
-        if level > 0.75 { Haptics.prepareSnap() }
+        if level > 0.6 || speed > Self.fastSpeed { Haptics.prepareSnap() }
         if player == nil {
-            // Wait for a real pull: a flick is over before this point.
-            guard level > 0.08 else { return }
+            guard level > 0.08, speed < Self.fastSpeed else { return }
             start()
+        } else if speed > Self.fastSpeed * 1.4 {
+            // The pull turned into a fling: hand over to the single snap.
+            try? player?.stop(atTime: CHHapticTimeImmediate)
+            player = nil
+            return
         }
         // Intensity rises faster than the pull so the build-up is easy to feel; sharpness too.
         let intensity = CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: 0.15 + 0.85 * pow(level, 1.4), relativeTime: 0)
@@ -75,7 +84,7 @@ final class TensionHaptic {
         let wasRunning = player != nil
         try? player?.stop(atTime: CHHapticTimeImmediate)
         player = nil
-        if flick && !wasRunning { Haptics.tap() }
+        if flick && !wasRunning { Haptics.snap() }
     }
 
     private func start() {

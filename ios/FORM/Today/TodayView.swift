@@ -130,7 +130,7 @@ struct TodayView: View {
                 // with a continuous vibration that grows on the way to the break point.
                 let pull = min(abs(dx) / Self.breakPoint, 1)
                 dragOffset = (dx < 0 ? -1 : 1) * Self.breakPoint * 0.45 * (1 - pow(1 - pull, 2))
-                tension.update(pull)
+                tension.update(pull, speed: abs(value.velocity.width))
                 if abs(dx) >= Self.breakPoint {
                     // Past the break point: snap through now, without waiting for the finger.
                     dragBroke = true
@@ -142,13 +142,14 @@ struct TodayView: View {
             .onEnded { value in
                 defer { dragStart = nil; dragIsSwipe = false; dragBroke = false; selection.isSwipingPages = false }
                 guard dragIsSwipe, !dragBroke else { tension.stop(); return }
-                let flick = abs(value.predictedEndTranslation.width) > 220
-                tension.stop(flick: flick)
+                // A committed fling gets its one snap below; a released slow pull just goes quiet.
+                tension.stop()
                 let dx = value.translation.width
                 let flung = value.predictedEndTranslation.width
                 let delta = dx < 0 ? 1 : -1
                 if abs(flung) > 220 && (flung < 0) == (dx < 0), let next = neighbour(delta) {
-                    // A quick flick breaks through even before the break point (one tick, above).
+                    // A quick flick breaks through even before the break point: one snap.
+                    Haptics.snap()
                     selection.current = next
                 } else {
                     withAnimation(Self.release(velocity: value.velocity.width)) { dragOffset = 0 }
