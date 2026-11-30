@@ -75,9 +75,19 @@ final class TensionHaptic {
             player = nil
             return
         }
-        // Intensity rises faster than the pull so the build-up is easy to feel; sharpness too.
-        let intensity = CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: 0.15 + 0.85 * pow(level, 1.4), relativeTime: 0)
-        let sharpness = CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: 0.05 + 0.35 * level, relativeTime: 0)
+        // A tension you can feel building, like a spring being stretched:
+        // - strength eases in (soft at first) then climbs steeply near the break point;
+        // - a gentle pulse runs through it, from a slow 4 per second to a tight 14 per second,
+        //   so it feels alive and urgent as it nears the snap;
+        // - it stays soft and round (low sharpness) until the last stretch, where it tightens,
+        //   so the crisp snap that follows stands out.
+        let eased = Double(level) * Double(level) * (3 - 2 * Double(level)) // smoothstep
+        let base = 0.12 + 0.8 * pow(eased, 1.3)
+        let rate = 4 + 10 * Double(level)
+        let pulse = 0.88 + 0.12 * sin(2 * .pi * rate * Date.timeIntervalSinceReferenceDate)
+        let tightening = max(0, Double(level) - 0.7) / 0.3
+        let intensity = CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: Float(min(1, base * pulse)), relativeTime: 0)
+        let sharpness = CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: Float(0.05 + 0.2 * Double(level) + 0.35 * tightening), relativeTime: 0)
         try? player?.sendParameters([intensity, sharpness], atTime: CHHapticTimeImmediate)
     }
 
@@ -131,7 +141,7 @@ final class TensionHaptic {
             try engine?.start()
             let event = CHHapticEvent(eventType: .hapticContinuous, parameters: [
                 CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
-                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.3),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.2),
             ], relativeTime: 0, duration: 30)
             let pattern = try CHHapticPattern(events: [event], parameters: [])
             player = try engine?.makeAdvancedPlayer(with: pattern)
