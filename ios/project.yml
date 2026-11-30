@@ -50,6 +50,8 @@ targets:
       path: FORM/Support/Info.plist
       properties:
         CFBundleDisplayName: FORM
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts:
           - SpaceGrotesk-Regular.ttf
           - SpaceGrotesk-Medium.ttf
@@ -132,6 +134,8 @@ targets:
       path: FORMWidgets/Info.plist
       properties:
         CFBundleDisplayName: FORM
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts:
           - SpaceGrotesk-Regular.ttf
           - SpaceGrotesk-Medium.ttf
@@ -167,6 +171,8 @@ targets:
       path: FORMWatch/Support/Info.plist
       properties:
         CFBundleDisplayName: FORM
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
         WKCompanionAppBundleIdentifier: app.form.coach
         WKRunsIndependentlyOfCompanionApp: false
@@ -198,6 +204,8 @@ targets:
       path: FORMWatch/Support/Complications-Info.plist
       properties:
         CFBundleDisplayName: FORM
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
