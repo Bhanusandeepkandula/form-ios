@@ -1,0 +1,84 @@
+# CircleCI build of the Sideloadly IPA: the same steps as codemagic.yaml and
+# .github/workflows/sideload-ipa.yml. Runs on every push to revamp/v4.
+version: 2.1
+
+jobs:
+  sideload-ipa:
+    macos:
+      xcode: "27.1.0"
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Generate project
+          command: |
+            cd ios
+            brew install xcodegen
+            xcodegen generate
+      - run:
+          name: Build for device (unsigned)
+          no_output_timeout: 40m
+          command: |
+            cd ios
+            mkdir -p build
+            set -o pipefail
+            xcodebuild build \
+              -project FORM.xcodeproj -scheme FORM -configuration Release \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build/dd \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              2>&1 | tee build/xcodebuild.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+            if grep -q "BUILD SUCCEEDED" build/xcodebuild.log; then exit 0; fi
+            # Xcode stops at the first failing target. Type-check the app and widget sources against the
+            # iOS SDK too, so one run lists every error (diagnostic only, saved as typecheck.log).
+            PROD=build/dd/Build/Products/Release-iphoneos
+            TC="xcrun -sdk iphoneos swiftc -typecheck -target arm64-apple-ios18.0 -swift-version 6 -I $PROD -F $PROD"
+            { echo "== FORM"; $TC $(find FORM -name '*.swift') 2>&1;
+              echo "== FORMWidgets"; $TC -application-extension $(find FORMWidgets FORM/Platform/Shared -name '*.swift') 2>&1; } > build/typecheck.log || true
+            grep -c "error:" build/typecheck.log || true
+            exit 1
+      - run:
+          name: Embed entitlements (ad-hoc) and package IPA
+          command: |
+            cd ios
+            APP=build/dd/Build/Products/Release-iphoneos/FORM.app
+            WIDGET="$APP/PlugIns/FORMWidgets.appex"
+            WATCH="$APP/Watch/FORMWatch.app"
+            COMPLICATIONS="$WATCH/PlugIns/FORMWatchComplications.appex"
+            cat > build/widget.entitlements <<'PLIST'
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0"><dict>
+              <key>com.apple.security.application-groups</key><array><string>group.app.form.coach</string></array>
+            </dict></plist>
+            PLIST
+            # Sign inside-out: nested bundles first, the app last.
+            if [ -d "$COMPLICATIONS" ]; then codesign -f -s - --entitlements build/widget.entitlements "$COMPLICATIONS"; fi
+            if [ -d "$WATCH" ]; then codesign -f -s - --entitlements build/widget.entitlements "$WATCH"; fi
+            if [ -d "$WIDGET" ]; then codesign -f -s - --entitlements build/widget.entitlements "$WIDGET"; fi
+            codesign -f -s - --entitlements FORM/Support/FORM-Sideload.entitlements "$APP"
+            codesign --verify --deep --strict "$APP" || echo "codesign --verify failed; Sideloadly re-signs anyway"
+            mkdir -p build/ipa/Payload && cp -R "$APP" build/ipa/Payload/
+            (cd build/ipa && zip -qry ../FORM.ipa Payload)
+            # Fallback without the watch app, in case a free Apple ID can't install the nested watch app.
+            mkdir -p build/ipa-nowatch/Payload && cp -R "$APP" build/ipa-nowatch/Payload/
+            rm -rf build/ipa-nowatch/Payload/FORM.app/Watch
+            codesign -f -s - --entitlements FORM/Support/FORM-Sideload.entitlements build/ipa-nowatch/Payload/FORM.app
+            (cd build/ipa-nowatch && zip -qry ../FORM-no-watch.ipa Payload)
+            ls -lh build/FORM.ipa build/FORM-no-watch.ipa
+      - store_artifacts:
+          path: ios/build/FORM.ipa
+      - store_artifacts:
+          path: ios/build/FORM-no-watch.ipa
+      - store_artifacts:
+          path: ios/build/xcodebuild.log
+      - store_artifacts:
+          path: ios/build/typecheck.log
+
+workflows:
+  ipa:
+    jobs:
+      - sideload-ipa:
+          filters:
+            branches:
+              only: revamp/v4
