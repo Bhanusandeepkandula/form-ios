@@ -138,6 +138,18 @@ final class CoachChatStore {
         writeIndex()
     }
 
+    /// Adds a chat from a backup file. A chat already in the list is left alone.
+    /// Returns false when it was skipped.
+    @discardableResult
+    func restore(_ chat: CoachChat, messages: [ChatMessage]) -> Bool {
+        guard !chats.contains(where: { $0.id == chat.id }), !messages.isEmpty else { return false }
+        chats.append(chat)
+        chats.sort { $0.updatedAt > $1.updatedAt }
+        disk.write(Array(messages.suffix(Self.maxMessages)), Self.fileName(chat.id))
+        writeIndex()
+        return true
+    }
+
     /// Sign out, account deletion: every chat of this coach and its proposal history.
     func deleteAll() {
         chats = []

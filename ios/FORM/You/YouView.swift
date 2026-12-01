@@ -16,7 +16,7 @@ struct YouView: View {
 
     enum YouRoute: Hashable {
         case weight, measurements, photos, journal, review, history
-        case health, reminders, recipePreferences, openAIKey, aiSharing, privacy, account
+        case health, reminders, recipePreferences, openAIKey, aiSharing, privacy, account, yourData
     }
 
     @AppStorage(StepGoal.storageKey) private var stepGoal: Double = DailyInsights.defaultStepGoal
@@ -159,6 +159,11 @@ struct YouView: View {
                 SampleDataRow()
             }
 
+            GroupedPanel("Your data") {
+                YouLinkRow(symbol: "arrow.up.arrow.down", title: "Export and import") { path.append(.yourData) }
+                    .accessibilityIdentifier("you.yourData")
+            }
+
             GroupedPanel("Coach") {
                 YouLinkRow(symbol: "key", title: "OpenAI key", value: ai.openAI.maskedKey ?? "Add") { path.append(.openAIKey) }
                     .accessibilityIdentifier("profile.openAIKey")
@@ -196,6 +201,7 @@ struct YouView: View {
         case .aiSharing: ConsentSettingsView()
         case .privacy: PrivacyCenterView(host: .live(model: model, context: context))
         case .account: AccountView()
+        case .yourData: YourDataView()
         }
     }
 

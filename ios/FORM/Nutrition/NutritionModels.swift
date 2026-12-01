@@ -189,6 +189,26 @@ final class GroceryItem {
         self.addedFromRecipe = recipeName
     }
 
+    /// From a backup file (You > Settings > Your data). The caller sets the remaining fields.
+    init(id: UUID, weekStart: Date, foodID: String, name: String, categoryRaw: String) {
+        self.id = id
+        self.weekStart = weekStart
+        self.foodID = foodID
+        self.name = name
+        self.categoryRaw = categoryRaw
+        self.neededG = 0
+        self.fromPantryG = 0
+        self.packages = 0
+        self.packageLabel = ""
+        self.packageG = 0
+        self.priceUSD = 0
+        self.isEstimate = true
+        self.isChecked = false
+        self.addedToPantry = false
+        self.sortIndex = 0
+        self.isDemo = false
+    }
+
     var category: FoodCategory { FoodCategory(rawValue: categoryRaw) ?? .vegetable }
     var checkoutUSD: Double { Double(packages) * priceUSD }
 }
