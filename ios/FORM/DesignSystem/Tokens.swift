@@ -73,12 +73,12 @@ enum Pastel: String, CaseIterable, Sendable {
 
     var color: Color {
         switch self {
-        case .lemon: Color(hex: 0xFFF59A)
+        case .lemon: Color(hex: 0xFFEC5C)
         case .pistachio: Color(hex: 0xD4F7A8)
         case .mint: Color(hex: 0xC9F5E0)
         case .blush: Color(hex: 0xFFD9E6)
-        case .lilac: Color(hex: 0xE3DCFF)
-        case .sky: Color(hex: 0xD4ECFF)
+        case .lilac: Color(hex: 0xCFC1FF)
+        case .sky: Color(hex: 0xB3DBFF)
         case .peach: Color(hex: 0xFFE1CF)
         }
     }
