@@ -166,6 +166,8 @@ final class TensionHaptic {
         }
         if engine == nil {
             let e = try CHHapticEngine()
+            // Haptics only, off the app audio session, so the night microphone is never disturbed.
+            e.playsHapticsOnly = true
             // Shuts itself down when idle; `start()` below brings it back (also after a
             // background trip or an audio interruption stopped it).
             e.isAutoShutdownEnabled = true

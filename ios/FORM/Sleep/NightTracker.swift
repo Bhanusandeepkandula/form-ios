@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import SwiftData
+import UIKit
 import FormCore
 
 /// Bedtime choices from the Start night sheet.
@@ -33,6 +34,7 @@ final class NightTracker {
     @ObservationIgnored private let tone = NightAlarmTone()
     @ObservationIgnored private var windowEnd: Task<Void, Never>?
     @ObservationIgnored private var lastSave = Date.distantPast
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     init() {}
 
@@ -58,6 +60,7 @@ final class NightTracker {
         }
         session = night
         phase = .running
+        observePhoneUse()
         save(force: true)
         BedtimeActivityDriver.shared.end()
         NightActivityDriver.shared.start(startedAt: now, windowStart: night.wakeWindow?.start, windowEnd: night.wakeWindow?.end)
@@ -74,7 +77,9 @@ final class NightTracker {
         var events: [NightEvent] = []
         if let sensor { (last, events) = await sensor.stop() }
         sensor = nil
+        stopObservingPhoneUse()
         guard var night = session else { return nil }
+        if let i = night.phoneUses?.lastIndex(where: { $0.end == nil }) { night.phoneUses?[i].end = .now }
         if let last, !night.minutes.contains(where: { $0.index == last.index }) { night.minutes.append(last) }
         night.minutes.sort { $0.index < $1.index }
         night.events += events
@@ -122,9 +127,47 @@ final class NightTracker {
         guard var night = session else { return }
         if !night.minutes.contains(where: { $0.index == minute.index }) { night.minutes.append(minute) }
         night.events += events
+        if (minute.tilt ?? 0) >= NightPhoneUse.pickUpTilt {
+            night.phoneUses = NightPhoneUse.addingPickUp(night.phoneUses ?? [], minuteStart: night.date(ofMinute: minute.index),
+                                                         minuteEnd: night.date(ofMinute: minute.index + 1))
+        }
         session = night
         save()
         if let reason = NightEstimator.alarmMoment(night, now: .now) { ring(reason) }
+    }
+
+    // MARK: Phone use
+
+    /// Unlocking (data protection lifts, needs a passcode) or bringing FORM back to the front
+    /// starts a use; locking ends it. FORM keeps running in the background with the microphone,
+    /// so these arrive all night.
+    private func observePhoneUse() {
+        stopObservingPhoneUse()
+        observers = Self.observe(self, opens: [UIApplication.protectedDataDidBecomeAvailableNotification,
+                                               UIApplication.willEnterForegroundNotification],
+                                 closes: [UIApplication.protectedDataWillBecomeUnavailableNotification])
+    }
+
+    private func stopObservingPhoneUse() {
+        for token in observers { NotificationCenter.default.removeObserver(token) }
+        observers = []
+    }
+
+    private func phoneUnlocked() {
+        guard phase == .running || phase == .ringing, var night = session else { return }
+        var uses = night.phoneUses ?? []
+        guard !uses.contains(where: { $0.end == nil }) else { return }
+        uses.append(NightPhoneUse(kind: .unlocked, start: .now))
+        night.phoneUses = uses
+        session = night
+        save(force: true)
+    }
+
+    private func phoneLocked() {
+        guard var night = session, let i = night.phoneUses?.lastIndex(where: { $0.end == nil }) else { return }
+        night.phoneUses?[i].end = .now
+        session = night
+        save(force: true)
     }
 
     private func interrupted() {
@@ -152,6 +195,16 @@ final class NightTracker {
     // Formed outside the main actor: the sensor calls these on its own queue.
     nonisolated private static func minuteHandler(_ tracker: NightTracker) -> NightSensor.MinuteHandler {
         { minute, events in Task { @MainActor in tracker.receive(minute, events) } }
+    }
+
+    nonisolated private static func observe(_ tracker: NightTracker, opens: [Notification.Name],
+                                            closes: [Notification.Name]) -> [NSObjectProtocol] {
+        let center = NotificationCenter.default
+        return opens.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in Task { @MainActor in tracker.phoneUnlocked() } }
+        } + closes.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in Task { @MainActor in tracker.phoneLocked() } }
+        }
     }
 
     nonisolated private static func interruptionHandler(_ tracker: NightTracker) -> NightSensor.InterruptionHandler {

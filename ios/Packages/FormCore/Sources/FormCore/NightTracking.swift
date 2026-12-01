@@ -34,23 +34,81 @@ public enum NightSound: String, Codable, Sendable, CaseIterable, Identifiable {
         }
     }
 
-    /// Confidence a classifier window needs to count.
+    /// Confidence a classifier window needs to count. Real snoring through a phone on a mattress
+    /// often scores 0.3 to 0.6 in Apple's classifier, so a higher bar misses most of it.
     public var minimumConfidence: Double {
         switch self {
-        case .snoring: 0.6
-        case .talking: 0.7
-        case .coughing: 0.6
+        case .snoring: 0.35
+        case .talking: 0.5
+        case .coughing: 0.5
         }
     }
 
-    /// Windows in a row (about half a second apart) before it counts as an event, so one stray
-    /// window from a passing car never becomes an event.
+    /// Windows (about half a second apart) that must hear the sound within `hitWindow` before it
+    /// counts as an event, so one stray window from a passing car never becomes an event. Not in a
+    /// row: snoring comes once a breath, with quiet windows between.
     public var requiredHits: Int {
         switch self {
         case .snoring: 3
         case .talking: 2
         case .coughing: 1
         }
+    }
+
+    /// Seconds in which `requiredHits` must land.
+    public var hitWindow: TimeInterval {
+        switch self {
+        case .snoring: 15
+        case .talking: 8
+        case .coughing: 2
+        }
+    }
+
+    /// Whether the hits so far (newest last) open an event at `now`.
+    public static func opensEvent(_ sound: NightSound, hits: [Date], now: Date) -> Bool {
+        hits.filter { now.timeIntervalSince($0) <= sound.hitWindow }.count >= sound.requiredHits
+    }
+}
+
+/// When the phone was used in the night. Counted as awake.
+public struct NightPhoneUse: Codable, Sendable, Hashable, Identifiable {
+    public enum Kind: String, Codable, Sendable {
+        /// Unlocked (or FORM opened) until locked again.
+        case unlocked
+        /// Picked up: the phone turned over 45 degrees, without an unlock.
+        case pickedUp
+    }
+
+    public var id: UUID
+    public var kind: Kind
+    public var start: Date
+    /// nil while still in use.
+    public var end: Date?
+
+    public init(id: UUID = UUID(), kind: Kind, start: Date, end: Date? = nil) {
+        self.id = id
+        self.kind = kind
+        self.start = start
+        self.end = end
+    }
+
+    /// Tilt of the phone in one minute (degrees from where it lay) that reads as picked up.
+    public static let pickUpTilt = 45.0
+
+    /// Adds a picked-up minute: extends a pick-up that ended at this minute's start, skips a
+    /// minute an unlock already covers, else starts a new one.
+    public static func addingPickUp(_ uses: [NightPhoneUse], minuteStart: Date, minuteEnd: Date) -> [NightPhoneUse] {
+        var uses = uses
+        if uses.contains(where: { $0.kind == .unlocked && $0.start < minuteEnd && ($0.end ?? .distantFuture) > minuteStart }) {
+            return uses
+        }
+        if let i = uses.lastIndex(where: { $0.kind == .pickedUp }), let end = uses[i].end,
+           abs(end.timeIntervalSince(minuteStart)) < 1 {
+            uses[i].end = minuteEnd
+            return uses
+        }
+        uses.append(NightPhoneUse(kind: .pickedUp, start: minuteStart, end: minuteEnd))
+        return uses
     }
 }
 
@@ -66,9 +124,15 @@ public struct NightMinute: Codable, Sendable, Hashable {
     public var snoring: Int
     public var talking: Int
     public var coughing: Int
+    /// Classifier windows that heard breathing. nil in nights recorded before this was kept.
+    public var breathing: Int?
+    /// Largest turn of the phone this minute, degrees from where it lay. nil without motion data.
+    public var tilt: Double?
 
     public init(index: Int, level: Double? = nil, peak: Double? = nil, movement: Double? = nil,
-                snoring: Int = 0, talking: Int = 0, coughing: Int = 0) {
+                snoring: Int = 0, talking: Int = 0, coughing: Int = 0, breathing: Int? = nil, tilt: Double? = nil) {
+        self.breathing = breathing
+        self.tilt = tilt
         self.index = index
         self.level = level
         self.peak = peak
@@ -162,6 +226,8 @@ public struct NightSession: Codable, Sendable, Hashable, Identifiable {
     public var systemAlarmID: UUID?
     /// How you felt on waking, from the sleep diary in the morning report. nil until answered.
     public var mood: WakeMood?
+    /// When the phone was unlocked or picked up during the night. nil in older nights.
+    public var phoneUses: [NightPhoneUse]?
     /// What happened before bed, from the sleep diary. nil until answered.
     public var tags: [BedtimeTag]?
 
@@ -197,12 +263,15 @@ public struct NightSession: Codable, Sendable, Hashable, Identifiable {
 
 public enum NightStage: Int, Codable, Sendable, CaseIterable, Comparable {
     case awake, light, deep
+    /// From sleep cycle timing on a still, settled phone. A phone can't measure REM.
+    case rem
 
     public var title: String {
         switch self {
         case .awake: "Awake"
         case .light: "Light"
         case .deep: "Deep"
+        case .rem: "REM"
         }
     }
 
@@ -240,35 +309,26 @@ public struct NightSummary: Sendable, Hashable {
     public var coughCount: Int
     /// The phone felt movement (it was on the mattress), so deep sleep could be told apart.
     public var motionAvailable: Bool
+    /// Estimated from sleep cycle timing, only with motion data.
+    public var remSeconds: Double = 0
+    /// Separate snoring stretches heard.
+    public var snoringEvents: Int = 0
+    public var phoneUseCount: Int = 0
+    public var phoneUseSeconds: Double = 0
 }
 
-/// The estimate, in plain rules (documented so anyone can check them):
-/// 1. Each minute keeps the share of accelerometer samples that moved (phone on the mattress),
-///    the average loudness and how many classifier windows heard snoring, talking or coughing.
-/// 2. Minutes are grouped into 5 minute epochs. An epoch is a "signal" of:
-///    - awake: 2 or more minutes moving at least 15 % of the time (about 9 s of movement), or,
-///      without motion data, 3 or more minutes 10 dB above the night's median loudness;
-///    - restless: any minute moving at least 2 % of the time (about 1 s), any talking or
-///      coughing, or any minute 10 dB above the median;
-///    - still: none of that. Snoring alone does not make an epoch restless.
-/// 3. Falling asleep: everything before the first 2 still epochs in a row (10 quiet minutes)
-///    counts as awake. After that, awake signals are awake, restless epochs are light, and still
-///    epochs are light until the phone has been still for 15 minutes (3 still epochs in a row),
-///    then deep. Without motion data deep sleep cannot be told apart, so still epochs stay light.
-/// 4. Smart alarm: inside the wake window, the first time the last 5 minutes read restless or
-///    awake (movement or sound rising). Otherwise the end of the window.
+/// The estimate. Stages come from `NightStager` (one minute at a time, rules documented there);
+/// this type keeps the night-level pieces: the smart alarm signal, the summary, the timeline and
+/// the sleep log entry. Smart alarm: inside the wake window, the first time the last 5 minutes
+/// read restless or awake (movement or sound rising). Otherwise the end of the window.
 /// It is an estimate from a phone, not a sleep lab, and the app always says so.
 public enum NightEstimator {
     public static let epochMinutes = 5
     public static let restlessMovement = 0.02
     public static let awakeMovement = 0.15
     public static let loudDecibels = 10.0
-    /// Still epochs in a row that mark falling asleep.
-    public static let onsetStillEpochs = 2
-    /// Still epochs in a row after which a still epoch reads as deep.
-    public static let stillEpochsBeforeDeep = 3
-    /// Classifier windows (about 2 a second) of snoring that make a snoring minute (about 5 s).
-    public static let snoringWindowsPerMinute = 10
+    /// Classifier windows (about 2 a second) of snoring that make a snoring minute (about 2 s).
+    public static let snoringWindowsPerMinute = 4
     /// The sleep log only takes nights with at least this much sleep.
     public static let minimumLoggedSleep: Double = 30 * 60
 
@@ -306,41 +366,11 @@ public enum NightEstimator {
         return moved || vocal || loudMinutes > 0 ? .restless : .still
     }
 
+    /// One epoch per recorded minute (see `NightStager`).
     public static func epochs(_ session: NightSession) -> [NightEpoch] {
-        let motion = motionAvailable(session.minutes)
-        let base = baseline(session.minutes)
-        let groups = Dictionary(grouping: session.minutes) { $0.index / epochMinutes }
-        var result: [NightEpoch] = []
-        var stillRun = 0
-        var asleep = false
-        var previous: Int?
-        for key in groups.keys.sorted() {
-            let minutes = (groups[key] ?? []).sorted { $0.index < $1.index }
-            guard let first = minutes.first, let last = minutes.last else { continue }
-            // A gap (microphone interrupted, app paused) restarts the stillness count.
-            if let previous, key != previous + 1 { stillRun = 0 }
-            previous = key
-            let stage: NightStage
-            switch signal(minutes, baseline: base, motion: motion) {
-            case .awake:
-                stillRun = 0
-                stage = .awake
-            case .restless:
-                stillRun = 0
-                stage = asleep ? .light : .awake
-            case .still:
-                stillRun += 1
-                if !asleep, stillRun >= onsetStillEpochs {
-                    asleep = true
-                    // The still epochs that led here were already asleep.
-                    for i in result.indices.suffix(stillRun - 1) { result[i].stage = .light }
-                }
-                stage = !asleep ? .awake : (motion && stillRun > stillEpochsBeforeDeep ? .deep : .light)
-            }
-            result.append(NightEpoch(start: session.date(ofMinute: first.index),
-                                     end: session.date(ofMinute: last.index + 1), stage: stage))
+        NightStager.stages(session).map {
+            NightEpoch(start: session.date(ofMinute: $0.index), end: session.date(ofMinute: $0.index + 1), stage: $0.stage)
         }
-        return result
     }
 
     /// Smart alarm decision for the minute that just ended: `.smart` at the first lighter moment
@@ -364,10 +394,11 @@ public enum NightEstimator {
             epochs.indices.filter { i in epochs[i].stage == stage && i >= (from ?? 0) && i <= (lastAsleep ?? -1) }
                 .map { epochs[$0].seconds }.reduce(0, +)
         }
-        let light = seconds(.light), deep = seconds(.deep)
+        let light = seconds(.light), deep = seconds(.deep), rem = seconds(.rem)
         let fellAsleep = firstAsleep.map { epochs[$0].start }
+        let uses = session.phoneUses ?? []
         return NightSummary(
-            asleepSeconds: light + deep,
+            asleepSeconds: light + deep + rem,
             awakeSeconds: firstAsleep.map { seconds(.awake, from: $0) } ?? 0,
             inBedSeconds: session.duration,
             lightSeconds: light, deepSeconds: deep,
@@ -376,7 +407,11 @@ public enum NightEstimator {
             snoringMinutes: session.minutes.filter { $0.snoring >= snoringWindowsPerMinute }.count,
             talkCount: session.events.filter { $0.kind == .talking }.count,
             coughCount: session.events.filter { $0.kind == .coughing }.count,
-            motionAvailable: motionAvailable(session.minutes))
+            motionAvailable: motionAvailable(session.minutes),
+            remSeconds: rem,
+            snoringEvents: session.events.filter { $0.kind == .snoring }.count,
+            phoneUseCount: uses.count,
+            phoneUseSeconds: uses.map { max(60, ($0.end ?? session.recordedEnd).timeIntervalSince($0.start)) }.reduce(0, +))
     }
 
     /// Asleep stretches of the estimate, for saving to Apple Health.

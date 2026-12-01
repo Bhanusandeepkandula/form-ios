@@ -38,24 +38,27 @@ struct NightEstimateTests {
     @Test func longStillnessReadsAsDeepOnlyWithMotionData() {
         let still = session([minutes(0, 5, movement: 0.05), minutes(5, 60)])
         let stages = NightEstimator.epochs(still).map(\.stage)
-        // Two still epochs fall asleep (light), the third stays light, then 15 still minutes read deep.
-        #expect(Array(stages.prefix(4)) == [.awake, .light, .light, .light])
-        #expect(stages.dropFirst(4).allSatisfy { $0 == .deep })
+        // 5 minutes settling, 10 still minutes before deep, deep in the first half of cycle 1.
+        #expect(Array(stages.prefix(5)) == Array(repeating: .awake, count: 5))
+        #expect(stages[5...14].allSatisfy { $0 == .light })
+        #expect(stages[15...49].allSatisfy { $0 == .deep })
+        #expect(stages[50...].allSatisfy { $0 == .light })
 
         // On a nightstand (no movement at all) deep can't be told apart.
         let nightstand = session([minutes(0, 65, movement: 0)])
         #expect(!NightEstimator.summary(nightstand).motionAvailable)
-        #expect(!NightEstimator.epochs(nightstand).contains { $0.stage == .deep })
+        #expect(!NightEstimator.epochs(nightstand).contains { $0.stage == .deep || $0.stage == .rem })
     }
 
     @Test func movementAfterFallingAsleepIsLightOrAwake() {
         let s = session([minutes(0, 30), minutes(30, 5, movement: 0.05), minutes(35, 5, movement: 0.3), minutes(40, 20)])
         let stages = NightEstimator.epochs(s).map(\.stage)
-        #expect(stages[6] == .light)
-        #expect(stages[7] == .awake)
+        #expect(stages[30...32].allSatisfy { $0 == .light })
+        // The weighted window looks 2 minutes ahead and 4 back, so waking reads 33 to 42.
+        #expect(stages[33...42].allSatisfy { $0 == .awake })
         let summary = NightEstimator.summary(s)
-        #expect(near(summary.awakeSeconds, 5 * 60))
-        #expect(near(summary.asleepSeconds, 55 * 60))
+        #expect(near(summary.awakeSeconds, 10 * 60))
+        #expect(near(summary.asleepSeconds, 50 * 60))
     }
 
     @Test func soundOnlyNightUsesLoudnessAndTalking() {
@@ -64,8 +67,8 @@ struct NightEstimateTests {
         parts.append(minutes(35, 3, movement: nil, level: -40))
         parts.append(minutes(38, 22, movement: nil))
         let stages = NightEstimator.epochs(session(parts)).map(\.stage)
-        #expect(stages[6] == .light)  // sleep talk
-        #expect(stages[7] == .awake)  // 3 loud minutes
+        #expect(stages[32] == .light)  // sleep talk
+        #expect(stages[35...37].allSatisfy { $0 == .awake })  // loud minutes
         #expect(!stages.contains(.deep))
     }
 
@@ -87,7 +90,7 @@ struct NightEstimateTests {
     @Test func timelineMergesNeighbours() {
         let s = session([minutes(0, 10, movement: 0.3), minutes(10, 60)])
         let timeline = NightEstimator.timeline(s)
-        #expect(timeline.map(\.stage) == [.awake, .light, .deep])
+        #expect(timeline.map(\.stage) == [.awake, .light, .deep, .light])
         #expect(timeline.first?.end == timeline.dropFirst().first?.start)
     }
 

@@ -212,13 +212,24 @@ struct NightReportView: View {
             HStack(spacing: Space.l) {
                 legend("Awake", s.awakeSeconds, color: Palette.attention)
                 legend("Light", s.lightSeconds, color: Palette.panelAccent.opacity(0.5))
-                if s.motionAvailable { legend("Deep", s.deepSeconds, color: Palette.panelAccent) }
+                if s.motionAvailable {
+                    legend("Deep", s.deepSeconds, color: Palette.panelAccent)
+                    legend("REM", s.remSeconds, color: Palette.seriesSleep)
+                }
+            }
+            if s.motionAvailable, s.asleepSeconds > 0 {
+                TrackerStats([
+                    TrackerStatItem(value: Self.percent(s.lightSeconds, of: s.asleepSeconds), unit: "%", label: "Light"),
+                    TrackerStatItem(value: Self.percent(s.deepSeconds, of: s.asleepSeconds), unit: "%", label: "Deep"),
+                    TrackerStatItem(value: Self.percent(s.remSeconds, of: s.asleepSeconds), unit: "%", label: "REM"),
+                ])
             }
             Text(s.motionAvailable
-                 ? "Estimated from movement and sound."
-                 : "Estimated from sound. The phone felt no movement, so deep sleep can't be told apart. Put the phone on the mattress next time.")
+                 ? "Estimated from movement, sound and phone use. REM comes from sleep cycle timing, a phone can't measure it."
+                 : "Estimated from sound. The phone felt no movement, so deep and REM sleep can't be told apart. Put the phone on the mattress next time.")
                 .textStyle(.footnote)
                 .foregroundStyle(Palette.inkSecondary)
+            phoneUse(night)
             VStack(spacing: Space.m) {
                 NightMetricCard(symbol: "clock.fill", title: "Time asleep",
                                 value: SleepTrackerPage.duration(s.asleepSeconds), unit: nil,
@@ -248,6 +259,47 @@ struct NightReportView: View {
         }
     }
 
+    @ViewBuilder
+    private func phoneUse(_ night: NightSession) -> some View {
+        let uses = (night.phoneUses ?? []).sorted { $0.start < $1.start }
+        if !uses.isEmpty {
+            Text("Phone use").textStyle(.headline).foregroundStyle(Palette.ink).padding(.top, Space.xs)
+            GroupedPanel(nil) {
+                ForEach(uses) { use in
+                    HStack(spacing: Space.s) {
+                        Image(systemName: use.kind == .unlocked ? "iphone" : "hand.raised.fill")
+                            .font(.body)
+                            .foregroundStyle(Palette.ink)
+                            .frame(width: 28)
+                            .accessibilityHidden(true)
+                        Text(Self.phoneUseText(use, nightEnd: night.recordedEnd))
+                            .textStyle(.body)
+                            .foregroundStyle(Palette.ink)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, Space.s)
+                    .frame(minHeight: 44)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            Text("Counted as awake.").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+        }
+    }
+
+    static func phoneUseText(_ use: NightPhoneUse, nightEnd: Date) -> String {
+        let end = use.end ?? nightEnd
+        switch use.kind {
+        case .unlocked: return "Phone used \(time(use.start)) to \(time(end))"
+        case .pickedUp:
+            return end.timeIntervalSince(use.start) > 90 ? "Phone picked up \(time(use.start)) to \(time(end))"
+                                                          : "Phone picked up at \(time(use.start))"
+        }
+    }
+
+    private static func percent(_ part: Double, of whole: Double) -> String {
+        "\(Int((part / max(whole, 1) * 100).rounded()))"
+    }
+
     private func legend(_ title: String, _ seconds: Double, color: Color) -> some View {
         HStack(spacing: Space.xs) {
             RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 12, height: 12).accessibilityHidden(true)
@@ -263,9 +315,14 @@ struct NightReportView: View {
                 Text(night.microphone ? "Sound detection was off." : "The microphone wasn't allowed, so no sounds were checked.")
                     .textStyle(.body)
                     .foregroundStyle(Palette.inkSecondary)
+            } else if !night.minutes.isEmpty, night.minutes.allSatisfy({ $0.level == nil }) {
+                Text("The microphone didn't record this night, so no sounds were checked.")
+                    .textStyle(.body)
+                    .foregroundStyle(Palette.inkSecondary)
             } else {
                 TrackerStats([
                     TrackerStatItem(value: "\(s.snoringMinutes)", unit: "min", label: "Snoring"),
+                    TrackerStatItem(value: "\(s.snoringEvents)", label: "Snore bouts"),
                     TrackerStatItem(value: "\(s.talkCount)", label: "Sleep talk"),
                     TrackerStatItem(value: "\(s.coughCount)", label: "Coughs"),
                 ])
@@ -683,7 +740,7 @@ struct NightTimelineChart: View {
     @Environment(\.surfaceTone) private var tone
     @ScaledMetric(relativeTo: .caption) private var lane: CGFloat = 28
 
-    private static let lanes: [NightStage] = [.awake, .light, .deep]
+    private static let lanes: [NightStage] = [.awake, .rem, .light, .deep]
 
     var body: some View {
         let span = max(1, end.timeIntervalSince(start))
@@ -725,12 +782,13 @@ struct NightTimelineChart: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Estimated timeline, \(NightReportView.time(start)) to \(NightReportView.time(end))")
-        .accessibilityValue("Light \(SleepAnalysis.durationText(summary.lightSeconds)), deep \(SleepAnalysis.durationText(summary.deepSeconds)), awake after falling asleep \(SleepAnalysis.durationText(summary.awakeSeconds))")
+        .accessibilityValue("Light \(SleepAnalysis.durationText(summary.lightSeconds)), deep \(SleepAnalysis.durationText(summary.deepSeconds)), REM \(SleepAnalysis.durationText(summary.remSeconds)), awake after falling asleep \(SleepAnalysis.durationText(summary.awakeSeconds))")
     }
 
     private func color(_ stage: NightStage) -> Color {
         switch stage {
         case .deep: tone.accent
+        case .rem: Palette.seriesSleep
         case .light: tone.accent.opacity(0.5)
         case .awake: tone.attention
         }

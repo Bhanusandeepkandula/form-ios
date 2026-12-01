@@ -33,7 +33,7 @@ final class NightSensor: @unchecked Sendable {
     private static let eventQuiet: TimeInterval = 20
     private static let eventMaximum: TimeInterval = 10 * 60
 
-    private let queue = DispatchQueue(label: "app.form.night.sensor", qos: .utility)
+    private let queue = DispatchQueue(label: "app.form.night.sensor", qos: .default)
     private let motion = CMMotionManager()
     private var motionQueue: OperationQueue?
     private var engine: AVAudioEngine?
@@ -57,10 +57,17 @@ final class NightSensor: @unchecked Sendable {
     private var motionSamples = 0
     private var lastAcceleration: (x: Double, y: Double, z: Double)?
     private var hits: [NightSound: Int] = [:]
+    private var breathingHits = 0
+    private var buffers = 0
     private var lastIndex = -1
+    // Orientation: 1 s averages of gravity, against where the phone lay at the minute's start.
+    private var gravitySum = (x: 0.0, y: 0.0, z: 0.0, n: 0)
+    private var restingGravity: (x: Double, y: Double, z: Double)?
+    private var lastGravity: (x: Double, y: Double, z: Double)?
+    private var maxTilt: Double?
 
     // Sound events.
-    private var streak: [NightSound: Int] = [:]
+    private var recentHits: [NightSound: [Date]] = [:]
     private var active: [NightSound: NightEvent] = [:]
     private var lastHit: [NightSound: Date] = [:]
     private var closed: [NightEvent] = []
@@ -128,9 +135,11 @@ final class NightSensor: @unchecked Sendable {
         let engine = AVAudioEngine()
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
+        // 0 Hz means no input route (microphone not allowed, or the session didn't activate).
         guard format.sampleRate > 0, format.channelCount > 0 else { return false }
 
         if config?.soundDetection == true, let request = try? SNClassifySoundRequest(classifierIdentifier: .version1) {
+            request.overlapFactor = 0.5
             let analyzer = SNAudioStreamAnalyzer(format: format)
             let observer = NightSoundObserver(sensor: self)
             if (try? analyzer.add(request, withObserver: observer)) != nil {
@@ -173,6 +182,7 @@ final class NightSensor: @unchecked Sendable {
         let decibels = rms > 0 ? max(-120, 20 * log10(rms)) : -120
         levelSum += decibels
         levelCount += 1
+        buffers += 1
         peak = max(peak ?? decibels, decibels)
 
         if config?.keepClips == true { keepAudio(buffer) }
@@ -205,6 +215,14 @@ final class NightSensor: @unchecked Sendable {
         }
     }
 
+    /// Once a minute: iOS does not always post an interruption's end (Siri, an alarm, another app
+    /// taking the microphone), which used to leave the microphone dead for the rest of the night.
+    /// No buffers in a whole minute, or a stopped engine, rebuilds it.
+    private func checkAudio() {
+        guard wantsAudio else { return }
+        if buffers == 0 || engine?.isRunning != true { restartAudio() }
+    }
+
     /// A call, Siri or a reset stopped the microphone: build the engine again.
     private func restartAudio() {
         // Not `engine != nil`: a restart that failed mid-call (route change) leaves no engine, and
@@ -224,28 +242,30 @@ final class NightSensor: @unchecked Sendable {
     // MARK: Sounds (on `queue`)
 
     /// Classifier confidences for the three sounds in one window (about every half second).
-    fileprivate func classified(_ scores: [NightSound: Double]) {
-        queue.async { self.handle(scores, at: Date()) }
+    fileprivate func classified(_ scores: [NightSound: Double], breathing: Double) {
+        queue.async { self.handle(scores, breathing: breathing, at: Date()) }
     }
 
-    private func handle(_ scores: [NightSound: Double], at now: Date) {
+    private func handle(_ scores: [NightSound: Double], breathing: Double, at now: Date) {
+        if breathing >= 0.3 { breathingHits += 1 }
         for sound in NightSound.allCases {
             let score = scores[sound] ?? 0
             guard score >= sound.minimumConfidence else {
-                streak[sound] = 0
                 closeIfQuiet(sound, now: now)
                 continue
             }
             hits[sound, default: 0] += 1
-            streak[sound, default: 0] += 1
+            var recent = (recentHits[sound] ?? []).filter { now.timeIntervalSince($0) <= sound.hitWindow }
+            recent.append(now)
+            recentHits[sound] = recent
             lastHit[sound] = now
             if var event = active[sound] {
                 event.duration = now.timeIntervalSince(event.start)
                 event.confidence = max(event.confidence, score)
                 active[sound] = event
                 if event.duration >= Self.eventMaximum { closeIfQuiet(sound, now: now, force: true) }
-            } else if streak[sound, default: 0] >= sound.requiredHits {
-                let lead = Double(sound.requiredHits) * 0.5
+            } else if NightSound.opensEvent(sound, hits: recent, now: now) {
+                let lead = max(0.5, now.timeIntervalSince(recent.first ?? now))
                 var event = NightEvent(kind: sound, start: now.addingTimeInterval(-lead), duration: lead, confidence: score)
                 event.clipFile = startClip(for: sound, at: now)
                 active[sound] = event
@@ -329,6 +349,19 @@ final class NightSensor: @unchecked Sendable {
     }
 
     private func addMotion(x: Double, y: Double, z: Double) {
+        gravitySum = (gravitySum.x + x, gravitySum.y + y, gravitySum.z + z, gravitySum.n + 1)
+        if gravitySum.n >= 10 {
+            let n = Double(gravitySum.n)
+            let g = (x: gravitySum.x / n, y: gravitySum.y / n, z: gravitySum.z / n)
+            gravitySum = (0, 0, 0, 0)
+            if let rest = restingGravity {
+                let tilt = Self.angle(rest, g)
+                maxTilt = max(maxTilt ?? 0, tilt)
+            } else {
+                restingGravity = g
+            }
+            lastGravity = g
+        }
         if let last = lastAcceleration {
             let dx = x - last.x, dy = y - last.y, dz = z - last.z
             motionSamples += 1
@@ -337,11 +370,20 @@ final class NightSensor: @unchecked Sendable {
         lastAcceleration = (x, y, z)
     }
 
+    /// Degrees between two gravity readings.
+    private static func angle(_ a: (x: Double, y: Double, z: Double), _ b: (x: Double, y: Double, z: Double)) -> Double {
+        let la = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot(), lb = (b.x * b.x + b.y * b.y + b.z * b.z).squareRoot()
+        guard la > 0.1, lb > 0.1 else { return 0 }
+        let cosine = max(-1, min(1, (a.x * b.x + a.y * b.y + a.z * b.z) / (la * lb)))
+        return acos(cosine) * 180 / .pi
+    }
+
     private func startTimer() {
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + 60, repeating: 60, leeway: .seconds(2))
         let sensor = self
         timer.setEventHandler {
+            sensor.checkAudio()
             guard let minute = sensor.collectMinute(now: Date(), final: false) else { return }
             let events = sensor.closed
             sensor.closed = []
@@ -360,6 +402,11 @@ final class NightSensor: @unchecked Sendable {
         for sound in NightSound.allCases { closeIfQuiet(sound, now: now, force: final) }
         let partialTooShort = final && (elapsed - elapsed.rounded(.down)) * 60 < 20
         defer {
+            buffers = 0
+            breathingHits = 0
+            maxTilt = nil
+            // The next minute's tilt is measured from where the phone lies now.
+            restingGravity = lastGravity
             levelSum = 0
             levelCount = 0
             peak = nil
@@ -373,7 +420,9 @@ final class NightSensor: @unchecked Sendable {
                            level: levelCount > 0 ? levelSum / Double(levelCount) : nil,
                            peak: peak,
                            movement: motionSamples > 0 ? Double(movedSamples) / Double(motionSamples) : nil,
-                           snoring: hits[.snoring] ?? 0, talking: hits[.talking] ?? 0, coughing: hits[.coughing] ?? 0)
+                           snoring: hits[.snoring] ?? 0, talking: hits[.talking] ?? 0, coughing: hits[.coughing] ?? 0,
+                           breathing: analyzer != nil ? breathingHits : nil,
+                           tilt: motionSamples > 0 ? (maxTilt ?? 0) : nil)
     }
 
     private func teardown() {
@@ -413,6 +462,6 @@ private final class NightSoundObserver: NSObject, SNResultsObserving, @unchecked
         for sound in NightSound.allCases {
             if let match = result.classification(forIdentifier: sound.classifierLabel) { scores[sound] = match.confidence }
         }
-        sensor?.classified(scores)
+        sensor?.classified(scores, breathing: result.classification(forIdentifier: "breathing")?.confidence ?? 0)
     }
 }
