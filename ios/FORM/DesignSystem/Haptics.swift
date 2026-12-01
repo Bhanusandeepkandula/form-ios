@@ -82,19 +82,12 @@ final class TensionHaptic {
             player = nil
             return
         }
-        // A tension you can feel building, like a spring being stretched:
-        // - strength eases in (soft at first) then climbs steeply near the break point;
-        // - a gentle pulse runs through it, from a slow 4 per second to a tight 14 per second,
-        //   so it feels alive and urgent as it nears the snap;
-        // - it stays soft and round (low sharpness) until the last stretch, where it tightens,
-        //   so the crisp snap that follows stands out.
+        // A clean, steady hum that grows smoothly toward the break point: no pulse or wobble,
+        // soft and round throughout, so the snap that follows is the only crisp moment.
         let eased = Double(level) * Double(level) * (3 - 2 * Double(level)) // smoothstep
-        let base = 0.3 + 0.7 * pow(eased, 1.1)
-        let rate = 4 + 10 * Double(level)
-        let pulse = 0.88 + 0.12 * sin(2 * .pi * rate * Date.timeIntervalSinceReferenceDate)
-        let tightening = max(0, Double(level) - 0.7) / 0.3
-        let intensity = CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: Float(min(1, base * pulse)), relativeTime: 0)
-        let sharpness = CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: Float(0.05 + 0.2 * Double(level) + 0.35 * tightening), relativeTime: 0)
+        let base = 0.2 + 0.6 * eased
+        let intensity = CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: Float(base), relativeTime: 0)
+        let sharpness = CHHapticDynamicParameter(parameterID: .hapticSharpnessControl, value: Float(0.1 + 0.15 * Double(level)), relativeTime: 0)
         try? player?.sendParameters([intensity, sharpness], atTime: CHHapticTimeImmediate)
     }
 
