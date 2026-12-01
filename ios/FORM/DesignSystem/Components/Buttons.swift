@@ -122,38 +122,19 @@ struct GlassIconButton: View {
             Haptics.tap()
             action()
         } label: {
-            if ThemeStore.shared.tintedGlass {
-                Image(systemName: systemImage)
-                    .font(.body.weight(.semibold))
-                    .frame(width: Size.glassControl, height: Size.glassControl)
-                    .controlGlass(Circle())
-                    .contentShape(Circle())
-            } else {
-                Image(systemName: systemImage)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(tone.ink)
-                    .frame(width: 32, height: 32)
-            }
+            Image(systemName: systemImage)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(tone.ink)
+                .frame(width: 32, height: 32)
         }
-        .modifier(GlassIconButtonStyle(tinted: ThemeStore.shared.tintedGlass))
+        .glassButtonStyle()
+        .buttonBorderShape(.circle)
         .tint(tone.accent)
         .accessibilityLabel(accessibilityLabel)
     }
 }
 
 /// Plain when the label draws its own tinted glass, the system glass button otherwise.
-private struct GlassIconButtonStyle: ViewModifier {
-    let tinted: Bool
-
-    func body(content: Content) -> some View {
-        if tinted {
-            content.buttonStyle(.plain)
-        } else {
-            content.glassButtonStyle().buttonBorderShape(.circle)
-        }
-    }
-}
-
 extension View {
     /// Pins controls to the bottom edge: a native safe-area bar on iOS 26+ (with its scroll-edge
     /// blur), a safe-area inset before.

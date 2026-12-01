@@ -167,8 +167,7 @@ private struct FormTabBar: View {
 
             Button(action: onCoach) {
                 CoachGlyph(size: 28)
-                    // On the tinted accent glass, the accent's on-colour like the tab labels.
-                    .foregroundStyle(tinted ? Palette.onPanelAccent : Color.primary)
+                    .foregroundStyle(Color.primary)
                     .frame(width: height, height: height)
                     .contentShape(Circle())
             }
@@ -206,7 +205,7 @@ private struct FormTabBar: View {
                 if selected {
                     Capsule()
                         // Tinted glass: the selected tab sits on the bright canvas accent.
-                        .fill(tinted ? Palette.volt : Color.primary.opacity(0.1))
+                        .fill(tinted ? Palette.panelAccent.opacity(0.22) : Color.primary.opacity(0.1))
                         .matchedGeometryEffect(id: "selected", in: highlight)
                 }
             }
@@ -221,36 +220,31 @@ private struct FormTabBar: View {
 
     /// Plain: the selected tab in `panelAccent`. Tinted glass: on-colours of the accent under them.
     private func itemColor(selected: Bool) -> Color {
-        if tinted { return selected ? Palette.onVolt : Palette.onPanelAccent }
+        if tinted { return selected ? Palette.panelAccent : Color.primary }
         return selected ? Palette.panelAccent : Color.primary
     }
 }
 
 /// Liquid Glass on iOS 26+, ultra thin material before; both go solid with Reduce Transparency.
-/// With tinted glass on, the Photos-style `panelAccent` glass instead.
+/// With tinted glass on, a light `panelAccent` wash on the same glass.
 private struct BarGlass: ViewModifier {
     let circle: Bool
     @Environment(\.colorScheme) private var colorScheme
     /// Soft grey in light mode, readable over white and colour alike. In dark mode a dark tint,
     /// so the glass never takes the colour of a pale card behind it and white labels hold.
     private var tint: Color {
-        colorScheme == .dark ? Color(white: 0.08).opacity(0.6) : Color(white: 0.55).opacity(0.22)
+        // Tinted glass: a light wash of the accent, not a full fill.
+        if ThemeStore.shared.tintedGlass {
+            // In dark mode on the dark base, so pale cards behind cannot wash out the labels.
+            return colorScheme == .dark
+                ? Color(white: 0.08).mix(with: Palette.panelAccent, by: 0.25).opacity(0.65)
+                : Palette.panelAccent.opacity(0.14)
+        }
+        return colorScheme == .dark ? Color(white: 0.08).opacity(0.6) : Color(white: 0.55).opacity(0.22)
     }
 
     func body(content: Content) -> some View {
-        if ThemeStore.shared.tintedGlass {
-            // Dark mode: a dark layer under the accent glass, so content behind cannot tint it.
-            let under = colorScheme == .dark ? Color(white: 0.08).opacity(0.6) : Color.clear
-            if circle {
-                content.tintedGlass(Circle(), tint: Palette.panelAccent)
-                    .background(Circle().fill(under))
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0), radius: 12, y: 4)
-            } else {
-                content.tintedGlass(Capsule(), tint: Palette.panelAccent)
-                    .background(Capsule().fill(under))
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0), radius: 12, y: 4)
-            }
-        } else if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *) {
             // A light grey tint and a soft shadow, so the bar keeps its edge over white cards
             // and pastel content as well as over the canvas.
             if circle {

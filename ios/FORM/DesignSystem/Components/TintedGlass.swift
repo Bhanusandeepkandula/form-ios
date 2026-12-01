@@ -48,10 +48,7 @@ private struct ControlGlass<S: InsettableShape>: ViewModifier {
     @Environment(\.surfaceTone) private var tone
 
     func body(content: Content) -> some View {
-        if ThemeStore.shared.tintedGlass {
-            content.foregroundStyle(tone.onAccent).tintedGlass(shape, tint: tone.accent)
-        } else {
-            content.foregroundStyle(tone.ink).glassBackground(shape)
-        }
+        // Tinted glass is for primary actions only; small controls stay plain glass.
+        content.foregroundStyle(tone.ink).glassBackground(shape)
     }
 }

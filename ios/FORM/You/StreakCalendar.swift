@@ -52,6 +52,9 @@ struct StreakCalendar: View {
                     .accessibilityIdentifier("you.streak.next")
             }
 
+            Text(month.start.formatted(.dateTime.month(.wide).year()))
+                .textStyle(.subheadline).foregroundStyle(tone.ink2)
+
             Grid(horizontalSpacing: 0, verticalSpacing: Space.xs) {
                 GridRow {
                     ForEach(Array(weekdays.enumerated()), id: \.offset) { _, day in
@@ -66,7 +69,7 @@ struct StreakCalendar: View {
                             if i < cells.count, let day = cells[i] {
                                 dot(day, value: byDay[day])
                             } else {
-                                Color.clear.frame(height: 32)
+                                Color.clear.frame(height: 40)
                             }
                         }
                     }
@@ -74,9 +77,7 @@ struct StreakCalendar: View {
             }
             .animation(reduceMotion ? nil : Motion.step, value: monthOffset)
 
-            HStack(alignment: .firstTextBaseline, spacing: Space.l) {
-                Text(month.start.formatted(.dateTime.month(.wide).year())).textStyle(.subheadline).foregroundStyle(tone.ink)
-                Spacer()
+            HStack(spacing: Space.s) {
                 count(streak.current, "Current")
                 count(streak.longest, "Longest")
             }
@@ -88,25 +89,48 @@ struct StreakCalendar: View {
     }
 
     private func count(_ days: Int, _ label: String) -> some View {
-        VStack(alignment: .trailing, spacing: Space.xxs) {
+        VStack(alignment: .leading, spacing: Space.xxs) {
             Text("\(days)d").textStyle(.numeralMedium).foregroundStyle(tone.ink).contentTransition(.numericText())
             Text(label).textStyle(.caption).foregroundStyle(tone.ink2)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Space.s)
+        .background(RoundedRectangle(cornerRadius: Radius.card - 8, style: .continuous).fill(tone.ink.opacity(0.08)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(label) streak, \(days) \(days == 1 ? "day" : "days")")
     }
 
+    /// A numbered day: a filled accent disc when the goal was met, a progress ring toward the
+    /// goal on other days with steps, an outline on today, faint numbers for days to come.
     private func dot(_ day: Date, value: Double?) -> some View {
         let met = (value ?? 0) >= goal
         let future = day > .now
-        let size: CGFloat = met ? 28 : (value != nil ? 8 : 4)
-        return Circle()
-            .fill(met ? tone.accent : (value != nil ? tone.ink2 : tone.track))
-            .frame(width: size, height: size)
-            .opacity(future ? 0.5 : 1)
-            .frame(maxWidth: .infinity, minHeight: 32)
-            .accessibilityElement()
-            .accessibilityLabel(label(day, value: value, met: met))
+        let today = calendar.isDateInToday(day)
+        let progress = goal > 0 ? min((value ?? 0) / goal, 1) : 0
+        return ZStack {
+            if met {
+                Circle().fill(tone.accent)
+            } else {
+                Circle().stroke(tone.ink.opacity(0.1), lineWidth: 3)
+                if progress > 0 {
+                    Circle().trim(from: 0, to: progress)
+                        .stroke(tone.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+            }
+            if today && !met {
+                Circle().strokeBorder(tone.ink, lineWidth: 1.5).padding(-4)
+            }
+            Text("\(calendar.component(.day, from: day))")
+                .font(.footnote.weight(met || today ? .bold : .medium))
+                .monospacedDigit()
+                .foregroundStyle(met ? tone.onAccent : tone.ink)
+        }
+        .frame(width: 34, height: 34)
+        .opacity(future ? 0.35 : 1)
+        .frame(maxWidth: .infinity, minHeight: 40)
+        .accessibilityElement()
+        .accessibilityLabel(label(day, value: value, met: met))
     }
 
     private func label(_ day: Date, value: Double?, met: Bool) -> String {
