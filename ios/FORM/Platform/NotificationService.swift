@@ -71,7 +71,9 @@ enum NotificationScheduler {
                                    hiddenPreviewsBodyPlaceholder: "Reminder",
                                    options: [])
         }
-        UNUserNotificationCenter.current().setNotificationCategories(Set(categories))
+        let plain = UNNotificationCategory(identifier: SmartNudgeScheduler.plainCategoryID, actions: [], intentIdentifiers: [],
+                                           hiddenPreviewsBodyPlaceholder: "Reminder", options: [])
+        UNUserNotificationCenter.current().setNotificationCategories(Set(categories + [plain]))
     }
 
     /// One short word or two, with an SF Symbol. Identifiers stay `ReminderAction` raw values,
@@ -238,7 +240,10 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Se
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        // A smart nudge while FORM is open is noise: the numbers are on screen. Not shown, so it
+        // does not count against cooldowns or the cap either; the next plan reconsiders it.
+        if notification.request.identifier.hasPrefix(SmartNudgeScheduler.prefix) { return [] }
+        return [.banner, .list, .sound]
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

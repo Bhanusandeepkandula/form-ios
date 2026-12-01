@@ -3,7 +3,7 @@ import Foundation
 import UserNotifications
 import FormCore
 
-/// Plans FormCore's smart nudges (sleep recap, bedtime coach, water and step pace, protein) as
+/// Plans FormCore's smart nudges (sleep, water, steps, protein, meals, weekly recap, weight) as
 /// local notifications. Planned again after every snapshot write (any log, a night, a goal
 /// change), on launch and from a background app refresh, so each nudge reflects the latest
 /// numbers and one that no longer applies is removed. Off for sample data.
@@ -12,6 +12,65 @@ enum SmartNudgeScheduler {
     static let refreshTaskID = "app.form.nudges"
     static let enabledKey = "form.smartNudges.enabled"
     static let disabledKindsKey = "form.smartNudges.disabledKinds"
+    static let hintsKey = "form.smartNudges.hints"
+    static let sentKey = "form.smartNudges.sent"
+    /// Category with no buttons, for nudges that only report (celebration, recap, milestone).
+    static let plainCategoryID = "form.smart.plain"
+
+    /// What only SwiftData knows, written by `PlatformSync.writeSnapshot` so a background
+    /// refresh can plan without the model container.
+    struct Hints: Codable, Sendable {
+        var usualLunchMinutes: Int?
+        var usualDinnerMinutes: Int?
+        var lastMealLoggedAt: Date?
+        var recipeName: String?
+        var recipeProteinG: Double?
+        var activityName: String?
+        var activityMinutes: Int?
+        var activityEndedAt: Date?
+    }
+
+    static func saveHints(_ hints: Hints) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(hints), forKey: hintsKey)
+    }
+
+    static var hints: Hints? {
+        UserDefaults.standard.data(forKey: hintsKey).flatMap { try? JSONDecoder().decode(Hints.self, from: $0) }
+    }
+
+    /// Usual log time of a meal in a window: the median minute of day of meals logged in it,
+    /// over at least 5 days. Nil otherwise.
+    static func usualMinutes(_ logged: [Date], within window: ClosedRange<Int>, calendar: Calendar) -> Int? {
+        var perDay: [Date: Int] = [:]
+        for date in logged {
+            let c = calendar.dateComponents([.hour, .minute], from: date)
+            let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+            guard window.contains(m) else { continue }
+            let day = calendar.startOfDay(for: date)
+            perDay[day] = min(perDay[day] ?? m, m)
+        }
+        guard perDay.count >= 5 else { return nil }
+        let sorted = perDay.values.sorted()
+        return sorted[sorted.count / 2]
+    }
+
+    /// Delivered smart nudges by identifier, kept 8 days, so clearing Notification Center does
+    /// not reset cooldowns or the daily cap.
+    static func recordDelivered(now: Date) async -> [String: Date] {
+        var log = (UserDefaults.standard.dictionary(forKey: sentKey) as? [String: Double] ?? [:]).mapValues { Date(timeIntervalSince1970: $0) }
+        for n in await UNUserNotificationCenter.current().deliveredNotifications() where n.request.identifier.hasPrefix(prefix) {
+            log[n.request.identifier] = n.date
+        }
+        log = log.filter { now.timeIntervalSince($0.value) < 8 * 86400 }
+        UserDefaults.standard.set(log.mapValues(\.timeIntervalSince1970), forKey: sentKey)
+        return log
+    }
+
+    /// "form.smart.smart.<kind>@..." back to its kind.
+    static func kind(ofIdentifier id: String) -> SmartNudgeKind? {
+        let rest = id.dropFirst(prefix.count + "smart.".count)
+        return rest.split(separator: "@").first.flatMap { SmartNudgeKind(rawValue: String($0)) }
+    }
 
     /// The master switch, on by default.
     static var isEnabled: Bool {
@@ -65,7 +124,7 @@ enum SmartNudgeScheduler {
         if let today = live.last(where: { calendar.isDate($0.date, inSameDayAs: now) }) { steps = max(steps ?? 0, today.value) }
 
         let workout = snapshot?.nextWorkout.flatMap { w in w.date.map { calendar.isDate($0, inSameDayAs: now) } == true ? w.name : nil }
-        let context = SmartNudgeContext(
+        var context = SmartNudgeContext(
             now: now, wakeMinutes: wake, bedtimeMinutes: bed,
             sleepLastNightMinutes: trackers?.sleepMinutesLastNight,
             sleepGoalMinutes: trackers?.sleepGoalMinutes ?? 8 * 60,
@@ -76,6 +135,50 @@ enum SmartNudgeScheduler {
             proteinTargetG: isToday ? snapshot?.proteinTarget?.lower : nil,
             workoutToday: workout, enabled: enabledKinds)
 
+        // Cooldowns and today's cap from what was actually delivered.
+        let sent = await recordDelivered(now: now)
+        for (id, date) in sent {
+            guard let sentKind = Self.kind(ofIdentifier: id) else { continue }
+            if date > (context.lastSent[sentKind] ?? .distantPast) { context.lastSent[sentKind] = date }
+            if !sentKind.isGoal, calendar.isDate(date, inSameDayAs: now) { context.cappedSentToday += 1 }
+        }
+
+        // Steps by hour (Health, or the motion chip's 7 days): the usual curve, the streak,
+        // this week's best day and the week against last week.
+        let today = calendar.startOfDay(for: now)
+        let hourly = await OverviewHealthReader.shared.hourlySteps(from: calendar.date(byAdding: .day, value: -28, to: today) ?? today, now: now)
+        if let pace = MovementInsights.stepsPace(hourly: hourly, now: now, calendar: calendar) { context.usualStepsByHour = pace.usual }
+        var daily: [Date: Double] = [:]
+        for v in hourly { daily[calendar.startOfDay(for: v.date), default: 0] += v.value }
+        func dayOffset(_ n: Int) -> Date { calendar.date(byAdding: .day, value: -n, to: today) ?? today }
+        if let goal = context.stepGoal, goal > 0 {
+            var n = 1
+            while let v = daily[dayOffset(n)], v >= goal { n += 1 }
+            context.stepStreakDays = n - 1
+        }
+        context.bestStepsThisWeek = (1...6).compactMap { daily[dayOffset($0)] }.max()
+        func average(_ values: [Double]) -> Double? { values.count >= 3 ? values.reduce(0, +) / Double(values.count) : nil }
+        let week = snapshot?.trackers?.week ?? []
+        context.week = SmartNudgeContext.WeekCompare(
+            steps: (average((0...6).compactMap { daily[dayOffset($0)] }), average((7...13).compactMap { daily[dayOffset($0)] })),
+            sleepMinutes: (average(week.compactMap(\.sleepMinutes)), nil),
+            waterMl: (average(week.compactMap(\.waterMl).filter { $0 > 0 }), nil))
+
+        // Meals, recipe and the last workout, from the hints the app wrote.
+        if let h = hints {
+            context.usualLunchMinutes = h.usualLunchMinutes
+            context.usualDinnerMinutes = h.usualDinnerMinutes
+            context.lastMealLoggedAt = h.lastMealLoggedAt
+            if let name = h.recipeName, let protein = h.recipeProteinG { context.proteinRecipe = .init(name: name, proteinG: protein) }
+            if let name = h.activityName, let minutes = h.activityMinutes, let end = h.activityEndedAt {
+                context.lastActivity = .init(name: name, minutes: minutes, endedAt: end)
+            }
+        }
+        context.lastWaterAt = water?.lastAddedAt
+        context.weightTrend = snapshot?.weightAverages ?? []
+        context.weightGoalKg = snapshot?.milestone?.targetKg
+        context.prefersMetric = snapshot?.prefersMetric ?? true
+
         var added = 0
         for nudge in SmartNudgePlanner.plan(context, calendar: calendar) {
             let content = UNMutableNotificationContent()
@@ -83,7 +186,10 @@ enum SmartNudgeScheduler {
             content.body = nudge.body
             content.sound = .default
             let kind = nudge.kind.reminderKind
-            content.categoryIdentifier = NotificationScheduler.categoryID(kind)
+            switch nudge.kind {
+            case .celebration, .weeklyRecap, .weightMilestone: content.categoryIdentifier = plainCategoryID
+            default: content.categoryIdentifier = NotificationScheduler.categoryID(kind)
+            }
             content.threadIdentifier = NotificationScheduler.threadID(for: kind)
             content.interruptionLevel = .active
             content.relevanceScore = 0.6

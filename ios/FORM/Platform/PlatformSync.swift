@@ -108,6 +108,7 @@ enum PlatformSync {
             SmartNudgeScheduler.replanSoon()
         }
         let meals = (try? context.fetch(FetchDescriptor<MealLog>(predicate: #Predicate { $0.day >= start && $0.day < end }))) ?? []
+        writeNudgeHints(context: context, isDemo: model.isDemo, since: since, now: now, calendar: calendar)
         let weightDescriptor = FetchDescriptor<WeightLog>(predicate: #Predicate { $0.date >= since && $0.supersededBy == nil },
                                                           sortBy: [SortDescriptor(\.date)])
         let weights = (try? context.fetch(weightDescriptor)) ?? []
@@ -138,6 +139,27 @@ enum PlatformSync {
         }
         try? store.write(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Meal log times, a high protein recipe and today's last workout for the smart nudges.
+    private static func writeNudgeHints(context: ModelContext, isDemo: Bool, since: Date, now: Date, calendar: Calendar) {
+        let eaten = MealEntry.Status.eaten.rawValue
+        let logged = ((try? context.fetch(FetchDescriptor<MealLog>(predicate: #Predicate { $0.day >= since && $0.statusRaw == eaten && $0.isDemo == isDemo }))) ?? [])
+            .map(\.updatedAt)
+        var recipes = FetchDescriptor<UserRecipe>(predicate: #Predicate { $0.isDemo == isDemo }, sortBy: [SortDescriptor(\.proteinG, order: .reverse)])
+        recipes.fetchLimit = 1
+        let recipe = (try? context.fetch(recipes))?.first
+        let start = calendar.startOfDay(for: now)
+        let sessions = FetchDescriptor<WorkoutSessionRecord>(predicate: #Predicate { $0.startedAt >= start && $0.isDemo == isDemo })
+        let last = ((try? context.fetch(sessions)) ?? []).filter { $0.endedAt != nil }.max { $0.endedAt! < $1.endedAt! }
+        SmartNudgeScheduler.saveHints(.init(
+            usualLunchMinutes: SmartNudgeScheduler.usualMinutes(logged, within: 11 * 60...15 * 60, calendar: calendar),
+            usualDinnerMinutes: SmartNudgeScheduler.usualMinutes(logged, within: 17 * 60...22 * 60, calendar: calendar),
+            lastMealLoggedAt: logged.filter { calendar.isDate($0, inSameDayAs: now) }.max(),
+            recipeName: recipe?.name, recipeProteinG: recipe?.proteinG,
+            activityName: last?.title,
+            activityMinutes: last.flatMap { s in s.endedAt.map { Int(($0.timeIntervalSince(s.startedAt) - s.pausedSeconds) / 60) } },
+            activityEndedAt: last?.endedAt))
     }
 
     /// Reported trackers plus what the app can see itself: steps from Health, and the week's

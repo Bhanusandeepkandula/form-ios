@@ -248,13 +248,20 @@ private struct SmartNudgesSection: View {
 
     var body: some View {
         PanelSection(title: "Smart nudges",
-                     footer: "Worked out from your own day: how you slept, and where water, steps and protein stand against the clock. At most 3 a day, never in quiet hours, and only when they still apply.") {
+                     footer: "Worked out from your own day and your usual one. Goal nudges repeat every 90 minutes or so until the goal is met. The rest are at most 4 a day. Never in quiet hours, never while FORM is open, and only while they still apply.") {
             ReminderRow(identifier: "smart.toggle", symbol: "sparkles", title: "Smart nudges", time: nil,
                         isOn: $isOn.animation(Motion.tap), editTime: nil)
             if isOn {
                 ForEach(SmartNudgeKind.allCases, id: \.self) { kind in
-                    ReminderRow(identifier: "smart.\(kind.rawValue)", symbol: Self.symbol(kind), title: kind.title,
-                                time: Self.when(kind), isOn: binding(kind), editTime: nil)
+                    VStack(alignment: .leading, spacing: 0) {
+                        ReminderRow(identifier: "smart.\(kind.rawValue)", symbol: Self.symbol(kind), title: kind.title,
+                                    time: Self.when(kind), isOn: binding(kind), editTime: nil)
+                        Text(kind.summary)
+                            .textStyle(.footnote)
+                            .foregroundStyle(Palette.inkSecondary)
+                            .padding(.bottom, Space.s)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
         }
@@ -276,6 +283,13 @@ private struct SmartNudgesSection: View {
         case .waterPace: "drop.fill"
         case .stepsPace: "figure.walk"
         case .protein: "fork.knife"
+        case .usualPace: "chart.line.uptrend.xyaxis"
+        case .streakRisk: "flame.fill"
+        case .afterActivity: "drop.circle.fill"
+        case .celebration: "star.fill"
+        case .weeklyRecap: "calendar"
+        case .mealGap: "clock.badge.questionmark"
+        case .weightMilestone: "scalemass.fill"
         }
     }
 
@@ -283,9 +297,16 @@ private struct SmartNudgesSection: View {
         switch kind {
         case .sleepRecap: "After waking"
         case .bedtime: "Before bed"
-        case .waterPace: "1 or 5 PM"
-        case .stepsPace: "6 PM"
-        case .protein: "7 PM"
+        case .waterPace: "Until met"
+        case .stepsPace: "From 6 PM"
+        case .protein: "From 7 PM"
+        case .usualPace: "Daytime"
+        case .streakRisk: "From 6 PM"
+        case .afterActivity: "After a workout"
+        case .celebration: "When it happens"
+        case .weeklyRecap: "Sunday 7 PM"
+        case .mealGap: "After usual meal"
+        case .weightMilestone: "Morning"
         }
     }
 }
