@@ -160,8 +160,8 @@ struct TodayView: View {
                 let flung = value.predictedEndTranslation.width
                 let delta = dx < 0 ? 1 : -1
                 if abs(flung) > 220 && (flung < 0) == (dx < 0), let next = neighbour(delta) {
-                    // A quick flick breaks through even before the break point: one snap.
-                    tension.snapWithTicks()
+                    // A quick flick breaks through even before the break point: one soft tap.
+                    tension.snapWithTicks(soft: true)
                     swipeDirection = delta > 0
                     selection.current = next
                 } else {

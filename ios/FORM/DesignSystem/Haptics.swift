@@ -103,19 +103,20 @@ final class TensionHaptic {
         let wasRunning = player != nil
         try? player?.stop(atTime: CHHapticTimeImmediate)
         player = nil
-        if flick && !wasRunning { snap() }
+        if flick && !wasRunning { snap(soft: true) }
     }
 
     /// The page-change snap: one crisp click, then fine crisp ticks that thin out and fade over
     /// `settle` seconds while the new page slides into place, like a detent wheel coming to rest.
-    func snapWithTicks(settle: Double = 0.36) {
+    func snapWithTicks(settle: Double = 0.36, soft: Bool = false) {
         try? player?.stop(atTime: CHHapticTimeImmediate)
         player = nil
         do {
             try prepareEngine()
+            // Soft (a fast flick): one gentle, round tap with no ticks after it.
             var events = [CHHapticEvent(eventType: .hapticTransient, parameters: [
-                CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
-                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.85),
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: soft ? 0.5 : 1),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: soft ? 0.25 : 0.85),
             ], relativeTime: 0)]
             // Ticks spread out as the page slows, each a little softer.
             // Start close behind the click and much lighter, so they read as one click settling,
@@ -123,7 +124,7 @@ final class TensionHaptic {
             var t = 0.045
             var gap = 0.024
             var strength: Float = 0.32
-            while t < settle {
+            while !soft && t < settle {
                 events.append(CHHapticEvent(eventType: .hapticTransient, parameters: [
                     CHHapticEventParameter(parameterID: .hapticIntensity, value: strength),
                     CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.7),
@@ -143,14 +144,14 @@ final class TensionHaptic {
 
     /// The snap at a break point: one crisp Core Haptics click (full intensity, high sharpness),
     /// played on the same engine so it follows the rumble with no gap. Falls back to UIKit.
-    func snap() {
+    func snap(soft: Bool = false) {
         try? player?.stop(atTime: CHHapticTimeImmediate)
         player = nil
         do {
             try prepareEngine()
             let click = CHHapticEvent(eventType: .hapticTransient, parameters: [
-                CHHapticEventParameter(parameterID: .hapticIntensity, value: 1),
-                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.85),
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: soft ? 0.5 : 1),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: soft ? 0.25 : 0.85),
             ], relativeTime: 0)
             let pattern = try CHHapticPattern(events: [click], parameters: [])
             guard let made = try engine?.makePlayer(with: pattern) else { throw CocoaError(.featureUnsupported) }
