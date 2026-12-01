@@ -14,6 +14,7 @@ struct StepsTrackerPage: View {
     @State private var showsTrends = false
     @State private var showsGoal = false
     @State private var showsShare = false
+    @State private var showsMovement = false
     @AppStorage(StepGoal.storageKey) private var storedGoal: Double = DailyInsights.defaultStepGoal
 
     private var walk: WalkSession { .shared }
@@ -48,6 +49,7 @@ struct StepsTrackerPage: View {
             if walk.isRunning || walk.summary != nil {
                 TrackerStats(stats(now: now))
             }
+            movementLink
             insights(daily, now: now)
         }
         .task(id: "\(model.isDemo)-\(model.health.accessRevision)") { await load() }
@@ -68,6 +70,9 @@ struct StepsTrackerPage: View {
         .sheet(isPresented: $showsTrends) { TrendsSheet(tracker: .steps, period: TrendPeriod(rawValue: period.rawValue) ?? .week) }
         .fullScreenCover(isPresented: $showsGoal) { StepGoalSetter().swipeDownToDismiss() }
         .fullScreenCover(isPresented: $showsShare) { StepsShareSheet().swipeDownToDismiss() }
+        .sheet(isPresented: $showsMovement) {
+            NavigationStack { MovementView() }.formSheetStyle()
+        }
         .accessibilityIdentifier("steps.page")
     }
 
@@ -124,6 +129,28 @@ struct StepsTrackerPage: View {
     private func distance(_ metres: Double) -> (value: String, unit: String) {
         let metric = model.profile?.prefersMetric ?? true
         return (Format.number(metric ? metres / 1_000 : metres / 1_609.344, decimals: 2), metric ? "km" : "mi")
+    }
+
+    /// Opens the Movement page: every Apple Health movement and heart metric, latest first.
+    private var movementLink: some View {
+        Button {
+            Haptics.tap()
+            showsMovement = true
+        } label: {
+            PastelCard(.mint) {
+                HStack(spacing: Space.s) {
+                    Label("Movement", systemImage: "figure.walk.motion").textStyle(.headline)
+                    Spacer(minLength: Space.xs)
+                    Image(systemName: "chevron.right").textStyle(.footnote).accessibilityHidden(true)
+                }
+                Text("Distance, walking speed, heart rate and more from Apple Health.")
+                    .textStyle(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens Movement")
+        .accessibilityIdentifier("steps.movement")
     }
 
     @ViewBuilder

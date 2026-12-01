@@ -20,7 +20,8 @@ final class HealthKitService {
         let quantities: [HKQuantityTypeIdentifier] = [
             .bodyMass, .height, .bodyFatPercentage, .leanBodyMass, .waistCircumference,
             .stepCount, .distanceWalkingRunning, .flightsClimbed, .activeEnergyBurned, .basalEnergyBurned, .appleExerciseTime,
-            .walkingSpeed,
+            .walkingSpeed, .walkingStepLength, .walkingAsymmetryPercentage, .walkingDoubleSupportPercentage,
+            .appleWalkingSteadiness, .appleStandTime, .timeInDaylight, .walkingHeartRateAverage, .vo2Max,
             .heartRate, .restingHeartRate, .heartRateVariabilitySDNN, .respiratoryRate, .oxygenSaturation,
             .bloodPressureSystolic, .bloodPressureDiastolic, .bloodGlucose,
             .dietaryEnergyConsumed, .dietaryProtein, .dietaryWater,

@@ -142,6 +142,7 @@ struct OverviewView: View {
                                            calendar: calendar)
         let items = OverviewMainCarouselItem.items(plan: progress, cards: cards)
         if !items.isEmpty { insightCarousel(items) }
+        OverviewMovementSection(metric: metric)
         OverviewStreakSection(streak: OverviewStreak.make(context, calendar: calendar)) { showStreak = true }
         OverviewMainInviteCard()
         OverviewMainReviewSection()
