@@ -6,7 +6,9 @@ Parts of FORM's food logging are adapted from Loopr (https://github.com/datPasca
 `ios/Packages/FormCore/Sources/FormCore/NutritionLabelParser.swift` and
 `ios/Packages/FormCore/Sources/FormCore/FoodLineParser.swift`. The sleep debt, sleep need,
 regularity and stage range ideas in `ios/Packages/FormCore/Sources/FormCore/SleepNeed.swift` follow
-Loopr's SleepKit.
+Loopr's SleepKit, and the usual ranges and overnight check in
+`ios/Packages/FormCore/Sources/FormCore/PersonalBaseline.swift` follow Loopr's baseline band and
+overnight vitals check.
 
 ```
 MIT License

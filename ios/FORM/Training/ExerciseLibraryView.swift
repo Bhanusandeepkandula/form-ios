@@ -26,9 +26,12 @@ struct ExerciseLibraryView: View {
             ScrollView { ExerciseDemoGallery(start: start) }
         } else {
             library
+                // The clay figure's surface is built once; start it while the list shows.
+                .task { ClayBody.prepare() }
         }
         #else
         library
+            .task { ClayBody.prepare() }
         #endif
     }
 

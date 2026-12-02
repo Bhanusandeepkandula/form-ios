@@ -678,12 +678,6 @@ enum DemoPart: CaseIterable, Hashable {
         }
     }
 
-    var detail: (rings: Int, segments: Int) {
-        switch self {
-        case .torso: (34, 44)
-        default: (28, 30)
-        }
-    }
 }
 
 /// Soft glow spots on the parts for the exercise's muscles, and the textures they make.
@@ -767,46 +761,6 @@ struct DemoGlowMap {
             }
         }
     }
-
-    /// Diffuse (clay tinted at the spots) and emission (the glow alone) for one part, in the
-    /// part's mesh texture layout: columns round from the front, rows down from the top.
-    @MainActor
-    func textures(for part: DemoPart) -> (diffuse: CGImage, emission: CGImage)? {
-        let spots = spots(on: part)
-        guard !spots.isEmpty else { return nil }
-        let shape = part.shape
-        let width = 64, height = 64
-        var diffuse = [UInt8](repeating: 255, count: width * height * 4)
-        var emission = [UInt8](repeating: 255, count: width * height * 4)
-        let clay = DemoTextures.clay
-        for row in 0..<height {
-            let t = 1 - (Float(row) + 0.5) / Float(height)
-            for column in 0..<width {
-                let theta = (Float(column) + 0.5) / Float(width) * 2 * .pi
-                let p = shape.point(t, theta)
-                var warm: Float = 0, cool: Float = 0
-                for spot in spots {
-                    let d = simd_distance(p, spot.centre) / spot.size
-                    let w = exp(-2.2 * d * d) * spot.strength
-                    if spot.isPrimary { warm = max(warm, w) } else { cool = max(cool, w) }
-                }
-                let total = min(warm + cool, 1)
-                let hue = total > 0
-                    ? (ExerciseDemoGlow.primaryScene * warm + ExerciseDemoGlow.secondaryScene * cool) / max(warm + cool, 0.0001)
-                    : clay
-                let tint = clay + (hue - clay) * (total * 0.8)
-                let glow = hue * total
-                let i = (row * width + column) * 4
-                for c in 0..<3 {
-                    diffuse[i + c] = UInt8(min(max(tint[c], 0), 1) * 255)
-                    emission[i + c] = UInt8(min(max(glow[c], 0), 1) * 255)
-                }
-            }
-        }
-        guard let d = DemoTextures.image(diffuse, width: width, height: height),
-              let e = DemoTextures.image(emission, width: width, height: height) else { return nil }
-        return (d, e)
-    }
 }
 
 @MainActor
@@ -866,7 +820,6 @@ enum DemoBody {
     }
 
     static func build(in parent: SCNNode, glow: DemoGlowMap) -> Built {
-        let clay = clay()
         var glowMaterials: [SCNMaterial] = []
         var joints: [DemoJoint: SCNNode] = [:]
         for joint in DemoJoint.allCases {
@@ -891,89 +844,19 @@ enum DemoBody {
             joint(l ? .kneeL : .kneeR).addChildNode(joint(l ? .ankleL : .ankleR))
         }
 
-        func attach(_ part: DemoPart, to node: SCNNode) {
-            let detail = part.detail
-            let geometry = mesh(part.shape, rings: detail.rings, segments: detail.segments)
-            if let textures = glow.textures(for: part) {
-                let m = DemoBody.clay()
-                m.diffuse.contents = textures.diffuse
-                m.emission.contents = textures.emission
-                m.emission.intensity = 0.85
-                geometry.firstMaterial = m
-                glowMaterials.append(m)
-            } else {
-                geometry.firstMaterial = clay
-            }
-            node.addChildNode(SCNNode(geometry: geometry))
-        }
-        attach(.torso, to: joint(.spine))
-        attach(.upperArmL, to: joint(.shoulderL))
-        attach(.upperArmR, to: joint(.shoulderR))
-        attach(.forearmL, to: joint(.elbowL))
-        attach(.forearmR, to: joint(.elbowR))
-        attach(.thighL, to: joint(.hipL))
-        attach(.thighR, to: joint(.hipR))
-        attach(.shinL, to: joint(.kneeL))
-        attach(.shinR, to: joint(.kneeR))
-
-        let headShape = SCNSphere(radius: CGFloat(DemoRig.headRadius))
-        headShape.segmentCount = 48
-        headShape.firstMaterial = clay
-        let head = SCNNode(geometry: headShape)
-        head.simdPosition = DemoRig.headCentre
-        joint(.neck).addChildNode(head)
+        // One clay surface over the whole skeleton; the hands stay as empty nodes for props.
+        let (clayNode, materials) = ClayBody.node(joints: joints, pelvis: pelvis, glow: glow)
+        parent.addChildNode(clayNode)
+        glowMaterials = materials
 
         var hands: [DemoSide: SCNNode] = [:]
         for side in [DemoSide.left, .right] {
-            let l = side == .left
-            let ball = SCNSphere(radius: CGFloat(DemoRig.handRadius))
-            ball.segmentCount = 24
-            ball.firstMaterial = clay
-            let hand = SCNNode(geometry: ball)
+            let hand = SCNNode()
             hand.simdPosition = SIMD3(0, -DemoRig.forearm, 0)
-            joint(l ? .elbowL : .elbowR).addChildNode(hand)
+            joint(side == .left ? .elbowL : .elbowR).addChildNode(hand)
             hands[side] = hand
-
-            let footShape = SCNSphere(radius: 1)
-            footShape.segmentCount = 24
-            footShape.firstMaterial = clay
-            let foot = SCNNode(geometry: footShape)
-            foot.simdPosition = DemoRig.footCentre
-            foot.simdScale = DemoRig.footRadii
-            joint(l ? .ankleL : .ankleR).addChildNode(foot)
         }
         return Built(joints: joints, pelvis: pelvis, hands: hands, glowMaterials: glowMaterials)
-    }
-
-    static func mesh(_ shape: DemoCapsule, rings: Int, segments: Int) -> SCNGeometry {
-        var positions: [SCNVector3] = []
-        var normals: [SCNVector3] = []
-        var uvs: [CGPoint] = []
-        for i in 0...rings {
-            let t = Float(i) / Float(rings)
-            for j in 0...segments {
-                let u = Float(j) / Float(segments)
-                let theta = u * 2 * .pi
-                let p = shape.point(t, theta)
-                let n = shape.normal(t, theta)
-                positions.append(SCNVector3(p.x, p.y, p.z))
-                normals.append(SCNVector3(n.x, n.y, n.z))
-                // v runs down from the image's top row, so the top of the part is the top row.
-                uvs.append(CGPoint(x: CGFloat(u), y: CGFloat(1 - t)))
-            }
-        }
-        var indices: [UInt16] = []
-        let row = segments + 1
-        for i in 0..<rings {
-            for j in 0..<segments {
-                let a = UInt16(i * row + j), b = a + 1
-                let c = UInt16((i + 1) * row + j), d = c + 1
-                indices += [a, b, c, b, d, c]
-            }
-        }
-        return SCNGeometry(sources: [SCNGeometrySource(vertices: positions), SCNGeometrySource(normals: normals),
-                                     SCNGeometrySource(textureCoordinates: uvs)],
-                           elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
     }
 }
 

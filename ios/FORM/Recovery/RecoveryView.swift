@@ -29,6 +29,7 @@ struct RecoveryView: View {
             summary(r)
         } content: {
             VStack(alignment: .leading, spacing: Space.xl) {
+                overnightHeadsUp
                 insight(r)
                 sleepPanel(r)
                 readinessPanel(r)
@@ -190,18 +191,47 @@ struct RecoveryView: View {
 
     // MARK: Heart
 
+    /// Overnight readings from a watch or band against the person's usual. Hidden without one:
+    /// a phone-only person never sees an empty heart panel.
+    @ViewBuilder
     private var heartPanel: some View {
-        Panel(title: "Heart") {
-            let hr = recovery.restingHeartRate
-            let hrv = recovery.hrv
-            ContentStateView(state: hr.isEmpty && hrv.isEmpty ? .empty : .loaded((hr, hrv)),
-                             emptyTitle: "No heart data",
-                             emptyMessage: "An Apple Watch adds this.") { values in
-                HStack(alignment: .top, spacing: Space.m) {
-                    HeartStat(label: "Resting heart rate", series: values.0, unit: "bpm")
-                    HeartStat(label: "Heart rate variability", series: values.1, unit: "ms")
+        let stats: [(String, [DatedValue], String, Int)] = [
+            ("Resting heart rate", recovery.restingHeartRate, "bpm", 0),
+            ("Heart rate variability", recovery.hrv, "ms", 0),
+            ("Breathing rate", recovery.breathingRate, "/min", 1),
+            ("Wrist temperature", recovery.wristTemperature, "°C", 2),
+        ].filter { !$0.1.isEmpty }
+        if !stats.isEmpty {
+            Panel(title: "Overnight") {
+                LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)],
+                          alignment: .leading, spacing: Space.m) {
+                    ForEach(stats, id: \.0) { stat in
+                        HeartStat(label: stat.0, series: stat.1, unit: stat.2, decimals: stat.3)
+                    }
                 }
             }
+            .accessibilityIdentifier("recovery.overnight")
+        }
+    }
+
+    /// Two nights in a row with two or more readings outside the usual range. Says what moved,
+    /// not what it means.
+    @ViewBuilder
+    private var overnightHeadsUp: some View {
+        if let outside = OvernightCheck.headsUp(recovery.overnightReadings, asOf: .now, calendar: .current) {
+            PastelCard(.peach) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Label { Text("Your overnight readings have been outside your usual range for two nights.").textStyle(.headline) }
+                        icon: { Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true) }
+                    Text(outside.map { "\($0.signal.title) \($0.isHigh ? "higher" : "lower") than usual" }.joined(separator: ", ") + ".")
+                        .textStyle(.subheadline)
+                    Text("This often follows a hard week, alcohol, short sleep or getting ill. Take it easy today; see a doctor if you feel unwell.")
+                        .textStyle(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("recovery.headsUp")
         }
     }
 
@@ -298,14 +328,18 @@ private struct HeartStat: View {
     let label: String
     let series: [DatedValue]
     let unit: String
+    var decimals = 0
 
     var body: some View {
+        let now = Date.now
         VStack(alignment: .leading, spacing: Space.xxs) {
-            BigStat(label: label, value: series.last?.value, unit: unit, provenance: .measured)
-            if let base = Readiness.baseline(series) {
-                Text("Usually \(Format.number(base)) \(unit)").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+            BigStat(label: label, value: series.last?.value, decimals: decimals, unit: unit, provenance: .measured)
+            if let band = PersonalBaseline.band(series, asOf: now, calendar: .current) {
+                Text("Usual \(Format.range(band.lowerBound, band.upperBound, decimals: decimals)) \(unit)")
+                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             } else {
-                Text("Needs a week of data to compare").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                Text("Learning your usual, \(PersonalBaseline.daysCounted(series, asOf: now, calendar: .current)) of \(PersonalBaseline.minimumDays) days")
+                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

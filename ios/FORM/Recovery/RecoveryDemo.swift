@@ -90,11 +90,15 @@ enum RecoveryDemo {
 
     /// Resting heart rate for the last 60 days, up a little around the sick days.
     static func restingHeartRate(now: Date = .now) -> [DatedValue] {
-        series([74, 75, 73, 74, 76, 74, 73, 75, 74, 72, 74, 75, 73], sick: 81, now: now)
+        series([73, 74, 75, 74, 73, 75, 74, 74, 75, 73, 74, 75, 73, 74, 76, 74, 73, 75, 74, 72, 74, 75, 73], sick: 81, now: now)
+    }
+
+    static func breathingRate(now: Date = .now) -> [DatedValue] {
+        series([14.2, 14.5, 14.1, 14.4, 14.3, 14.6, 14.2, 14.4, 14.5, 14.3, 14.1, 14.4, 14.2, 14.5, 14.3, 14.4, 14.2, 14.6, 14.3, 14.4], sick: 16.1, now: now)
     }
 
     static func hrv(now: Date = .now) -> [DatedValue] {
-        series([36, 38, 35, 37, 39, 36, 34, 37, 38, 35, 36, 39, 37], sick: 27, now: now)
+        series([37, 36, 38, 35, 36, 37, 38, 36, 37, 35, 36, 38, 35, 37, 39, 36, 34, 37, 38, 35, 36, 39, 37], sick: 27, now: now)
     }
 
     private static func series(_ values: [Double], sick: Double, now: Date) -> [DatedValue] {

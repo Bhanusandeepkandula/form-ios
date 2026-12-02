@@ -15,7 +15,7 @@ final class SleepService {
 
     static var readTypes: Set<HKObjectType> {
         [HKCategoryType(.sleepAnalysis), HKQuantityType(.restingHeartRate), HKQuantityType(.heartRateVariabilitySDNN),
-         HKQuantityType(.heartRate), HKQuantityType(.appleSleepingWristTemperature)]
+         HKQuantityType(.heartRate), HKQuantityType(.appleSleepingWristTemperature), HKQuantityType(.respiratoryRate)]
     }
 
     /// Shows the system sheet for any type not asked about yet. Returns normally either way.
@@ -115,9 +115,11 @@ final class SleepService {
         let wearable = heart.contains {
             DeviceCapabilities.isWearable(productType: $0.sourceRevision.productType, bundleID: $0.sourceRevision.source.bundleIdentifier)
         }
-        let stageValues = [HKCategoryValueSleepAnalysis.asleepCore, .asleepDeep, .asleepREM].map(\.rawValue)
+        // Core, deep and REM are the highest sleep values (3, 4, 5). HealthKit only accepts its own
+        // comparison predicates here; a hand-written "IN" predicate throws and ends the app.
         let staged = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            window, NSPredicate(format: "value IN %@", stageValues)])
+            window, HKQuery.predicateForCategorySamples(with: .greaterThanOrEqualTo,
+                                                        value: HKCategoryValueSleepAnalysis.asleepCore.rawValue)])
         return DeviceCapabilities(
             wearableHeartRate: wearable,
             sleepStages: !(await samples(HKCategoryType(.sleepAnalysis), staged, limit: 1)).isEmpty,
@@ -128,12 +130,22 @@ final class SleepService {
     // MARK: Heart
 
     /// Daily average resting heart rate (bpm), oldest first. HealthKit's statistics query merges sources.
-    func restingHeartRate(days: Int = 28, now: Date = .now) async -> [DatedValue] {
+    func restingHeartRate(days: Int = 31, now: Date = .now) async -> [DatedValue] {
         await dailyAverage(.restingHeartRate, unit: HKUnit.count().unitDivided(by: .minute()), days: days, now: now)
     }
 
+    /// Daily average breathing rate (breaths a minute; Apple Watch measures it asleep), oldest first.
+    func breathingRate(days: Int = 31, now: Date = .now) async -> [DatedValue] {
+        await dailyAverage(.respiratoryRate, unit: HKUnit.count().unitDivided(by: .minute()), days: days, now: now)
+    }
+
+    /// Sleeping wrist temperature (°C) per night, oldest first. Series 8 or later.
+    func wristTemperature(days: Int = 31, now: Date = .now) async -> [DatedValue] {
+        await dailyAverage(.appleSleepingWristTemperature, unit: .degreeCelsius(), days: days, now: now)
+    }
+
     /// Daily average heart rate variability (SDNN, ms), oldest first.
-    func heartRateVariability(days: Int = 28, now: Date = .now) async -> [DatedValue] {
+    func heartRateVariability(days: Int = 31, now: Date = .now) async -> [DatedValue] {
         await dailyAverage(.heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), days: days, now: now)
     }
 

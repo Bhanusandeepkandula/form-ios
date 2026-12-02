@@ -83,18 +83,13 @@ struct YouView: View {
     private var goals: some View {
         let milestone = model.plan?.milestones.first { $0.percent == model.profile?.milestonePercent } ?? model.plan?.milestones.first
         let metric = model.profile?.prefersMetric ?? true
-        return VStack(alignment: .leading, spacing: Space.s) {
-            Text("Goals").textStyle(.sectionTitle).foregroundStyle(Palette.onCanvas)
-                .accessibilityAddTraits(.isHeader)
-            HStack(spacing: Space.m) {
-                GoalTile(symbol: "shoeprints.fill", pastel: .mint, value: Format.number(stepGoal),
-                         label: "Daily steps") { showStepGoal = true }
-                    .accessibilityIdentifier("you.goal.steps")
-                GoalTile(symbol: "flag.checkered", pastel: .peach,
-                         value: milestone.map { AccountFormat.weight($0.targetKg, metric: metric) } ?? "–",
-                         label: "First milestone") { path.append(.weight) }
-                    .accessibilityIdentifier("you.goal.milestone")
-            }
+        return GroupedPanel("Goals") {
+            YouLinkRow(symbol: "shoeprints.fill", title: "Daily steps", tint: Color(.systemGreen),
+                       value: Format.number(stepGoal)) { showStepGoal = true }
+                .accessibilityIdentifier("you.goal.steps")
+            YouLinkRow(symbol: "flag.checkered", title: "First milestone", tint: Color(.systemOrange),
+                       value: milestone.map { AccountFormat.weight($0.targetKg, metric: metric) } ?? "–") { path.append(.weight) }
+                .accessibilityIdentifier("you.goal.milestone")
         }
     }
 
@@ -130,24 +125,20 @@ struct YouView: View {
 
     private var journey: some View {
         let metric = model.profile?.prefersMetric ?? true
-        return VStack(alignment: .leading, spacing: Space.s) {
-            Text("Journey").textStyle(.sectionTitle).foregroundStyle(Palette.onCanvas)
-                .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.s), GridItem(.flexible(), spacing: Space.s)], spacing: Space.s) {
-                JourneyTile(symbol: "chart.line.downtrend.xyaxis", pastel: .sky, title: "Weight trend",
-                            value: latestKg.map { AccountFormat.weight($0, metric: metric) }) { path.append(.weight) }
-                    .accessibilityIdentifier("you.journey.weight")
-                JourneyTile(symbol: "ruler.fill", pastel: .lilac, title: "Measurements") { path.append(.measurements) }
-                    .accessibilityIdentifier("journey.body.measurements")
-                JourneyTile(symbol: "photo.on.rectangle.angled", pastel: .blush, title: "Progress photos") { path.append(.photos) }
-                    .accessibilityIdentifier("journey.body.photos")
-                JourneyTile(symbol: "heart.text.square.fill", pastel: .pistachio, title: "Health journal") { path.append(.journal) }
-                    .accessibilityIdentifier("journey.body.journal")
-                JourneyTile(symbol: "calendar.badge.checkmark", pastel: .lemon, title: "Weekly review") { path.append(.review) }
-                    .accessibilityIdentifier("journey.body.review")
-                JourneyTile(symbol: "clock.arrow.circlepath", pastel: .peach, title: "History") { path.append(.history) }
-                    .accessibilityIdentifier("journey.history")
-            }
+        return GroupedPanel("Journey") {
+            YouLinkRow(symbol: "chart.line.downtrend.xyaxis", title: "Weight trend", tint: Color(.systemBlue),
+                       value: latestKg.map { AccountFormat.weight($0, metric: metric) }) { path.append(.weight) }
+                .accessibilityIdentifier("you.journey.weight")
+            YouLinkRow(symbol: "ruler.fill", title: "Measurements", tint: Color(.systemPurple)) { path.append(.measurements) }
+                .accessibilityIdentifier("journey.body.measurements")
+            YouLinkRow(symbol: "photo.on.rectangle.angled", title: "Progress photos", tint: Color(.systemPink)) { path.append(.photos) }
+                .accessibilityIdentifier("journey.body.photos")
+            YouLinkRow(symbol: "heart.text.square.fill", title: "Health journal", tint: Color(.systemRed)) { path.append(.journal) }
+                .accessibilityIdentifier("journey.body.journal")
+            YouLinkRow(symbol: "calendar.badge.checkmark", title: "Weekly review", tint: Color(.systemTeal)) { path.append(.review) }
+                .accessibilityIdentifier("journey.body.review")
+            YouLinkRow(symbol: "clock.arrow.circlepath", title: "History", tint: Color(.systemIndigo)) { path.append(.history) }
+                .accessibilityIdentifier("journey.history")
         }
     }
 
@@ -419,85 +410,6 @@ private struct YouHeader: View {
         } catch {
             Haptics.error()
             photoFailed = true
-        }
-    }
-}
-
-/// A goal as a pastel card, like the Overview cards: its symbol in ink, the big number and a
-/// short label. Opens its screen.
-private struct GoalTile: View {
-    let symbol: String
-    let pastel: Pastel
-    let value: String
-    let label: String
-    let action: @MainActor () -> Void
-
-    var body: some View {
-        Button {
-            Haptics.tap()
-            action()
-        } label: {
-            PastelCard(pastel) {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    TileTop(symbol: symbol)
-                    Text(value).textStyle(.numeralMedium).foregroundStyle(.primary)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                    Text(label).textStyle(.subheadline).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A place in your journey as a pastel card, like the Overview cards: its symbol in ink, the
-/// name and, when there is one, the latest value.
-private struct JourneyTile: View {
-    let symbol: String
-    let pastel: Pastel
-    let title: String
-    var value: String? = nil
-    let action: @MainActor () -> Void
-
-    var body: some View {
-        Button {
-            Haptics.tap()
-            action()
-        } label: {
-            PastelCard(pastel) {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    TileTop(symbol: symbol)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).textStyle(.headline).foregroundStyle(.primary)
-                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                        if let value {
-                            Text(value).textStyle(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// The top row of a pastel tile: its symbol in ink, and the chevron.
-private struct TileTop: View {
-    let symbol: String
-
-    var body: some View {
-        HStack(alignment: .top) {
-            Image(systemName: symbol)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.primary)
-                .accessibilityHidden(true)
-            Spacer(minLength: Space.xs)
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                .accessibilityHidden(true)
         }
     }
 }

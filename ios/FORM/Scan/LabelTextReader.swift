@@ -8,16 +8,15 @@ import UIKit
 enum LabelTextReader {
     static func read(jpeg: Data) async -> String {
         guard let image = UIImage(data: jpeg)?.cgImage else { return "" }
+        // Results are read after perform returns, so the continuation resumes exactly once.
         return await withCheckedContinuation { continuation in
-            let request = VNRecognizeTextRequest { request, _ in
-                let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
-                continuation.resume(returning: rows(observations))
-            }
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = false
-            let handler = VNImageRequestHandler(cgImage: image, orientation: .up)
             DispatchQueue.global(qos: .userInitiated).async {
-                do { try handler.perform([request]) } catch { continuation.resume(returning: "") }
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                request.usesLanguageCorrection = false
+                let handler = VNImageRequestHandler(cgImage: image, orientation: .up)
+                guard (try? handler.perform([request])) != nil else { continuation.resume(returning: ""); return }
+                continuation.resume(returning: rows(request.results ?? []))
             }
         }
     }

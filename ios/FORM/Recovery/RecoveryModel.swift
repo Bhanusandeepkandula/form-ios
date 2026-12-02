@@ -13,6 +13,14 @@ final class RecoveryModel {
     private(set) var syncState: SyncState = .idle
     private(set) var restingHeartRate: [DatedValue] = []
     private(set) var hrv: [DatedValue] = []
+    private(set) var breathingRate: [DatedValue] = []
+    private(set) var wristTemperature: [DatedValue] = []
+
+    /// Overnight readings for `OvernightCheck`, only the ones that exist.
+    var overnightReadings: [OvernightCheck.Signal: [DatedValue]] {
+        [.restingHeartRate: restingHeartRate, .heartRateVariability: hrv,
+         .breathingRate: breathingRate, .wristTemperature: wristTemperature].filter { !$0.value.isEmpty }
+    }
     /// What the person's watch or band records; phone only until Health shows otherwise. Kept
     /// between launches so watch cards don't flash in.
     private(set) var devices: DeviceCapabilities = {
@@ -40,6 +48,7 @@ final class RecoveryModel {
         if isDemo {
             restingHeartRate = RecoveryDemo.restingHeartRate()
             hrv = RecoveryDemo.hrv()
+            breathingRate = RecoveryDemo.breathingRate()
             devices = DeviceCapabilities(wearableHeartRate: true, sleepStages: true, heartRateVariability: true)
             syncState = .synced
             return
@@ -58,6 +67,8 @@ final class RecoveryModel {
         }
         restingHeartRate = await service.restingHeartRate()
         hrv = await service.heartRateVariability()
+        breathingRate = await service.breathingRate()
+        wristTemperature = await service.wristTemperature()
         let found = await service.capabilities()
         if found != devices {
             devices = found

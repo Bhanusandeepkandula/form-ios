@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// You > Appearance: the accent colour picker, the tinted glass and Today summary toggles and a
-/// live preview of a sample button and the floating bar. The accent, glass and preview read
+/// live preview of a sample button. The accent, glass and preview read
 /// `ThemeStore`, so they repaint on a change.
 struct AccentSettings: View {
     var body: some View {
@@ -136,48 +136,21 @@ private struct TextureToggle: View {
     }
 }
 
-/// A sample primary button on the canvas and a small copy of the floating bar, drawn with the
+/// A sample primary button on the canvas, drawn with the
 /// same tokens and glass as the real ones.
 private struct AppearancePreview: View {
-    private let tabs = ["today", "overview", "recipes", "you"]
-
     var body: some View {
         let tinted = ThemeStore.shared.tintedGlass
         VStack(spacing: Space.m) {
             PrimaryButton(title: "Log water", systemImage: "plus", haptic: false) {}
                 .allowsHitTesting(false)
-            HStack(spacing: 0) {
-                ForEach(Array(tabs.enumerated()), id: \.element) { index, tab in
-                    let selected = index == 0
-                    Image("TabIcons/\(tab)")
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 22, height: 22)
-                        .foregroundStyle(selected ? Palette.panelAccent : Color.primary)
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                        .background {
-                            if selected { Capsule().fill(Color.primary.opacity(0.1)) }
-                        }
-                }
-            }
-            .padding(4)
-            .modifier(PreviewBarSurface())
         }
         .padding(Space.m)
         .tone(.canvas)
         .background { ThemeCanvasBackground() }
         .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tinted ? "Preview: tinted glass buttons in \(ThemeStore.shared.accent.displayName), frosted tab bar"
-                                   : "Preview: buttons and tab bar in \(ThemeStore.shared.accent.displayName)")
-    }
-}
-
-/// The real bar's frosted surface; tinted glass never changes the bar.
-private struct PreviewBarSurface: ViewModifier {
-    func body(content: Content) -> some View {
-        content.background(.regularMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+        .accessibilityLabel(tinted ? "Preview: tinted glass button in \(ThemeStore.shared.accent.displayName)"
+                                   : "Preview: button in \(ThemeStore.shared.accent.displayName)")
     }
 }
