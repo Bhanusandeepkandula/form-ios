@@ -42,7 +42,8 @@ SOFTWARE.
 Parts of FORM's food checks are adapted from OpenNutriTracker
 (https://github.com/simonoppowa/OpenNutriTracker), GNU General Public License v3.0: the calories
 against macros check, the impossible label checks and the barcode check digit in
-`ios/Packages/FormCore/Sources/FormCore/FoodChecks.swift`.
+`ios/Packages/FormCore/Sources/FormCore/FoodChecks.swift`, and "Log again today" in
+`ios/FORM/Nutrition/MealEditSheet.swift`.
 
 ## FoodYou
 
@@ -52,7 +53,8 @@ the food logging plan in `docs/revamp/FOOD-APPS-2026-12-02.md`.
 ## fud-ai
 
 Parts of FORM's food logging are adapted from fud-ai (https://github.com/apoorvdarshan/fud-ai):
-the barcode leading-zero matching in `FoodChecks.swift`, the portion rules in the meal photo and
+the barcode leading-zero matching in `FoodChecks.swift`, the label remembered for an unknown barcode in
+`ios/FORM/Nutrition/BarcodeLabelMemory.swift`, the portion rules in the meal photo and
 meal description prompts, and the single retry on a busy server in `DirectOpenAIClient.swift`.
 
 ```

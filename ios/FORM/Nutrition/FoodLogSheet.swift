@@ -50,6 +50,8 @@ struct FoodLogSheet: View {
     @State private var receipt: LogReceipt?
     @State private var scanning = false
     @State private var scanningLabel = false
+    /// A barcode FORM didn't know, waiting for its label to be scanned and remembered.
+    @State private var unknownBarcode: String?
     @State private var scanningBarcode = false
     /// A barcode that isn't in the food database.
     @State private var barcodeNote: String?
@@ -146,7 +148,12 @@ struct FoodLogSheet: View {
             CameraPicker(onCapture: { data in
                 scanningLabel = false
                 Task {
-                    let reading = NutritionLabelParser.parse(await LabelTextReader.read(jpeg: data))
+                    let text = await LabelTextReader.read(jpeg: data)
+                    let reading = NutritionLabelParser.parse(text)
+                    if let code = unknownBarcode, reading.basis != nil, !reading.values.isEmpty {
+                        BarcodeLabelMemory.save(text, for: code)
+                    }
+                    unknownBarcode = nil
                     path.append(.label(reading))
                 }
             }, onCancel: { scanningLabel = false })
@@ -284,11 +291,11 @@ struct FoodLogSheet: View {
                       detail: "FORM estimates, you check") { scanning = true }
             .accessibilityIdentifier("foodLog.scan")
         FoodEntryTile(art: "scan-plate", symbol: "barcode.viewfinder", title: "Scan a barcode",
-                      detail: "Packaged food") { barcodeNote = nil; scanningBarcode = true }
+                      detail: "Packaged food") { barcodeNote = nil; unknownBarcode = nil; scanningBarcode = true }
             .accessibilityIdentifier("foodLog.barcode")
         if CameraPicker.isAvailable {
             FoodEntryTile(art: "scan-plate", symbol: "doc.text.viewfinder", title: "Scan a label",
-                          detail: "Read on this iPhone") { searchFocused = false; scanningLabel = true }
+                          detail: "Read on this iPhone") { searchFocused = false; unknownBarcode = nil; scanningLabel = true }
                 .accessibilityIdentifier("foodLog.label")
         }
         FoodEntryTile(art: "search-bowl", symbol: "square.and.pencil", title: "Add by hand",
@@ -305,8 +312,12 @@ struct FoodLogSheet: View {
         }
         if let item = FoodDatabase.shared?.item(barcode: code) {
             path.append(.item(.food(item.foodID)))
+        } else if let text = BarcodeLabelMemory.text(for: code) {
+            // A label scanned for this barcode before (fud-ai's label memory).
+            path.append(.label(NutritionLabelParser.parse(text)))
         } else {
-            barcodeNote = "That barcode isn't in FORM's food database yet. Search by name, or add it by hand from the pack."
+            unknownBarcode = code
+            barcodeNote = "That barcode isn't in FORM's food database yet. Scan its nutrition label and FORM will remember it for this barcode."
         }
     }
 
@@ -314,7 +325,16 @@ struct FoodLogSheet: View {
     private var home: some View {
         if let planned { plannedCard(planned) }
         entryTiles
-        if let barcodeNote { Notice(text: barcodeNote, isAttention: true).accessibilityIdentifier("foodLog.barcodeMiss") }
+        if let note = barcodeNote {
+            Notice(text: note, isAttention: true).accessibilityIdentifier("foodLog.barcodeMiss")
+            if unknownBarcode != nil, CameraPicker.isAvailable {
+                SecondaryButton(title: "Scan its label instead", systemImage: "doc.text.viewfinder") {
+                    barcodeNote = nil
+                    scanningLabel = true
+                }
+                .accessibilityIdentifier("foodLog.barcodeLabel")
+            }
+        }
         if !favourites.isEmpty { savedPanel("Favourites", favourites) }
         if !recents.isEmpty { savedPanel("Recent", recents) }
         if mine.isEmpty, !ideas.isEmpty {
@@ -358,7 +378,8 @@ struct FoodLogSheet: View {
                 HStack(spacing: Space.xs) {
                     NavigationLink(value: LogRoute.item(.saved(meal.id))) {
                         LogItemRow(title: meal.name, art: art(for: meal), symbol: meal.recipeID == nil && meal.foodID != nil ? "fork.knife" : nil,
-                                   kcal: meal.kcal, proteinG: meal.proteinG, isFavourite: meal.isFavourite, showsChevron: false)
+                                   kcal: meal.kcal, proteinG: meal.proteinG, isFavourite: meal.isFavourite, showsChevron: false,
+                                   timesLogged: meal.useCount)
                     }
                     .buttonStyle(.plain)
                     .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })

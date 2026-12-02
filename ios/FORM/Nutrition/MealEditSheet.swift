@@ -23,6 +23,19 @@ struct MealEditSheet: View {
     @State private var loaded = false
     @State private var confirmDelete = false
 
+    /// A new log of the same food and portion today; the original stays as it was.
+    private func logAgain() {
+        Haptics.success()
+        let nutrients = entry?.nutrients ?? Nutrients(kcal: meal.kcal, proteinG: meal.proteinG, carbsG: 0, fatG: 0)
+        let draft = FoodLogDraft(name: meal.name, slot: MealLogging.defaultSlot(for: .now), nutrients: nutrients,
+                                 foodID: entry?.foodID, recipeID: entry?.recipeID, restaurantDishID: entry?.restaurantDishID,
+                                 grams: entry?.grams, servings: entry?.servings, unit: entry?.unit ?? .serving,
+                                 source: entry?.source ?? .manual, provenance: entry?.provenance ?? (meal.isEstimate ? .estimated : .measured))
+        _ = MealLogWriter.log(draft, context: context, isDemo: meal.isDemo)
+        try? context.save()
+        dismiss()
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -46,6 +59,13 @@ struct MealEditSheet: View {
                         number("Carbs", unit: "g", text: $carbs, id: "mealEdit.carbs")
                         number("Fat", unit: "g", text: $fat, id: "mealEdit.fat")
                     }
+                }
+                Section {
+                    // Copy to today (OpenNutriTracker's "copy entry to today"): the same food and
+                    // portion as a new log now, in the meal for this time of day.
+                    Button(Calendar.current.isDateInToday(meal.day) ? "Log again" : "Log again today",
+                           systemImage: "arrow.uturn.forward") { logAgain() }
+                        .accessibilityIdentifier("mealEdit.logAgain")
                 }
                 if onDelete != nil {
                     Section {

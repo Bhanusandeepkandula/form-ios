@@ -94,6 +94,8 @@ struct LogItemRow: View {
     var portion: String? = nil
     var isFavourite = false
     var showsChevron = true
+    /// How many times it has been logged; shown from 2 ("4× logged").
+    var timesLogged = 0
 
     var body: some View {
         HStack(spacing: Space.s) {
@@ -131,6 +133,7 @@ struct LogItemRow: View {
         if let portion { parts.append(portion) }
         parts.append(kcal.map { "\(Format.number($0)) kcal" } ?? "No estimate")
         if let proteinG { parts.append("\(Format.number(proteinG)) g protein") }
+        if timesLogged >= 2 { parts.append("\(timesLogged)× logged") }
         return parts.joined(separator: " · ")
     }
 }
