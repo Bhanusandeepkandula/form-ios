@@ -42,8 +42,10 @@ SOFTWARE.
 Parts of FORM's food checks are adapted from OpenNutriTracker
 (https://github.com/simonoppowa/OpenNutriTracker), GNU General Public License v3.0: the calories
 against macros check, the impossible label checks and the barcode check digit in
-`ios/Packages/FormCore/Sources/FormCore/FoodChecks.swift`, and "Log again today" in
-`ios/FORM/Nutrition/MealEditSheet.swift`.
+`ios/Packages/FormCore/Sources/FormCore/FoodChecks.swift`, "Log again today" in
+`ios/FORM/Nutrition/MealEditSheet.swift`, the plural-aware matching and soft ranking in
+`ios/Packages/FormCore/Sources/FormCore/FoodSearch.swift`, and the food's own portion words in
+`MealDatabaseMatch.portion(named:)` in `MealDescription.swift`.
 
 ## FoodYou
 

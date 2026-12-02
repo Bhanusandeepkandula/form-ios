@@ -77,7 +77,8 @@ final class FoodDatabase: @unchecked Sendable {
     func search(_ text: String, limit: Int = 20) -> [Item] {
         let words = Self.words(text)
         guard !words.isEmpty else { return [] }
-        let match = words.map { "\"\($0)\"*" }.joined(separator: " ")
+        // Singular stems with a prefix match, so "eggs" finds "egg" and "eggs" alike.
+        let match = words.map { "\"\(FoodSearch.stem($0))\"*" }.joined(separator: " ")
         let rows = query("""
             SELECT f.id, f.source, f.source_id, f.name, f.brand, f.kcal, f.protein, f.carbs, f.fat, f.fibre, f.is_liquid, f.category, t.aliases
             FROM food_fts t JOIN food f ON f.id = t.rowid
@@ -282,6 +283,8 @@ final class FoodDatabase: @unchecked Sendable {
         let aliases = item.aliases.lowercased().components(separatedBy: "|").map { Self.words($0).joined(separator: " ") }
         if aliases.contains(phrase) { s += 6 }
         if name == phrase { s += 5 } else if name.hasPrefix(phrase) { s += 2 }
+        // Plural or singular, and close names (OpenNutriTracker's soft overlap).
+        s += 3 * FoodSearch.score(phrase, item.name)
         if item.isUSDA { s += 1.5 }
         if item.source == "usda_fndds" { s += 0.5 }
         s -= Double(Self.words(item.name).count) * 0.15
@@ -366,7 +369,8 @@ extension FoodDatabase {
         let unit = portionChoices(item).first?.grams ?? 100
         return MealDatabaseMatch(kind: .food(item.foodID), basis: item.displayName, sourceName: item.sourceLine,
                                  verified: item.isUSDA, fdcIds: item.isUSDA ? Int(item.sourceID).map { [$0] } ?? [] : [],
-                                 per100g: item.per100, unitGrams: unit.rounded())
+                                 per100g: item.per100, unitGrams: unit.rounded(),
+                                 portions: Dictionary(portions(item).map { ($0.label, $0.grams) }, uniquingKeysWith: { a, _ in a }))
     }
 
     /// For FormCore's matchers (`MealReview`, the photo scan).

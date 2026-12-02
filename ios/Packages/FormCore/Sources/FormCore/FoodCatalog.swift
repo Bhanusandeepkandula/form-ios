@@ -143,14 +143,23 @@ public struct FoodCatalog: Sendable, Equatable {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let allowed = foods.filter { $0.allows(diet: diet, allergies: allergies) }
         guard !q.isEmpty else { return allowed.sorted { $0.name < $1.name } }
-        func matches(_ s: String) -> Bool { s.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        func matches(_ s: String) -> Bool {
+            s.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil || FoodSearch.matches(q, s)
+        }
         func prefix(_ s: String) -> Bool { s.range(of: q, options: [.caseInsensitive, .diacriticInsensitive, .anchored]) != nil }
-        let scored: [(Food, Int)] = allowed.compactMap { food in
-            if prefix(food.name) { return (food, 0) }
-            if matches(food.name) { return (food, 1) }
-            if food.aliases.contains(where: matches) { return (food, 2) }
+        // Tiers as before (name starts with it, name has it, an alias has it); within a tier the
+        // closer name first, so "eggs" puts "Egg" above "Egg bhurji".
+        let scored: [(Food, Int, Double)] = allowed.compactMap { food in
+            let closeness = max(FoodSearch.score(q, food.name), (food.aliases.map { FoodSearch.score(q, $0) }.max() ?? 0) * 0.95)
+            if prefix(food.name) || FoodSearch.score(q, food.name) == 1 { return (food, 0, closeness) }
+            if matches(food.name) { return (food, 1, closeness) }
+            if food.aliases.contains(where: matches) { return (food, 2, closeness) }
             return nil
         }
-        return scored.sorted { $0.1 != $1.1 ? $0.1 < $1.1 : $0.0.name < $1.0.name }.map(\.0)
+        return scored.sorted {
+            if $0.1 != $1.1 { return $0.1 < $1.1 }
+            if $0.2 != $1.2 { return $0.2 > $1.2 }
+            return $0.0.name < $1.0.name
+        }.map(\.0)
     }
 }

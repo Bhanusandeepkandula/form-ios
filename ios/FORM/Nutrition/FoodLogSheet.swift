@@ -95,12 +95,21 @@ struct FoodLogSheet: View {
         return todays.first { $0.slot == slot.order && $0.status == .planned }
     }
 
-    private func matches(_ name: String) -> Bool { name.localizedStandardContains(trimmed) }
+    private func matches(_ name: String) -> Bool { name.localizedStandardContains(trimmed) || FoodSearch.matches(trimmed, name) }
 
     private var favourites: [SavedMeal] { mine.filter(\.isFavourite).prefix(6).map { $0 } }
     private var recents: [SavedMeal] { mine.filter { !$0.isFavourite }.prefix(6).map { $0 } }
 
-    private var savedMatches: [SavedMeal] { Array(mine.filter { matches($0.name) }.prefix(5)) }
+    /// Your own foods first in search, the closest name first.
+    private var savedMatches: [SavedMeal] {
+        // Equal scores keep the most recently used first.
+        Array(mine.filter { matches($0.name) }.enumerated()
+            .sorted { a, b in
+                let sa = FoodSearch.score(trimmed, a.element.name), sb = FoodSearch.score(trimmed, b.element.name)
+                return sa != sb ? sa > sb : a.offset < b.offset
+            }
+            .map(\.element).prefix(5))
+    }
 
     private var recipeMatches: [Recipe] {
         Array(library.filter { matches($0.name) || $0.summary.localizedStandardContains(trimmed) }.prefix(12))

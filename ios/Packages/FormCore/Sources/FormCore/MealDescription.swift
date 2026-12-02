@@ -198,11 +198,24 @@ public struct MealDatabaseMatch: Sendable, Equatable {
     public var per100g: Nutrients
     /// One typical piece or serving as eaten, for amounts like "2 rotis" without grams.
     public var unitGrams: Double
+    /// The food's own portions ("1 slice": 28, "1 katori": 150), for amounts like "3 slices".
+    public var portions: [String: Double]
 
     public init(kind: Kind, basis: String, sourceName: String, verified: Bool, fdcIds: [Int], per100g: Nutrients,
-                unitGrams: Double) {
+                unitGrams: Double, portions: [String: Double] = [:]) {
         self.kind = kind; self.basis = basis; self.sourceName = sourceName; self.verified = verified
-        self.fdcIds = fdcIds; self.per100g = per100g; self.unitGrams = unitGrams
+        self.fdcIds = fdcIds; self.per100g = per100g; self.unitGrams = unitGrams; self.portions = portions
+    }
+
+    /// The grams of the food's own portion named by one of `words` ("slice", "katori"), and the
+    /// word, from OpenNutriTracker's portion matching (GPL-3.0, NOTICES.md).
+    public func portion(named words: [String]) -> (word: String, grams: Double)? {
+        for word in words.map(FoodSearch.stem) where Double(word) == nil {
+            for (label, grams) in portions.sorted(by: { $0.key < $1.key }) where grams > 0 {
+                if FoodSearch.tokens(label).map(FoodSearch.stem).contains(word) { return (word, grams) }
+            }
+        }
+        return nil
     }
 
     public func nutrients(grams: Double) -> Nutrients { per100g.scaled(by: max(grams, 0) / 100) }
@@ -316,7 +329,8 @@ public struct MealDatabase: Sendable {
             let basis = eaten == .cooked && food.state == .raw ? "\(food.plainName), plain, cooked weight" : food.plainName
             return MealDatabaseMatch(kind: .food(id), basis: basis, sourceName: sourceName(food), verified: food.verified,
                                      fdcIds: food.fdcId.map { [$0] } ?? [], per100g: per100,
-                                     unitGrams: (entry.unitGrams ?? unit).rounded())
+                                     unitGrams: (entry.unitGrams ?? unit).rounded(),
+                                     portions: food.servingLabel.flatMap { label in food.servingGrams.map { [label: $0] } } ?? [:])
         case .recipe(let id):
             guard let recipe = recipes.first(where: { $0.id == id }),
                   let nutrition = RecipeEngine.nutrition(recipe, catalog: catalog),
@@ -620,12 +634,22 @@ public enum MealReview {
         let a = amount(counted(part))
         guard !a.name.isEmpty, let match = database.match(a.name) ?? fallback?(a.name) else { return nil }
         var each = match.unitGrams
-        if let unit = a.unit, case .grams(let g)? = householdUnit(unit) { each = g }
+        var unitWord = a.unit
+        // The food's own portion first ("3 slices bread" uses the bread's slice), then a
+        // household measure.
+        let nameWords = Set(FoodSearch.tokens(a.name).map(FoodSearch.stem))
+        let extra = FoodSearch.tokens(part).filter { !nameWords.contains(FoodSearch.stem($0)) }
+        if let own = match.portion(named: (a.unit.map { [$0] } ?? []) + extra) {
+            each = own.grams
+            unitWord = own.word
+        } else if let unit = a.unit, case .grams(let g)? = householdUnit(unit) {
+            each = g
+        }
         let grams = (a.quantity * each).rounded()
         guard grams > 0 else { return nil }
         let qty = MealLogging.quantityText(a.quantity)
-        let note = a.unit.map { "Assumed \(Int(each.rounded())) g a \($0)" } ?? "Assumed \(Int(each.rounded())) g each"
-        return MealReviewItem(name: displayName(a.name), portion: a.unit.map { "\(qty) \($0)" } ?? qty,
+        let note = unitWord.map { "Assumed \(Int(each.rounded())) g a \($0)" } ?? "Assumed \(Int(each.rounded())) g each"
+        return MealReviewItem(name: displayName(a.name), portion: unitWord.map { "\(qty) \($0)" } ?? qty,
                               ai: nil, match: match, amount: grams, unit: .g, choice: .database,
                               amountNote: note + ". Change the grams if you know them.")
     }
