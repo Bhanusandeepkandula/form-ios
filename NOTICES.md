@@ -8,7 +8,8 @@ Parts of FORM's food logging are adapted from Loopr (https://github.com/datPasca
 regularity and stage range ideas in `ios/Packages/FormCore/Sources/FormCore/SleepNeed.swift` follow
 Loopr's SleepKit, and the usual ranges and overnight check in
 `ios/Packages/FormCore/Sources/FormCore/PersonalBaseline.swift` follow Loopr's baseline band and
-overnight vitals check.
+overnight vitals check. The heart rate zones, cardio fitness and heart rate recovery in
+`ios/Packages/FormCore/Sources/FormCore/HeartFitness.swift` follow Loopr's DomainKit and AnalyticsKit.
 
 ```
 MIT License

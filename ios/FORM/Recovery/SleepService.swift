@@ -15,7 +15,8 @@ final class SleepService {
 
     static var readTypes: Set<HKObjectType> {
         [HKCategoryType(.sleepAnalysis), HKQuantityType(.restingHeartRate), HKQuantityType(.heartRateVariabilitySDNN),
-         HKQuantityType(.heartRate), HKQuantityType(.appleSleepingWristTemperature), HKQuantityType(.respiratoryRate)]
+         HKQuantityType(.heartRate), HKQuantityType(.appleSleepingWristTemperature), HKQuantityType(.respiratoryRate),
+         HKQuantityType(.vo2Max), HKQuantityType(.heartRateRecoveryOneMinute)]
     }
 
     /// Shows the system sheet for any type not asked about yet. Returns normally either way.
@@ -142,6 +143,26 @@ final class SleepService {
     /// Sleeping wrist temperature (°C) per night, oldest first. Series 8 or later.
     func wristTemperature(days: Int = 31, now: Date = .now) async -> [DatedValue] {
         await dailyAverage(.appleSleepingWristTemperature, unit: .degreeCelsius(), days: days, now: now)
+    }
+
+    /// Every cardio fitness (VO2 max, ml/kg/min) reading in the last `days`, oldest first.
+    func vo2Max(days: Int = 90, now: Date = .now) async -> [DatedValue] {
+        await readings(.vo2Max, unit: HKUnit.literUnit(with: .milli).unitDivided(by: .gramUnit(with: .kilo).unitMultiplied(by: .minute())),
+                       days: days, now: now)
+    }
+
+    /// Every one-minute heart rate recovery (bpm drop after a workout) in the last `days`.
+    func heartRateRecovery(days: Int = 180, now: Date = .now) async -> [DatedValue] {
+        await readings(.heartRateRecoveryOneMinute, unit: HKUnit.count().unitDivided(by: .minute()), days: days, now: now)
+    }
+
+    private func readings(_ id: HKQuantityTypeIdentifier, unit: HKUnit, days: Int, now: Date) async -> [DatedValue] {
+        guard isAvailable, let start = Calendar.current.date(byAdding: .day, value: -days, to: now) else { return [] }
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: HKQuantityType(id), predicate: HKQuery.predicateForSamples(withStart: start, end: now))],
+            sortDescriptors: [SortDescriptor(\.endDate)], limit: 500)
+        let samples = (try? await descriptor.result(for: store)) ?? []
+        return samples.map { DatedValue(date: $0.endDate, value: $0.quantity.doubleValue(for: unit)) }
     }
 
     /// Daily average heart rate variability (SDNN, ms), oldest first.

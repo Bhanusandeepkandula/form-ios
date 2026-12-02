@@ -18,6 +18,8 @@ struct ExerciseTrackerPage: View {
     @State private var training = TrainingModel()
     @State private var healthEntries: [ExerciseEntry] = []
     @State private var activeKcal: Double?
+    /// Watch or band readings for the Heart section.
+    @State private var heart = (devices: DeviceCapabilities.phoneOnly, resting: [DatedValue](), vo2: [DatedValue](), recovery: [DatedValue]())
     @State private var canConnectHealth = false
     @State private var sheet: ExerciseSheet?
     @State private var showsTrends = false
@@ -48,6 +50,8 @@ struct ExerciseTrackerPage: View {
             // Sections 32 apart, insight cards 16 apart (HIERARCHY.md section 9).
             VStack(alignment: .leading, spacing: Space.xl) {
                 VStack(alignment: .leading, spacing: Space.m) { insights(all, now: now) }
+                HeartSection(age: model.profile?.ageYears, devices: heart.devices, restingHeartRate: heart.resting,
+                             vo2Max: heart.vo2, recovery: heart.recovery)
                 todayList(today)
                 links
             }
@@ -256,6 +260,11 @@ struct ExerciseTrackerPage: View {
             healthEntries = []
             activeKcal = StepsHistory.value(HistoryDemo.activity(from: now, through: now, calendar: calendar).activeKcal,
                                             on: now, calendar: calendar)
+            let day = { (d: Int, v: Double) in DatedValue(date: calendar.date(byAdding: .day, value: -d, to: now) ?? now, value: v) }
+            heart = (DeviceCapabilities(wearableHeartRate: true, sleepStages: true, heartRateVariability: true),
+                     RecoveryDemo.restingHeartRate(now: now),
+                     [day(80, 38.9), day(66, 39.4), day(50, 39.8), day(36, 40.6), day(20, 41.2), day(4, 41.5)],
+                     [day(30, 22), day(24, 25), day(18, 24), day(12, 27), day(7, 23), day(2, 26)])
             return
         }
         let since = calendar.date(byAdding: .month, value: -6, to: calendar.startOfDay(for: now)) ?? now
@@ -263,6 +272,9 @@ struct ExerciseTrackerPage: View {
         let activity = await model.health.activity(from: calendar.startOfDay(for: now), through: now)
         activeKcal = StepsHistory.value(activity.activeKcal, on: now, calendar: calendar)
         canConnectHealth = await health.shouldRequestAccess()
+        let sleepHealth = SleepService()
+        heart = (RecoveryModel.savedDevices, await sleepHealth.restingHeartRate(),
+                 await sleepHealth.vo2Max(), await sleepHealth.heartRateRecovery())
     }
 
     /// Today's minutes and the week for the Exercise widgets.

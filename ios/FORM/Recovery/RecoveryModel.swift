@@ -29,6 +29,13 @@ final class RecoveryModel {
         return saved
     }()
     nonisolated static let devicesKey = "recovery.devices.v1"
+
+    /// The last device check, for pages that don't hold a `RecoveryModel`.
+    static var savedDevices: DeviceCapabilities {
+        guard let data = UserDefaults.standard.data(forKey: devicesKey),
+              let saved = try? JSONDecoder().decode(DeviceCapabilities.self, from: data) else { return .phoneOnly }
+        return saved
+    }
     private(set) var lastSync: Date?
 
     @ObservationIgnored private let service = SleepService()
