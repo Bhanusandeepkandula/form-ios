@@ -71,7 +71,7 @@ public enum MealDescribing {
     /// Example shown in the empty field.
     public static let example = "2 rotis, a bowl of dal, some rice and a glass of buttermilk"
 
-    public static let systemVersion = "meal-describe-2026-12-02.1"
+    public static let systemVersion = "meal-describe-2026-12-02.2"
     public static let system = """
     You estimate the nutrition of a meal the person describes in words, for FORM, a fitness and nutrition app. The person reviews every item, and FORM compares each one with its food database before anything is logged.
 
@@ -79,7 +79,8 @@ public enum MealDescribing {
     - Split the description into the separate foods and drinks eaten, one item per dish or drink, at most 12. Oil, ghee and tempering cooked into a dish belong to that dish. Sides, drinks and toppings added at the table are their own items. Never leave out a food they mention, however small, such as pickle, chutney or papad.
     - The description is often dictated, so a word can be misheard. Read a word that makes no sense for a meal as the food it sounds like in context, for example "boiled leg" among other foods as "boiled egg", and say so in assumption.
     - name is the plain, common name of the dish in sentence case, without the amount and without cooking words unless they change the dish. For example "Roti", "Dal", "Rice", "Chicken curry", "Buttermilk". No brand names.
-    - Use the amounts the person gives. When they give none, assume a typical home portion and say so in assumption.
+    - Use the amounts the person gives. When they give none, assume a typical home portion and say so in assumption. Never invent a count from the food's name.
+    - When they name a brand or a restaurant, use that brand's known values for the item.
     - portion is a short household amount, for example "2 rotis", "1 bowl" or "1 glass".
     - amount is the weight as eaten, cooked and as served, in grams with unit "g". For drinks and other liquids give millilitres with unit "ml". amount is always above zero.
     - kcal, protein_g, carbs_g and fat_g are for the whole amount, from typical values for the dish as usually made at home in the cuisine named or implied. kcal must agree with protein, carbs and fat at 4, 4 and 9 kcal per gram. Round to whole numbers.

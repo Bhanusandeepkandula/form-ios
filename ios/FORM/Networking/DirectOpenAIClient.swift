@@ -145,7 +145,13 @@ struct DirectOpenAIClient: Sendable {
         }
         #endif
         do {
-            let (data, response) = try await session.data(for: Self.request("responses", key: key, method: "POST", body: body, timeout: 90))
+            var (data, response) = try await session.data(for: Self.request("responses", key: key, method: "POST", body: body, timeout: 90))
+            // A busy or briefly failing server gets one more try after 1.5 s (as fud-ai does).
+            if let status = (response as? HTTPURLResponse)?.statusCode, [429, 500, 502, 503].contains(status),
+               !Self.isQuotaError(data) {
+                try await Task.sleep(for: .milliseconds(1500))
+                (data, response) = try await session.data(for: Self.request("responses", key: key, method: "POST", body: body, timeout: 90))
+            }
             guard let http = response as? HTTPURLResponse else { throw DirectAIFailure.badResponse }
             guard (200..<300).contains(http.statusCode) else {
                 throw DirectAIFailure.classify(status: http.statusCode, body: data)
@@ -160,6 +166,11 @@ struct DirectOpenAIClient: Sendable {
         } catch {
             throw Self.failure(from: error)
         }
+    }
+
+    /// An out-of-credit 429, which a retry can't fix.
+    private static func isQuotaError(_ data: Data) -> Bool {
+        String(decoding: data.prefix(2000), as: UTF8.self).contains("insufficient_quota")
     }
 
     // MARK: Image

@@ -299,6 +299,10 @@ struct FoodLogSheet: View {
     /// A barcode read: its food's portion step, or a note when the database doesn't have it.
     private func found(_ code: String) {
         scanningBarcode = false
+        guard Barcode.isValid(code) else {
+            barcodeNote = "That barcode didn't read cleanly. Scan it again with the lines straight and in good light."
+            return
+        }
         if let item = FoodDatabase.shared?.item(barcode: code) {
             path.append(.item(.food(item.foodID)))
         } else {

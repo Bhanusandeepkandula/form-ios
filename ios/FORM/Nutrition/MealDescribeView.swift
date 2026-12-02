@@ -487,6 +487,11 @@ struct MealDescribeItemRow: View {
             if let note = item.amountNote {
                 Text(note).textStyle(.footnote).foregroundStyle(tone.ink2)
             }
+            if let n = item.ai?.nutrients,
+               FoodChecks.caloriesDoubtful(kcal: n.kcal, protein: n.proteinG, carbs: n.carbsG, fat: n.fatG) {
+                Text(FoodChecks.caloriesNote).textStyle(.footnote).foregroundStyle(tone.attention)
+                    .accessibilityIdentifier("describe.item.kcalCheck")
+            }
             if item.ai == nil && item.match == nil {
                 Text("Not in the food database. Remove it, or add it by hand after logging.")
                     .textStyle(.footnote).foregroundStyle(tone.attention)

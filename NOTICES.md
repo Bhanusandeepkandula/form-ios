@@ -1,5 +1,7 @@
 # Third-party notices
 
+FORM is licensed under the GNU General Public License v3.0 (see LICENSE).
+
 ## Loopr
 
 Parts of FORM's food logging are adapted from Loopr (https://github.com/datPascal/Loopr):
@@ -15,6 +17,48 @@ overnight vitals check. The heart rate zones, cardio fitness and heart rate reco
 MIT License
 
 Copyright (c) 2026 Loopr contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## OpenNutriTracker
+
+Parts of FORM's food checks are adapted from OpenNutriTracker
+(https://github.com/simonoppowa/OpenNutriTracker), GNU General Public License v3.0: the calories
+against macros check, the impossible label checks and the barcode check digit in
+`ios/Packages/FormCore/Sources/FormCore/FoodChecks.swift`.
+
+## FoodYou
+
+FoodYou (https://github.com/maksimowiczm/FoodYou), GNU General Public License v3.0, is a source for
+the food logging plan in `docs/revamp/FOOD-APPS-2026-12-02.md`.
+
+## fud-ai
+
+Parts of FORM's food logging are adapted from fud-ai (https://github.com/apoorvdarshan/fud-ai):
+the barcode leading-zero matching in `FoodChecks.swift`, the portion rules in the meal photo and
+meal description prompts, and the single retry on a busy server in `DirectOpenAIClient.swift`.
+
+```
+MIT License
+
+Copyright (c) 2026 Apoorv Darshan
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

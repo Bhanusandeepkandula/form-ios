@@ -62,6 +62,12 @@ public enum NutritionLabelParser {
             else if readings.count > 1 { issues.append("More than one \(nutrient.rawValue) value was found.") }
         }
         if values.isEmpty { issues.append("No clear values were found. Enter them from the label.") }
+        issues += FoodChecks.impossible(per100: values[.protein], carbs: values[.carbs], fat: values[.fat], sugar: values[.sugar],
+                                        fibre: values[.fibre])
+        if let kcal = values[.energy], let p = values[.protein], let c = values[.carbs], let f = values[.fat],
+           FoodChecks.caloriesDoubtful(kcal: kcal, protein: p, carbs: c, fat: f) {
+            issues.append(FoodChecks.caloriesNote)
+        }
         return .init(text: input, basis: grams ? .per100g : .per100ml, values: values, issues: issues)
     }
 

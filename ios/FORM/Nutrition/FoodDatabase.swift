@@ -173,10 +173,14 @@ final class FoodDatabase: @unchecked Sendable {
     func item(barcode: String) -> Item? {
         let code = barcode.filter(\.isNumber)
         guard !code.isEmpty else { return nil }
-        return query("""
-            SELECT f.id, f.source, f.source_id, f.name, f.brand, f.kcal, f.protein, f.carbs, f.fat, f.fibre, f.is_liquid, f.category, ''
-            FROM barcode b JOIN food f ON f.id = b.food_id WHERE b.code = ?
-            """, [code]).first
+        // UPC-A, EAN-13 and GTIN-14 write the same product with more or fewer leading zeros.
+        for variant in Barcode.variants(code) {
+            if let found = query("""
+                SELECT f.id, f.source, f.source_id, f.name, f.brand, f.kcal, f.protein, f.carbs, f.fat, f.fibre, f.is_liquid, f.category, ''
+                FROM barcode b JOIN food f ON f.id = b.food_id WHERE b.code = ?
+                """, [variant]).first { return found }
+        }
+        return nil
     }
 
     func portions(_ item: Item) -> [Portion] {
