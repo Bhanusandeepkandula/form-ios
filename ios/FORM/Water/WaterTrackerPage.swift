@@ -75,6 +75,10 @@ struct WaterTrackerPage: View {
             WaterAmountSlider(index: $amountIndex, unit: unit)
                 .locksTrackerSwipe()
         } extras: {
+            // Cards under the slider, so the page never ends in empty space: today's drinks (opens
+            // the week and the list), then the pace tip and up to two more.
+            drinksToday(day)
+            insights(day, streak: streak, now: now)
             DemoBanner()
         }
         .goalCelebration(reached: day.goal > 0 && day.consumed >= day.goal, title: "Water goal reached. Nicely done.")
@@ -115,6 +119,31 @@ struct WaterTrackerPage: View {
         .accessibilityIdentifier("water.screen")
     }
 
+    /// Today's drinks in one line; opens the trends sheet with the whole list.
+    private func drinksToday(_ day: WaterDay) -> some View {
+        let count = day.today.count
+        let last = day.today.map(\.date).max()
+        return Button {
+            Haptics.tap()
+            showsSummary = true
+        } label: {
+            PastelCard(.sky) {
+                HStack(spacing: Space.s) {
+                    Label("Drinks today", systemImage: "drop.fill").textStyle(.headline)
+                    Spacer(minLength: Space.xs)
+                    Image(systemName: "chevron.right").textStyle(.footnote).accessibilityHidden(true)
+                }
+                Text(count == 0 ? "Nothing logged yet. Pick an amount and tap Add."
+                     : "\(count) \(count == 1 ? "drink" : "drinks"), \(unit.total(day.consumed)) in all. Last at \(last?.formatted(date: .omitted, time: .shortened) ?? "").")
+                    .textStyle(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens your drinks and the week")
+        .accessibilityIdentifier("water.drinksToday")
+    }
+
     /// The pace insight first, then this week's average and the streak, at most three.
     @ViewBuilder
     private func insights(_ day: WaterDay, streak: Hydration.Streak, now: Date) -> some View {
@@ -126,7 +155,8 @@ struct WaterTrackerPage: View {
         let lines = WaterInsights.lines(day.entries, goalMl: day.baseGoal, streak: streak, now: now, calendar: .current, unit: unit)
             // The pace card already covers a weekly gap.
             .filter { !(pace.symbol == "chart.bar.fill" && $0.id == "week") }
-        PastelCard(pace.kind == .watch ? .peach : .mint) {
+        let paceColour: Pastel = pace.kind == .watch ? .peach : .mint
+        PastelCard(paceColour) {
             Label {
                 VStack(alignment: .leading, spacing: Space.xxs) {
                     Text(pace.headline).textStyle(.headline)
@@ -141,7 +171,7 @@ struct WaterTrackerPage: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("water.insight")
         ForEach(Array(lines.prefix(2).enumerated()), id: \.element.id) { index, line in
-            PastelCard(line.good ? .pistachio : [Pastel.sky, .lilac][index % 2]) {
+            PastelCard(Pastel.distinct(index, skipping: [paceColour])) {
                 Label {
                     Text(line.text).textStyle(.headline)
                 } icon: {

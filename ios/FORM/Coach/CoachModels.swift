@@ -238,6 +238,10 @@ struct ChatMessage: Codable, Sendable, Equatable, Identifiable {
     var isConnectivityFailure: Bool?
     /// Urgent-care line shown under a user message that mentions emergency symptoms.
     var safetyNotice: String?
+    /// Who wrote a reply: Apple's model on this iPhone, OpenAI, or a saved answer reused.
+    var engine: Engine?
+
+    enum Engine: String, Codable, Sendable { case onDevice, openAI, saved }
 }
 
 /// Events from `POST /v1/coach/messages` (text/event-stream). Server names: `conversation`,

@@ -32,22 +32,33 @@ struct HealthConnectCard: View {
                     .foregroundStyle(Palette.attention)
                     .accessibilityIdentifier("health.connect.error")
             }
-            HStack(spacing: Space.s) {
-                PrimaryButton(title: working ? "Connecting" : "Connect Apple Health", systemImage: "heart.fill") {
-                    Task {
-                        working = true
-                        problem = await model.health.connect()
-                        working = false
-                        if problem == nil { Haptics.success() } else { Haptics.error() }
-                        await reload()
-                    }
+            PrimaryButton(title: working ? "Connecting" : "Connect Apple Health", systemImage: "heart.fill") {
+                Task {
+                    working = true
+                    problem = await model.health.connect()
+                    working = false
+                    if problem == nil { Haptics.success() } else { Haptics.error() }
+                    await reload()
                 }
-                .accessibilityIdentifier("health.connect")
-                SecondaryButton(title: "Open Health") {
-                    if let url = URL(string: "x-apple-health://") { openURL(url) }
-                }
-                .accessibilityIdentifier("health.open")
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityIdentifier("health.connect")
+            // A small link, for when access was turned off in Health before.
+            Button {
+                Haptics.tap()
+                if let url = URL(string: "x-apple-health://") { openURL(url) }
+            } label: {
+                Label("Open Health", systemImage: "arrow.up.right")
+                    .labelStyle(.titleAndIcon)
+                    .textStyle(.footnote)
+                    .foregroundStyle(tone.ink2)
+                    .frame(minHeight: Size.minTouch)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("health.open")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

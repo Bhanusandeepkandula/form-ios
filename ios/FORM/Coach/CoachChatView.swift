@@ -14,8 +14,9 @@ import FormCore
 struct CoachChatView: View {
     enum Mode {
         case backend
-        /// Carries the context pack, already filtered by the person's sharing choices.
-        case direct(CoachContext)
+        /// Carries the context pack filtered by the person's sharing choices (for OpenAI), and
+        /// the full one for Apple's model on this iPhone.
+        case direct(CoachContext, onDevice: CoachContext)
     }
 
     @Environment(AIServices.self) private var ai
@@ -32,8 +33,13 @@ struct CoachChatView: View {
     @State private var pickerItem: PhotosPickerItem?
     @State private var reviewing: ReviewItem?
     /// The newest message is on screen. Streaming text only follows the bottom while it is,
-    /// so scrolling up to reread never gets yanked down; otherwise a jump button shows.
+    /// so scrolling up to reread never gets yanked down; otherwise a jump button shows. Only the
+    /// person's own scroll up clears it: text, cards or the keyboard moving the content never do.
     @State private var atBottom = true
+    /// The finger is on the chat, or it is still gliding from a flick.
+    @State private var userScrolling = false
+    /// Scrolls by the content's bottom edge, never by a row id: ids in a growing list land short.
+    @State private var position = ScrollPosition(edge: .bottom)
     @FocusState private var composerFocused: Bool
 
     private struct ReviewItem: Identifiable {
@@ -54,6 +60,19 @@ struct CoachChatView: View {
 
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    /// Distance scrolled in one direction, for the bottom row.
+    @State private var scrollTravel: CGFloat = 0
+    /// The finger is on the chat: the bottom row waits for it to lift before coming back.
+    @State private var fingerDown = false
+    @State private var rowWaiting = false
+
+    /// Back once the finger lifts, and never over the keyboard.
+    private func showRow() {
+        guard !composerFocused else { return }
+        if fingerDown { rowWaiting = true } else { reportScrolling?(false) }
+    }
+    @Environment(\.coachScrolling) private var reportScrolling
+
     var body: some View {
         VStack(spacing: 0) {
             if session.messages.isEmpty {
@@ -62,21 +81,16 @@ struct CoachChatView: View {
             sheet
         }
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: session.messages.isEmpty)
-        // Canvas above, white below: the composer and the tab bar sit on the same white as the
-        // chat sheet instead of a band of canvas colour.
-        .background {
-            GeometryReader { geo in
-                VStack(spacing: 0) {
-                    Palette.canvas.frame(height: geo.size.height * 0.5)
-                    Palette.surface
-                }
-            }
-            .ignoresSafeArea()
-        }
-        .tone(.canvas)
-        .bottomBar { composer }
-        // The bar sits on the white sheet (pre-iOS 26 `bottomBar` paints this tone behind it).
         .tone(.panel)
+        // The composer floats over the chat, close to the bottom edge; the chat scrolls beneath it.
+        .modifier(FloatingComposerBar(keyboardUp: composerFocused) { composer })
+        .tone(.panel)
+        // One white sheet, rounded at its foot above `CoachView`'s bottom row, and down to the
+        // screen edge while that row is away.
+        .background(UnevenRoundedRectangle(bottomLeadingRadius: Radius.sheet, bottomTrailingRadius: Radius.sheet,
+                                           style: .continuous)
+            .fill(Palette.surface)
+            .ignoresSafeArea(edges: .bottom))
         // One haptic when a reply lands: a tap when it finishes, an error when it fails.
         .onChange(of: session.messages.last?.status) { old, new in
             guard old == .streaming else { return }
@@ -142,68 +156,91 @@ struct CoachChatView: View {
     // MARK: Sheet
 
     private var sheet: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    if session.messages.isEmpty {
-                        PromptGrid(prompts: CoachPrompt.all) { Haptics.selection(); send($0.text) }
-                    } else {
-                        transcript
-                    }
-                    if unreachable {
-                        CoachTodayStrip(snapshot: snapshot, identifier: "coach.unreachable").tone(.canvas)
-                            .padding(.vertical, Space.xs)
-                            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Palette.canvas))
-                    }
-                    Text("FORM's coach can be wrong and isn't medical advice.")
-                        .textStyle(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("coach.disclaimer")
-                    Color.clear.frame(height: 1).id("bottom")
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                if session.messages.isEmpty {
+                    PromptGrid(prompts: CoachPrompt.all) { Haptics.selection(); send($0.text) }
+                } else {
+                    transcript
                 }
-                .padding(.horizontal, Space.gutter)
-                .padding(.top, Space.l)
-                .padding(.bottom, Space.m)
-                .readableWidth()
-            }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(session.messages.isEmpty ? .top : .bottom)
-            .dismissesKeyboardOnTap()
-            .funFactFooter(.coach)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                let visibleBottom = geometry.contentOffset.y + geometry.containerSize.height - geometry.contentInsets.bottom
-                return visibleBottom >= geometry.contentSize.height - 120
-            } action: { _, isAtBottom in
-                atBottom = isAtBottom
-            }
-            // A new message (sent or arriving) always comes into view; streamed text and cards
-            // follow without animation, and only while the bottom is already showing.
-            .onChange(of: session.messages.count) { scrollToBottom(proxy) }
-            // Another chat opened from the chats list: show its newest message.
-            .onChange(of: session.chats.currentID) { proxy.scrollTo("bottom", anchor: .bottom) }
-            .onChange(of: session.messages.last?.text) { if atBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
-            .onChange(of: session.messages.last?.cards.count) { if atBottom { scrollToBottom(proxy) } }
-            // A finished reply adds its actions and next-question chips under the text.
-            .onChange(of: session.messages.last?.status) { if atBottom { scrollToBottom(proxy) } }
-            .onChange(of: composerFocused) { _, focused in if focused { scrollToBottom(proxy) } }
-            .overlay(alignment: .bottom) {
-                if !atBottom && !session.messages.isEmpty {
-                    jumpToBottomButton { Haptics.tap(); scrollToBottom(proxy) }
-                        .padding(.bottom, Space.s)
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6)))
+                if unreachable {
+                    CoachTodayStrip(snapshot: snapshot, identifier: "coach.unreachable").tone(.canvas)
+                        .padding(.vertical, Space.xs)
+                        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Palette.canvas))
                 }
+                Text("FORM's coach can be wrong and isn't medical advice.")
+                    .textStyle(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("coach.disclaimer")
             }
-            .animation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion), value: atBottom)
+            .padding(.horizontal, Space.gutter)
+            .padding(.top, Space.l)
+            .padding(.bottom, Space.m)
+            .readableWidth()
         }
+        .scrollPosition($position)
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .defaultScrollAnchor(session.messages.isEmpty ? .top : .bottom, for: .initialOffset)
+        // While the newest message is showing, growth (streamed text, cards, chips) keeps the
+        // bottom pinned; scrolled up to reread, nothing moves.
+        .defaultScrollAnchor(atBottom && !session.messages.isEmpty ? .bottom : nil, for: .sizeChanges)
+        .dismissesKeyboardOnTap()
+        .funFactFooter(.coach)
+        .onScrollPhaseChange { _, phase in
+            userScrolling = phase == .tracking || phase == .interacting || phase == .decelerating
+            fingerDown = phase == .tracking || phase == .interacting
+            if !fingerDown, rowWaiting { rowWaiting = false; showRow() }
+        }
+        // Like Safari and iOS tab bars: the bottom row steps aside only after a clear scroll
+        // back through older messages and returns on a scroll toward the newest, never on a
+        // touch or hold, nor while a streamed reply moves the chat on its own.
+        .onScrollGeometryChange(for: CGSize.self) { g in
+            // The offset kept inside the content, so the bounce at either end doesn't count.
+            let top = -g.contentInsets.top
+            let bottom = max(top, g.contentSize.height - g.containerSize.height + g.contentInsets.bottom)
+            return CGSize(width: g.containerSize.height, height: min(max(g.contentOffset.y, top), bottom))
+        } action: { old, new in
+            // While the row comes or goes the chat resizes and the offset shifts on its own, and
+            // an edge springs back by itself: neither is the person scrolling, and counting them
+            // made the row flicker.
+            guard userScrolling, new.width == old.width else { scrollTravel = 0; return }
+            let step = new.height - old.height
+            scrollTravel = (scrollTravel < 0) == (step < 0) ? scrollTravel + step : step
+            if scrollTravel < -24 { rowWaiting = false; reportScrolling?(true) } else if scrollTravel > 24 { showRow() }
+        }
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            let visibleBottom = geometry.contentOffset.y + geometry.containerSize.height - geometry.contentInsets.bottom
+            return visibleBottom >= geometry.contentSize.height - 120
+        } action: { _, isAtBottom in
+            // Back at the bottom by any means hides the button; leaving it counts only when the
+            // person scrolled up themselves.
+            if isAtBottom { atBottom = true; showRow() } else if userScrolling { atBottom = false }
+        }
+        // A new message (sent or arriving) always comes into view; streamed text and cards
+        // follow without animation, and only while the bottom is already showing.
+        .onChange(of: session.messages.count) { scrollToBottom() }
+        // Another chat opened from the chats list: show its newest message.
+        .onChange(of: session.chats.currentID) { scrollToBottom(animated: false) }
+        .onChange(of: session.messages.last?.text) { if atBottom { scrollToBottom(animated: false) } }
+        .onChange(of: session.messages.last?.cards.count) { if atBottom { scrollToBottom() } }
+        // A finished reply adds its actions and next-question chips under the text.
+        .onChange(of: session.messages.last?.status) { if atBottom { scrollToBottom() } }
+        .onChange(of: composerFocused) { _, focused in
+            if focused { scrollToBottom() }
+            // Typing: the bottom row makes way for the keyboard, and comes back after.
+            reportScrolling?(focused)
+        }
+        .overlay(alignment: .bottom) {
+            if !atBottom && !session.messages.isEmpty {
+                jumpToBottomButton { Haptics.tap(); scrollToBottom() }
+                    .padding(.bottom, Space.s)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6)))
+            }
+        }
+        .animation(Motion.resolve(Motion.tap, reduceMotion: reduceMotion), value: atBottom)
         .tone(.panel)
-        .background(
-            UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet, style: .continuous)
-                .fill(Palette.surface)
-                .ignoresSafeArea(edges: .bottom)
-        )
-        .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet, style: .continuous))
     }
 
     /// Round button that brings the newest message back, shown while scrolled up.
@@ -238,8 +275,10 @@ struct CoachChatView: View {
         return zip(messages, layouts).map { Row(message: $0, layout: $1) }
     }
 
+    /// A plain stack, not a lazy one: every row has its real height, so jumping to the newest
+    /// message lands exactly (a lazy stack guesses unseen rows and lands short as a chat grows).
     private var transcript: some View {
-        LazyVStack(alignment: .leading, spacing: Space.l) {
+        VStack(alignment: .leading, spacing: Space.l) {
             let lastID = session.messages.last?.id
             ForEach(rows) { row in
                 VStack(alignment: .leading, spacing: Space.m) {
@@ -291,7 +330,7 @@ struct CoachChatView: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Palette.ink)
                     .frame(width: Size.minTouch, height: Size.minTouch)
-                    .background(Circle().fill(Palette.elevated))
+                    .glassBackground(Circle())
                     .contentShape(Circle())
             }
             .disabled(session.isStreaming)
@@ -321,9 +360,9 @@ struct CoachChatView: View {
                 sendButton
             }
             .frame(minHeight: Size.minTouch)
-            .background(RoundedRectangle(cornerRadius: Size.minTouch / 2, style: .continuous).fill(Palette.elevated))
+            .glassBackground(RoundedRectangle(cornerRadius: Size.minTouch / 2, style: .continuous))
         }
-        .padding(.top, Space.xs)
+        .padding(.top, Space.xxs)
         .readableWidth()
         .tone(.panel)
         .tint(Palette.panelAccent)
@@ -372,8 +411,8 @@ struct CoachChatView: View {
                 await ai.ensureConsentSynced()
                 ai.coach.send(trimmed, lite: lite)
             }
-        case .direct(let context):
-            ai.directCoach.send(trimmed, context: context)
+        case .direct(let context, let onDevice):
+            ai.directCoach.send(trimmed, context: context, onDevice: onDevice)
         }
     }
 
@@ -385,8 +424,8 @@ struct CoachChatView: View {
                 await ai.ensureConsentSynced()
                 ai.coach.retry(id, lite: lite)
             }
-        case .direct(let context):
-            ai.directCoach.retry(id, context: context)
+        case .direct(let context, let onDevice):
+            ai.directCoach.retry(id, context: context, onDevice: onDevice)
         }
     }
 
@@ -395,11 +434,12 @@ struct CoachChatView: View {
         session.scanPhoto(photo) { try await services.scanMealPhoto($0) }
     }
 
-    private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        if reduceMotion {
-            proxy.scrollTo("bottom", anchor: .bottom)
+    private func scrollToBottom(animated: Bool = true) {
+        atBottom = true
+        if reduceMotion || !animated {
+            position.scrollTo(edge: .bottom)
         } else {
-            withAnimation(.snappy) { proxy.scrollTo("bottom", anchor: .bottom) }
+            withAnimation(.snappy) { position.scrollTo(edge: .bottom) }
         }
     }
 }
@@ -585,8 +625,12 @@ private struct MessageRow: View {
                         retryButton
                     }
                 case .complete:
-                    if isLatest && !message.text.isEmpty {
-                        ReplyActions(text: message.text)
+                    if (isLatest && !message.text.isEmpty) || message.engine != nil {
+                        HStack(alignment: .center, spacing: Space.s) {
+                            if isLatest && !message.text.isEmpty { ReplyActions(text: message.text) }
+                            Spacer(minLength: 0)
+                            if let engine = message.engine { EngineTag(engine: engine) }
+                        }
                     }
                     if isLatest && !isStreaming && !suggestions.isEmpty {
                         NextPrompts(prompts: suggestions, onPick: onReply)
@@ -721,17 +765,51 @@ private struct NextPrompts: View {
     let onPick: @MainActor (String) -> Void
 
     var body: some View {
-        FlowLayout(spacing: Space.xs) {
-            ForEach(prompts) { prompt in
-                ChoiceChip(title: prompt.title, isSelected: false) { onPick(prompt.text) }
-                    .accessibilityHint("Sends this to the coach")
-                    .accessibilityIdentifier("coach.next.\(prompt.id)")
+        // One row that scrolls sideways, so the chips never stack up under the reply.
+        ScrollView(.horizontal) {
+            HStack(spacing: Space.xs) {
+                ForEach(prompts) { prompt in
+                    ChoiceChip(title: prompt.title, isSelected: false) { onPick(prompt.text) }
+                        .accessibilityHint("Sends this to the coach")
+                        .accessibilityIdentifier("coach.next.\(prompt.id)")
+                }
             }
         }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Ask next")
         .accessibilityIdentifier("coach.next")
+    }
+}
+
+/// Who wrote a reply, in small print: Apple's model on this iPhone, OpenAI, or a saved answer.
+private struct EngineTag: View {
+    let engine: ChatMessage.Engine
+
+    private var title: String {
+        switch engine {
+        case .onDevice: "On this iPhone"
+        case .openAI: "OpenAI"
+        case .saved: "Saved answer"
+        }
+    }
+
+    private var symbol: String {
+        switch engine {
+        case .onDevice: "iphone"
+        case .openAI: "cloud"
+        case .saved: "clock.arrow.circlepath"
+        }
+    }
+
+    var body: some View {
+        Label(title, systemImage: symbol)
+            .textStyle(.caption)
+            .foregroundStyle(Palette.inkTertiary)
+            .accessibilityLabel("Answered: \(title)")
+            .accessibilityIdentifier("coach.engine")
     }
 }
 
@@ -799,5 +877,36 @@ private struct DayDivider: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, Space.xxs)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+// MARK: - Floating composer
+
+/// The message bar as a floating bar: it sits 26 pt from the screen's bottom edge (clear of the
+/// home indicator, not above the whole bottom safe area), 8 pt above the keyboard, and the
+/// chat scrolls beneath it (with iOS 26's soft scroll edge).
+private struct FloatingComposerBar<Bar: View>: ViewModifier {
+    let keyboardUp: Bool
+    let bar: Bar
+
+    init(keyboardUp: Bool, @ViewBuilder bar: () -> Bar) {
+        self.keyboardUp = keyboardUp
+        self.bar = bar()
+    }
+
+    private var gap: CGFloat { keyboardUp ? Space.xs : Space.s }
+
+    func body(content: Content) -> some View {
+        Group {
+            if #available(iOS 26.0, *) {
+                content.safeAreaBar(edge: .bottom, spacing: 0) {
+                    bar.padding(.horizontal, Space.gutter).padding(.bottom, gap)
+                }
+            } else {
+                content.safeAreaInset(edge: .bottom, spacing: 0) {
+                    bar.padding(.horizontal, Space.gutter).padding(.bottom, gap).background(Palette.surface)
+                }
+            }
+        }
     }
 }

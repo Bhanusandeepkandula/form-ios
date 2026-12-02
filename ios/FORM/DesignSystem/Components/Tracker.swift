@@ -85,6 +85,10 @@ final class TrackerSelection {
     var isSwipingPages = false
     /// How far the page on Today has scrolled, so the fixed title and dots scroll away with it.
     var headerOffset: CGFloat = 0
+    /// Today's pull to refresh, for the fixed header: 0 to 1 as the page is pulled.
+    var pullProgress: Double = 0
+    /// The page on Today is reloading: the header shows the moving sticker in place of its dots.
+    var refreshing = false
     /// The page on screen's period and Trends action, for Today's fixed top bar.
     var headerPeriod: Binding<TrackerPeriod>?
     var headerTrends: (@MainActor () -> Void)?
@@ -103,23 +107,6 @@ extension EnvironmentValues {
     /// Today draws the tracker canvas itself, behind the page, so the colour stays put and
     /// cross-fades while the page content changes. Pages shown anywhere else draw their own.
     @Entry var trackerCanvasHosted = false
-}
-
-// MARK: - Layers
-
-/// How a layer of a tracker page relates to the page. Layers no longer move on their own (no
-/// parallax, no staggered arrival): the whole page moves as one, so the values are labels only.
-struct TrackerDepth: Equatable, Sendable {
-    var rate: Double
-    static let label = TrackerDepth(rate: 1)
-    static let detail = TrackerDepth(rate: 1)
-    static let card = TrackerDepth(rate: 1)
-    static let picture = TrackerDepth(rate: 1)
-}
-
-extension View {
-    /// One layer of a tracker page. It stays static on appear and moves with the page.
-    func trackerLayer(_ depth: TrackerDepth, step: Int) -> some View { self }
 }
 
 extension View {
@@ -168,13 +155,15 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppModel.self) private var model
     @State private var pull: CGFloat = 0
-    @State private var tension = TensionHaptic()
     @State private var refreshing = false
     /// The finger is on the scroll view. A momentum bounce past the top is not a pull.
     @State private var dragging = false
 
     /// Share of the visible height (between the status bar and the tab bar) the canvas takes.
-    private static var heroShare: CGFloat { 0.64 }
+    private static var heroShare: CGFloat { 0.52 }
+    /// The hero never gets shorter than this (points), so the top bar, the tallest hero (the water
+    /// bottle) and its chips still fit on a small iPhone.
+    private static var minHero: CGFloat { 380 }
 
     init(tracker: Tracker,
          period: Binding<TrackerPeriod>? = nil,
@@ -236,7 +225,6 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
                 // the foot. No spacer, so the leftover height never becomes empty gaps.
                 VStack(spacing: Space.m) { hero }
                     .frame(maxHeight: .infinity, alignment: .bottom)
-                    .trackerLayer(.picture, step: 1)
             }
             .padding(.horizontal, Space.gutter)
             .padding(.top, Space.xs)
@@ -254,6 +242,8 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
             VStack(alignment: .leading, spacing: Space.l) { extras }
         }
         .tone(.panel)
+        // Cards inside the white sheet run concentric with its corners.
+        .environment(\.cardRadius, Radius.sheet - Space.gutter)
         .padding(.horizontal, Space.gutter)
         .padding(.top, Space.l)
         .padding(.bottom, Space.l)
@@ -268,7 +258,7 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     /// every corner rounded, and the tab bar sits inside its foot. Short pages still fill the
     /// screen (the space is inside the card, after the content); long pages scroll the card.
     private var stackedLayout: some View {
-        let heroHeight = viewport * Self.heroShare
+        let heroHeight = max(viewport * Self.heroShare, Self.minHero)
         return ScrollView {
             VStack(spacing: 0) {
                 header(minHeight: heroHeight)
@@ -276,24 +266,22 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
                     // Room inside the card for the floating tab bar.
                     .padding(.bottom, Self.barRoom)
                     .frame(minHeight: max(viewport - heroHeight + Self.bottomGap, 0), alignment: .top)
-                    .background(RoundedRectangle(cornerRadius: Radius.sheet, style: .continuous).fill(Palette.surface))
+                    .background(Self.cardShape.fill(Palette.surface))
                     // Dark mode: a thin glass edge, brighter at the top like light catching it,
                     // so the card keeps its shape against the dark canvas.
                     .overlay {
                         if colorScheme == .dark {
-                            RoundedRectangle(cornerRadius: Radius.sheet, style: .continuous)
-                                .strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.08), .white.opacity(0.16)],
-                                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                            Self.cardShape
+                                .stroke(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.08), .white.opacity(0.16)],
+                                                       startPoint: .top, endPoint: .bottom), lineWidth: 1)
                                 .allowsHitTesting(false)
                         }
                     }
                     .padding(.horizontal, Self.cardInset)
-                    .trackerLayer(.card, step: 2)
                 // The fun fact waits on the canvas below the card, out of the way of content.
                 FunFactLine(topic: tracker.funFactTopic)
                     .tone(tracker.tone)
                     .padding(.bottom, Self.barRoom)
-                    .trackerLayer(.detail, step: 3)
             }
         }
         .contentMargins(.bottom, Self.cardInset, for: .scrollContent)
@@ -314,18 +302,22 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
         }
         .onScrollPhaseChange { _, phase in
             dragging = phase == .interacting
-            if !dragging { tension.stop() }
+            // A pull let go short of the refresh point: the dots come back.
+            if !dragging, !refreshing, canvasHosted, let selection, selection.pullProgress != 0 { selection.pullProgress = 0 }
         }
         .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { _, new in
             pulled(new)
         }
         .overlay(alignment: .top) {
-            PullRefreshIndicator(tracker: tracker, progress: min(pull / Self.refreshPoint, 1), refreshing: refreshing)
-                .tone(tracker.tone)
-                .offset(y: max(pull, refreshing ? Self.refreshPoint : 0) * 0.5 - 22)
-                .opacity((pull > 4 && dragging) || refreshing ? 1 : 0)
-                .animation(.interpolatingSpring(mass: 1, stiffness: 260, damping: 20), value: refreshing)
-                .allowsHitTesting(false)
+            // On Today the fixed header turns its dots into the sticker; elsewhere it drops in here.
+            if !canvasHosted {
+                PullRefreshIndicator(tracker: tracker, progress: min(pull / Self.refreshPoint, 1), refreshing: refreshing)
+                    .tone(tracker.tone)
+                    .offset(y: max(pull, refreshing ? Self.refreshPoint : 0) * 0.5 - 22)
+                    .opacity((pull > 4 && dragging) || refreshing ? 1 : 0)
+                    .animation(.interpolatingSpring(mass: 1, stiffness: 260, damping: 20), value: refreshing)
+                    .allowsHitTesting(false)
+            }
         }
         .tone(.panel)
     }
@@ -333,17 +325,23 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
     /// Overscroll that triggers a refresh.
     private static var refreshPoint: CGFloat { 90 }
 
-    /// Pull to refresh: a vibration that grows on the way down, a snap at the refresh point, then the
+    /// Pull to refresh: a snap at the refresh point, then the
     /// page's data reloads (activity from Health or the motion chip, smart nudges) and a success tap.
     private func pulled(_ distance: CGFloat) {
         pull = distance
-        if distance < 4 { tension.stop(); return }
+        // Today's header turns its dots into the sticker as the pull grows.
+        if canvasHosted, let selection {
+            let p = dragging && !refreshing ? min(Double(distance / Self.refreshPoint), 1) : (refreshing ? 1 : 0)
+            if selection.pullProgress != p { selection.pullProgress = p }
+        }
+        if distance < 4 { return }
         // Only a real pull: scrolling back up fast bounces past the top on its own.
-        guard !refreshing, dragging else { tension.stop(); return }
-        tension.update(Double(distance / Self.refreshPoint))
+        guard !refreshing, dragging else { return }
+        Haptics.prepareSnap()
         if distance >= Self.refreshPoint {
             refreshing = true
-            tension.snap(soft: true)
+            if canvasHosted { selection?.refreshing = true }
+            Haptics.snap()
             Task {
                 let started = Date.now
                 await model.refreshActivity()
@@ -352,6 +350,10 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
                 let left = 0.7 - Date.now.timeIntervalSince(started)
                 if left > 0 { try? await Task.sleep(for: .seconds(left)) }
                 refreshing = false
+                if canvasHosted {
+                    selection?.refreshing = false
+                    selection?.pullProgress = 0
+                }
                 Haptics.selection()
             }
         }
@@ -359,6 +361,15 @@ struct TrackerPage<Hero: View, Sheet: View, Extras: View>: View {
 
     /// Card margin from the screen edges.
     private static var cardInset: CGFloat { 8 }
+    /// The white card. On iOS 26 its bottom corners follow the screen's own corners when it
+    /// reaches the bottom, so the gap to the screen edge stays even all the way round.
+    private static var cardShape: AnyShape {
+        if #available(iOS 26.0, *) {
+            return AnyShape(ConcentricRectangle(uniformTopCorners: .fixed(Radius.sheet),
+                                                uniformBottomCorners: .concentric(minimum: .fixed(Radius.sheet))))
+        }
+        return AnyShape(RoundedRectangle(cornerRadius: Radius.sheet, style: .continuous))
+    }
     /// Tab bar height plus its gaps, kept clear inside the card.
     private static var barRoom: CGFloat { 92 }
     /// The card reaches past the bottom safe area to `cardInset` from the screen edge.
@@ -431,21 +442,37 @@ struct TrackerTopBar: View {
 
     @Environment(\.surfaceTone) private var tone
     @Environment(\.trackerCanvasHosted) private var onToday
+    @Environment(\.todaySummary) private var summary
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // On Today the whole bar is drawn once, fixed above the pages (`fixed`), so the title,
         // the period menu and the Trends button never slide; the page keeps an empty bar of the
         // same height so its layout is unchanged.
         if onToday && !fixed {
-            content.hidden().accessibilityHidden(true)
+            stack.hidden().accessibilityHidden(true)
         } else {
-            content
+            stack
         }
+    }
+
+    /// On Today the day's summary sits under the bar, the same on every page.
+    private var stack: some View {
+        VStack(spacing: Space.m) {
+            content
+            if onToday, let summary, !summary.clauses.isEmpty {
+                TodaySummaryLine(summary: summary)
+                    // Drawn over the page: a drag here still scrolls the page.
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: summary)
     }
 
     private var content: some View {
         ZStack {
-            TrackerHeaderTitle(tracker: tracker)
+            TrackerHeaderTitle(tracker: tracker, morphs: fixed)
             HStack {
                 if let period { PeriodPill(period: period) }
                 Spacer(minLength: 0)
@@ -472,9 +499,16 @@ struct TrackerTopBar: View {
 /// The page name with the tracker dots under it.
 struct TrackerHeaderTitle: View {
     let tracker: Tracker
+    /// Today's fixed header: on a pull the title and dots shrink into the page's sticker, which
+    /// keeps moving while the page reloads, then they come back.
+    var morphs = false
     @Environment(\.surfaceTone) private var tone
+    @Environment(TrackerSelection.self) private var selection: TrackerSelection?
 
     var body: some View {
+        let pull = morphs ? selection?.pullProgress ?? 0 : 0
+        let refreshing = morphs && (selection?.refreshing ?? false)
+        let morph = refreshing ? 1 : pull
         VStack(spacing: Space.xxs) {
             Text(tracker.title)
                 .textStyle(.headline)
@@ -485,6 +519,16 @@ struct TrackerHeaderTitle: View {
                 .accessibilityIdentifier("tracker.title")
             TrackerPageDots(tracker: tracker)
         }
+        .scaleEffect(1 - 0.7 * morph)
+        .opacity(1 - morph)
+        .overlay {
+            if morph > 0.02 {
+                PullRefreshIndicator(tracker: tracker, progress: pull, refreshing: refreshing)
+                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+            }
+        }
+        .animation(.interpolatingSpring(mass: 0.7, stiffness: 260, damping: 18), value: refreshing)
+        .animation(.interpolatingSpring(mass: 0.7, stiffness: 260, damping: 18), value: morph == 0)
     }
 }
 
@@ -663,10 +707,13 @@ struct TrackerHeadline: View {
     }
 }
 
-/// The round share button beside a headline's action (Steps: a poster of your steps).
+/// The round button beside a headline's action (Steps: share a poster of your steps; Food:
+/// this week's meal plan).
 struct TrackerShare {
     let accessibilityID: String
     var hint: String = "Makes a poster of your steps"
+    var systemImage = "square.and.arrow.up"
+    var label = "Share"
     let perform: @MainActor () -> Void
 }
 
@@ -679,7 +726,7 @@ private struct ShareCircleButton: View {
             Haptics.tap()
             share.perform()
         } label: {
-            Image(systemName: "square.and.arrow.up")
+            Image(systemName: share.systemImage)
                 .font(.headline)
                 .frame(width: Size.pill, height: Size.pill)
                 .controlGlass(Circle())
@@ -687,7 +734,7 @@ private struct ShareCircleButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Share")
+        .accessibilityLabel(share.label)
         .accessibilityHint(share.hint)
         .accessibilityIdentifier(share.accessibilityID)
     }
@@ -711,13 +758,13 @@ private struct ActionPill: View {
         } label: {
             Label(action.title, systemImage: action.systemImage)
                 .textStyle(.headline)
-                .foregroundStyle(isStop ? Color.white : (tinted ? tone.onAccent : tone.ink))
+                .foregroundStyle(isStop ? Color.white : (tinted ? tone.onTintedAccent : tone.ink))
                 .fixedSize()
                 .contentTransition(.symbolEffect(.replace))
                 .padding(.horizontal, Space.m + Space.xxs)
                 .frame(minHeight: Size.pill)
                 .modifier(PillSurface(isStop: isStop, red: Self.stopRed, hairline: tone.hairline,
-                                      tint: tinted ? tone.accent : nil))
+                                      tint: tinted ? tone.tintedAccent : nil))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -733,13 +780,15 @@ private struct PillSurface: ViewModifier {
     let hairline: Color
     /// With tinted glass on: the surface accent for the Photos-style glass.
     var tint: Color? = nil
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         if !isStop, let tint {
             content.tintedGlass(Capsule(), tint: tint)
         } else if isStop {
             if #available(iOS 26.0, *) {
-                content.glassEffect(.regular.tint(red).interactive(), in: Capsule())
+                // The same extra saturation as every accent on glass, so red stays red on any page.
+                content.glassEffect(.regular.tint(red.saturated(by: Color.glassSaturation, in: colorScheme)).interactive(), in: Capsule())
             } else {
                 content.background(Capsule().fill(red))
                     .shadow(color: red.opacity(0.35), radius: 10, y: 4)
@@ -888,15 +937,26 @@ private struct PullRefreshIndicator: View {
         }
     }
 
+    @State private var rock = false
+
     var body: some View {
         StickerImage(name: art, size: 44)
-            // Swings in tilted and straightens as the pull reaches the refresh point.
-            .rotationEffect(.degrees(reduceMotion ? 0 : (refreshing ? 0 : (1 - progress) * -35)))
+            // Swings in tilted and straightens as the pull reaches the refresh point, then rocks
+            // gently while the page reloads.
+            .rotationEffect(.degrees(reduceMotion ? 0 : (refreshing ? (rock ? 9 : -9) : (1 - progress) * -35)))
+            .offset(y: refreshing && rock && !reduceMotion ? -3 : 0)
             .scaleEffect(refreshing ? 1.1 : 0.4 + 0.6 * progress)
             .shadow(color: .black.opacity(0.18), radius: 6, y: 4)
-            // While the page reloads the sticker holds still at a softened opacity, no loop.
-            .opacity(refreshing ? 0.75 : 1)
             .animation(.interpolatingSpring(mass: 0.7, stiffness: 260, damping: 13), value: progress >= 1)
+            // `initial`: the header's sticker can appear already reloading, and must move then too.
+            .onChange(of: refreshing, initial: true) { _, on in
+                guard !reduceMotion else { return }
+                if on {
+                    withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { rock = true }
+                } else {
+                    withAnimation(.easeOut(duration: 0.2)) { rock = false }
+                }
+            }
         .frame(width: 56, height: 56)
         .accessibilityLabel(refreshing ? "Refreshing" : "Pull to refresh")
     }

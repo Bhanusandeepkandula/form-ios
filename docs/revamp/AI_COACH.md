@@ -12,7 +12,7 @@ Two routes, one reply format (`AIServices.route`):
 | Data the model sees | Tool results, read server side from what the phone synced with consent | The `<app_data>` context pack in the instructions |
 | Tools | Read tools, `propose_*`/`create_*` (proposals only), `show_blocks` | `show_blocks` only |
 | Plan changes | Proposals the person accepts | None. Card actions only, each confirmed |
-| Prompt | `prompts/coach_system.md` (coach-2026-11-29.3) | `prompts/coach_direct.md` (coach-direct-2026-11-29.3), bundled as `CoachPrompts.directSystem` |
+| Prompt | `prompts/coach_system.md` (coach-2026-12-01.2) | `prompts/coach_direct.md` (coach-direct-2026-12-01.2), bundled as `CoachPrompts.directSystem` |
 
 Per message: the model streams its text (`response.output_text.delta`), then calls the display-only function `show_blocks` once. Its arguments are the cards. A round whose only calls are `show_blocks` ends the turn: nothing is sent back, so cards cost no second model call. When `show_blocks` comes with a data tool, the server answers it with `{"shown": true}` and the loop goes on.
 
@@ -86,7 +86,7 @@ v3 (2026-11-29.3) adds the recipe card: when to use it, complete ingredients and
 
 v2 added: lead with the answer from the person's numbers; one focused question per reply with quick replies; respectful debate (say kindly when a plan clashes with data, goals or safety, give the reason with their numbers, two options, concede when they are right, update on new facts, never repeat an objection, their choice wins unless unsafe); celebrate real progress; how and when to use each card; actions are suggestions the app confirms; under 80 words when cards carry the numbers; sentence case, no em dashes.
 
-`prompts/meal_scan.md` and `prompts/recipe_image.md` are unchanged. New: `prompts/recipe_create.md` (recipe-create-2026-11-29.1) and `prompts/recipe_batch.schema.json` (§10).
+`prompts/meal_scan.md` and `prompts/recipe_image.md` are unchanged. New: `prompts/recipe_create.md` (recipe-create-2026-12-01.1) and `prompts/recipe_batch.schema.json` (§10).
 
 ## 5. Images
 

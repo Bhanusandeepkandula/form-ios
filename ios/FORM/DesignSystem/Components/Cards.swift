@@ -2,8 +2,11 @@ import SwiftUI
 
 /// Flat pastel insight card. Always light-mode ink text, in light and dark (DESIGN.md §2).
 struct PastelCard<Content: View>: View {
+    @Environment(\.cardRadius) private var radius
     private let fill: Color
     private let content: Content
+    private var art: AnyView?
+    private var isNight = false
 
     init(_ pastel: Pastel, @ViewBuilder content: () -> Content) {
         self.fill = pastel.color
@@ -19,13 +22,34 @@ struct PastelCard<Content: View>: View {
     /// Bright sunshine yellow, the "do this now" card colour.
     static var sunshine: Color { Color(hex: 0xF9F65E) }
 
+    /// A dark card (the night walk card): light ink on its dark fill, dark scheme inside.
+    func night(_ on: Bool = true) -> Self {
+        var card = self
+        card.isNight = on
+        return card
+    }
+
+    /// A picture drawn across the whole card, edge to edge, behind the content.
+    func art(_ view: some View) -> Self {
+        var card = self
+        card.art = AnyView(view)
+        return card
+    }
+
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         VStack(alignment: .leading, spacing: Space.xs) { content }
             .padding(Space.l - Space.xxs)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(fill))
-            .tone(.panel)
-            .environment(\.colorScheme, .light)
+            .background {
+                ZStack {
+                    shape.fill(fill)
+                    art
+                }
+                .clipShape(shape)
+            }
+            .tone(isNight ? .night : .panel)
+            .environment(\.colorScheme, isNight ? .dark : .light)
             .accessibilityElement(children: .contain)
     }
 }
@@ -94,6 +118,8 @@ struct GroupedPanel<Content: View>: View {
     private let title: String?
     private let content: Content
 
+    @Environment(\.cardRadius) private var radius
+
     init(_ title: String?, @ViewBuilder content: () -> Content) {
         self.title = title
         self.content = content()
@@ -119,35 +145,58 @@ struct GroupedPanel<Content: View>: View {
             }
             .padding(.horizontal, Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Palette.surface))
+            .background(RoundedRectangle(cornerRadius: radius - 2 - (Space.xxs + 2), style: .continuous).fill(Palette.surface))
         }
         .padding(Space.xxs + 2)
-        .background(RoundedRectangle(cornerRadius: Radius.card - 2, style: .continuous).fill(Palette.elevated))
+        .background(RoundedRectangle(cornerRadius: radius - 2, style: .continuous).fill(Palette.elevated))
         .tone(.panel)
     }
 }
 
 /// A row for `GroupedPanel`: glyph, title, trailing accessory. Wrap it in a Button or
 /// NavigationLink yourself.
+/// An iOS Settings style icon: a white symbol on a small rounded square of its own colour.
+struct IconChip: View {
+    let symbol: String
+    let tint: Color
+    var size: CGFloat = 28
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.5, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.27, style: .continuous).fill(tint))
+            .accessibilityHidden(true)
+    }
+}
+
 struct SettingsRow<Accessory: View>: View {
     private let symbol: String
     private let title: String
+    private let tint: Color?
     private let accessory: Accessory
     @Environment(\.surfaceTone) private var tone
 
-    init(symbol: String, title: String, @ViewBuilder accessory: () -> Accessory) {
+    /// `tint` draws the symbol as an iOS Settings style icon on a square of that colour.
+    init(symbol: String, title: String, tint: Color? = nil, @ViewBuilder accessory: () -> Accessory) {
         self.symbol = symbol
         self.title = title
+        self.tint = tint
         self.accessory = accessory()
     }
 
     var body: some View {
         HStack(spacing: Space.s) {
-            Image(systemName: symbol)
-                .font(.body)
-                .foregroundStyle(tone.ink)
-                .frame(width: 28)
-                .accessibilityHidden(true)
+            if let tint {
+                IconChip(symbol: symbol, tint: tint)
+            } else {
+                Image(systemName: symbol)
+                    .font(.body)
+                    .foregroundStyle(tone.ink)
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
+            }
             Text(title).textStyle(.body).foregroundStyle(tone.ink)
             Spacer(minLength: Space.s)
             accessory

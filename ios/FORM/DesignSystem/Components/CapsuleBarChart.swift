@@ -14,9 +14,7 @@ struct CapsuleBarChart: View {
     private let format: @Sendable (Double) -> String
 
     @Environment(\.surfaceTone) private var tone
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .caption) private var axisWidth: CGFloat = 34
-    @State private var appeared = false
     @State private var selected: Int?
 
     init(values: [Double?], labels: [String], highlightIndex: Int? = nil, goal: Double? = nil,
@@ -50,7 +48,6 @@ struct CapsuleBarChart: View {
             .frame(minHeight: 120, maxHeight: .infinity)
             xAxis
         }
-        .onAppear { appeared = true }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(goal.map { "\(unit.capitalized) chart, goal \(format($0)) \(unit)" } ?? "\(unit.capitalized) chart")
         .accessibilityChartDescriptor(CapsuleChartDescriptor(values: values, labels: labels, unit: unit, format: format))
@@ -113,13 +110,13 @@ struct CapsuleBarChart: View {
         ZStack(alignment: .bottom) {
             if value == nil {
                 Capsule()
-                    .strokeBorder(tone.muted, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    // A day with no data: a faint dashed outline, quieter than a real bar.
+                    .strokeBorder(tone.muted.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
                     .frame(width: barWidth, height: target)
             } else {
                 Capsule()
                     .fill(isHighlighted ? highlightColor : tone.muted)
-                    .frame(width: barWidth, height: appeared || reduceMotion ? target : barWidth)
-                    .animation(reduceMotion ? nil : Motion.fill.delay(Double(index) * Motion.barStagger), value: appeared)
+                    .frame(width: barWidth, height: target)
                     .overlay(alignment: .top) {
                         if selected == index, let value {
                             Text("\(format(value)) \(unit)")

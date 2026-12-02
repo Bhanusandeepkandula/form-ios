@@ -3,9 +3,9 @@ import FormCore
 
 /// The Today tab: one screen that shows one tracker page at a time. A horizontal swipe, a page-dot
 /// tap or a deep link changes `TrackerSelection.current`; the screen stays put while the canvas
-/// colour cross-fades and the page content slides out one way and in from the other. Only the
-/// page on screen (and, during a change, the one leaving) is built. Each page keeps its own
-/// vertical scroll and overscroll.
+/// colour cross-fades and the whole page, white card included, slides out one way as the next
+/// slides in from the other. Only the page on screen (and, during a change, the one leaving) is
+/// built. Each page keeps its own vertical scroll and overscroll.
 struct TodayView: View {
     @Environment(TrackerSelection.self) private var selection
     @Environment(AppModel.self) private var model
@@ -13,31 +13,27 @@ struct TodayView: View {
 
     /// The page on screen. Follows `selection.current` with the change animation.
     @State private var shown: Tracker?
-    /// The last change went to a later page (content leaves to the left).
+    /// The last change went to a later page (the new page comes in from the right).
     @State private var forward = true
     /// Direction of the last swipe, so a loop from the last page to the first still moves forward.
     @State private var swipeDirection: Bool?
-    /// Live swipe feedback: the content follows the finger with resistance.
+    /// Live swipe feedback: the page follows the finger with resistance.
     @State private var dragOffset: CGFloat = 0
     @State private var dragStart: CGPoint?
     @State private var dragIsSwipe = false
     /// The drag already snapped through to the next page; the rest of it is ignored.
     @State private var dragBroke = false
-    /// Continuous vibration that grows with the pull.
-    @State private var tension = TensionHaptic()
     /// Travel at which the swipe breaks through to the next page.
     private static let breakPoint: CGFloat = 110
     @GestureState private var dragging = false
 
-    /// Snappy change spring, about 0.35 s.
-    /// The page change, as a physical spring (mass, stiffness, damping) rather than a timed curve.
-    private static var change: Animation { .interpolatingSpring(mass: 1, stiffness: 240, damping: 26) }
-    /// Spring back after a released pull, carrying the finger's speed into the motion.
+    /// The page change: a tight spring, about 0.35 s, that settles without overshoot.
+    private static var change: Animation { .interpolatingSpring(mass: 1, stiffness: 300, damping: 34) }
+    /// Spring back after a released pull, carrying the finger's speed into the motion, tight
+    /// enough not to wobble.
     private static func release(velocity: CGFloat) -> Animation {
-        .interpolatingSpring(mass: 0.9, stiffness: 300, damping: 22, initialVelocity: Double(velocity / 300))
+        .interpolatingSpring(mass: 0.9, stiffness: 300, damping: 31, initialVelocity: Double(velocity / 300))
     }
-    /// How far the content travels as it slides out and in.
-    private static let travel: CGFloat = 24
 
     var body: some View {
         NavigationStack {
@@ -54,7 +50,6 @@ struct TodayView: View {
                 }
                 .safeAreaPadding(.top, outer.safeAreaInsets.top)
                 .offset(x: reduceMotion ? 0 : dragOffset)
-                .opacity(1 - min(abs(dragOffset) / 200, 0.2))
             }
             // The title and dots stay put above the changing page: only the dots slide and the
             // name cross-fades. They scroll away with the page's own scroll.
@@ -64,13 +59,14 @@ struct TodayView: View {
             // The page fills the whole screen (status bar included) on its own canvas.
             .ignoresSafeArea(edges: [.top, .bottom])
             .environment(\.trackerCanvasHosted, true)
+            // The day's summary line under the title, shared by every page.
+            .modifier(TodaySummarySource())
             .simultaneousGesture(swipe)
           }
             .onChange(of: selection.current, initial: true) { _, tracker in show(tracker) }
             .onChange(of: dragging) { _, isDragging in
                 // A swipe the system cancelled (no end event) springs back too.
                 if !isDragging {
-                    tension.stop()
                     selection.isSwipingPages = false
                     if dragOffset != 0 { withAnimation(Self.change) { dragOffset = 0 } }
                 }
@@ -99,15 +95,12 @@ struct TodayView: View {
         }
     }
 
-    /// Outgoing content slides a short way in the swipe direction and fades; incoming content
-    /// comes from the other side, fading in. Reduce Motion: cross-fade only.
+    /// A plain pager slide with nothing see-through: the whole page, white card included, slides
+    /// off one side as the next slides in from the other, all at once. Reduce Motion: cross-fade.
     private var pageTransition: AnyTransition {
         if reduceMotion { return .opacity }
-        let d: CGFloat = forward ? 1 : -1
-        return .asymmetric(
-            insertion: .offset(x: Self.travel * d).combined(with: .opacity),
-            removal: .offset(x: -Self.travel * d).combined(with: .opacity)
-        )
+        return .asymmetric(insertion: .move(edge: forward ? .trailing : .leading),
+                           removal: .move(edge: forward ? .leading : .trailing))
     }
 
     /// Horizontal swipes only: a drag that starts mostly vertical belongs to the page's scroll
@@ -128,7 +121,6 @@ struct TodayView: View {
                 if dragIsSwipe, selection.swipeLocked {
                     dragIsSwipe = false
                     selection.isSwipingPages = false
-                    tension.stop()
                     if dragOffset != 0 { withAnimation(Self.change) { dragOffset = 0 } }
                 }
                 guard dragIsSwipe, !dragBroke else { return }
@@ -138,30 +130,27 @@ struct TodayView: View {
                     dragOffset = dx * 0.08
                     return
                 }
-                // Tension: the content follows less and less as the pull grows (rubber band),
-                // with a continuous vibration that grows on the way to the break point.
+                // Rubber band: the page follows less and less as the pull grows.
                 let pull = min(abs(dx) / Self.breakPoint, 1)
                 dragOffset = (dx < 0 ? -1 : 1) * Self.breakPoint * 0.45 * (1 - pow(1 - pull, 2))
-                tension.update(pull, speed: abs(value.velocity.width))
+                Haptics.prepareSnap()
                 if abs(dx) >= Self.breakPoint {
                     // Past the break point: snap through now, without waiting for the finger.
                     dragBroke = true
-                    tension.snapWithTicks()
+                    Haptics.snap()
                     swipeDirection = dx < 0
                     selection.current = next
                 }
             }
             .onEnded { value in
                 defer { dragStart = nil; dragIsSwipe = false; dragBroke = false; selection.isSwipingPages = false }
-                guard dragIsSwipe, !dragBroke else { tension.stop(); return }
-                // A committed fling gets its one snap below; a released slow pull just goes quiet.
-                tension.stop()
+                guard dragIsSwipe, !dragBroke else { return }
                 let dx = value.translation.width
                 let flung = value.predictedEndTranslation.width
                 let delta = dx < 0 ? 1 : -1
                 if abs(flung) > 220 && (flung < 0) == (dx < 0), let next = neighbour(delta) {
-                    // A quick flick breaks through even before the break point: one soft tap.
-                    tension.snapWithTicks(soft: true)
+                    // A quick flick breaks through even before the break point.
+                    Haptics.snap()
                     swipeDirection = delta > 0
                     selection.current = next
                 } else {
@@ -202,6 +191,8 @@ struct TodayView: View {
 
     private func finish(_ tracker: Tracker) {
         selection.headerOffset = 0
+        selection.pullProgress = 0
+        selection.refreshing = false
         selection.progress = Double(tracker.index)
         selection.settled = tracker
     }

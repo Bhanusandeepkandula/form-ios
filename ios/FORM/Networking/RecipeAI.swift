@@ -1,8 +1,9 @@
 import Foundation
 import FormCore
 
-/// Create with AI for the Recipes tab, on either route: FORM's server (`POST /v1/recipes/generate`
-/// and `/v1/recipes/generate-image`) or OpenAI with the person's own key. Both return the same
+/// Create with AI for the Recipes tab. Apple's model on this iPhone first (nothing leaves the
+/// phone), then FORM's server (`POST /v1/recipes/generate` and `/v1/recipes/generate-image`) or
+/// OpenAI with the person's own key only when it can't. Both return the same
 /// checked `RecipeBatch` (FormCore drops malformed recipes and any that break the person's
 /// recipe preferences). Nothing is saved here.
 extension AIServices {
@@ -19,8 +20,17 @@ extension AIServices {
         }
     }
 
+    /// Apple's model writes the recipes, unless FORM's own server is set up and signed in.
+    private var recipesOnDevice: Bool { hasOnDeviceModel && !(route == .backend && auth.isSignedIn) }
+
     /// Why Create with AI can't run right now, or nil when it can.
     var recipeAIProblem: RecipeAIProblem? {
+        if recipesOnDevice { return nil }
+        return cloudRecipeProblem
+    }
+
+    /// Why the recipes can't go to FORM's server or OpenAI, or nil when they can.
+    private var cloudRecipeProblem: RecipeAIProblem? {
         switch route {
         case .needsKey: return .needsKey
         case .backend where !auth.isSignedIn: return .signedOut
@@ -52,6 +62,17 @@ extension AIServices {
     private func createBatch(request: String, count n: Int, preferences: RecipePreferences, planProteinG: ValueRange?,
                              isRetry: Bool) async throws -> RecipeBatch {
         let rules = preferences.hardRules
+        if recipesOnDevice {
+            if let text = try? await OnDeviceAI.recipesJSON(request: request, count: n, preferences: preferences,
+                                                            planProteinG: planProteinG, isRetry: isRetry),
+               let batch = RecipeDrafting.decode(text, count: n, rules: rules),
+               !batch.recipes.isEmpty || !batch.rejected.isEmpty {
+                return batch
+            }
+            try Task.checkCancellation()
+            // Apple's model couldn't: OpenAI or FORM's server, only when allowed.
+            if let problem = cloudRecipeProblem { throw problem }
+        }
         if route == .direct {
             guard let key = openAI.currentKey() else { throw DirectAIFailure.noKey }
             let body = try RecipeDrafting.body(model: openAI.modelID, request: request, count: n, preferences: preferences,
@@ -87,6 +108,7 @@ extension AIServices {
 
     /// One AI photo for a recipe (a few cents). Throws on any failure; callers keep the illustration.
     func recipeImage(for recipe: RecipeDraft) async throws -> Data {
+        if route == .needsKey { throw DirectAIFailure.noKey }
         if route == .direct {
             guard let key = openAI.currentKey() else { throw DirectAIFailure.noKey }
             let body = try RecipeDrafting.imageBody(model: OpenAIModelChoice.imageID, prompt: RecipeDrafting.imagePrompt(for: recipe))

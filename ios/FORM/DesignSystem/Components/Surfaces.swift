@@ -33,6 +33,7 @@ struct ScreenScroll<Summary: View, Content: View>: View {
 /// A titled panel. Panels never nest.
 struct Panel<Content: View>: View {
     @Environment(\.surfaceTone) private var tone
+    @Environment(\.cardRadius) private var cardRadius
     let title: String
     var subtitle: String? = nil
     @ViewBuilder var content: Content
@@ -50,7 +51,7 @@ struct Panel<Content: View>: View {
                 .tone(.panel)
                 .padding(Space.m + Space.xxs)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.surface))
+                .background(RoundedRectangle(cornerRadius: cardRadius, style: .continuous).fill(Palette.surface))
         }
     }
 }

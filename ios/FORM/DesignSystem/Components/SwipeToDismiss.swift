@@ -18,7 +18,6 @@ private struct SwipeDownToDismiss: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset: CGFloat = 0
     @State private var tracking: Bool?
-    @State private var tension = TensionHaptic()
 
     /// Only drags that start this far from the top count.
     private static let grabZone: CGFloat = 220
@@ -43,15 +42,14 @@ private struct SwipeDownToDismiss: ViewModifier {
                 let pull = max(0, value.translation.height)
                 // Rubber band: easy at first, heavier the further it goes.
                 offset = reduceMotion ? 0 : pull * (1 - min(pull / 1200, 0.5))
-                tension.update(Double(pull / Self.breakPoint), speed: abs(value.velocity.height))
+                Haptics.prepareSnap()
             }
             .onEnded { value in
                 defer { tracking = nil }
                 guard tracking == true else { return }
-                tension.stop()
                 let pull = value.translation.height
                 if pull > Self.breakPoint || value.predictedEndTranslation.height > Self.breakPoint * 2.5 {
-                    tension.snap()
+                    Haptics.snap()
                     dismiss()
                 } else {
                     withAnimation(.interpolatingSpring(mass: 0.9, stiffness: 300, damping: 24,

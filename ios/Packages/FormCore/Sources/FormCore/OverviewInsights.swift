@@ -283,6 +283,8 @@ public struct OverviewStreak: Sendable, Equatable {
     public var stepsLeftToday: Double
     /// Every day of the current month.
     public var month: [MonthDay]
+    /// The last 7 days, today last.
+    public var week: [MonthDay]
 
     public static func make(_ c: OverviewContext, calendar: Calendar) -> OverviewStreak {
         let goal = c.stepGoal
@@ -324,7 +326,12 @@ public struct OverviewStreak: Sendable, Equatable {
                 d = next
             }
         }
+        let week: [MonthDay] = (0..<7).reversed().compactMap { back in
+            guard let d = calendar.date(byAdding: .day, value: -back, to: today) else { return nil }
+            let dot: Dot = d == today ? (met(d) ? .met : .today) : (byDay[d] == nil ? .noData : (met(d) ? .met : .below))
+            return MonthDay(date: d, dot: dot)
+        }
         return OverviewStreak(current: current, longest: max(longest, current), goal: goal, todaySteps: todaySteps,
-                              stepsLeftToday: max(0, goal - (todaySteps ?? 0)), month: month)
+                              stepsLeftToday: max(0, goal - (todaySteps ?? 0)), month: month, week: week)
     }
 }

@@ -87,7 +87,7 @@ struct ScanFlowView: View {
 
     @ViewBuilder
     private var content: some View {
-        if ai.route == .needsKey {
+        if ai.route == .needsKey && !ai.scansOnDevice {
             FoodStepScroll {
                 LoggingArt(name: "scan-plate", symbol: "camera.viewfinder", size: 180)
                     .frame(maxWidth: .infinity)
@@ -98,9 +98,9 @@ struct ScanFlowView: View {
                     .accessibilityIdentifier("scan.addKey")
                 Text("You can still log meals by hand.").textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
             }
-        } else if ai.route == .backend && !ai.auth.isSignedIn {
+        } else if ai.route == .backend && !ai.auth.isSignedIn && !ai.scansOnDevice {
             CoachSignInView(purpose: .scan, onUseKey: { showKeySettings = true })
-        } else if !ai.consent.allowsAI {
+        } else if !ai.consent.allowsAI && !ai.scansOnDevice {
             AIConsentView(purpose: .scan)
         } else {
             switch scan.phase {

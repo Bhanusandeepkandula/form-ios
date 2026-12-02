@@ -249,6 +249,10 @@ struct CreateRecipesSheet: View {
             } catch let failure as DirectAIFailure {
                 phase = .failed(failure.userMessage)
                 Haptics.error()
+            } catch let problem as AIServices.RecipeAIProblem {
+                // Apple's model couldn't write them and OpenAI isn't allowed right now.
+                phase = .failed(problem.message)
+                Haptics.error()
             } catch {
                 let mapped = APIError.from(error)
                 ai.handle(mapped)

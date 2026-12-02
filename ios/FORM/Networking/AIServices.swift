@@ -67,6 +67,25 @@ final class AIServices {
         self.openAI = keys
         self.direct = direct
         self.directCoach = DirectCoachSession(keys: keys, client: direct)
+        directCoach.cloudBlocker = { [weak self] in
+            guard let self else { return "This one needs OpenAI." }
+            return self.cloudBlocker
+        }
+    }
+
+    /// Apple's model on this iPhone is ready: the coach, "Describe it" and recipes run here first.
+    var hasOnDeviceModel: Bool { OnDeviceAI.isAvailable }
+
+    /// Meal photos are read on this iPhone (its model can see images), unless FORM's own server
+    /// is set up and signed in.
+    var scansOnDevice: Bool { OnDeviceAI.canScanPhotos && !(route == .backend && auth.isSignedIn) }
+
+    /// Why a request can't go to OpenAI right now, or nil when it can: a key, AI sharing on, online.
+    var cloudBlocker: String? {
+        if !openAI.hasKey { return "This one needs OpenAI. Add your key in Coach settings, or ask it another way." }
+        if !consent.allowsAI { return "This one needs OpenAI. Turn on AI sharing in Coach settings first." }
+        if !network.isOnline { return "This one needs OpenAI, and you're offline. Try again when you're connected." }
+        return nil
     }
 
     /// The build has a backend URL.

@@ -81,11 +81,11 @@ extension AIServices {
     func scanMealPhoto(_ original: Data) async throws -> CoachBlock.Meal {
         do {
             let jpeg = try await ImageDownsampler.jpeg(from: original)
-            guard network.isOnline else {
+            guard network.isOnline || scansOnDevice else {
                 throw CoachPhotoScan.Failure(message: "Scanning needs a connection. You can log this meal by hand.")
             }
             let result: ScanResult
-            if route == .direct {
+            if route == .direct || scansOnDevice {
                 result = try await directScan(jpeg: jpeg)
             } else {
                 result = try await api.send(ScanModel.endpoint(jpeg: jpeg))

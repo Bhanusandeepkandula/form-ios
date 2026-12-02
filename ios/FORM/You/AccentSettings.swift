@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// You > Appearance: the accent colour picker, the tinted glass toggle and a live preview of a
-/// sample button and the floating bar. All three read `ThemeStore`, so they repaint on a change.
+/// You > Appearance: the accent colour picker, the tinted glass and Today summary toggles and a
+/// live preview of a sample button and the floating bar. The accent, glass and preview read
+/// `ThemeStore`, so they repaint on a change.
 struct AccentSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -12,6 +13,8 @@ struct AccentSettings: View {
                 AccentSwatchPicker()
             }
             TintedGlassToggle()
+            TodaySummaryToggle()
+            TextureToggle()
         }
         .padding(.vertical, Space.m)
         .accessibilityIdentifier("you.accent")
@@ -75,7 +78,7 @@ private struct TintedGlassToggle: View {
         })) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Tinted glass buttons").textStyle(.body).foregroundStyle(Palette.ink)
-                Text("Action buttons and the tab bar take your accent in clear glass.")
+                Text("Action buttons take your accent in clear glass. The tab bar stays frosted.")
                     .textStyle(.footnote)
                     .foregroundStyle(Palette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -84,6 +87,52 @@ private struct TintedGlassToggle: View {
         .tint(Palette.panelAccent)
         .frame(minHeight: 52)
         .accessibilityIdentifier("you.tintedGlass")
+    }
+}
+
+/// The one-line day summary under Today's title. Off by default.
+private struct TodaySummaryToggle: View {
+    @AppStorage(TodaySummary.storageKey) private var enabled = false
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { enabled }, set: { on in
+            Haptics.selection()
+            enabled = on
+        })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Today summary line").textStyle(.body).foregroundStyle(Palette.ink)
+                Text("A line under Today's title with what you walked, burned and slept.")
+                    .textStyle(.footnote)
+                    .foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .tint(Palette.panelAccent)
+        .frame(minHeight: 52)
+        .accessibilityIdentifier("you.todaySummary")
+    }
+}
+
+/// The halftone and grain texture on the canvas. On by default.
+private struct TextureToggle: View {
+    @AppStorage(CanvasTexture.storageKey) private var enabled = true
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { enabled }, set: { on in
+            Haptics.selection()
+            enabled = on
+        })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Paper texture").textStyle(.body).foregroundStyle(Palette.ink)
+                Text("A fine printed dot and grain over the background.")
+                    .textStyle(.footnote)
+                    .foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .tint(Palette.panelAccent)
+        .frame(minHeight: 52)
+        .accessibilityIdentifier("you.texture")
     }
 }
 
@@ -105,36 +154,30 @@ private struct AppearancePreview: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: 22, height: 22)
-                        .foregroundStyle(tinted ? (selected ? Palette.onVolt : Palette.onPanelAccent)
-                                                : (selected ? Palette.panelAccent : Color.primary))
+                        .foregroundStyle(selected ? Palette.panelAccent : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 40)
                         .background {
-                            if selected { Capsule().fill(tinted ? Palette.volt : Color.primary.opacity(0.1)) }
+                            if selected { Capsule().fill(Color.primary.opacity(0.1)) }
                         }
                 }
             }
             .padding(4)
-            .modifier(PreviewBarSurface(tinted: tinted))
+            .modifier(PreviewBarSurface())
         }
         .padding(Space.m)
         .tone(.canvas)
         .background { ThemeCanvasBackground() }
         .clipShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tinted ? "Preview: tinted glass buttons and tab bar in \(ThemeStore.shared.accent.displayName)"
+        .accessibilityLabel(tinted ? "Preview: tinted glass buttons in \(ThemeStore.shared.accent.displayName), frosted tab bar"
                                    : "Preview: buttons and tab bar in \(ThemeStore.shared.accent.displayName)")
     }
 }
 
+/// The real bar's frosted surface; tinted glass never changes the bar.
 private struct PreviewBarSurface: ViewModifier {
-    let tinted: Bool
-
     func body(content: Content) -> some View {
-        if tinted {
-            content.tintedGlass(Capsule(), tint: Palette.panelAccent)
-        } else {
-            content.background(.thinMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
-        }
+        content.background(.regularMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
     }
 }

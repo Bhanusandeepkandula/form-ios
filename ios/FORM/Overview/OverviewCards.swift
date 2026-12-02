@@ -10,10 +10,37 @@ struct OverviewInsightCard: View {
 
     var body: some View {
         PastelCard(pastel) {
-            VStack(alignment: .leading, spacing: Space.s) { content }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            VStack(alignment: .leading, spacing: Space.s) {
+                OverviewCardHeader(symbol: symbol, title: title)
+                content
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .accessibilityIdentifier("overview.card.\(card.id)")
+    }
+
+    private var title: String {
+        switch card {
+        case .todayVsUsual: "Today vs your usual"
+        case .weekSteps: "Steps this week"
+        case .yearSteps: "This year"
+        case .water: "Water"
+        case .stepCapsules: "Step goal days"
+        case .sleep: "Sleep"
+        case .protein: "Protein"
+        }
+    }
+
+    private var symbol: String {
+        switch card {
+        case .todayVsUsual: "figure.walk"
+        case .weekSteps: "shoeprints.fill"
+        case .yearSteps: "calendar"
+        case .water: "drop.fill"
+        case .stepCapsules: "checkmark.seal.fill"
+        case .sleep: "moon.fill"
+        case .protein: "fork.knife"
+        }
     }
 
     private var pastel: Pastel {
@@ -42,16 +69,57 @@ struct OverviewInsightCard: View {
     }
 }
 
-/// Big number with a small unit, the card's lead.
+/// The top row of every insight card: the topic's symbol in a soft circle and its name.
+struct OverviewCardHeader: View {
+    let symbol: String
+    let title: String
+    /// The circle behind the symbol: a white wash on pastels, the panel grey on white.
+    var chip: Color = .white.opacity(0.55)
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.semibold))
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(chip))
+            Text(title).textStyle(.headline)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Palette.ink)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Big number with a small unit, the card's lead, and an optional line saying what it is.
 private struct CardNumber: View {
     let value: String
     let unit: String?
+    var caption: String? = nil
+    var color: Color = Palette.ink
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-            Text(value).textStyle(.numeralLarge).lineLimit(1).minimumScaleFactor(0.5)
-            if let unit { Text(unit).textStyle(.callout).foregroundStyle(Palette.inkSecondary) }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
+                Text(value).textStyle(.numeralLarge).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(color)
+                if let unit { Text(unit).textStyle(.callout).foregroundStyle(Palette.inkSecondary) }
+            }
+            if let caption {
+                Text(caption).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .foregroundStyle(Palette.ink)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The one sentence at the foot of a card.
+private struct CardFooter: View {
+    let text: String
+
+    var body: some View {
+        Text(text).textStyle(.callout).foregroundStyle(Palette.ink)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -144,43 +212,37 @@ private struct WeekStepsCard: View {
     private var top: Double { max(values.compactMap { $0 }.max() ?? 0, card.average, 1) }
 
     var body: some View {
-        Spacer(minLength: 0)
-        Text("Average steps").textStyle(.subheadline).foregroundStyle(Palette.ink)
+        CardNumber(value: Format.number(card.average), unit: "steps a day", caption: "Average over the last 7 days",
+                   color: Palette.attention)
         GeometryReader { geo in
             let height = geo.size.height - 20
             let ruleY = height * (1 - CGFloat(card.average / top))
             ZStack(alignment: .topLeading) {
                 bars(height: height)
-                    .frame(width: geo.size.width * 0.5)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                Capsule().fill(Palette.attention)
-                    .frame(height: 4)
-                    .offset(y: ruleY - 2)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(Format.number(card.average)).textStyle(.numeralLarge)
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                        .foregroundStyle(Palette.attention)
-                    Text("steps a day").textStyle(.subheadline).foregroundStyle(Palette.ink)
+                Path { p in
+                    p.move(to: CGPoint(x: 0, y: ruleY))
+                    p.addLine(to: CGPoint(x: geo.size.width, y: ruleY))
                 }
-                .frame(width: geo.size.width * 0.48, alignment: .leading)
-                .offset(y: min(ruleY + Space.xs, max(0, height - 60)))
+                .stroke(Palette.attention, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 5]))
             }
         }
-        .frame(minHeight: 170)
+        .frame(minHeight: 140, maxHeight: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Average steps, \(Format.number(card.average)) a day over the last 7 days")
+        .accessibilityLabel("Steps each day, average \(Format.number(card.average)) a day over the last 7 days")
         .accessibilityValue(dayList)
     }
 
     private func bars(height: CGFloat) -> some View {
-        HStack(alignment: .bottom, spacing: Space.xxs) {
+        HStack(alignment: .bottom, spacing: Space.xs) {
             ForEach(Array(card.dates.enumerated()), id: \.offset) { i, date in
+                let isToday = i == card.dates.count - 1
                 VStack(spacing: Space.xxs) {
                     Spacer(minLength: 0)
                     Capsule()
-                        .fill(Palette.attention.opacity(0.18))
+                        .fill(Palette.attention.opacity(isToday ? 1 : 0.28))
                         .frame(height: values[i].map { max(10, height * CGFloat($0 / top)) } ?? 4)
-                    Text(date.formatted(.dateTime.weekday(.narrow))).textStyle(.caption).foregroundStyle(Palette.inkSecondary)
+                    Text(date.formatted(.dateTime.weekday(.narrow))).textStyle(.caption)
+                        .foregroundStyle(isToday ? Palette.ink : Palette.inkSecondary)
                         .frame(height: 16)
                 }
                 .frame(maxWidth: .infinity)
@@ -202,32 +264,28 @@ private struct YearStepsCard: View {
 
     var body: some View {
         let top = max(card.average, card.previousAverage, 1)
-        VStack(alignment: .leading, spacing: Space.m) {
-            yearRow(year: card.year, value: card.average, top: top, emphasised: true)
-            yearRow(year: card.year - 1, value: card.previousAverage, top: top, emphasised: false)
+        CardNumber(value: Format.number(card.average), unit: "steps a day", caption: "\(String(card.year)) so far",
+                   color: Palette.attention)
+        VStack(alignment: .leading, spacing: Space.s) {
+            bar(year: card.year, value: card.average, top: top, strong: true)
+            bar(year: card.year - 1, value: card.previousAverage, top: top, strong: false)
         }
+        .padding(.top, Space.xs)
         Spacer(minLength: 0)
-        Text(card.sentence).textStyle(.callout).foregroundStyle(Palette.ink)
-            .fixedSize(horizontal: false, vertical: true)
+        CardFooter(text: card.sentence)
     }
 
-    private func yearRow(year: Int, value: Double, top: Double, emphasised: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                // One big number: this year. Last year is a quiet headline.
-                Text(Format.number(value)).textStyle(emphasised ? .numeralLarge : .headline)
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                    .foregroundStyle(emphasised ? Palette.attention : Palette.ink)
-                Text("steps a day").textStyle(.subheadline).foregroundStyle(emphasised ? Palette.attention : Palette.ink)
-            }
+    private func bar(year: Int, value: Double, top: Double, strong: Bool) -> some View {
+        HStack(spacing: Space.xs) {
             Capsule()
-                .fill(emphasised ? Palette.attention : Palette.ink.opacity(0.08))
-                .frame(minHeight: 40)
+                .fill(strong ? Palette.attention : Palette.ink.opacity(0.1))
+                .frame(height: 34)
                 .overlay(alignment: .leading) {
-                    Text(String(year)).textStyle(.headline).foregroundStyle(emphasised ? Color.white : Palette.ink)
+                    Text(String(year)).textStyle(.headline).foregroundStyle(strong ? Color.white : Palette.ink)
                         .padding(.leading, Space.m)
                 }
-                .containerRelativeFrame(.horizontal) { width, _ in max(width * 0.75 * CGFloat(value / top), 96) }
+                .containerRelativeFrame(.horizontal) { width, _ in max(width * 0.6 * CGFloat(value / top), 84) }
+            Text(Format.compact(value)).textStyle(.subheadline).monospacedDigit().foregroundStyle(Palette.ink)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(String(year)), \(Format.number(value)) steps a day")
@@ -244,9 +302,8 @@ private struct WaterWeekCard: View {
     var body: some View {
         let oz = WaterUnit(rawValue: unitRaw) == .oz
         let shown: @Sendable (Double) -> Double = { ml in oz ? ml / WaterUnit.mlPerOz : ml / 1000 }
-        CardNumber(value: Format.number(shown(card.average), decimals: oz ? 0 : 1), unit: oz ? "oz a day" : "L a day")
-        Text("Average on the days you logged this week.").textStyle(.callout).foregroundStyle(Palette.ink)
-            .fixedSize(horizontal: false, vertical: true)
+        CardNumber(value: Format.number(shown(card.average), decimals: oz ? 0 : 1), unit: oz ? "oz a day" : "L a day",
+                   caption: "Average on the days you logged this week")
         CapsuleBarChart(values: card.days.map { $0.map(shown) }, labels: weekdayLabels(card.dates),
                         highlightIndex: card.days.indices.last, unit: oz ? "ounces" : "litres",
                         format: { Format.number($0, decimals: oz ? 0 : 1) })
@@ -263,8 +320,10 @@ private struct StepCapsulesCard: View {
     @State private var grown = false
 
     var body: some View {
-        Text(card.sentence).textStyle(.headline).foregroundStyle(Palette.ink)
-            .fixedSize(horizontal: false, vertical: true)
+        let logged = card.steps.compactMap { $0 }
+        let met = logged.filter { $0 >= card.goal }.count
+        CardNumber(value: "\(met)", unit: "of \(logged.count) \(logged.count == 1 ? "day" : "days")",
+                   caption: "At your \(Format.number(card.goal)) step goal this week")
         HStack(alignment: .bottom, spacing: Space.xs) {
             ForEach(Array(card.dates.enumerated()), id: \.offset) { i, date in
                 VStack(spacing: Space.xxs) {
@@ -287,7 +346,7 @@ private struct StepCapsulesCard: View {
                 .accessibilityLabel(label(i, date))
             }
         }
-        .frame(height: 140)
+        .frame(minHeight: 120, maxHeight: .infinity)
         .onAppear {
             withAnimation(Motion.resolve(Motion.fill, reduceMotion: reduceMotion)) { grown = true }
         }
@@ -330,20 +389,23 @@ private struct SleepCard: View {
     let card: OverviewCard.SleepConsistency
 
     var body: some View {
-        Text("Sleep, last 2 weeks").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
-        CardNumber(value: Format.number(card.averageHours, decimals: 1), unit: "h a night")
-        HStack(spacing: Space.xxs) {
-            ForEach(0..<card.nights, id: \.self) { i in
-                Capsule()
-                    .fill(i < card.nightsInRange ? Palette.ink : Palette.ink.opacity(0.18))
-                    .frame(height: 10)
+        CardNumber(value: Format.number(card.averageHours, decimals: 1), unit: "h a night", caption: "Last 2 weeks")
+        VStack(alignment: .leading, spacing: Space.xs) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xxs), count: 7), spacing: Space.xxs) {
+                ForEach(0..<card.nights, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(i < card.nightsInRange ? Palette.ink : Palette.ink.opacity(0.14))
+                        .frame(height: 26)
+                }
             }
+            Text("\(card.nightsInRange) of \(card.nights) nights in your range").textStyle(.footnote)
+                .foregroundStyle(Palette.inkSecondary)
         }
+        .padding(.top, Space.xs)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(card.nightsInRange) of \(card.nights) nights in range")
         Spacer(minLength: 0)
-        Text(card.sentence).textStyle(.callout).foregroundStyle(Palette.ink)
-            .fixedSize(horizontal: false, vertical: true)
+        CardFooter(text: card.sentence)
     }
 }
 
@@ -353,18 +415,21 @@ private struct ProteinCard: View {
     let card: OverviewCard.ProteinDays
 
     var body: some View {
-        Text("Protein days").textStyle(.caption).foregroundStyle(Palette.inkSecondary)
-        CardNumber(value: "\(card.daysHit)", unit: "of \(card.loggedDays) days")
+        CardNumber(value: "\(card.daysHit)", unit: "of \(card.loggedDays) days", caption: "At your protein target")
         HStack(spacing: Space.xs) {
             ForEach(0..<card.loggedDays, id: \.self) { i in
-                Image(systemName: i < card.daysHit ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(i < card.daysHit ? Palette.ink : Palette.inkSecondary)
+                let hit = i < card.daysHit
+                Image(systemName: hit ? "checkmark" : "minus")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(hit ? Color.white : Palette.inkSecondary)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(hit ? Palette.ink : Palette.ink.opacity(0.1)))
+                    .frame(maxWidth: .infinity)
             }
         }
+        .padding(.top, Space.xs)
         .accessibilityHidden(true)
         Spacer(minLength: 0)
-        Text(card.sentence).textStyle(.callout).foregroundStyle(Palette.ink)
-            .fixedSize(horizontal: false, vertical: true)
+        CardFooter(text: card.sentence)
     }
 }

@@ -6,12 +6,14 @@ extension CoachContext {
     /// today's plan. The sharing flags come from the person's AI consent;
     /// `CoachContext.rendered()` drops every group that isn't shared. Sample data is used only
     /// in demo mode (callers pass logs already filtered to the current mode).
+    /// `onDevice` fills every group whatever the consent: Apple's model on this iPhone sends
+    /// nothing anywhere. That context never goes to OpenAI.
     @MainActor
     static func make(model: AppModel, consent: AIConsent, meals: [MealLog], weighIns: [WeightLog], water: [WaterLog],
                      workouts: [WorkoutSessionRecord], sleep: [SleepEntry], now: Date = .now,
-                     calendar: Calendar = .current) -> CoachContext {
-        let sharing = Sharing(profile: consent.allows(.profile), nutrition: consent.allows(.nutrition),
-                              health: consent.allows(.health))
+                     calendar: Calendar = .current, onDevice: Bool = false) -> CoachContext {
+        let sharing = onDevice ? Sharing(profile: true, nutrition: true, health: true)
+            : Sharing(profile: consent.allows(.profile), nutrition: consent.allows(.nutrition), health: consent.allows(.health))
         var context = CoachContext(sharing: sharing, today: now, isSampleData: model.isDemo)
         let since = calendar.date(byAdding: .day, value: -28, to: calendar.startOfDay(for: now)) ?? now
 

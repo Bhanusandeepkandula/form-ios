@@ -59,6 +59,8 @@ struct RecipeLibraryView: View {
     @State private var confirmDelete: UserRecipe?
     @State private var showCreate = false
     @State private var showPreferences = false
+    /// Set on the Recipes tab, where today's plan is the page before this one.
+    var onToday: (@MainActor () -> Void)? = nil
 
     private var all: [Recipe] { store.library(model) }
 
@@ -138,9 +140,10 @@ struct RecipeLibraryView: View {
         .dismissesKeyboardOnTap()
         // Create with AI floats above the tab bar, always in reach while you browse.
         .overlay(alignment: .bottomTrailing) {
+            // A small gap above the floating tab bar.
             CreateRecipeFAB { showCreate = true }
                 .padding(.trailing, Space.gutter)
-                .padding(.bottom, Space.s)
+                .padding(.bottom, Space.xs)
         }
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: filter)
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: query)
@@ -232,6 +235,10 @@ struct RecipeLibraryView: View {
                     Text("Recipes").textStyle(.display).foregroundStyle(Palette.onCanvas)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: Space.s)
+                    if let onToday {
+                        GlassIconButton(systemImage: "calendar", accessibilityLabel: "Today's plan") { onToday() }
+                            .accessibilityIdentifier("recipes.todayPlan")
+                    }
                     GlassIconButton(systemImage: "slider.horizontal.3", accessibilityLabel: "Recipe preferences") {
                         showPreferences = true
                     }
@@ -649,7 +656,7 @@ private struct CreateRecipeFAB: View {
                     Text("Create with AI").textStyle(.headline).lineLimit(1)
                 }
             }
-            .foregroundStyle(Palette.onPanelAccent)
+            .foregroundStyle(ThemeStore.shared.tintedGlass ? Palette.onVolt : Palette.onPanelAccent)
             .padding(.horizontal, typeSize.isAccessibilitySize ? 0 : Space.l - Space.xxs)
             .frame(minWidth: 56, minHeight: 56)
             .modifier(FABSurface())
@@ -666,7 +673,7 @@ private struct CreateRecipeFAB: View {
 private struct FABSurface: ViewModifier {
     func body(content: Content) -> some View {
         if ThemeStore.shared.tintedGlass {
-            content.tintedGlass(Capsule(), tint: Palette.panelAccent)
+            content.tintedGlass(Capsule(), tint: Palette.volt)
         } else {
             content
                 .background(Capsule().fill(Palette.panelAccent))

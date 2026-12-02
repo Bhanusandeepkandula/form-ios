@@ -143,6 +143,7 @@ struct GOStat: View {
     let colors: GOColors
 
     var body: some View {
+        // Icon and value only: the icon says what it is; the label stays for VoiceOver.
         VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Image(systemName: symbol)
@@ -156,7 +157,6 @@ struct GOStat: View {
                     Text(unit).font(WidgetFont.label(11, weight: .semibold)).foregroundStyle(colors.light ? colors.ink2 : colors.tint(color))
                 }
             }
-            Text(label).font(WidgetFont.label(10, relativeTo: .caption2)).foregroundStyle(colors.ink2)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)

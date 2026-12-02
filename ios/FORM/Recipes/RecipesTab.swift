@@ -1,13 +1,58 @@
 import SwiftUI
 
-/// The Recipes tab: the recipe library with its own nutrition store. Recipe pages and the log
-/// flow open as sheets, so the tab needs no NavigationStack.
+/// The Recipes tab: two swipe pages, today's meal plan and the recipe library, on their own
+/// nutrition store. Recipe pages and the log flow open as sheets, so the tab needs no
+/// NavigationStack.
 struct RecipesTab: View {
+    enum Page: Hashable { case today, library }
+
+    /// Room for the floating tab bar, taken inside each page so the pages run under the bar.
+    let barSpace: CGFloat
     @State private var store = NutritionStore()
+    @State private var page = Page.today
+    /// A button switched the page and already played its tap: skip the swipe haptic once.
+    @State private var switchedByButton = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        RecipeLibraryView()
-            .environment(store)
+        // The bottom inset (home indicator, or the keyboard) is read before the pages go edge to
+        // edge: the pages don't get it back, so their bar room adds it, as the other tabs have it.
+        GeometryReader { proxy in
+            let room = barSpace + proxy.safeAreaInsets.bottom
+            TabView(selection: $page) {
+                RecipesTodayView { show(.library) }
+                    .modifier(BarRoom(height: room))
+                    .tag(Page.today)
+                RecipeLibraryView(onToday: { show(.today) })
+                    .modifier(BarRoom(height: room))
+                    .tag(Page.library)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            // Edge to edge: each page draws its canvas under the status bar and the floating bar,
+            // and keeps its content (and "Create with AI") clear of both.
+            .ignoresSafeArea()
+        }
+        .onChange(of: page) {
+            if switchedByButton { switchedByButton = false } else { Haptics.snap() }
+        }
+        .environment(store)
+    }
+
+    private func show(_ next: Page) {
+        switchedByButton = true
+        withAnimation(Motion.resolve(Motion.step, reduceMotion: reduceMotion)) { page = next }
+    }
+}
+
+/// The tab bar's room at the bottom of a page: content scrolls under the floating bar and its
+/// last row, like the other tabs, while bottom overlays stay above it.
+private struct BarRoom: ViewModifier {
+    let height: CGFloat
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: height).allowsHitTesting(false)
+        }
     }
 }
 

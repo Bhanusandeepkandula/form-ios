@@ -18,6 +18,7 @@ struct MealDescriptionTests {
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(root["model"] as? String == OpenAIModelChoice.standardID)
         #expect(root["store"] as? Bool == false)
+        #expect((root["reasoning"] as? [String: Any])?["effort"] as? String == "medium")
         #expect(root["instructions"] as? String == MealDescribing.system)
         let format = try #require((root["text"] as? [String: Any])?["format"] as? [String: Any])
         #expect(format["type"] as? String == "json_schema")
@@ -94,7 +95,8 @@ struct MealDescriptionTests {
         let json = #"{"items":[{"name":"Thali","portion":"1","amount":9000,"unit":"g","kcal":99999,"protein_g":900,"carbs_g":10,"fat_g":5,"confidence":"low","assumption":""}],"note":null}"#
         let i = try #require(MealDescribing.decode(json)?.items.first)
         #expect(i.amount == 3000)
-        #expect(i.nutrients.kcal == 5000)
+        // kcal follows the capped macros: 4 × 500 + 4 × 10 + 9 × 5.
+        #expect(i.nutrients.kcal == 2085)
         #expect(i.nutrients.proteinG == 500)
     }
 
@@ -254,5 +256,37 @@ struct MealDescriptionTests {
         #expect(rows[0].name == "Pizza")
         #expect(rows[0].match == nil)
         #expect(rows[1].amount == 150)
+    }
+}
+
+struct MealDescribingAccuracyTests {
+    @Test func inflatedCaloriesAreRecomputedFromMacros() throws {
+        let json = #"{"items":[{"name":"Dal","portion":"1 bowl","amount":200,"unit":"g","kcal":600,"protein_g":12,"carbs_g":30,"fat_g":7,"confidence":"medium","assumption":"x"}],"note":null}"#
+        let item = try #require(MealDescribing.decode(json)?.items.first)
+        #expect(item.nutrients.kcal == 231) // 4*12 + 4*30 + 9*7
+    }
+
+    @Test func consistentCaloriesAreKept() throws {
+        let json = #"{"items":[{"name":"Roti","portion":"2 rotis","amount":80,"unit":"g","kcal":240,"protein_g":7,"carbs_g":40,"fat_g":6,"confidence":"high","assumption":"x"}],"note":null}"#
+        let item = try #require(MealDescribing.decode(json)?.items.first)
+        #expect(item.nutrients.kcal == 240)
+    }
+
+    @Test func fallbackDatabaseFillsUnmatchedItems() {
+        let match = MealDatabaseMatch(kind: .food("db-1"), basis: "Idli", sourceName: "USDA FoodData Central",
+                                      verified: true, fdcIds: [1], per100g: Nutrients(kcal: 130, proteinG: 4, carbsG: 27, fatG: 0.5),
+                                      unitGrams: 40)
+        let rows = MealReview.databaseOnly("3 idli", fallback: { $0.lowercased().contains("idli") ? match : nil })
+        #expect(rows.count == 1)
+        #expect(rows.first?.match == match)
+        #expect(rows.first?.amount == 120)
+        #expect(rows.first?.choice == .database)
+    }
+
+    @Test func zeroAndOneAreNumbersNotBooleans() {
+        let text = #"{"items":[{"name":"Basmati rice","portion":"1 cup","amount":200,"unit":"g","kcal":253,"protein_g":5,"carbs_g":56,"fat_g":1,"confidence":"high","assumption":""},{"name":"Black coffee","portion":"1 cup","amount":240,"unit":"ml","kcal":2,"protein_g":0,"carbs_g":0,"fat_g":0,"confidence":"high","assumption":""},{"name":"Odd","portion":"1","amount":100,"unit":"g","kcal":true,"protein_g":1,"carbs_g":1,"fat_g":1,"confidence":"low","assumption":""}],"note":null}"#
+        let estimate = MealDescribing.decode(text)
+        #expect(estimate?.items.map(\.name) == ["Basmati rice", "Black coffee"])
+        #expect(estimate?.dropped == 1)
     }
 }

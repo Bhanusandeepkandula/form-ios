@@ -1,0 +1,133 @@
+match,aliases
+fdc:2707713,roti|chapati|chapathi|chappati|phulka|fulka|wheat roti
+fdc:2707715,paratha|parantha|plain paratha
+"Bread, puri",puri|poori
+fdc:2707613,naan|nan|tandoori naan
+fdc:169757,rice|cooked rice|plain rice|steamed rice|white rice|chawal|annam|bhaat|bhat|sadam|saadam
+Idli,idli|idly|iddli
+"Dosa, plain",dosa|dosai|plain dosa|sada dosa
+"Sambar, vegetable stew",sambar|sambhar|sambaar
+Upma,upma|uppuma|uppittu|rava upma|sooji upma
+fdc:2709130,vada|vadai|wada
+fdc:2707427,dal|daal|dhal|dahl|pappu|paruppu|cooked dal
+fdc:2709029,khichdi|khichri|kichdi|khichuri
+Biryani with chicken,chicken biryani|biryani|biriyani|murgh biryani
+Biryani with meat,meat biryani|gosht biryani|biriyani
+Biryani with vegetables,veg biryani|vegetable biryani|veg biriyani
+fdc:2706437,chicken curry|murgh curry|kodi kura|kodi koora|kozhi curry
+fdc:2706460,fish curry|machli curry|machhi curry|meen curry
+fdc:2710067,veg curry|mixed vegetable curry|mixed veg curry|sabzi|sabji
+Palak Paneer,palak paneer|spinach paneer
+Channa Saag,chana saag|channa saag|chana palak
+"Cheese, paneer",paneer|panir
+Clarified butter (ghee),ghee|desi ghee|neyyi|nei|clarified butter
+fdc:171284,curd|dahi|perugu|thayir|thayiru|yogurt|yoghurt|plain curd
+"Milk, buttermilk, fluid, cultured, lowfat",buttermilk|chaas|chhaas|chaach|majjiga|mor
+fdc:171265,milk|doodh|dudh|paalu|paal|whole milk|full cream milk|cow milk
+"Milk, indian buffalo",buffalo milk|bhains ka doodh
+fdc:2710506,chai|tea|masala chai|milk tea|tea with milk|doodh chai|theneer
+fdc:2710488,black tea|lal chai
+fdc:2710375,coffee|black coffee
+"Bananas, raw",banana|kela|kele|arati pandu|vazhaipazham
+"Mangos, raw",mango|aam|mamidi pandu|maambazham
+fdc:171688,apple|seb|saeb
+"Oranges, raw, all commercial varieties",orange|santra|santara|narangi|kamala pandu
+"Papayas, raw",papaya|papita|boppayi|pappali
+"Guavas, common, raw",guava|amrood|amrud|jama pandu|koyya
+"Pomegranates, raw",pomegranate|anar|anaar|danimma|mathulai
+fdc:174683,grapes|angoor|angur|draksha
+fdc:167765,watermelon|tarbooz|tarbuj
+"Pineapple, raw, all varieties",pineapple|ananas
+"Jackfruit, raw",jackfruit|kathal|panasa pandu|pala pazham
+"Sapodilla, raw",chikoo|chiku|sapota|sapodilla
+Sugar-apples,sitaphal|seethaphal|custard apple
+"Dates, deglet noor",dates|khajoor|khajur|kharjura
+"Tamarinds, raw",tamarind|imli|chintapandu|puli
+"Nuts, coconut meat, raw",coconut|nariyal|kobbari|thengai|fresh coconut
+"Nuts, coconut water",coconut water|nariyal pani|tender coconut water|elaneer|ilaneer|kobbari neellu
+"Litchis, raw",lychee|litchi|lichi
+"Lemons, raw, without peel",lemon|nimbu|nimmakaya|elumichai
+fdc:170567,almonds|badam|badaam
+fdc:170162,cashew|cashews|kaju|jeedipappu|munthiri
+"Peanuts, all types, raw",peanuts|groundnuts|groundnut|moongphali|mungfali|palli|verkadalai
+"Peanuts, all types, dry-roasted, without salt",roasted peanuts|roasted groundnuts|bhuna moongphali
+fdc:168165,raisins|kishmish|kismis
+fdc:170187,walnuts|walnut|akhrot
+fdc:170184,pista|pistachio|pistachios
+"Seeds, sesame seeds, whole, dried",til|sesame seeds|nuvvulu|ellu
+"Seeds, flaxseed",alsi|flax seeds|flaxseeds|alsi seeds
+"Potatoes, boiled, cooked in skin, flesh, without salt",aloo|alu|potato|boiled potato|bangaladumpa|urulaikizhangu
+fdc:170000,onion|pyaz|pyaaz|kanda|ullipaya|vengayam
+"Tomatoes, red, ripe, raw, year round average",tomato|tamatar|thakkali
+fdc:168462,spinach|palak|palakura|pasalai keerai
+fdc:169986,cauliflower|gobi|gobhi|phool gobi
+"Cabbage, raw",cabbage|patta gobi|band gobhi
+"Okra, raw",okra|bhindi|lady finger|ladies finger|bendakaya|vendakkai
+fdc:169228,brinjal|baingan|vankaya|kathirikai|aubergine
+fdc:170393,carrot|gajar
+"Peas, green, raw",green peas|matar|mattar|hara matar
+fdc:168409,cucumber|kheera|khira
+fdc:168393,karela|bitter gourd|bitter melon|kakarakaya|pavakkai
+"Gourd, white-flowered (calabash), raw",lauki|ghiya|dudhi|bottle gourd|sorakaya|suraikai
+"Drumstick pods, raw",moringa pods|sahjan|munagakaya|murungakkai
+"Drumstick leaves, raw",moringa leaves|drumstick leaves|munaga aaku|murungai keerai
+fdc:168482,sweet potato|shakarkandi
+"Ginger root, raw",ginger|adrak|allam|inji
+fdc:169230,garlic|lahsun|lehsun|vellulli|poondu
+"Peppers, hot chili, green, raw",green chilli|green chili|hari mirch|pachi mirchi|pachai milagai
+"Corn, sweet, yellow, raw",sweet corn|corn|bhutta|makka
+"Radishes, raw",radish|mooli|mullangi
+fdc:169145,beetroot|beet|chukandar
+"Pumpkin, raw",pumpkin|kaddu|gummadikaya
+"Coriander (cilantro) leaves, raw",coriander leaves|dhania|dhaniya patta|hara dhania|kothimeera|kothamalli
+"Spearmint, fresh",mint|pudina|mint leaves
+fdc:169961,french beans|green beans
+"Mung beans, mature seeds, cooked, boiled, without salt",moong|mung|green gram|sabut moong|pesalu
+"Mung beans, mature seeds, sprouted, raw",moong sprouts|sprouts|sprouted moong
+"Mungo beans, mature seeds, cooked, boiled, without salt",urad|black gram|minumulu|ulundu
+"Pigeon peas (red gram), mature seeds, cooked, boiled, without salt",toor|toor dal|tuvar|arhar|arhar dal|red gram|kandi pappu|thuvaram paruppu
+"Lentils, mature seeds, cooked, boiled, without salt",masoor|masur|lentils
+"Beans, kidney, red, mature seeds, cooked, boiled, without salt",rajma|kidney beans|red kidney beans
+fdc:173757,chana|kabuli chana|chickpeas|safed chana|senagalu|kondakadalai
+"Cowpeas, common (blackeyes, crowder, southern), mature seeds, cooked, boiled, without salt",lobia|chawli|black eyed peas|bobbarlu|karamani
+Chickpea flour (besan),besan|gram flour|senaga pindi|kadalai maavu
+fdc:2707429,papad|papadum|pappadam|appalam|appadam
+fdc:168893,atta|wheat flour|whole wheat flour|gehun ka atta|chakki atta|godhuma pindi
+"Wheat flour, white, all-purpose, unenriched",maida|all purpose flour|refined flour
+"Rice flour, white, unenriched",rice flour|chawal ka atta|biyyam pindi|arisi maavu
+"Semolina, unenriched",sooji|suji|rava|rawa|semolina|bombay rava
+"Tapioca, pearl, dry",sabudana|sago|saggubiyyam|javvarisi
+fdc:169716,jowar|jonna|cholam|sorghum
+"Cereals, oats, regular and quick, not fortified, dry",oats|rolled oats
+"Bread, white, commercially prepared (includes soft bread crumbs)",bread|white bread
+fdc:172688,brown bread|wheat bread
+"Roll, white, soft",pav|pao|ladi pav
+"Egg, whole, raw, fresh",egg|eggs|anda|guddu|muttai
+"Egg, whole, cooked, hard-boiled",boiled egg|ubla anda|egg boiled|hard boiled egg
+fdc:2707200,omelette|omelet|omlet|anda omelette
+"Egg, whole, cooked, fried",fried egg|half fry
+"Chicken, broilers or fryers, breast, meat only, cooked, roasted",chicken breast
+"Chicken, broilers or fryers, meat only, cooked, roasted",chicken|murgh|murgi|kodi|kozhi
+"Game meat, goat, cooked, roasted",mutton|goat meat|gosht|bakre ka gosht
+"Crustaceans, shrimp, cooked",prawns|prawn|shrimp|jhinga|royyalu|eral
+"Butter, salted",butter|makhan|makkhan|venna|vennai
+"Milk, canned, condensed, sweetened",condensed milk
+"Oil, mustard",mustard oil|sarson ka tel|sarson tel|kadugu ennai
+fdc:171412,coconut oil|nariyal tel|kobbari nune|thengai ennai
+"Oil, sesame, salad or cooking",sesame oil|gingelly oil|til ka tel|til tel|nuvvula nune|nallennai
+"Oil, peanut, salad or cooking",groundnut oil|peanut oil|moongphali tel|palli nune|kadalai ennai
+"Oil, sunflower, linoleic, (approx. 65%)",sunflower oil
+fdc:171411,soybean oil|soya oil
+fdc:169655,sugar|cheeni|chini|shakkar|panchadara|sakkarai
+fdc:169640,honey|shahad|shehad|tene|thaen
+"Spices, turmeric, ground",turmeric|haldi|pasupu|manjal
+"Spices, cumin seed",cumin|jeera|zeera|jeelakarra|seeragam
+"Spices, cardamom",cardamom|elaichi|ilaichi|yelakulu|elakkai
+"Spices, mustard seed, ground",mustard seeds|rai|avalu|kadugu
+"Spices, fenugreek seed",fenugreek seeds|methi seeds|methi dana|menthulu|vendhayam
+"Spices, fennel seed",fennel seeds|saunf|sonf|sompu
+Samosa,samosa|samosas
+Pakora,pakora|pakoda|pakodi|bhajiya
+"Ladoo, round ball",ladoo|laddu|laddoo|besan ladoo
+Barfi or Burfi,barfi|burfi|milk barfi
+"Pudding, rice",kheer|rice kheer|chawal ki kheer

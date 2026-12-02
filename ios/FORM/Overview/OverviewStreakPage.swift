@@ -1,21 +1,29 @@
 import SwiftUI
 import FormCore
 
-/// Streaks, opened from the Overview's flame button: a month of dots (bigger the closer a day got
-/// to the step goal, big warm dots on goal days, today ringed), month arrows back to the first
-/// month with steps, then the current and longest streak and what's left today. Steps come from
-/// Apple Health through the Overview's context; missing days are never counted as zero.
+/// Streaks, opened from the Overview's flame button: the current streak as the hero with the
+/// best beside it, today's steps against the goal, the next streak milestone, then the month as a
+/// calendar (weeks from Monday): goal days filled in the accent and joined into runs, other days a
+/// ring filled as far as they got, today outlined. Tap a day for its steps. Steps come from Apple
+/// Health through the Overview's context; missing days are never counted as zero.
 struct OverviewStreakPage: View {
     let context: OverviewContext
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var monthOffset = 0
+    @State private var selectedDay: Date?
 
     init(context: OverviewContext) {
         self.context = context
     }
 
-    private var calendar: Calendar { .current }
+    /// Weeks start on Monday, as on the rest of the app's week views.
+    private var calendar: Calendar {
+        var c = Calendar.current
+        c.firstWeekday = 2
+        return c
+    }
+
     private var today: Date { calendar.startOfDay(for: context.now) }
     private var goal: Double { context.stepGoal }
 
@@ -35,48 +43,53 @@ struct OverviewStreakPage: View {
     var body: some View {
         let byDay = OverviewDates.byDay(context.steps, calendar: calendar)
         let streak = OverviewStreak.make(context, calendar: calendar)
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
-                header
-                if byDay.isEmpty {
-                    empty
-                } else {
-                    VStack(alignment: .leading, spacing: Space.l) {
-                        grid(byDay)
-                        monthBar
-                    }
-                    counts(streak)
-                    todayLine(streak)
-                }
-                if context.isSampleData {
-                    Text("Sample data. Your own streak shows here once Apple Health has steps.")
-                        .textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
-                }
-            }
-            .padding(.horizontal, Space.gutter)
-            .padding(.top, Space.xs)
-            .padding(.bottom, Space.xxl)
-            .readableWidth()
+        // One still screen when it fits; it scrolls only on a small phone or at large text sizes.
+        ViewThatFits(in: .vertical) {
+            page(byDay: byDay, streak: streak)
+            ScrollView { page(byDay: byDay, streak: streak) }
+                .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .modifier(SoftTopEdge())
         .tone(.canvas)
         .background { ThemeCanvasBackground() }
         .canvasNavigationBar()
         .navigationBarTitleDisplayMode(.inline)
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: monthOffset)
+        .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: selectedDay)
         .accessibilityIdentifier("overview.streakPage")
+    }
+
+    private func page(byDay: [Date: Double], streak: OverviewStreak) -> some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            header
+            if byDay.isEmpty {
+                empty
+            } else {
+                hero(streak)
+                todayBlock(streak)
+                if streak.current > 0, let next = Self.nextMilestone(after: streak.current) {
+                    milestone(next, current: streak.current)
+                }
+                calendarCard(byDay)
+            }
+            if context.isSampleData {
+                Text("Sample data. Your own streak shows here once Apple Health has steps.")
+                    .textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
+            }
+        }
+        .padding(.horizontal, Space.gutter)
+        .padding(.top, Space.xs)
+        .padding(.bottom, Space.m)
+        .readableWidth()
     }
 
     // MARK: Header
 
+    /// The daily goal is in the Today line ("4,068 of 6,000 steps"), so the title stands alone.
     private var header: some View {
-        VStack(alignment: .leading, spacing: Space.xxs) {
-            Text("Streaks").textStyle(.largeTitle).foregroundStyle(Palette.onCanvas)
-                .accessibilityAddTraits(.isHeader)
-            Label("Daily step goal \(Format.number(goal))", systemImage: "flag.fill")
-                .textStyle(.subheadline)
-                .foregroundStyle(Palette.onCanvasSecondary)
-        }
+        Text("Streaks").textStyle(.largeTitle).foregroundStyle(Palette.onCanvas)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var empty: some View {
@@ -91,7 +104,175 @@ struct OverviewStreakPage: View {
         .accessibilityElement(children: .combine)
     }
 
+    // MARK: Hero
+
+    private func hero(_ streak: OverviewStreak) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .lastTextBaseline, spacing: Space.m) {
+                current(streak)
+                Spacer(minLength: Space.s)
+                best(streak, alignment: .trailing)
+            }
+            VStack(alignment: .leading, spacing: Space.m) {
+                current(streak)
+                best(streak, alignment: .leading)
+            }
+        }
+        .padding(.vertical, Space.xs)
+        .background {
+            GlowBackground(.streak)
+                .padding(.horizontal, -Space.gutter)
+                .padding(.vertical, -Space.xl)
+        }
+        .accessibilityIdentifier("overview.streakPage.counts")
+    }
+
+    private func current(_ streak: OverviewStreak) -> some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                Image(systemName: "flame.fill")
+                    .font(.largeTitle)
+                    .foregroundStyle(Palette.glowWarm)
+                    .accessibilityHidden(true)
+                Numeral(value: "\(streak.current)", unit: streak.current == 1 ? "day" : "days", style: .numeralHero)
+                    .foregroundStyle(Palette.onCanvas)
+            }
+            Text("Current streak").textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Current streak")
+        .accessibilityValue(Self.days(streak.current))
+    }
+
+    private func best(_ streak: OverviewStreak, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: Space.xxs) {
+            Numeral(value: "\(streak.longest)", unit: streak.longest == 1 ? "day" : "days", style: .numeralMedium)
+                .foregroundStyle(Palette.onCanvas)
+            Label("Best", systemImage: "trophy.fill").textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Longest streak")
+        .accessibilityValue(Self.days(streak.longest))
+    }
+
+    // MARK: Today
+
+    private func todayBlock(_ streak: OverviewStreak) -> some View {
+        let fraction = goal > 0 ? min((streak.todaySteps ?? 0) / goal, 1) : 0
+        return VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text("Today").textStyle(.headline).foregroundStyle(Palette.onCanvas)
+                Spacer(minLength: Space.xs)
+                Text("\(streak.todaySteps.map { Format.number($0) } ?? Format.missing) of \(Format.number(goal)) steps")
+                    .textStyle(.subheadline).monospacedDigit()
+                    .foregroundStyle(Palette.onCanvasSecondary)
+            }
+            .accessibilityElement(children: .combine)
+            OverviewTickTrack(fraction: fraction, solidDone: true, label: "Today's step goal")
+            Text(nudge(streak)).textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityIdentifier("overview.streakPage.today")
+    }
+
+    private func nudge(_ streak: OverviewStreak) -> String {
+        if streak.stepsLeftToday <= 0 { return "Goal reached today. Your streak is safe until tomorrow." }
+        let left = Format.number(streak.stepsLeftToday)
+        return streak.current > 0
+            ? "\(left) more steps keep your \(streak.current)-day streak going."
+            : "\(left) more steps start a new streak."
+    }
+
+    // MARK: Milestone
+
+    /// Streak lengths worth a small celebration.
+    private static let milestones = [3, 7, 10, 14, 21, 30, 50, 75, 100, 150, 200, 365]
+
+    static func nextMilestone(after current: Int) -> Int? {
+        milestones.first { $0 > current }
+    }
+
+    private func milestone(_ next: Int, current: Int) -> some View {
+        let previous = Self.milestones.last { $0 <= current } ?? 0
+        let fraction = Double(current - previous) / Double(max(next - previous, 1))
+        let left = next - current
+        return HStack(spacing: Space.s) {
+            Image(systemName: "trophy.fill")
+                .font(.headline)
+                .foregroundStyle(Palette.onVolt)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Palette.volt))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(left == 1 ? "1 more day to a \(next)-day streak" : "\(left) more days to a \(next)-day streak")
+                    .textStyle(.headline).foregroundStyle(Palette.onCanvas)
+                    .fixedSize(horizontal: false, vertical: true)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Palette.canvasTrack)
+                        Capsule().fill(Palette.volt).frame(width: max(geo.size.height, geo.size.width * fraction))
+                    }
+                }
+                .frame(height: 8)
+            }
+        }
+        .padding(Space.m)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.canvasWell))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("overview.streakPage.milestone")
+    }
+
     // MARK: Calendar
+
+    private func calendarCard(_ byDay: [Date: Double]) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            monthBar(byDay)
+            grid(byDay)
+        }
+        .padding(Space.m)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.canvasWell))
+    }
+
+    private func monthBar(_ byDay: [Date: Double]) -> some View {
+        HStack(alignment: .center, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(month.start.formatted(.dateTime.month(.wide).year()))
+                    .textStyle(.sectionTitle)
+                    .foregroundStyle(Palette.onCanvas)
+                    .contentTransition(.numericText())
+                    .accessibilityAddTraits(.isHeader)
+                // The tapped day's steps take this line, so tapping never changes the page's height.
+                Text(monthLine(byDay)).textStyle(.footnote).foregroundStyle(Palette.onCanvasSecondary)
+                    .lineLimit(1).minimumScaleFactor(0.85)
+                    .contentTransition(.opacity)
+                    .accessibilityIdentifier("overview.streakPage.day")
+            }
+            Spacer(minLength: Space.xs)
+            MonthArrow(systemImage: "chevron.left", label: "Previous month", enabled: canGoBack) {
+                monthOffset -= 1
+                selectedDay = nil
+            }
+            .accessibilityIdentifier("overview.streakPage.previous")
+            MonthArrow(systemImage: "chevron.right", label: "Next month", enabled: canGoForward) {
+                monthOffset += 1
+                selectedDay = nil
+            }
+            .accessibilityIdentifier("overview.streakPage.next")
+        }
+    }
+
+    /// "18 of 30 days at your goal", counting only days with steps, or the tapped day's steps.
+    private func monthLine(_ byDay: [Date: Double]) -> String {
+        if let day = selectedDay {
+            let steps = byDay[day]
+            let date = day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            guard let steps else { return "\(date) · no steps recorded" }
+            return "\(date) · \(Format.number(steps)) steps · \(detailLine(steps))"
+        }
+        let days = byDay.filter { $0.key >= month.start && $0.key < month.end && $0.key <= today }
+        let met = days.values.filter { goal > 0 && $0 >= goal }.count
+        return "\(met) of \(days.count) \(days.count == 1 ? "day" : "days") at your goal"
+    }
 
     private var cells: [Date?] {
         let start = month.start
@@ -101,17 +282,21 @@ struct OverviewStreakPage: View {
     }
 
     private var weekdays: [String] {
-        let symbols = calendar.shortStandaloneWeekdaySymbols
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
         return (0..<7).map { symbols[($0 + calendar.firstWeekday - 1) % 7] }
+    }
+
+    private func met(_ day: Date?, _ byDay: [Date: Double]) -> Bool {
+        guard let day, day <= today, goal > 0 else { return false }
+        return (byDay[day] ?? 0) >= goal
     }
 
     private func grid(_ byDay: [Date: Double]) -> some View {
         let cells = self.cells
-        return Grid(horizontalSpacing: 0, verticalSpacing: Space.s) {
+        return Grid(horizontalSpacing: 0, verticalSpacing: 0) {
             GridRow {
                 ForEach(Array(weekdays.enumerated()), id: \.offset) { _, day in
                     Text(day).textStyle(.caption).foregroundStyle(Palette.onCanvasSecondary)
-                        .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -121,7 +306,9 @@ struct OverviewStreakPage: View {
                     ForEach(0..<7, id: \.self) { col in
                         let i = row * 7 + col
                         if i < cells.count, let day = cells[i] {
-                            dot(day, steps: byDay[day])
+                            dayCell(day, steps: byDay[day], byDay: byDay,
+                                    joinsBefore: col > 0 && met(cells[i - 1], byDay),
+                                    joinsAfter: col < 6 && i + 1 < cells.count && met(cells[i + 1], byDay))
                         } else {
                             Color.clear.frame(maxWidth: .infinity, minHeight: 44).accessibilityHidden(true)
                         }
@@ -132,27 +319,55 @@ struct OverviewStreakPage: View {
         .id(month.start)
         .transition(.opacity)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(summary(byDay))
         .accessibilityIdentifier("overview.streakPage.calendar")
     }
 
-    private func dot(_ day: Date, steps: Double?) -> some View {
+    private func dayCell(_ day: Date, steps: Double?, byDay: [Date: Double], joinsBefore: Bool, joinsAfter: Bool) -> some View {
         let isToday = day == today
         let future = day > today
-        let met = goal > 0 && (steps ?? 0) >= goal
+        let isMet = met(day, byDay)
         let progress = goal > 0 ? min((steps ?? 0) / goal, 1) : 0
-        let size: CGFloat = future ? 3 : (met ? 30 : (steps == nil ? 4 : 5 + 11 * CGFloat(progress)))
-        let fill: Color = met ? Palette.glowWarm : (steps == nil || future ? Palette.canvasTrack : Palette.onCanvasSecondary)
-        return ZStack {
-            if isToday {
-                Circle().strokeBorder(Palette.onCanvas, lineWidth: 2).frame(width: 38, height: 38)
+        let selected = selectedDay == day
+        let size: CGFloat = 34
+        return Button {
+            Haptics.selection()
+            selectedDay = selected ? nil : day
+        } label: {
+            ZStack {
+                if isMet {
+                    // Goal days next to each other join into one band: the run is the streak.
+                    HStack(spacing: 0) {
+                        Rectangle().fill(joinsBefore ? Palette.volt : .clear)
+                        Rectangle().fill(joinsAfter ? Palette.volt : .clear)
+                    }
+                    .frame(height: size)
+                    Circle().fill(Palette.volt).frame(width: size, height: size)
+                } else if !future, steps != nil {
+                    Circle().stroke(Palette.canvasTrack, lineWidth: 3).frame(width: size - 3, height: size - 3)
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(Palette.volt, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: size - 3, height: size - 3)
+                }
+                Text(day.formatted(.dateTime.day()))
+                    .textStyle(.subheadline).monospacedDigit()
+                    .foregroundStyle(isMet ? Palette.onVolt
+                                     : future ? Palette.onCanvasSecondary.opacity(0.5)
+                                     : steps == nil ? Palette.onCanvasSecondary : Palette.onCanvas)
+                if isToday || selected {
+                    Circle().strokeBorder(Palette.onCanvas.opacity(selected && !isToday ? 0.6 : 1), lineWidth: 2)
+                        .frame(width: size + 8, height: size + 8)
+                }
             }
-            Circle().fill(fill).frame(width: size, height: size)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .accessibilityElement()
+        .buttonStyle(.plain)
+        .disabled(future)
         .accessibilityLabel(day.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-        .accessibilityValue(dayValue(steps: steps, met: met, future: future, isToday: isToday))
+        .accessibilityValue(dayValue(steps: steps, met: isMet, future: future, isToday: isToday))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func dayValue(steps: Double?, met: Bool, future: Bool, isToday: Bool) -> String {
@@ -162,84 +377,24 @@ struct OverviewStreakPage: View {
         return prefix + "\(Format.number(steps)) steps" + (met ? ", goal met" : "")
     }
 
-    private func summary(_ byDay: [Date: Double]) -> String {
-        let days = byDay.filter { $0.key >= month.start && $0.key < month.end && $0.key <= today }
-        let met = days.values.filter { goal > 0 && $0 >= goal }.count
-        return "\(month.start.formatted(.dateTime.month(.wide).year())), \(met) of \(days.count) days with steps at your goal"
-    }
-
-    // MARK: Month bar
-
-    private var monthTitle: String {
-        let name = month.start.formatted(.dateTime.month(.abbreviated))
-        let year = month.start.formatted(.dateTime.year(.twoDigits))
-        return "\(name) \u{2019}\(year)"
-    }
-
-    private var monthBar: some View {
-        HStack(spacing: Space.s) {
-            Text(monthTitle)
-                .textStyle(.title)
-                .foregroundStyle(Palette.onCanvas)
-                .contentTransition(.numericText())
-                .accessibilityLabel(month.start.formatted(.dateTime.month(.wide).year()))
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: Space.xs)
-            MonthArrow(systemImage: "chevron.left", label: "Previous month", enabled: canGoBack) { monthOffset -= 1 }
-                .accessibilityIdentifier("overview.streakPage.previous")
-            MonthArrow(systemImage: "chevron.right", label: "Next month", enabled: canGoForward) { monthOffset += 1 }
-                .accessibilityIdentifier("overview.streakPage.next")
-        }
-    }
-
-    // MARK: Counts
-
-    private func counts(_ streak: OverviewStreak) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: Space.l) { countViews(streak) }
-            VStack(alignment: .leading, spacing: Space.l) { countViews(streak) }
-        }
-        .padding(Space.l)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            GlowBackground(.streak)
-                .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        )
-        .accessibilityIdentifier("overview.streakPage.counts")
-    }
-
+    /// The tapped day's steps under the calendar, or a hint.
     @ViewBuilder
-    private func countViews(_ streak: OverviewStreak) -> some View {
-        count(streak.current, "Current streak", symbol: "flame.fill")
-        count(streak.longest, "Longest streak", symbol: "trophy.fill")
+    private func detailLine(_ steps: Double) -> String {
+        if goal > 0, steps >= goal { return "goal met" }
+        return "\(Format.number(max(goal - steps, 0))) short"
     }
 
-    private func count(_ days: Int, _ label: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: Space.xxs) {
-            Numeral(value: "\(days)", unit: days == 1 ? "day" : "days", style: .numeralLarge)
-            Label(label, systemImage: symbol)
-                .textStyle(.subheadline)
-                .foregroundStyle(Palette.onCanvasSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue("\(days) \(days == 1 ? "day" : "days")")
-    }
+    private static func days(_ n: Int) -> String { n == 1 ? "1 day" : "\(n) days" }
+}
 
-    private func todayLine(_ streak: OverviewStreak) -> some View {
-        VStack(alignment: .leading, spacing: Space.xxs) {
-            if streak.stepsLeftToday > 0 {
-                Numeral(value: Format.number(streak.stepsLeftToday), unit: "steps", style: .numeralMedium)
-                Text(streak.current > 0 ? "to keep your streak today" : "to start a streak today")
-                    .textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
-            } else {
-                Text("Goal reached today").textStyle(.headline).foregroundStyle(Palette.onCanvas)
-                Text("Your streak is safe until tomorrow.").textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
-            }
+/// A soft blur under the status bar on iOS 26, so scrolled text never sits on the clock.
+private struct SoftTopEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            content
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("overview.streakPage.today")
     }
 }
 

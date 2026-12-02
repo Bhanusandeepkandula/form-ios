@@ -13,6 +13,18 @@ struct WalkTimeForecast: Sendable, Equatable {
 
     var hours: [Hour]
 
+    /// The weather right now, for the card's live scene.
+    struct Now: Sendable, Equatable, Codable {
+        /// WMO weather code (0 clear, 1 to 3 clouds, 45 and 48 fog, 51 to 67 and 80 to 82 rain,
+        /// 71 to 77, 85 and 86 snow, 95 to 99 thunderstorm).
+        var code: Int
+        var windKmh: Double
+        var isDay: Bool
+        var temperatureC: Double
+    }
+
+    var now: Now? = nil
+
     /// The forecast request. Coordinates are rounded to 2 decimals (about 1 km) before they leave the phone.
     static func url(latitude: Double, longitude: Double) -> URL? {
         var parts = URLComponents(string: "https://api.open-meteo.com/v1/forecast")
@@ -20,6 +32,7 @@ struct WalkTimeForecast: Sendable, Equatable {
             URLQueryItem(name: "latitude", value: String(format: "%.2f", latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.2f", longitude)),
             URLQueryItem(name: "hourly", value: "temperature_2m,precipitation_probability,uv_index,is_day"),
+            URLQueryItem(name: "current", value: "temperature_2m,weather_code,wind_speed_10m,is_day"),
             URLQueryItem(name: "forecast_days", value: "1"),
             URLQueryItem(name: "timezone", value: "auto"),
         ]
@@ -34,8 +47,15 @@ struct WalkTimeForecast: Sendable, Equatable {
             var uv_index: [Double?]
             var is_day: [Int?]
         }
+        struct Current: Decodable {
+            var temperature_2m: Double?
+            var weather_code: Int?
+            var wind_speed_10m: Double?
+            var is_day: Int?
+        }
         var utc_offset_seconds: Int
         var hourly: Hourly
+        var current: Current?
     }
 
     /// Parses the JSON. Hours with a missing value are left out rather than guessed.
@@ -55,7 +75,11 @@ struct WalkTimeForecast: Sendable, Equatable {
                   let day = h.is_day[safe: i] ?? nil else { continue }
             hours.append(Hour(start: start, temperatureC: t, rainChance: rain, uvIndex: uv, isDay: day == 1))
         }
-        return WalkTimeForecast(hours: hours)
+        var now: Now?
+        if let c = r.current, let code = c.weather_code, let wind = c.wind_speed_10m, let day = c.is_day, let t = c.temperature_2m {
+            now = Now(code: code, windKmh: wind, isDay: day == 1, temperatureC: t)
+        }
+        return WalkTimeForecast(hours: hours, now: now)
     }
 
     static let comfortable: ClosedRange<Double> = 10...24

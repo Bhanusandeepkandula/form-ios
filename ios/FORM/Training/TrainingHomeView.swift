@@ -62,8 +62,8 @@ struct TrainingHomeView: View {
                 VStack(alignment: .leading, spacing: Space.xl) {
                     if !cards.isEmpty {
                         VStack(alignment: .leading, spacing: Space.m) {
-                            ForEach(cards.prefix(3)) { insight in
-                                InsightPastel(insight: insight, actionTitle: actionTitle(insight.action)) {
+                            ForEach(Array(cards.prefix(3).enumerated()), id: \.element.id) { index, insight in
+                                InsightPastel(insight: insight, pastel: Pastel.distinct(index), actionTitle: actionTitle(insight.action)) {
                                     if let action = insight.action { perform(action, week: week) }
                                 }
                             }
@@ -416,6 +416,7 @@ struct LinkRow: View {
 /// A training insight as a pastel card: headline, the number behind it, and one optional action.
 private struct InsightPastel: View {
     let insight: TrainingInsight
+    let pastel: Pastel
     let actionTitle: String?
     let perform: @MainActor () -> Void
 
@@ -444,11 +445,4 @@ private struct InsightPastel: View {
         .accessibilityIdentifier("training.insight.\(insight.rule.rawValue)")
     }
 
-    private var pastel: Pastel {
-        switch insight.kind {
-        case .good: .pistachio
-        case .watch: .peach
-        case .info: .sky
-        }
-    }
 }

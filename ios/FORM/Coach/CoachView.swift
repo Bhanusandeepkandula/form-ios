@@ -34,6 +34,9 @@ struct CoachView: View {
     @State private var sheet: CoachSheet?
     @State private var route: CoachRoute?
     @State private var confirmDelete = false
+    /// The bottom row steps aside while the person scrolls the chat and comes back after.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var barHidden = false
 
     /// One presentation at a time.
     enum CoachSheet: String, Identifiable {
@@ -48,6 +51,9 @@ struct CoachView: View {
     enum Phase: Equatable { case keySetup, signedOut, needsConsent, offline, ready, direct }
 
     private var phase: Phase {
+        // Apple's model on this iPhone needs no key, no sharing and no connection: nothing leaves
+        // the phone. FORM's own server coach still wins when it's set up and signed in.
+        if ai.hasOnDeviceModel && !(ai.route == .backend && ai.auth.isSignedIn) { return .direct }
         switch ai.route {
         case .needsKey:
             return .keySetup
@@ -66,8 +72,7 @@ struct CoachView: View {
     private var isChat: Bool { phase == .ready || phase == .direct }
 
     private var conversation: any CoachConversation {
-        if ai.route == .direct { return ai.directCoach }
-        return ai.coach
+        phase == .direct ? ai.directCoach : ai.coach
     }
 
     private var todaysMeals: [MealEntry] {
@@ -81,11 +86,24 @@ struct CoachView: View {
 
     var body: some View {
         NavigationStack {
-            content
+            // White chat from the very top, the close, title and menu row on the canvas at the
+            // bottom, in thumb reach.
+            VStack(spacing: 0) {
+                content
+                    .environment(\.coachClose, onClose)
+                    .environment(\.coachScrolling) { scrolling in scrollingChanged(scrolling) }
+                if !barHidden {
+                    bottomBar.transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .background {
+                // White behind the status bar, the canvas behind the bottom row.
+                VStack(spacing: 0) { Palette.surface; Palette.canvas }.ignoresSafeArea()
+            }
                 .navigationTitle("Coach")
                 .navigationBarTitleDisplayMode(.inline)
                 .canvasNavigationBar()
-                .toolbar { toolbar }
+                .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(item: $route) { route in
                     switch route {
                     case .memory: MemoryView()
@@ -127,78 +145,87 @@ struct CoachView: View {
         case .ready:
             CoachChatView(host: host, snapshot: snapshot, mode: .backend)
         case .direct:
-            CoachChatView(host: host, snapshot: snapshot, mode: .direct(directContext))
+            CoachChatView(host: host, snapshot: snapshot, mode: .direct(directContext, onDevice: onDeviceContext))
         }
     }
 
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        if let onClose {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    Haptics.tap()
-                    onClose()
-                } label: {
-                    Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundStyle(Palette.onCanvas)
-                }
-                .accessibilityLabel("Close coach")
-                .accessibilityIdentifier("coach.close")
+    /// The row under the chat: close, the title, and one menu with New chat, Chats, the coach
+    /// mode and the settings.
+    private var bottomBar: some View {
+        HStack {
+            if let onClose {
+                GlassIconButton(systemImage: "xmark", accessibilityLabel: "Close coach") { onClose() }
+                    .accessibilityIdentifier("coach.close")
+            } else {
+                Color.clear.frame(width: Size.glassControl, height: Size.glassControl)
             }
-        }
-        // Minimal: close on the left, the title alone, one menu on the right that holds New
-        // chat, Chats, the coach mode and the settings.
-        ToolbarItem(placement: .principal) {
+            Spacer(minLength: Space.s)
             Text("Coach")
                 .textStyle(.headline)
                 .foregroundStyle(Palette.onCanvas)
                 .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: Space.s)
+            menu
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            Menu {
-                if isChat {
-                    Button("New chat", systemImage: "square.and.pencil") {
-                        Haptics.press()
-                        conversation.startNewConversation()
-                    }
-                    .disabled(conversation.messages.isEmpty)
-                    .accessibilityIdentifier("coach.newChat")
-                    Button("Chats", systemImage: "bubble.left.and.bubble.right") { Haptics.tap(); sheet = .chats }
-                        .accessibilityIdentifier("coach.chats")
-                    Divider()
-                    Section(phase == .direct ? "Using your OpenAI key. Advice only." : "FORM coach. Nothing changes until you accept.") {}
+        .padding(.horizontal, Space.gutter)
+        .padding(.top, Space.xs)
+        .tone(.canvas)
+    }
+
+    /// Hides the row on a scroll back through older messages; brings it back on a scroll toward
+    /// the newest (`CoachChatView` decides).
+    private func scrollingChanged(_ scrolling: Bool) {
+        guard scrolling != barHidden else { return }
+        withAnimation(Motion.resolve(.smooth(duration: 0.3), reduceMotion: reduceMotion)) { barHidden = scrolling }
+    }
+
+    private var menu: some View {
+        Menu {
+            if isChat {
+                Button("New chat", systemImage: "square.and.pencil") {
+                    Haptics.press()
+                    conversation.startNewConversation()
                 }
-                if ai.route == .backend && ai.auth.isSignedIn {
-                    Button("Memory", systemImage: "brain") { Haptics.tap(); route = .memory }
-                        .accessibilityIdentifier("coach.memory")
-                }
-                if ai.route == .backend {
-                    Button("History", systemImage: "clock.arrow.circlepath") { Haptics.tap(); route = .history }
-                        .accessibilityIdentifier("coach.history")
-                }
-                Button("Privacy", systemImage: "hand.raised") { Haptics.tap(); sheet = .privacy }
-                    .accessibilityIdentifier("coach.privacy")
-                Button("OpenAI key", systemImage: "key") { Haptics.tap(); sheet = .keySettings }
-                    .accessibilityIdentifier("coach.keySettings")
-                #if DEBUG
-                Button("API diagnostics", systemImage: "stethoscope") { Haptics.tap(); sheet = .diagnostics }
-                #endif
-                if isChat {
-                    Divider()
-                    Button("Delete this chat", systemImage: "trash", role: .destructive) { Haptics.tap(); confirmDelete = true }
-                        .disabled(conversation.isStreaming || conversation.chats.currentID == nil)
-                        .accessibilityIdentifier("coach.clear")
-                }
-            } label: {
-                // Glass toolbar buttons carry unenclosed symbols (DESIGN.md §4). The title stays
-                // for VoiceOver and Voice Control.
-                Label("Coach options", systemImage: menuSymbol)
-                    .labelStyle(.iconOnly)
-                    .foregroundStyle(Palette.onCanvas)
+                .disabled(conversation.messages.isEmpty)
+                .accessibilityIdentifier("coach.newChat")
+                Button("Chats", systemImage: "bubble.left.and.bubble.right") { Haptics.tap(); sheet = .chats }
+                    .accessibilityIdentifier("coach.chats")
+                Divider()
+                Section(phase != .direct ? "FORM coach. Nothing changes until you accept."
+                        : "OpenAI with your key, this iPhone's own model when it can't be used. Advice only.") {}
             }
-            .tint(Palette.onCanvas)
-            .accessibilityLabel("Coach options")
-            .accessibilityIdentifier("coach.menu")
+            if ai.route == .backend && ai.auth.isSignedIn {
+                Button("Memory", systemImage: "brain") { Haptics.tap(); route = .memory }
+                    .accessibilityIdentifier("coach.memory")
+            }
+            if ai.route == .backend {
+                Button("History", systemImage: "clock.arrow.circlepath") { Haptics.tap(); route = .history }
+                    .accessibilityIdentifier("coach.history")
+            }
+            Button("Privacy", systemImage: "hand.raised") { Haptics.tap(); sheet = .privacy }
+                .accessibilityIdentifier("coach.privacy")
+            Button("OpenAI key", systemImage: "key") { Haptics.tap(); sheet = .keySettings }
+                .accessibilityIdentifier("coach.keySettings")
+            #if DEBUG
+            Button("API diagnostics", systemImage: "stethoscope") { Haptics.tap(); sheet = .diagnostics }
+            #endif
+            if isChat {
+                Divider()
+                Button("Delete this chat", systemImage: "trash", role: .destructive) { Haptics.tap(); confirmDelete = true }
+                    .disabled(conversation.isStreaming || conversation.chats.currentID == nil)
+                    .accessibilityIdentifier("coach.clear")
+            }
+        } label: {
+            Image(systemName: menuSymbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(SurfaceTone.canvas.onTintedAccent)
+                .frame(width: Size.glassControl - 2, height: Size.glassControl - 2)
+                .tintedGlass(Circle(), tint: SurfaceTone.canvas.tintedAccent)
+                .contentShape(Circle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Coach options")
+        .accessibilityIdentifier("coach.menu")
     }
 
     private var menuSymbol: String {
@@ -272,6 +299,12 @@ struct CoachView: View {
     private var directContext: CoachContext {
         CoachContext.make(model: model, consent: ai.consent.consent, meals: allMeals, weighIns: weightLogs, water: water,
                           workouts: workouts, sleep: sleep)
+    }
+
+    /// Every group, for Apple's model on this iPhone only.
+    private var onDeviceContext: CoachContext {
+        CoachContext.make(model: model, consent: ai.consent.consent, meals: allMeals, weighIns: weightLogs, water: water,
+                          workouts: workouts, sleep: sleep, onDevice: true)
     }
 
     /// Today's water, completed exercise and last night's sleep, for the server's daily summary.

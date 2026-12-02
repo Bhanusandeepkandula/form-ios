@@ -1,16 +1,16 @@
 import SwiftUI
 import CoreMotion
 
-/// Water reads as water on the blue canvas and on white: a light cyan that deepens toward the
-/// floor, under a brighter surface line. Fixed across themes (the series colours turn green or
-/// brown on some canvases).
+/// Water reads as real water on the blue canvas and on white: clear with a pale aqua tint that
+/// deepens a little toward the floor, letting the glass show through, under a bright surface
+/// line. Fixed across themes (the series colours turn green or brown on some canvases).
 enum WaterTint {
     /// The top of the water.
-    static var fill: Color { Color(hex: 0x7DE3FF) }
+    static var fill: Color { Color(hex: 0xBFE9F7) }
     /// The bottom of the water.
-    static var deep: Color { Color(hex: 0x38B6E8) }
+    static var deep: Color { Color(hex: 0x6CBBDD) }
     /// The surface line.
-    static var surface: Color { Color(hex: 0xE6FBFF) }
+    static var surface: Color { Color(hex: 0xFFFFFF) }
 }
 
 /// The hero bottle: a photoreal glass render (design/bottles/README.md) over water that springs
@@ -76,13 +76,13 @@ private struct WaterBody: View {
             let wave: CGFloat = moving && awake ? 0.008 : 0
             ZStack {
                 WaterSurface(level: level, tilt: angle, phase: -back + 1.7, waveHeight: wave, span: span)
-                    .fill(WaterTint.fill.opacity(0.35))
+                    .fill(WaterTint.fill.opacity(0.3))
                 WaterSurface(level: level, tilt: angle, phase: front, waveHeight: wave, span: span)
-                    .fill(LinearGradient(colors: [WaterTint.fill.opacity(0.62), WaterTint.deep.opacity(0.85)],
+                    .fill(LinearGradient(colors: [WaterTint.fill.opacity(0.5), WaterTint.deep.opacity(0.68)],
                                          startPoint: UnitPoint(x: 0.5, y: span.top),
                                          endPoint: UnitPoint(x: 0.5, y: span.bottom)))
                 WaterSurface(level: level, tilt: angle, phase: front, waveHeight: wave, span: span, surfaceOnly: true)
-                    .stroke(WaterTint.surface.opacity(0.35), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .stroke(WaterTint.surface.opacity(0.5), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 WaterSurface(level: level, tilt: angle, phase: front, waveHeight: wave, span: span, surfaceOnly: true)
                     .stroke(WaterTint.surface, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
             }

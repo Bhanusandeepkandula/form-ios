@@ -125,12 +125,15 @@ public enum RecipeDrafting {
     public static let examples = ["High-protein South Indian breakfast", "Use paneer and spinach", "Under 400 kcal dinner"]
 
     /// prompts/recipe_create.md, front matter removed.
-    public static let systemVersion = "recipe-create-2026-11-29.1"
+    public static let systemVersion = "recipe-create-2026-12-01.1"
     public static let system = """
     You write complete, realistic home recipes for FORM, a fitness and nutrition app. The person previews them and chooses which to save to their recipe book.
 
     Rules:
+    - The request comes first. If it names a food, every recipe is built on that food, for example chicken in every recipe when they ask for chicken. If it names a dish, a meal or a cuisine, every recipe fits it.
     - Write the number of recipes asked for, each a different dish. Real dishes people cook at home, Indian regional and global, with ingredients from an ordinary shop.
+    - Their preferences, such as meats they enjoy and favourite cuisines, only fill what the request leaves open. Never replace the food they asked for with another one.
+    - cuisine names what the dish is. Never stretch a dish to fit a favourite cuisine.
     - Every recipe is complete: ingredients with amounts for all servings (g and ml where it makes sense, null amount for to taste), steps in cooking order, and the total minutes with prep included.
     - Nutrition is per serving and an estimate from typical ingredient values. kcal must agree with protein, carbs and fat at 4, 4 and 9 kcal per gram. Round to whole numbers.
     - Respect the diet and allergies given. Never use an ingredient the person is allergic to or one outside their diet, and watch hidden sources such as ghee, paneer or curd for a milk allergy, or atta and rava for wheat.
@@ -233,6 +236,7 @@ public enum RecipeDrafting {
             "input": [["role": "user", "content": message]],
             "text": ["format": textFormat()],
             "store": false, "max_output_tokens": min(900 * n + 400, 5000),
+            "reasoning": ["effort": OpenAIModelChoice.reasoningEffort],
         ]
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
     }

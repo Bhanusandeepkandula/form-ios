@@ -59,6 +59,8 @@ targets:
           - SpaceGrotesk-Bold.ttf
         UILaunchScreen:
           UIColorName: LaunchBackground
+        # ProMotion: lets SwiftUI animations run above 60 Hz (up to 120 Hz) on iPhone.
+        CADisableMinimumFrameDurationOnPhone: true
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

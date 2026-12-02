@@ -2,7 +2,7 @@ import SwiftUI
 import FormCore
 
 /// The Steps page: capsule bars for the period, goal (tap to change) and percent chips, today's
-/// steps with a Start walk action, then ONE content block: distance, active energy and floors, or
+/// steps with a Start walk action, then ONE content block: calories, distance and active time, or
 /// while a walk runs a live card with its timer, steps, distance and goal ring (a summary once it
 /// ends). The insight cards, and the day's stats while a walk card shows, sit below the fold.
 struct StepsTrackerPage: View {
@@ -116,12 +116,12 @@ struct StepsTrackerPage: View {
     private func stats(now: Date) -> [TrackerStatItem] {
         let metres = history.flatMap { StepsHistory.value($0.distanceMeters, on: now, calendar: calendar) }
         let kcal = history.flatMap { StepsHistory.value($0.activeKcal, on: now, calendar: calendar) }
-        let floors = history.flatMap { StepsHistory.value($0.flights, on: now, calendar: calendar) }
+        let minutes = history.flatMap { StepsHistory.value($0.exerciseMinutes, on: now, calendar: calendar) }
         let shown = metres.map(distance)
         return [
+            TrackerStatItem(value: kcal.map { Format.number($0) } ?? "–", unit: "kcal", label: "Calories"),
             TrackerStatItem(value: shown?.value ?? "–", unit: distance(0).unit, label: "Distance"),
-            TrackerStatItem(value: kcal.map { Format.number($0) } ?? "–", unit: "kcal", label: "Active energy"),
-            TrackerStatItem(value: floors.map { Format.number($0) } ?? "–", label: "Floors"),
+            TrackerStatItem(value: minutes.map { Format.number($0) } ?? "–", unit: "min", label: "Active time"),
         ]
     }
 
@@ -177,7 +177,7 @@ struct StepsTrackerPage: View {
             }
         } else {
             ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
-                PastelCard(line.kind.pastel(index)) {
+                PastelCard(Pastel.distinct(index, skipping: [.mint, .pistachio])) {
                     Label {
                         Text(line.text).textStyle(.headline)
                     } icon: {
@@ -326,13 +326,3 @@ private extension TrackerPeriod {
     }
 }
 
-extension StepsHistory.Insight.Kind {
-    /// Good news is green-ish, a nudge is peach, the rest rotate so neighbours differ.
-    func pastel(_ index: Int) -> Pastel {
-        switch self {
-        case .good: .pistachio
-        case .watch: .peach
-        case .info: [Pastel.lemon, .sky, .lilac][index % 3]
-        }
-    }
-}

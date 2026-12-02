@@ -6,9 +6,6 @@ import UIKit
 struct FORMApp: App {
     @State private var model: AppModel
     @State private var ai = AIServices()
-    /// App-level state lives for the process, so the splash shows on cold launch only.
-    @State private var showSplash = !LaunchOptions.current.skipsSplash
-    @Environment(\.scenePhase) private var scenePhase
     private let container: ModelContainer
 
     init() {
@@ -20,8 +17,10 @@ struct FORMApp: App {
         let model = AppModel(launch: launch)
         model.personalContainer = container
         _model = State(initialValue: model)
-        // Scrolling: the native elastic edges stay, with a quicker, tighter glide.
-        UIScrollView.appearance().decelerationRate = .fast
+        // Scrolling: the native elastic edges stay (pull to refresh needs them), with a glide that
+        // slows a little sooner than `.fast` (0.99), so a fling reaches the end slower and its
+        // spring back is smaller.
+        UIScrollView.appearance().decelerationRate = UIScrollView.DecelerationRate(rawValue: 0.985)
         NotificationDelegate.activate()
         WatchBridge.shared.activate()
         MealPrepLiveActivity.update = { state in
@@ -38,37 +37,63 @@ struct FORMApp: App {
     }
 
     var body: some Scene {
+        // The closure only builds `AppWindow` and reads no state that changes. SwiftUI can re-run
+        // it on its async render thread, where Swift 6's main-actor check stopped the app at
+        // launch when the splash finished and the content depended on it.
         WindowGroup {
-            RootView()
-                .formPlatform()
-                // Turning sample data on or off rebuilds every page on the matching store.
-                .id(model.isDemo)
-                .environment(model)
-                .environment(ai)
-                .modelContainer(model.sampleContainer ?? container)
-                .task { await ai.start() }
-                // Steps, sleep and workouts come from Apple Health: ask once the person is in the
-                // app (onboarding may have been skipped, and updates add new data types).
-                .task(id: model.hasCompletedOnboarding) {
-                    guard model.hasCompletedOnboarding, !model.isDemo, !model.launch.skipsSplash else { return }
-                    if await HealthKitService.shared.requestAuthorizationIfNeeded() { await model.refreshActivity() }
-                }
-                .overlay {
-                    if showSplash { SplashView { showSplash = false } }
-                }
-                .onChange(of: scenePhase) { _, phase in
-                    switch phase {
-                    case .active: SmartNudgeScheduler.replanSoon()
-                    case .background: SmartNudgeScheduler.scheduleRefresh()
-                    default: break
-                    }
-                }
+            #if DEBUG
+            // TEMPORARY: Live Activity gallery for screenshot checks. Not for commit.
+            if let kind = LiveActivityGallery.requested {
+                LiveActivityGalleryView(kind: kind)
+            } else {
+                AppWindow(model: model, ai: ai, container: container)
+            }
+            #else
+            AppWindow(model: model, ai: ai, container: container)
+            #endif
         }
         // A background refresh plans the smart nudges again with fresh steps and water.
         .backgroundTask(.appRefresh(SmartNudgeScheduler.refreshTaskID)) {
             SmartNudgeScheduler.scheduleRefresh()
             await SmartNudgeScheduler.replan()
         }
+    }
+}
+
+/// The window's content: the root, the stores, the Health prompt and the launch splash.
+private struct AppWindow: View {
+    let model: AppModel
+    let ai: AIServices
+    let container: ModelContainer
+    /// Lives as long as the window, so the splash shows on cold launch only.
+    @State private var showSplash = !LaunchOptions.current.skipsSplash
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        RootView()
+            .formPlatform()
+            // Turning sample data on or off rebuilds every page on the matching store.
+            .id(model.isDemo)
+            .environment(model)
+            .environment(ai)
+            .modelContainer(model.sampleContainer ?? container)
+            .task { await ai.start() }
+            // Steps, sleep and workouts come from Apple Health: ask once the person is in the
+            // app (onboarding may have been skipped, and updates add new data types).
+            .task(id: model.hasCompletedOnboarding) {
+                guard model.hasCompletedOnboarding, !model.isDemo, !model.launch.skipsSplash else { return }
+                if await HealthKitService.shared.requestAuthorizationIfNeeded() { await model.refreshActivity() }
+            }
+            .overlay {
+                if showSplash { SplashView { showSplash = false } }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .active: SmartNudgeScheduler.replanSoon()
+                case .background: SmartNudgeScheduler.scheduleRefresh()
+                default: break
+                }
+            }
     }
 }
 

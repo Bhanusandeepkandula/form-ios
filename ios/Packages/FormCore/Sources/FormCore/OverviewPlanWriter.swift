@@ -132,7 +132,7 @@ public enum OverviewPlanWriter {
 
     /// Non-streamed Responses API body (`store: false`).
     public static func body(model: String, targets: OverviewTargets, context: OverviewContext, calendar: Calendar,
-                            maxOutputTokens: Int = 900) throws -> Data {
+                            maxOutputTokens: Int = 1500) throws -> Data {
         let plan = try JSONSerialization.data(withJSONObject: payload(targets: targets, context: context, calendar: calendar),
                                               options: [.sortedKeys])
         let input = "<plan>\n" + String(decoding: plan, as: UTF8.self) + "\n</plan>"
@@ -141,6 +141,7 @@ public enum OverviewPlanWriter {
             "input": [["role": "user", "content": input]],
             "text": ["format": schema()],
             "store": false, "max_output_tokens": maxOutputTokens,
+            "reasoning": ["effort": OpenAIModelChoice.reasoningEffort],
         ]
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
     }

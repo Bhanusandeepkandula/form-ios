@@ -13,10 +13,12 @@ struct YouView: View {
     @State private var path: [YouRoute] = []
     @State private var steps: [DatedValue] = []
     @State private var showAddWeight = false
+    @State private var showStepGoal = false
+    @State private var showEditProfile = false
 
     enum YouRoute: Hashable {
         case weight, measurements, photos, journal, review, history
-        case health, reminders, recipePreferences, openAIKey, aiSharing, privacy, account, yourData
+        case health, reminders, recipePreferences, openAIKey, aiSharing, privacy, account, yourData, dataSources
     }
 
     @AppStorage(StepGoal.storageKey) private var stepGoal: Double = DailyInsights.defaultStepGoal
@@ -27,16 +29,18 @@ struct YouView: View {
         NavigationStack(path: $path) {
             // One stack so every section sits the same `Space.xl` apart.
             ScreenScroll(funFact: .you) {
-                VStack(alignment: .leading, spacing: Space.xl) {
+                VStack(alignment: .leading, spacing: Space.l) {
                     DemoBanner()
-                    YouHeader(steps: steps)
-                    VStack(alignment: .leading, spacing: Space.m) {
-                        StreakCalendar(steps: steps, goal: stepGoal)
-                        streakCard
-                    }
+                    YouHeader(steps: steps) { showEditProfile = true }
+                    streakCard
                     goals
                     journey
                     settings
+                    Text("FORM \(AccountView.version)")
+                        .textStyle(.footnote)
+                        .foregroundStyle(Palette.onCanvasSecondary)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("profile.version")
                 }
             } content: {
                 EmptyView()
@@ -61,6 +65,13 @@ struct YouView: View {
                 break
             }
         }
+        .fullScreenCover(isPresented: $showStepGoal) { StepGoalSetter().swipeDownToDismiss() }
+        .sheet(isPresented: $showEditProfile) {
+            if let profile = model.profile {
+                NavigationStack { EditProfileSheet(profile: profile) }
+                    .formSheetStyle()
+            }
+        }
         .sheet(isPresented: $showAddWeight) {
             AddWeightSheet(lastKg: latestKg, isDemo: model.isDemo, metric: model.profile?.prefersMetric ?? true)
                 .formSheetStyle(detents: [.medium, .large])
@@ -76,18 +87,25 @@ struct YouView: View {
             Text("Goals").textStyle(.sectionTitle).foregroundStyle(Palette.onCanvas)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: Space.m) {
-                GoalTile(value: Format.number(stepGoal), label: "Daily steps") { path.append(.history) }
+                GoalTile(symbol: "shoeprints.fill", pastel: .mint, value: Format.number(stepGoal),
+                         label: "Daily steps") { showStepGoal = true }
                     .accessibilityIdentifier("you.goal.steps")
-                GoalTile(value: milestone.map { AccountFormat.weight($0.targetKg, metric: metric) } ?? "–",
+                GoalTile(symbol: "flag.checkered", pastel: .peach,
+                         value: milestone.map { AccountFormat.weight($0.targetKg, metric: metric) } ?? "–",
                          label: "First milestone") { path.append(.weight) }
                     .accessibilityIdentifier("you.goal.milestone")
             }
         }
     }
 
+    private var streak: (current: Int, longest: Int) {
+        let s = HistoryStats.dayStreak(steps, now: .now, calendar: .current) { $0 >= stepGoal }
+        return (s.current, s.longest)
+    }
+
     /// One witty, honest line about the streak.
     private var streakCard: some View {
-        let streak = HistoryStats.dayStreak(steps, now: .now, calendar: .current) { $0 >= stepGoal }
+        let streak = self.streak
         let headline: String
         let detail: String
         if steps.isEmpty {
@@ -111,20 +129,25 @@ struct YouView: View {
     // MARK: Journey
 
     private var journey: some View {
-        GroupedPanel("Journey") {
-            YouLinkRow(symbol: "chart.line.downtrend.xyaxis", title: "Weight trend",
-                       value: latestKg.map { AccountFormat.weight($0, metric: model.profile?.prefersMetric ?? true) }) { path.append(.weight) }
-                .accessibilityIdentifier("you.journey.weight")
-            YouLinkRow(symbol: "ruler", title: "Body measurements") { path.append(.measurements) }
-                .accessibilityIdentifier("journey.body.measurements")
-            YouLinkRow(symbol: "photo.on.rectangle", title: "Progress photos") { path.append(.photos) }
-                .accessibilityIdentifier("journey.body.photos")
-            YouLinkRow(symbol: "heart.text.square", title: "Health journal") { path.append(.journal) }
-                .accessibilityIdentifier("journey.body.journal")
-            YouLinkRow(symbol: "calendar.badge.checkmark", title: "Weekly review") { path.append(.review) }
-                .accessibilityIdentifier("journey.body.review")
-            YouLinkRow(symbol: "calendar", title: "History") { path.append(.history) }
-                .accessibilityIdentifier("journey.history")
+        let metric = model.profile?.prefersMetric ?? true
+        return VStack(alignment: .leading, spacing: Space.s) {
+            Text("Journey").textStyle(.sectionTitle).foregroundStyle(Palette.onCanvas)
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.s), GridItem(.flexible(), spacing: Space.s)], spacing: Space.s) {
+                JourneyTile(symbol: "chart.line.downtrend.xyaxis", pastel: .sky, title: "Weight trend",
+                            value: latestKg.map { AccountFormat.weight($0, metric: metric) }) { path.append(.weight) }
+                    .accessibilityIdentifier("you.journey.weight")
+                JourneyTile(symbol: "ruler.fill", pastel: .lilac, title: "Measurements") { path.append(.measurements) }
+                    .accessibilityIdentifier("journey.body.measurements")
+                JourneyTile(symbol: "photo.on.rectangle.angled", pastel: .blush, title: "Progress photos") { path.append(.photos) }
+                    .accessibilityIdentifier("journey.body.photos")
+                JourneyTile(symbol: "heart.text.square.fill", pastel: .pistachio, title: "Health journal") { path.append(.journal) }
+                    .accessibilityIdentifier("journey.body.journal")
+                JourneyTile(symbol: "calendar.badge.checkmark", pastel: .lemon, title: "Weekly review") { path.append(.review) }
+                    .accessibilityIdentifier("journey.body.review")
+                JourneyTile(symbol: "clock.arrow.circlepath", pastel: .peach, title: "History") { path.append(.history) }
+                    .accessibilityIdentifier("journey.history")
+            }
         }
     }
 
@@ -146,11 +169,11 @@ struct YouView: View {
             }
 
             GroupedPanel("Settings") {
-                YouLinkRow(symbol: "heart", title: "Apple Health") { path.append(.health) }
+                YouLinkRow(symbol: "heart.fill", title: "Apple Health", tint: Color(.systemRed)) { path.append(.health) }
                     .accessibilityIdentifier("profile.health")
-                YouLinkRow(symbol: "bell", title: "Reminders") { path.append(.reminders) }
+                YouLinkRow(symbol: "bell.fill", title: "Reminders", tint: Color(.systemOrange)) { path.append(.reminders) }
                     .accessibilityIdentifier("profile.reminders")
-                YouLinkRow(symbol: "fork.knife", title: "Recipe preferences") { path.append(.recipePreferences) }
+                YouLinkRow(symbol: "fork.knife", title: "Recipe preferences", tint: Color(.systemGreen)) { path.append(.recipePreferences) }
                     .accessibilityIdentifier("you.recipePreferences")
                 UnitsRow()
                 AppLandingRow()
@@ -160,28 +183,26 @@ struct YouView: View {
             }
 
             GroupedPanel("Your data") {
-                YouLinkRow(symbol: "arrow.up.arrow.down", title: "Export and import") { path.append(.yourData) }
+                YouLinkRow(symbol: "arrow.up.arrow.down", title: "Export and import", tint: Color(.systemBlue)) { path.append(.yourData) }
                     .accessibilityIdentifier("you.yourData")
             }
 
             GroupedPanel("Coach") {
-                YouLinkRow(symbol: "key", title: "OpenAI key", value: ai.openAI.maskedKey ?? "Add") { path.append(.openAIKey) }
+                YouLinkRow(symbol: "key.fill", title: "OpenAI key", tint: Color(.darkGray), value: ai.openAI.maskedKey ?? "Add") { path.append(.openAIKey) }
                     .accessibilityIdentifier("profile.openAIKey")
-                YouLinkRow(symbol: "sparkles", title: "AI sharing", value: ai.consent.allowsAI ? "On" : "Off") { path.append(.aiSharing) }
+                YouLinkRow(symbol: "sparkles", title: "AI sharing", tint: Color(.systemPurple), value: ai.consent.allowsAI ? "On" : "Off") { path.append(.aiSharing) }
                     .accessibilityIdentifier("you.aiSharing")
             }
 
             GroupedPanel("Privacy and account") {
-                YouLinkRow(symbol: "hand.raised", title: "Privacy centre") { path.append(.privacy) }
+                YouLinkRow(symbol: "hand.raised.fill", title: "Privacy centre", tint: Color(.systemBlue)) { path.append(.privacy) }
                     .accessibilityIdentifier("profile.privacy")
-                YouLinkRow(symbol: "person.crop.circle", title: "Account") { path.append(.account) }
+                YouLinkRow(symbol: "person.crop.circle.fill", title: "Account", tint: Color(.systemGray)) { path.append(.account) }
                     .accessibilityIdentifier("you.account")
+                YouLinkRow(symbol: "books.vertical.fill", title: "Data sources", tint: Color(.systemGreen)) { path.append(.dataSources) }
+                    .accessibilityIdentifier("you.dataSources")
             }
 
-            GroupedPanel("About") {
-                YouLinkRow(symbol: "info.circle", title: "Version", value: AccountView.version, showsChevron: false, action: nil)
-                    .accessibilityIdentifier("profile.version")
-            }
         }
     }
 
@@ -202,6 +223,7 @@ struct YouView: View {
         case .privacy: PrivacyCenterView(host: .live(model: model, context: context))
         case .account: AccountView()
         case .yourData: YourDataView()
+        case .dataSources: DataSourcesView()
         }
     }
 
@@ -225,6 +247,7 @@ private struct YouHeader: View {
     @Environment(AppModel.self) private var model
     @Environment(\.surfaceTone) private var tone
     let steps: [DatedValue]
+    let onEdit: @MainActor () -> Void
     @State private var photo: UIImage?
     @State private var pickerItem: PhotosPickerItem?
     @State private var showLibrary = false
@@ -251,33 +274,43 @@ private struct YouHeader: View {
         return days.isEmpty ? nil : days.reduce(0) { $0 + $1.value }
     }
 
-    /// "Since Nov 29, 2026 · 3,463 steps"
+    /// "Since Oct 2026 · 371k steps"
     private var factLine: String {
-        let date = "Since " + since.formatted(.dateTime.month(.abbreviated).day().year())
+        let date = "Since " + since.formatted(.dateTime.month(.abbreviated).year())
         guard let totalSteps else { return date }
-        return date + " · " + Format.number(totalSteps) + " steps"
+        return date + " · " + Format.compact(totalSteps) + " steps"
     }
 
     var body: some View {
-        // Compact: photo beside the name, one quiet line of facts under it.
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .center, spacing: Space.m) {
-                avatarMenu
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text(name)
-                        .textStyle(.title)
-                        .foregroundStyle(tone.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(factLine)
-                        .textStyle(.subheadline)
-                        .foregroundStyle(tone.ink2)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 0)
+        // Minimal: the photo, the name over one quiet line, a small Edit.
+        HStack(alignment: .center, spacing: Space.s) {
+            avatarMenu
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                    .textStyle(.sectionTitle)
+                    .foregroundStyle(tone.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                Text(factLine)
+                    .textStyle(.footnote)
+                    .foregroundStyle(tone.ink2)
+                    .lineLimit(1)
             }
-            DashedHairline()
+            Spacer(minLength: Space.xs)
+            Button {
+                Haptics.tap()
+                onEdit()
+            } label: {
+                Text("Edit")
+                    .textStyle(.subheadline)
+                    .padding(.horizontal, Space.m)
+                    .frame(minHeight: 34)
+                    .controlGlass(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Edit profile")
+            .accessibilityIdentifier("you.editProfile")
         }
         .accessibilityIdentifier("you.header")
         .task { photo = await ProfilePhoto.load() }
@@ -356,20 +389,20 @@ private struct YouHeader: View {
                     .scaledToFill()
                     .transition(.opacity)
             } else if let initials {
-                Text(initials).textStyle(.title).foregroundStyle(tone.ink)
+                Text(initials).textStyle(.headline).foregroundStyle(tone.ink)
                     .transition(.opacity)
             } else {
-                Image(systemName: "person.fill").font(.title).foregroundStyle(tone.ink)
+                Image(systemName: "person.fill").font(.title3).foregroundStyle(tone.ink)
                     .transition(.opacity)
             }
         }
-        .frame(width: 72, height: 72)
+        .frame(width: 56, height: 56)
         .clipShape(Circle())
         .overlay(alignment: .bottomTrailing) {
             Image(systemName: "camera.fill")
-                .font(.caption2.weight(.bold))
+                .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(Palette.panelAccent)
-                .frame(width: 24, height: 24)
+                .frame(width: 20, height: 20)
                 .background(Circle().fill(Color.white))
                 .offset(x: 2, y: 2)
                 .accessibilityHidden(true)
@@ -390,9 +423,11 @@ private struct YouHeader: View {
     }
 }
 
-/// A goal on the canvas: big number, short label, opens its screen.
+/// A goal as a pastel card, like the Overview cards: its symbol in ink, the big number and a
+/// short label. Opens its screen.
 private struct GoalTile: View {
-    @Environment(\.surfaceTone) private var tone
+    let symbol: String
+    let pastel: Pastel
     let value: String
     let label: String
     let action: @MainActor () -> Void
@@ -402,22 +437,67 @@ private struct GoalTile: View {
             Haptics.tap()
             action()
         } label: {
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                HStack(alignment: .top) {
-                    Text(value).textStyle(.numeralMedium).foregroundStyle(tone.ink)
+            PastelCard(pastel) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    TileTop(symbol: symbol)
+                    Text(value).textStyle(.numeralMedium).foregroundStyle(.primary)
                         .lineLimit(1).minimumScaleFactor(0.6)
-                    Spacer(minLength: Space.xs)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(tone.ink2)
-                        .accessibilityHidden(true)
+                    Text(label).textStyle(.subheadline).foregroundStyle(.secondary)
                 }
-                Text(label).textStyle(.subheadline).foregroundStyle(tone.ink2)
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
             }
-            .padding(Space.m)
-            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(tone.unselected))
-            .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A place in your journey as a pastel card, like the Overview cards: its symbol in ink, the
+/// name and, when there is one, the latest value.
+private struct JourneyTile: View {
+    let symbol: String
+    let pastel: Pastel
+    let title: String
+    var value: String? = nil
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            PastelCard(pastel) {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    TileTop(symbol: symbol)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).textStyle(.headline).foregroundStyle(.primary)
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        if let value {
+                            Text(value).textStyle(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The top row of a pastel tile: its symbol in ink, and the chevron.
+private struct TileTop: View {
+    let symbol: String
+
+    var body: some View {
+        HStack(alignment: .top) {
+            Image(systemName: symbol)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.primary)
+                .accessibilityHidden(true)
+            Spacer(minLength: Space.xs)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
     }
 }

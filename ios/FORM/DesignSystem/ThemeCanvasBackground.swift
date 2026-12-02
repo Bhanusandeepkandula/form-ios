@@ -18,6 +18,7 @@ struct ThemeCanvasBackground: View {
                 colors.canvas
             } else {
                 LinearGradient(colors: [colors.canvas, colors.canvasEnd], startPoint: .top, endPoint: .bottom)
+                    .overlay { CanvasTexture() }
             }
         }
         .ignoresSafeArea()

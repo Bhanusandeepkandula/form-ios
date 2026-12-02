@@ -51,7 +51,7 @@ struct PrimaryButton: View {
             // Photos-style tinted glass: same fill and on-colour pair, drawn by `TintedGlass`.
             Button(action: tap) {
                 label(minHeight: Size.pill)
-                    .tintedGlass(Capsule(), tint: emphasis.fill(tone))
+                    .tintedGlass(Capsule(), tint: emphasis == .stop ? emphasis.fill(tone) : tone.tintedAccent)
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -77,7 +77,7 @@ struct PrimaryButton: View {
             if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
         }
         .textStyle(.headline)
-        .foregroundStyle(emphasis.text(tone, in: environment))
+        .foregroundStyle(ThemeStore.shared.tintedGlass && emphasis == .accent ? tone.onTintedAccent : emphasis.text(tone, in: environment))
         .frame(maxWidth: .infinity, minHeight: minHeight)
     }
 }
@@ -118,19 +118,37 @@ struct GlassIconButton: View {
     let action: @MainActor () -> Void
 
     var body: some View {
-        Button {
-            Haptics.tap()
-            action()
-        } label: {
-            Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(tone.ink)
-                .frame(width: 32, height: 32)
+        if ThemeStore.shared.tintedGlass {
+            // Tinted glass on: the surface accent glass with its on-accent symbol, never the
+            // plain glass that takes the colour of the canvas behind it.
+            Button {
+                Haptics.tap()
+                action()
+            } label: {
+                Image(systemName: systemImage)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(tone.onTintedAccent)
+                    .frame(width: Size.glassControl - 2, height: Size.glassControl - 2)
+                    .tintedGlass(Circle(), tint: tone.tintedAccent)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(accessibilityLabel)
+        } else {
+            Button {
+                Haptics.tap()
+                action()
+            } label: {
+                Image(systemName: systemImage)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(tone.ink)
+                    .frame(width: 32, height: 32)
+            }
+            .glassButtonStyle()
+            .buttonBorderShape(.circle)
+            .tint(tone.accent)
+            .accessibilityLabel(accessibilityLabel)
         }
-        .glassButtonStyle()
-        .buttonBorderShape(.circle)
-        .tint(tone.accent)
-        .accessibilityLabel(accessibilityLabel)
     }
 }
 

@@ -242,7 +242,7 @@ struct RecipePreferencesTests {
         let text = RecipeDrafting.userMessage(request: "dinner", count: 2, preferences: p, planProteinG: ValueRange(100, 120))
         for needle in ["Write 2 recipes.\nDiet: vegetarian\nAllergies: peanut, lactose\n",
                        "Must never contain, including hidden sources: peanut, lactose, chicken, mutton or lamb, beef, pork, fish, seafood, egg.",
-                       "Favourite cuisines, lean towards these: South Indian, Thai.", "Never write these cuisines: Korean.",
+                       "Favourite cuisines, lean towards these when the request leaves the cuisine open: South Indian, Thai.", "Never write these cuisines: Korean.",
                        "Spice level: mild.", "Time: 30 minutes or less", "Skill: beginner", "use only these: stovetop, pressure cooker.",
                        "Budget: low", "Servings: 2.", "Goal: high protein", "100–120 g protein a day",
                        "<untrusted_data source=\"recipe_avoid\">\nkiwi (script)\n</untrusted_data>",

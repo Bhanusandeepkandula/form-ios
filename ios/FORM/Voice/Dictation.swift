@@ -40,6 +40,9 @@ final class Dictation {
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
             request.addsPunctuation = true
+            request.taskHint = .dictation
+            // Food and fitness words it would otherwise mishear ("pesarattu", "chaas", "ragi").
+            request.contextualStrings = Self.vocabulary
             if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
 
             let engine = AVAudioEngine()
@@ -113,6 +116,24 @@ final class Dictation {
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0 == .authorized) }
         }
     }
+
+    /// Words people say when they log a meal or talk to the coach, weighted by the recogniser.
+    /// Apple suggests keeping this list to about a hundred phrases.
+    static let vocabulary: [String] = [
+        "roti", "chapati", "phulka", "paratha", "aloo paratha", "puri", "naan", "kulcha", "bhatura",
+        "dal", "moong dal", "toor dal", "masoor dal", "chana dal", "dal tadka", "dal makhani", "pappu", "sambar", "rasam",
+        "idli", "dosa", "masala dosa", "uttapam", "pesarattu", "upma", "poha", "pongal", "vada", "medu vada", "appam",
+        "biryani", "pulao", "khichdi", "curd rice", "lemon rice", "jeera rice", "bisi bele bath",
+        "chole", "rajma", "kadhi", "palak paneer", "paneer", "paneer bhurji", "aloo gobi", "bhindi", "baingan bharta",
+        "chicken curry", "butter chicken", "chicken tikka", "tandoori chicken", "egg curry", "egg bhurji", "omelette",
+        "fish curry", "fish fry", "mutton curry", "keema", "kebab", "prawns",
+        "poriyal", "kootu", "avial", "thoran", "kurma", "korma", "raita", "pickle", "papad", "chutney",
+        "curd", "dahi", "buttermilk", "chaas", "lassi", "ghee", "chai", "filter coffee",
+        "samosa", "pakora", "bhaji", "dhokla", "khakhra", "chakli", "murukku", "bhel puri", "pani puri",
+        "ragi", "jowar", "bajra", "millet", "oats", "muesli", "sprouts", "makhana",
+        "jalebi", "gulab jamun", "laddu", "halwa", "kheer", "payasam", "rasgulla",
+        "katori", "protein shake", "whey", "steps", "walk",
+    ]
 }
 
 /// Round mic button that types into `text`. What is spoken is appended after the text already in

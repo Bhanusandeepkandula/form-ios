@@ -21,6 +21,18 @@ struct ExerciseLibraryView: View {
     }
 
     var body: some View {
+        #if DEBUG
+        if let start = ExerciseDemoGallery.requestedStart {
+            ScrollView { ExerciseDemoGallery(start: start) }
+        } else {
+            library
+        }
+        #else
+        library
+        #endif
+    }
+
+    private var library: some View {
         ScreenScroll(funFact: .exercise) {
             VStack(alignment: .leading, spacing: Space.m) {
                 RecipeSearchField(text: $query, prompt: "Exercise or muscle")
@@ -133,6 +145,7 @@ struct ExerciseDetailView: View {
     var body: some View {
         ScreenScroll(funFact: .exercise) {
             VStack(alignment: .leading, spacing: Space.m) {
+                ExerciseDemoCard(exercise: exercise)
                 HStack(alignment: .firstTextBaseline, spacing: Space.l) {
                     Numeral(value: headline.value, unit: headline.unit, style: .numeralLarge)
                     if exercise.prescription.restSeconds > 0 {

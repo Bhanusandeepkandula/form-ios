@@ -3,6 +3,14 @@ import SwiftData
 import Charts
 import FormCore
 
+extension EnvironmentValues {
+    /// Closes the coach chat, so a button that opens a page can show it. Set by `CoachView`.
+    @Entry var coachClose: (@MainActor () -> Void)? = nil
+    /// Told when the person starts or stops scrolling the chat, so `CoachView` can move its
+    /// bottom row aside. Set by `CoachView`.
+    @Entry var coachScrolling: (@MainActor (Bool) -> Void)? = nil
+}
+
 /// Native renderers for the coach reply schema v1 (FormCore `CoachBlock`). Every card sits on
 /// the chat's white sheet: numbers on pastel cards, ink text always. Unknown blocks never get
 /// here (FormCore skips them). Proposal blocks render from `ChatMessage.proposalIDs`.
@@ -15,10 +23,46 @@ struct CoachBlocksView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
-                row(block, index: index)
+            ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                if section.count == 2, case .metric(let first) = section[0].element, case .metric(let second) = section[1].element {
+                    // Two numbers side by side: half the height of two full-width cards.
+                    HStack(alignment: .top, spacing: Space.s) {
+                        CoachMetricCard(metric: first, compact: true)
+                        CoachMetricCard(metric: second, compact: true)
+                    }
+                } else if case .action = section[0].element {
+                    // Buttons share a row as pills: one thumb tap from the reply to doing it.
+                    FlowLayout(spacing: Space.xs) {
+                        ForEach(section, id: \.offset) { item in
+                            if case .action(let action) = item.element {
+                                CoachActionButton(action: action, index: item.offset, compact: true, isLatest: isLatest)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ForEach(section, id: \.offset) { item in
+                        row(item.element, index: item.offset)
+                    }
+                }
             }
         }
+    }
+
+    /// Blocks in order, with neighbouring metrics paired two to a row and neighbouring buttons
+    /// in one row.
+    private var sections: [[(offset: Int, element: CoachBlock)]] {
+        var out: [[(offset: Int, element: CoachBlock)]] = []
+        for item in blocks.enumerated() {
+            if case .metric = item.element, let last = out.last, last.count == 1, case .metric = last[0].element {
+                out[out.count - 1].append(item)
+            } else if case .action = item.element, let last = out.last, case .action = last[0].element {
+                out[out.count - 1].append(item)
+            } else {
+                out.append([item])
+            }
+        }
+        return out
     }
 
     @ViewBuilder
@@ -32,11 +76,11 @@ struct CoachBlocksView: View {
         case .choices(let choices):
             CoachQuickReplies(prompt: choices.prompt, options: choices.options.map { ($0.label, $0.reply) },
                               isEnabled: isLatest, identifier: "coach.choice", onPick: onReply)
-        case .action(let action): CoachActionButton(action: action, index: index)
+        case .action(let action): CoachActionButton(action: action, index: index, isLatest: isLatest)
         case .warning(let warning): CoachWarningCard(warning: warning)
         case .followUps(let items):
             CoachQuickReplies(prompt: nil, options: items.map { ($0, $0) }, isEnabled: isLatest,
-                              identifier: "coach.followUp", onPick: onReply)
+                              identifier: "coach.followUp", scrolls: true, onPick: onReply)
         case .recipe(let recipe): CoachRecipeCard(recipe: recipe, index: index)
         case .proposal: EmptyView()
         }
@@ -116,27 +160,39 @@ struct CoachReplyText: View {
 
 private struct CoachMetricCard: View {
     let metric: CoachBlock.Metric
+    /// Half width, beside another metric: a smaller title and the goal as a percent.
+    var compact = false
 
     private var pastel: Pastel { metric.pastel.flatMap(Pastel.init(rawValue:)) ?? .lemon }
     private var value: String { metric.value.map { Format.number($0, decimals: $0.rounded() == $0 ? 0 : 1) } ?? "–" }
 
     var body: some View {
         PastelCard(pastel) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(metric.title).textStyle(.headline)
-                Spacer(minLength: Space.xs)
-                if let provenance = metric.provenance { ProvenanceTag(provenance: provenance) }
+            if compact {
+                Text(metric.title).textStyle(.subheadline).lineLimit(1)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(metric.title).textStyle(.headline)
+                    Spacer(minLength: Space.xs)
+                    if let provenance = metric.provenance { ProvenanceTag(provenance: provenance) }
+                }
             }
             Numeral(value: value, unit: metric.unit, style: .numeralMedium)
                 .contentTransition(.numericText())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             if let goal = metric.goal, let current = metric.value, goal > 0 {
                 ProgressView(value: min(current, goal), total: goal)
                     .tint(Palette.ink)
                     .accessibilityHidden(true)
-                Text(verbatim: "\(Int((current / goal * 100).rounded()))% of \(Format.number(goal)) \(metric.unit ?? "")")
+                Text(verbatim: compact ? "\(Int((current / goal * 100).rounded()))% of goal"
+                     : "\(Int((current / goal * 100).rounded()))% of \(Format.number(goal)) \(metric.unit ?? "")")
                     .textStyle(.footnote).foregroundStyle(.secondary)
             }
-            if let caption = metric.caption { Text(caption).textStyle(.footnote).foregroundStyle(.secondary) }
+            if let caption = metric.caption {
+                Text(caption).textStyle(.footnote).foregroundStyle(.secondary).lineLimit(compact ? 2 : nil)
+            }
+            if compact, let provenance = metric.provenance { ProvenanceTag(provenance: provenance) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([metric.title, metric.value == nil ? "no data" : "\(value) \(metric.unit ?? "")",
@@ -165,7 +221,7 @@ private struct CoachChartCard: View {
             } else {
                 CapsuleBarChart(values: chart.points.map(\.value), labels: chart.points.map(\.label), highlightIndex: lastIndex,
                                 goal: chart.goal, unit: unit, format: { Format.compact($0) })
-                    .frame(height: 170)
+                    .frame(height: 140)
             }
             if let caption = chart.caption { Text(caption).textStyle(.footnote).foregroundStyle(.secondary) }
         }
@@ -194,6 +250,7 @@ private struct CoachChartCard: View {
             }
         }
         .chartYScale(domain: .automatic(includesZero: false))
+        .frame(height: 130)
         .chartXAxis {
             AxisMarks(values: points.map(\.offset).filter { $0 == 0 || $0 == points.count - 1 }) { mark in
                 AxisValueLabel {
@@ -201,7 +258,6 @@ private struct CoachChartCard: View {
                 }
             }
         }
-        .frame(height: 150)
     }
 }
 
@@ -319,6 +375,8 @@ private struct CoachQuickReplies: View {
     let options: [(label: String, reply: String)]
     let isEnabled: Bool
     let identifier: String
+    /// One row that scrolls sideways (next questions), instead of wrapping onto more lines.
+    var scrolls = false
     let onPick: @MainActor (String) -> Void
 
     var body: some View {
@@ -326,16 +384,26 @@ private struct CoachQuickReplies: View {
             VStack(alignment: .leading, spacing: Space.xs) {
                 if let prompt { Text(prompt).textStyle(.headline).foregroundStyle(Palette.ink) }
                 if isEnabled {
-                    FlowLayout(spacing: Space.xs) {
-                        ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                            ChoiceChip(title: option.label, isSelected: false) { onPick(option.reply) }
-                                .accessibilityHint("Sends \(option.reply)")
-                                .accessibilityIdentifier("\(identifier).\(index)")
+                    if scrolls {
+                        ScrollView(.horizontal) {
+                            HStack(spacing: Space.xs) { chips }
                         }
+                        .scrollIndicators(.hidden)
+                        .scrollClipDisabled()
+                    } else {
+                        FlowLayout(spacing: Space.xs) { chips }
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var chips: some View {
+        ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+            ChoiceChip(title: option.label, isSelected: false) { onPick(option.reply) }
+                .accessibilityHint("Sends \(option.reply)")
+                .accessibilityIdentifier("\(identifier).\(index)")
         }
     }
 }
@@ -372,18 +440,42 @@ private struct CoachWarningCard: View {
 private struct CoachActionButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
+    @Environment(\.coachClose) private var closeCoach
     let action: CoachBlock.Action
     let index: Int
+    /// A pill that sits in a row with other buttons, instead of a full-width button.
+    var compact = false
+    /// On the newest reply. A walk in progress shows its live timer there.
+    var isLatest = false
 
     @State private var confirming = false
+    @State private var showsFoodLog = false
+    /// This button started the walk it shows.
+    @State private var startedWalk = false
     @State private var done: String?
     @State private var undo: (@MainActor () -> Void)?
 
+    private var walk: WalkSession { .shared }
+    private var isWalk: Bool { action.kind == .startWalk }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xxs) {
-            SecondaryButton(title: LocalizedStringKey(action.title), systemImage: CoachActionRunner.symbol(action)) { confirming = true }
-                .disabled(done != nil)
-                .accessibilityIdentifier("coach.action.\(index)")
+            if isWalk, walk.isRunning, startedWalk || isLatest, let startedAt = walk.startedAt {
+                // The button turns into the walk itself: time, steps and a red End.
+                CoachWalkLive(startedAt: startedAt, steps: walk.steps, meters: walk.meters,
+                              metric: model.profile?.prefersMetric ?? true) {
+                    Haptics.success()
+                    walk.end()
+                }
+            } else {
+                pill
+                if isWalk, startedWalk, let summary = walk.summary {
+                    Label(CoachWalkLive.summaryText(summary, metric: model.profile?.prefersMetric ?? true),
+                          systemImage: "checkmark.circle.fill")
+                        .textStyle(.footnote).foregroundStyle(Palette.success)
+                        .accessibilityIdentifier("coach.walk.summary")
+                }
+            }
             if let done {
                 HStack(spacing: Space.s) {
                     Label(done, systemImage: "checkmark.circle.fill").textStyle(.footnote).foregroundStyle(Palette.success)
@@ -405,12 +497,121 @@ private struct CoachActionButton: View {
             Button(CoachActionRunner.confirmTitle(action)) {
                 let outcome = CoachActionRunner.perform(action, model: model, context: context)
                 Haptics.success()
-                done = outcome.note
-                undo = outcome.undo
+                if isWalk {
+                    // The live walk control shows it; no note.
+                    startedWalk = true
+                } else {
+                    done = outcome.note
+                    undo = outcome.undo
+                }
             }
             .accessibilityIdentifier("coach.action.confirm")
             Button("Not now", role: .cancel) { Haptics.tap() }
         }
+        // Logging a meal opens the food log right here, as a sheet over the chat.
+        .sheet(isPresented: $showsFoodLog) { FoodLogSheet().formSheetStyle() }
+    }
+
+    /// Another walk is running that this button didn't start.
+    private var blockedByWalk: Bool { isWalk && walk.isRunning }
+
+    @ViewBuilder
+    private var pill: some View {
+        Group {
+            if compact {
+                Button(action: tap) {
+                    Label(blockedByWalk ? "Walk in progress" : action.title, systemImage: CoachActionRunner.symbol(action))
+                        .textStyle(.headline)
+                        .foregroundStyle(Palette.onPanelAccent)
+                        .padding(.horizontal, Space.m)
+                        .frame(minHeight: Size.minTouch)
+                        .background(Capsule().fill(Palette.panelAccent))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .opacity(done != nil || blockedByWalk ? 0.45 : 1)
+            } else {
+                SecondaryButton(title: LocalizedStringKey(blockedByWalk ? "Walk in progress" : action.title),
+                                systemImage: CoachActionRunner.symbol(action), action: tap)
+            }
+        }
+        .disabled(done != nil || blockedByWalk)
+        .accessibilityIdentifier("coach.action.\(index)")
+    }
+
+    /// Changing something (water, a walk, a goal) asks first. Opening a page or the food log
+    /// changes nothing, so it just opens.
+    private func tap() {
+        Haptics.tap()
+        if CoachActionRunner.needsConfirmation(action) {
+            confirming = true
+        } else if action.kind == .logMeal {
+            showsFoodLog = true
+        } else {
+            // A tracker page: show it by closing the chat.
+            _ = CoachActionRunner.perform(action, model: model, context: context)
+            closeCoach?()
+        }
+    }
+}
+
+/// A walk in progress, inside the chat: the elapsed time, this walk's steps and distance, and a
+/// red End.
+private struct CoachWalkLive: View {
+    let startedAt: Date
+    let steps: Int
+    let meters: Double
+    let metric: Bool
+    let onEnd: @MainActor () -> Void
+
+    private static let stopRed = Color(hex: 0xE8301F)
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "figure.walk")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Palette.panelAccent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(timerInterval: startedAt...Date.distantFuture, countsDown: false)
+                    .textStyle(.numeralMedium)
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.ink)
+                    .accessibilityLabel("Walking for")
+                    .accessibilityIdentifier("coach.walk.elapsed")
+                Text("\(Format.number(Double(steps))) steps, \(Self.distance(meters, metric: metric))")
+                    .textStyle(.footnote).foregroundStyle(Palette.inkSecondary).monospacedDigit()
+            }
+            Spacer(minLength: Space.xs)
+            Button(action: onEnd) {
+                Label("End", systemImage: "stop.fill")
+                    .textStyle(.headline)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, Space.m)
+                    .frame(minHeight: Size.minTouch)
+                    .background(Capsule().fill(Self.stopRed))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("End walk")
+            .accessibilityIdentifier("coach.walk.end")
+        }
+        .padding(.leading, Space.m)
+        .padding(.trailing, Space.xxs)
+        .padding(.vertical, Space.xxs)
+        .background(Capsule().fill(Palette.elevated))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("coach.walk.live")
+    }
+
+    static func distance(_ meters: Double, metric: Bool) -> String {
+        let value = metric ? meters / 1_000 : meters / 1_609.344
+        return "\(Format.number(value, decimals: 2)) \(metric ? "km" : "mi")"
+    }
+
+    static func summaryText(_ summary: WalkSummary, metric: Bool) -> String {
+        let minutes = max(Int((summary.duration / 60).rounded()), 1)
+        return "Walk ended. \(minutes) min, \(Format.number(Double(summary.steps))) steps, \(distance(summary.meters, metric: metric))"
     }
 }
 
@@ -444,6 +645,15 @@ enum CoachActionRunner {
     private static func waterGoal(_ action: CoachBlock.Action) -> Double? {
         guard let amount = action.amount, let low = WaterGoal.manualChoices.first, let high = WaterGoal.manualChoices.last else { return nil }
         return min(max((amount / 100).rounded() * 100, Double(low)), Double(high))
+    }
+
+    /// Actions that change something ask first; ones that only open a page don't.
+    static func needsConfirmation(_ action: CoachBlock.Action) -> Bool {
+        switch action.kind {
+        case .logWater, .startWalk: true
+        case .setGoal: tracker(action) == .water && waterGoal(action) != nil
+        case .logMeal, .openTracker: false
+        }
     }
 
     static func question(_ action: CoachBlock.Action) -> String {
@@ -483,8 +693,8 @@ enum CoachActionRunner {
         case .startWalk:
             let today = model.stepsWeek.first { Calendar.current.isDateInToday($0.date) }?.value ?? 0
             let goal = Int(action.amount ?? StepGoal.current)
+            // The chat shows the walk live (CoachWalkLive); no page change.
             WalkSession.shared.start(todaySteps: Int(today), goal: max(500, min(goal, 50_000)))
-            open(.steps)
             return Outcome(note: "Walk started")
         case .openTracker:
             open(tracker(action) ?? .steps)

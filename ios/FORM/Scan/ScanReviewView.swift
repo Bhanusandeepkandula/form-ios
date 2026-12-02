@@ -9,6 +9,12 @@ struct ScanItemDraft: Identifiable, Equatable {
     var name: String
     var grams: Double
     var included = true
+    /// The person picked the AI's number over the database's.
+    var useAI = false
+    /// The person typed their own numbers for this portion: one figure, not a range.
+    var typed = false
+    /// Their own value for this food, from earlier AI picks (`FoodValueMemory`).
+    var yours: FoodValueMemory.Value?
 
     init(_ candidate: ScanCandidate) {
         id = candidate.id
@@ -19,10 +25,25 @@ struct ScanItemDraft: Identifiable, Equatable {
 
     var portionEdited: Bool { abs(grams - candidate.gramsMid) > 2.5 }
 
+    var canChoose: Bool { candidate.aiPer100 != nil && candidate.databasePer100 != nil }
+
+    /// The per-100 g value in use when it isn't the candidate's own range.
+    private var chosenPer100: FoodValueMemory.Value? { useAI ? candidate.aiPer100 : yours }
+
+    private func range(_ per100: Double) -> ValueRange {
+        let exact = portionEdited || typed
+        let low = exact ? grams : candidate.gramsLow, high = exact ? grams : candidate.gramsHigh
+        return ValueRange(low * per100 / 100, high * per100 / 100)
+    }
+
+    /// Energy for the current portion with one source's value, for the picker.
+    func kcal(using value: FoodValueMemory.Value) -> Double { (value.kcal * grams / 100).rounded() }
+
     /// Energy range, nil when the server had no food-data match. With the suggested portion it
     /// is the server's range; once the user sets the grams, the remaining uncertainty is energy
     /// density, so the range narrows but stays a range.
     var kcal: ValueRange? {
+        if let value = chosenPer100 { return range(value.kcal) }
         guard let low = candidate.kcalLow, let high = candidate.kcalHigh else { return nil }
         guard portionEdited, candidate.gramsLow > 0, candidate.gramsHigh > 0 else { return ValueRange(low, high) }
         let d1 = low / candidate.gramsLow
@@ -31,6 +52,7 @@ struct ScanItemDraft: Identifiable, Equatable {
     }
 
     var proteinG: Double? {
+        if let protein = chosenPer100?.protein { return protein * grams / 100 }
         guard let protein = candidate.proteinMid else { return nil }
         return candidate.gramsMid > 0 ? protein * grams / candidate.gramsMid : protein
     }
@@ -56,18 +78,21 @@ struct ScanReviewView: View {
     let onSave: @MainActor (ScannedMeal) -> Void
     let onRetake: @MainActor () -> Void
 
+    @Environment(AppModel.self) private var model: AppModel?
     @State private var items: [ScanItemDraft] = []
     @State private var oil: OilAmount?
     @State private var sauce: SauceAmount?
     @State private var answers: [String: String] = [:]
     @State private var loaded = false
+    @State private var initial: [ScanItemDraft] = []
+    @State private var editing: ScanItemDraft?
     @State private var confirmRetake = false
     /// The grams field grows with Dynamic Type so the typed portion never clips.
     @ScaledMetric(relativeTo: .body) private var gramsFieldWidth: CGFloat = 64
 
     /// True once the person has changed anything, so Retake asks before throwing it away.
     private var edited: Bool {
-        items != result.candidates.map(ScanItemDraft.init) || oil != nil || sauce != nil || !answers.isEmpty
+        items != initial || oil != nil || sauce != nil || !answers.isEmpty
     }
 
     private var included: [ScanItemDraft] { items.filter(\.included) }
@@ -101,6 +126,8 @@ struct ScanReviewView: View {
             ForEach($items) { $item in
                 Section {
                     HStack(spacing: Space.xs) {
+                        FoodArt(category: .picture(name: item.name, foodID: item.candidate.databaseKey.flatMap(Self.foodID)), size: 44)
+                            .accessibilityHidden(true)
                         TextField("Food name", text: $item.name)
                             .accessibilityLabel("Food name")
                         VoiceInputButton(text: $item.name)
@@ -133,6 +160,33 @@ struct ScanReviewView: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
+                    if item.canChoose, let db = item.candidate.databasePer100, let ai = item.candidate.aiPer100 {
+                        Picker("Numbers from", selection: $item.useAI) {
+                            Text("\(item.yours == nil ? "Database" : "Yours") \(Format.number(item.kcal(using: item.yours ?? db))) kcal").tag(false)
+                            Text("AI \(Format.number(item.kcal(using: ai))) kcal").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: item.useAI) { Haptics.selection() }
+                        .accessibilityIdentifier("scan.item.source")
+                    }
+                    if item.kcal != nil || item.candidate.kcalLow != nil {
+                        Button {
+                            Haptics.tap()
+                            editing = item
+                        } label: {
+                            Label("Edit numbers", systemImage: "pencil")
+                        }
+                        .accessibilityIdentifier("scan.item.edit")
+                    }
+                    if item.yours != nil {
+                        Button("Use database value") {
+                            Haptics.warning()
+                            if let key = item.candidate.databaseKey { AIMemory.shared.resetFoodValue(key) }
+                            item.yours = nil
+                            item.useAI = false
+                        }
+                        .accessibilityIdentifier("scan.item.resetValue")
+                    }
                     if let preparation = item.candidate.preparation, !preparation.isEmpty {
                         LabeledContent("Looks", value: preparation.prefix(1).uppercased() + preparation.dropFirst())
                     }
@@ -140,7 +194,11 @@ struct ScanReviewView: View {
                         Text("About \(Format.number(protein)) g protein").foregroundStyle(Palette.inkSecondary)
                     }
                     Text(item.candidate.confidenceTitle).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
-                    if let source = item.candidate.nutritionSource {
+                    if item.useAI {
+                        Text("Nutrition from the AI estimate").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                    } else if item.yours != nil {
+                        Text("Your value, from your AI picks").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                    } else if let source = item.candidate.nutritionSource {
                         Text(item.candidate.nutritionVerified == true ? "Nutrition from \(source)" : "Nutrition from \(source), not verified live")
                             .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
                     }
@@ -211,6 +269,15 @@ struct ScanReviewView: View {
                 .accessibilityIdentifier("scan.save")
         }
         .accessibilityIdentifier("scan.review")
+        .sheet(item: $editing) { draft in
+            let now = items.first { $0.id == draft.id } ?? draft
+            let mid = now.kcal.map { ($0.lower + $0.upper) / 2 } ?? 0
+            NutrientEditSheet(foodName: now.name, amountText: "\(Int(now.grams.rounded())) g",
+                              initial: Nutrients(kcal: mid.rounded(), proteinG: now.proteinG ?? 0, carbsG: 0, fatG: 0),
+                              showsMacros: false, canRemember: now.candidate.databaseKey != nil) { n, remember in
+                applyEdit(draft.id, n, remember: remember)
+            }
+        }
         .alert("Retake the photo?", isPresented: $confirmRetake) {
             Button("Retake", role: .destructive) {
                 Haptics.warning()
@@ -223,7 +290,13 @@ struct ScanReviewView: View {
         .onAppear {
             guard !loaded else { return }
             loaded = true
-            items = result.candidates.map(ScanItemDraft.init)
+            let values = AIMemory.shared.foodValues
+            items = result.candidates.map { candidate in
+                var draft = ScanItemDraft(candidate)
+                draft.yours = candidate.databaseKey.flatMap { values.yours($0) }
+                return draft
+            }
+            initial = items
         }
     }
 
@@ -287,9 +360,31 @@ struct ScanReviewView: View {
         }
     }
 
+    /// The database food id inside a `FoodValueMemory` key ("food:db-123").
+    private static func foodID(_ key: String) -> String? { key.hasPrefix("food:") ? String(key.dropFirst(5)) : nil }
+
+    /// The typed numbers for this portion become the food's value per 100 g.
+    private func applyEdit(_ id: UUID, _ n: Nutrients, remember: Bool) {
+        guard let i = items.firstIndex(where: { $0.id == id }), items[i].grams > 0 else { return }
+        let grams = items[i].grams
+        let per100 = FoodValueMemory.Value(kcal: n.kcal / grams * 100, protein: n.proteinG / grams * 100)
+        items[i].yours = per100
+        items[i].useAI = false
+        items[i].typed = true
+        if remember, model?.isDemo != true, let key = items[i].candidate.databaseKey, let db = items[i].candidate.databasePer100 {
+            AIMemory.shared.setFoodValue(key, yours: per100, database: db)
+        }
+    }
+
     private func save() {
         let kept = included
         guard canSave else { return }
+        // Sample mode never teaches the real food values.
+        for item in kept where item.canChoose && model?.isDemo != true {
+            guard let key = item.candidate.databaseKey, let ai = item.candidate.aiPer100,
+                  let db = item.candidate.databasePer100 else { continue }
+            AIMemory.shared.recordPick(key, pickedAI: item.useAI, ai: ai, database: db)
+        }
         var notes: [String] = ["Estimated from a photo."]
         for item in kept {
             notes.append(contentsOf: item.candidate.assumptions.map { "\(item.name) assumes \($0)" })

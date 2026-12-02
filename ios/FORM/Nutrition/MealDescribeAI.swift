@@ -1,9 +1,12 @@
 import Foundation
 import FormCore
 
-/// "Describe it" in the log sheet: the person's words go to OpenAI with their own key (the
-/// coach's model and client), only after AI consent. FormCore builds the request and checks the
-/// answer (`MealDescribing`); nothing is saved here, the person reviews every item first.
+/// "Describe it" in the log sheet: the same words described before (`AIMemory`), then OpenAI with
+/// the person's own key when allowed (AI consent, online). Apple's model on this iPhone answers
+/// only when OpenAI can't be used at all. The AI reads what was eaten and how much; the food
+/// database supplies the numbers wherever it has the dish (`MealReview` with `FoodDatabase.match`).
+/// FormCore checks every answer (`MealDescribing`); nothing is logged here, the person reviews
+/// every item first.
 extension AIServices {
     enum DescribeAIProblem: Error, Equatable {
         case needsKey, needsConsent, offline
@@ -19,6 +22,7 @@ extension AIServices {
 
     /// Why the AI estimate can't run right now, or nil when it can.
     var describeAIProblem: DescribeAIProblem? {
+        if hasOnDeviceModel { return nil }
         if !openAI.hasKey { return .needsKey }
         if !consent.allowsAI { return .needsConsent }
         if !network.isOnline { return .offline }
@@ -28,14 +32,39 @@ extension AIServices {
     /// One non-streamed Responses call, retried once on an unusable answer. Throws
     /// `DescribeAIProblem` without a key or consent, `DirectAIFailure` on any other failure.
     func estimateMeal(_ description: String) async throws -> MealEstimate {
+        let memory = AIMemory.shared
+        // 1. The same meal, described the same way before.
+        if let saved = memory.meal(for: description) { return saved }
+        // 2. OpenAI when allowed: better at naming dishes and judging portions. The numbers that
+        // get logged still come from the food database wherever it has the dish. When it fails,
+        // the person sees why and can try again: Apple's smaller model guessed badly as a stand-in.
+        if cloudBlocker == nil {
+            return try await estimateWithOpenAI(description)
+        }
+        // 3. Apple's model on this iPhone: no key, no AI sharing, or offline. Not remembered, so
+        // OpenAI answers these same words once it can.
+        if hasOnDeviceModel, let json = try? await OnDeviceAI.estimateMealJSON(description),
+           let estimate = MealDescribing.decode(json), !estimate.items.isEmpty || estimate.note != nil {
+            try Task.checkCancellation()
+            return estimate
+        }
+        try Task.checkCancellation()
+        if !consent.allowsAI { throw DescribeAIProblem.needsConsent }
+        if !openAI.hasKey { throw DescribeAIProblem.needsKey }
+        throw DescribeAIProblem.offline
+    }
+
+    /// One non-streamed Responses call, retried once on an unusable answer.
+    private func estimateWithOpenAI(_ description: String) async throws -> MealEstimate {
         guard consent.allowsAI else { throw DescribeAIProblem.needsConsent }
         guard let key = openAI.currentKey() else { throw DescribeAIProblem.needsKey }
-        let body = try MealDescribing.body(model: openAI.modelID, description: description)
+        let body = try MealDescribing.body(model: OpenAIModelChoice.mealDescribeID, description: description)
         do {
             for _ in 0..<2 {
                 let text = try await direct.respond(body: body, key: key, stub: Self.stubMealEstimate)
                 try Task.checkCancellation()
                 if let estimate = MealDescribing.decode(text), !estimate.items.isEmpty || estimate.note != nil {
+                    AIMemory.shared.remember(meal: text, for: description)
                     return estimate
                 }
             }

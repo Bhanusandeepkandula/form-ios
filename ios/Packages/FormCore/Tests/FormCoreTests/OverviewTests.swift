@@ -192,6 +192,7 @@ struct OverviewWriterTests {
         let data = try OverviewPlanWriter.body(model: "m", targets: targets, context: c, calendar: cal)
         let body = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(body["store"] as? Bool == false)
+        #expect((body["reasoning"] as? [String: Any])?["effort"] as? String == "low")
         let input = try #require((body["input"] as? [[String: Any]])?.first?["content"] as? String)
         #expect(input.contains("\"daily_steps_average\":\"5,500\""))
         #expect(input.contains("Monday"))

@@ -247,6 +247,19 @@ struct OpenAIKeySettingsView: View {
 
     var body: some View {
         Form {
+            // Apple's model on this iPhone comes first; the key is only for harder questions.
+            Section {
+                Label(ai.hasOnDeviceModel ? "Ready on this iPhone" : (OnDeviceAI.unavailableReason ?? "Not available"),
+                      systemImage: ai.hasOnDeviceModel ? "checkmark.circle.fill" : "iphone.slash")
+                    .textStyle(.body)
+                    .accessibilityIdentifier("keySettings.onDevice")
+            } header: {
+                Text("Apple Intelligence")
+            } footer: {
+                Text(ai.hasOnDeviceModel
+                     ? "The coach, Describe it and recipes run on this iPhone first, and nothing leaves it. Your OpenAI key is only used when a question needs more."
+                     : "Without it, the coach, Describe it and recipes use your OpenAI key.")
+            }
             Section {
                 if keys.hasKey && !replacing {
                     HStack(spacing: Space.s) {
@@ -355,7 +368,7 @@ struct OpenAIKeySettingsView: View {
     private var modelFooter: String {
         let standard = OpenAIModelChoice.options.first { $0.id == OpenAIModelChoice.standardID }?.detail ?? ""
         let lite = OpenAIModelChoice.options.first { $0.id == OpenAIModelChoice.liteID }?.detail ?? ""
-        var text = "Standard: \(standard.lowercased()). Lite: \(lite.lowercased()). Usage with your key is billed to your OpenAI account. Photo scans use \(OpenAIModelChoice.visionID)."
+        var text = "Standard: \(standard.lowercased()). Lite: \(lite.lowercased()). Usage with your key is billed to your OpenAI account. Photo scans and meal descriptions always use Standard, so what you log is right."
         if ai.isConfigured { text += " FORM's server uses the same choice." }
         return text
     }

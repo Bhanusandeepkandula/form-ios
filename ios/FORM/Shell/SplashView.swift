@@ -43,6 +43,10 @@ struct SplashView: View {
     }
 
     private func run() async {
+        // Hold this first frame (it matches the launch screen) while the app builds its first
+        // screen underneath. That build blocks the main thread, which also drives these
+        // animations, so starting at once made them stall and jump.
+        await mainThreadSettled()
         withAnimation(.easeOut(duration: 0.25)) { tinted = true }
         // The whole splash stays within about 1 s.
         if reduceMotion {
@@ -59,6 +63,21 @@ struct SplashView: View {
         withAnimation(.easeInOut(duration: fade)) { leaving = true }
         try? await Task.sleep(for: .milliseconds(Int(fade * 1000)))
         onFinish()
+    }
+
+    /// Returns once a few short sleeps in a row wake on time (nothing is holding the main
+    /// thread), or after 1.5 s at most.
+    private func mainThreadSettled() async {
+        let clock = ContinuousClock()
+        let start = clock.now
+        var last = start
+        var onTime = 0
+        while onTime < 4, !Task.isCancelled, clock.now - start < .milliseconds(1500) {
+            try? await Task.sleep(for: .milliseconds(16))
+            let now = clock.now
+            onTime = now - last < .milliseconds(34) ? onTime + 1 : 0
+            last = now
+        }
     }
 }
 

@@ -8,6 +8,7 @@ import FormCore
 /// hides when none qualifies.
 struct OverviewMovementSection: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.surfaceTone) private var tone
     let metric: Bool
 
     @State private var data: Loaded?
@@ -28,30 +29,35 @@ struct OverviewMovementSection: View {
                 VStack(alignment: .leading, spacing: Space.m) {
                     Text("Movement")
                         .textStyle(.sectionTitle)
-                        .foregroundStyle(Palette.onCanvas)
+                        .foregroundStyle(tone.ink)
                         .accessibilityAddTraits(.isHeader)
-                    if let pace = data.pace { StepsPaceCard(pace: pace) }
-                    if let week = data.distance {
-                        let avg = MovementMetric.distance.format(week.average, metric: metric)
-                        MovementWeekCard(title: "Distance", week: week, figure: avg, scale: metric ? 0.001 : 1 / 1_609.344,
-                                         sentence: "Over the last 7 days, you walked an average of \(avg.value) \(avg.unit) a day.")
-                    }
-                    if let week = data.energy {
-                        let avg = MovementMetric.activeEnergy.format(week.average, metric: metric)
-                        MovementWeekCard(title: "Active energy", week: week, figure: avg, scale: 1,
-                                         sentence: "Over the last 7 days, you burned an average of \(avg.value) \(avg.unit) of active energy a day.")
-                    }
-                    if let week = data.floors {
-                        let avg = MovementMetric.flights.format(week.average, metric: metric)
-                        MovementWeekCard(title: "Flights climbed", week: week, figure: avg, scale: 1,
-                                         sentence: "Over the last 7 days, you climbed an average of \(avg.value) \(avg.unit) a day.")
-                    }
-                    if let months = data.months { StepsMonthsCard(months: months) }
+                    cards(data)
                 }
                 .accessibilityIdentifier("overview.movement")
             }
         }
         .task(id: "\(model.isDemo)-\(model.health.accessRevision)") { await load() }
+    }
+
+    @ViewBuilder
+    private func cards(_ data: Loaded) -> some View {
+        if let pace = data.pace { StepsPaceCard(pace: pace) }
+        if let week = data.distance {
+            let avg = MovementMetric.distance.format(week.average, metric: metric)
+            MovementWeekCard(title: "Distance", week: week, figure: avg, scale: metric ? 0.001 : 1 / 1_609.344,
+                             sentence: "Over the last 7 days, you walked an average of \(avg.value) \(avg.unit) a day.")
+        }
+        if let week = data.energy {
+            let avg = MovementMetric.activeEnergy.format(week.average, metric: metric)
+            MovementWeekCard(title: "Active energy", week: week, figure: avg, scale: 1,
+                             sentence: "Over the last 7 days, you burned an average of \(avg.value) \(avg.unit) of active energy a day.")
+        }
+        if let week = data.floors {
+            let avg = MovementMetric.flights.format(week.average, metric: metric)
+            MovementWeekCard(title: "Flights climbed", week: week, figure: avg, scale: 1,
+                             sentence: "Over the last 7 days, you climbed an average of \(avg.value) \(avg.unit) a day.")
+        }
+        if let months = data.months { StepsMonthsCard(months: months) }
     }
 
     private func load() async {
@@ -81,7 +87,7 @@ struct OverviewMovementSection: View {
 }
 
 /// A labelled figure: small label above a number with its unit.
-private struct MovementFigure: View {
+struct MovementFigure: View {
     let label: String
     let value: String
     var unit: String? = nil

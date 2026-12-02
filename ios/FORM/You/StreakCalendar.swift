@@ -84,6 +84,7 @@ struct StreakCalendar: View {
         }
         .padding(Space.l - Space.xxs)
         .background(GlowBackground(.streak).clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous)))
+        .glassRim()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("you.streak")
     }

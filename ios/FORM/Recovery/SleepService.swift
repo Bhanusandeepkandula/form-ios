@@ -14,7 +14,8 @@ final class SleepService {
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
     static var readTypes: Set<HKObjectType> {
-        [HKCategoryType(.sleepAnalysis), HKQuantityType(.restingHeartRate), HKQuantityType(.heartRateVariabilitySDNN)]
+        [HKCategoryType(.sleepAnalysis), HKQuantityType(.restingHeartRate), HKQuantityType(.heartRateVariabilitySDNN),
+         HKQuantityType(.heartRate), HKQuantityType(.appleSleepingWristTemperature)]
     }
 
     /// Shows the system sheet for any type not asked about yet. Returns normally either way.
@@ -96,6 +97,32 @@ final class SleepService {
     private func saveAnchor(_ anchor: HKQueryAnchor?) {
         guard let anchor, let data = try? NSKeyedArchiver.archivedData(withRootObject: anchor, requiringSecureCoding: true) else { return }
         UserDefaults.standard.set(data, forKey: anchorKey)
+    }
+
+    // MARK: Devices
+
+    /// What the person's devices recorded in the last 14 days: heart rate from a watch or band,
+    /// sleep stages, HRV, wrist temperature. Read denial reads as "not recorded".
+    func capabilities(now: Date = .now) async -> DeviceCapabilities {
+        guard isAvailable, let start = Calendar.current.date(byAdding: .day, value: -14, to: now) else { return .phoneOnly }
+        let window = HKQuery.predicateForSamples(withStart: start, end: now)
+        func samples(_ type: HKSampleType, _ predicate: NSPredicate = window, limit: Int) async -> [HKSample] {
+            let descriptor = HKSampleQueryDescriptor(predicates: [.sample(type: type, predicate: predicate)],
+                                                     sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)], limit: limit)
+            return (try? await descriptor.result(for: store)) ?? []
+        }
+        let heart = await samples(HKQuantityType(.heartRate), limit: 200)
+        let wearable = heart.contains {
+            DeviceCapabilities.isWearable(productType: $0.sourceRevision.productType, bundleID: $0.sourceRevision.source.bundleIdentifier)
+        }
+        let stageValues = [HKCategoryValueSleepAnalysis.asleepCore, .asleepDeep, .asleepREM].map(\.rawValue)
+        let staged = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            window, NSPredicate(format: "value IN %@", stageValues)])
+        return DeviceCapabilities(
+            wearableHeartRate: wearable,
+            sleepStages: !(await samples(HKCategoryType(.sleepAnalysis), staged, limit: 1)).isEmpty,
+            heartRateVariability: !(await samples(HKQuantityType(.heartRateVariabilitySDNN), limit: 1)).isEmpty,
+            wristTemperature: !(await samples(HKQuantityType(.appleSleepingWristTemperature), limit: 1)).isEmpty)
     }
 
     // MARK: Heart

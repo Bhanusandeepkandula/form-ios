@@ -49,17 +49,26 @@ struct SleepTrackerPage: View {
                                                   accessibilityID: "sleep.startNight") {
                                 sheet = .startNight
                             })
-            TrackerStats([
-                TrackerStatItem(value: time(r.lastNight?.bedtime), label: "Bedtime"),
-                TrackerStatItem(value: time(r.lastNight?.wakeTime), label: "Wake"),
-                TrackerStatItem(value: r.week.consistency?.shortTitle ?? "–", label: "Consistency"),
-            ])
+            if !model.isDemo, r.nights.isEmpty, recovery.syncState == .synced || recovery.syncState == .unavailable {
+                // No sleep from Apple Health yet: the same card Steps shows, with its button.
+                HealthConnectCard(what: "sleep") {
+                    await recovery.connectHealth(context: context, isDemo: model.isDemo)
+                }
+                .transition(.opacity)
+            } else {
+                TrackerStats([
+                    TrackerStatItem(value: time(r.lastNight?.bedtime), label: "Bedtime"),
+                    TrackerStatItem(value: time(r.lastNight?.wakeTime), label: "Wake"),
+                    TrackerStatItem(value: r.week.consistency?.shortTitle ?? "–", label: "Consistency"),
+                ])
+            }
         } extras: {
             // Sections 32 apart, insight cards 16 apart (HIERARCHY.md section 9).
             VStack(alignment: .leading, spacing: Space.xl) {
                 trackedSection
                 windDown
                 VStack(alignment: .leading, spacing: Space.m) { insights(r) }
+                SleepNeedSection(nights: r.nights, lastNight: r.lastNight, devices: recovery.devices)
                 links(r)
             }
         }
@@ -232,8 +241,8 @@ struct SleepTrackerPage: View {
                 Text("Three nights in, your patterns show up here.").textStyle(.headline)
             }
         } else {
-            ForEach(lines) { line in
-                PastelCard(line.kind.pastel) {
+            ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                PastelCard(Pastel.distinct(index)) {
                     Label {
                         Text(line.text).textStyle(.headline)
                     } icon: {
@@ -385,14 +394,6 @@ extension SleepConsistency {
 }
 
 extension SleepInsight.Kind {
-    var pastel: Pastel {
-        switch self {
-        case .duration: .lilac
-        case .routine: .sky
-        case .trend: .mint
-        }
-    }
-
     var symbol: String {
         switch self {
         case .duration: "moon.zzz.fill"

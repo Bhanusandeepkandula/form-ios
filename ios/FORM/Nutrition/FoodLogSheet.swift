@@ -23,6 +23,8 @@ enum LogRoute: Hashable {
     /// A planned `MealLog`, eaten in another amount.
     case planned(UUID)
     case quickAdd
+    /// A photographed nutrition label, read on this iPhone, to log by the amount eaten.
+    case label(NutritionLabelReading)
     /// Describe the meal in words: AI estimate next to the food database.
     case describe
 }
@@ -47,6 +49,10 @@ struct FoodLogSheet: View {
     @State private var didSetUp = false
     @State private var receipt: LogReceipt?
     @State private var scanning = false
+    @State private var scanningLabel = false
+    @State private var scanningBarcode = false
+    /// A barcode that isn't in the food database.
+    @State private var barcodeNote: String?
     @FocusState private var searchFocused: Bool
 
     let initialSlot: MealSlot?
@@ -98,9 +104,16 @@ struct FoodLogSheet: View {
         Array(library.filter { matches($0.name) || $0.summary.localizedStandardContains(trimmed) }.prefix(12))
     }
 
+    /// FORM's catalog first, then the offline food database (USDA FoodData Central and Open Food
+    /// Facts India), without repeats.
     private var foodMatches: [Food] {
-        Array(store.catalog.search(trimmed, diet: store.diet(model), allergies: store.allergies(model))
-            .filter { !$0.isSeasoning }.prefix(20))
+        let diet = store.diet(model), allergies = store.allergies(model)
+        let own = store.catalog.search(trimmed, diet: diet, allergies: allergies).filter { !$0.isSeasoning }
+        let names = Set(own.map { $0.plainName.lowercased() })
+        let more = (FoodDatabase.shared?.search(trimmed, limit: 25) ?? [])
+            .compactMap { FoodDatabase.shared?.food($0) }
+            .filter { $0.allows(diet: diet, allergies: allergies) && !names.contains($0.plainName.lowercased()) }
+        return Array((own + more).prefix(25))
     }
 
     /// Recipe ideas for the slot when nothing has been logged yet.
@@ -126,6 +139,19 @@ struct FoodLogSheet: View {
             }
         }
         .environment(store)
+        .fullScreenCover(isPresented: $scanningBarcode) {
+            BarcodeScannerView(onCode: found, onCancel: { scanningBarcode = false })
+        }
+        .fullScreenCover(isPresented: $scanningLabel) {
+            CameraPicker(onCapture: { data in
+                scanningLabel = false
+                Task {
+                    let reading = NutritionLabelParser.parse(await LabelTextReader.read(jpeg: data))
+                    path.append(.label(reading))
+                }
+            }, onCancel: { scanningLabel = false })
+            .ignoresSafeArea()
+        }
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: receipt)
         .animation(Motion.resolve(Motion.step, reduceMotion: reduceMotion), value: scanning)
         .task { setUp() }
@@ -140,6 +166,8 @@ struct FoodLogSheet: View {
             PlannedPortionView(mealID: id, onLogged: finish)
         case .quickAdd:
             FoodQuickAddView(slot: $slot, initialName: trimmed, onLogged: finish)
+        case .label(let reading):
+            FoodQuickAddView(slot: $slot, initialName: "", label: reading, onLogged: finish)
         case .describe:
             MealDescribeView(slot: $slot, initialText: query.trimmingCharacters(in: .whitespacesAndNewlines), onLogged: finish)
         }
@@ -255,15 +283,34 @@ struct FoodLogSheet: View {
         FoodEntryTile(art: "scan-plate", symbol: "camera.viewfinder", title: "Scan a photo",
                       detail: "FORM estimates, you check") { scanning = true }
             .accessibilityIdentifier("foodLog.scan")
+        FoodEntryTile(art: "scan-plate", symbol: "barcode.viewfinder", title: "Scan a barcode",
+                      detail: "Packaged food") { barcodeNote = nil; scanningBarcode = true }
+            .accessibilityIdentifier("foodLog.barcode")
+        if CameraPicker.isAvailable {
+            FoodEntryTile(art: "scan-plate", symbol: "doc.text.viewfinder", title: "Scan a label",
+                          detail: "Read on this iPhone") { searchFocused = false; scanningLabel = true }
+                .accessibilityIdentifier("foodLog.label")
+        }
         FoodEntryTile(art: "search-bowl", symbol: "square.and.pencil", title: "Add by hand",
                       detail: "Your own numbers") { path.append(.quickAdd) }
             .accessibilityIdentifier("foodLog.quickAdd")
+    }
+
+    /// A barcode read: its food's portion step, or a note when the database doesn't have it.
+    private func found(_ code: String) {
+        scanningBarcode = false
+        if let item = FoodDatabase.shared?.item(barcode: code) {
+            path.append(.item(.food(item.foodID)))
+        } else {
+            barcodeNote = "That barcode isn't in FORM's food database yet. Search by name, or add it by hand from the pack."
+        }
     }
 
     @ViewBuilder
     private var home: some View {
         if let planned { plannedCard(planned) }
         entryTiles
+        if let barcodeNote { Notice(text: barcodeNote, isAttention: true).accessibilityIdentifier("foodLog.barcodeMiss") }
         if !favourites.isEmpty { savedPanel("Favourites", favourites) }
         if !recents.isEmpty { savedPanel("Recent", recents) }
         if mine.isEmpty, !ideas.isEmpty {
@@ -344,7 +391,7 @@ struct FoodLogSheet: View {
         let measure = MealLogging.measures(for: food).first
         let n = measure.flatMap { MealLogging.nutrients(food, $0, quantity: $0.defaultQuantity) }
         return NavigationLink(value: LogRoute.item(.food(food.id))) {
-            LogItemRow(title: food.plainName, art: FoodArtCategory.category(name: food.plainName), symbol: food.category.symbol,
+            LogItemRow(title: food.plainName, art: FoodArtCategory.picture(name: food.plainName, foodID: food.id), symbol: food.category.symbol,
                        kcal: n?.kcal, proteinG: n?.proteinG,
                        portion: measure.map { "\(MealLogging.quantityText($0.defaultQuantity)) \($0.unitText($0.defaultQuantity))" })
         }
@@ -464,25 +511,54 @@ struct PortionSubject {
     var fixedPerServing: Nutrients?
     var measures: [PortionMeasure]
     var sourceLine: String
+    /// The person's own value for this food (`FoodValueMemory`) and the database value it replaces.
+    var memoryKey: String?
+    /// The food's or recipe's key in `FoodValueMemory`, for the Edit button.
+    var key: String?
+    var yours: FoodValueMemory.Value?
+    var reference: FoodValueMemory.Value?
 
     func nutrients(_ measure: PortionMeasure, quantity: Double) -> Nutrients? {
+        guard let base = databaseNutrients(measure, quantity: quantity) else { return nil }
+        guard let yours, let reference else { return base }
+        return yours.applied(to: base, reference: reference)
+    }
+
+    /// The database's own numbers for an amount, before the person's value is applied.
+    func databaseNutrients(_ measure: PortionMeasure, quantity: Double) -> Nutrients? {
         if let recipeNutrition { return MealLogging.nutrients(recipeNutrition, measure, quantity: quantity) }
         if let food { return MealLogging.nutrients(food, measure, quantity: quantity) }
         return fixedPerServing?.scaled(by: quantity)
     }
 
+    /// With the person's own value, when they have one for this food.
     @MainActor
     static func resolve(_ item: LoggableItem, store: NutritionStore, model: AppModel, saved: [SavedMeal]) -> PortionSubject? {
+        guard var subject = resolveFromDatabase(item, store: store, model: model, saved: saved) else { return nil }
+        let key = subject.recipe.map { FoodValueMemory.key(.recipe($0.id)) } ?? subject.food.map { FoodValueMemory.key(.food($0.id)) }
+        if !model.isDemo { subject.key = key }
+        if !model.isDemo, let key, let entry = AIMemory.shared.foodValues.entry(key), let yours = entry.yours {
+            subject.memoryKey = key
+            subject.yours = yours
+            subject.reference = entry.database
+            subject.sourceLine = "Your value. Database: \(subject.sourceLine)"
+        }
+        return subject
+    }
+
+    @MainActor
+    private static func resolveFromDatabase(_ item: LoggableItem, store: NutritionStore, model: AppModel,
+                                            saved: [SavedMeal]) -> PortionSubject? {
         var food: Food?
         var recipe: Recipe?
         var meal: SavedMeal?
         switch item {
-        case .food(let id): food = store.catalog.food(id)
+        case .food(let id): food = store.catalog.food(id) ?? FoodDatabase.shared?.food(id)
         case .recipe(let id): recipe = store.recipe(id, model: model)
         case .saved(let id):
             meal = saved.first { $0.id == id }
             if let rid = meal?.recipeID { recipe = store.recipe(rid, model: model) }
-            if recipe == nil, let fid = meal?.foodID { food = store.catalog.food(fid) }
+            if recipe == nil, let fid = meal?.foodID { food = store.catalog.food(fid) ?? FoodDatabase.shared?.food(fid) }
         }
         if let recipe {
             let n = RecipeEngine.nutrition(recipe, catalog: store.catalog)
@@ -492,9 +568,12 @@ struct PortionSubject {
                                   sourceLine: ids.isEmpty ? "Computed from catalog values" : "USDA FoodData Central \(ids), not yet verified")
         }
         if let food {
-            return PortionSubject(name: food.plainName, art: FoodArtCategory.category(name: food.plainName),
+            // A database food brings its own household portions and source.
+            let db = FoodDatabase.shared, row = db?.item(food.id)
+            return PortionSubject(name: food.plainName, art: FoodArtCategory.picture(name: food.plainName, foodID: food.id),
                                   symbol: food.category.symbol, food: food,
-                                  measures: MealLogging.measures(for: food), sourceLine: NutritionText.source(food))
+                                  measures: row.flatMap { r in db?.measures(r) } ?? MealLogging.measures(for: food),
+                                  sourceLine: row?.sourceLine ?? NutritionText.source(food))
         }
         guard let meal else { return nil }
         // Saved values describe the whole earlier portion; divide back to one serving so a
@@ -526,6 +605,7 @@ struct PortionEditorView: View {
     @State private var favourite = false
     @State private var didSetUp = false
     @State private var showReview = false
+    @State private var editingNumbers = false
 
     private var measure: PortionMeasure? {
         subject?.measures.first { $0.kind == kind } ?? subject?.measures.first
@@ -574,6 +654,28 @@ struct PortionEditorView: View {
             } else if didSetUp {
                 Notice(text: "This item is no longer available.")
             }
+            if subject?.key != nil, measure != nil, nutrients != nil {
+                Button {
+                    Haptics.tap()
+                    editingNumbers = true
+                } label: {
+                    Label("Edit calories", systemImage: "pencil").textStyle(.subheadline)
+                }
+                .buttonStyle(.bordered)
+                .frame(minHeight: Size.minTouch)
+                .accessibilityIdentifier("portion.edit")
+            }
+            if let key = subject?.memoryKey {
+                Text("Showing your value.").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                Button("Use database value") {
+                    Haptics.warning()
+                    AIMemory.shared.resetFoodValue(key)
+                    subject = PortionSubject.resolve(item, store: store, model: model, saved: saved)
+                }
+                .textStyle(.footnote)
+                .frame(minHeight: Size.minTouch)
+                .accessibilityIdentifier("portion.resetValue")
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
         .bottomBar {
@@ -583,6 +685,13 @@ struct PortionEditorView: View {
             .tone(.panel)
             .contentTransition(.numericText())
             .accessibilityIdentifier("portion.next")
+        }
+        .sheet(isPresented: $editingNumbers) {
+            if let subject, let measure, let n = nutrients {
+                NutrientEditSheet(foodName: subject.name,
+                                  amountText: "\(MealLogging.quantityText(quantity)) \(measure.unitText(quantity))",
+                                  initial: n, canRemember: true, asksToRemember: false) { typed, _ in saveTyped(typed) }
+            }
         }
         .navigationDestination(isPresented: $showReview) {
             if let draft, let subject, let measure {
@@ -664,6 +773,15 @@ struct PortionEditorView: View {
                 quantity = grams.rounded()
             }
         }
+    }
+
+    /// The typed numbers for this amount become the food's value, used everywhere from now on.
+    private func saveTyped(_ typed: Nutrients) {
+        guard let subject, let measure, let key = subject.key else { return }
+        let grams = measure.grams(quantity)
+        guard grams > 0, let base = subject.databaseNutrients(measure, quantity: quantity) else { return }
+        AIMemory.shared.setFoodValue(key, yours: .init(typed.scaled(by: 100 / grams)), database: .init(base.scaled(by: 100 / grams)))
+        self.subject = PortionSubject.resolve(item, store: store, model: model, saved: saved)
     }
 
     /// What will be logged. Slot and favourite are applied on the review step.
@@ -880,11 +998,15 @@ struct FoodQuickAddView: View {
     @Environment(\.modelContext) private var context
     @Binding var slot: MealSlot
     let initialName: String
+    /// From a photographed label: values per 100 g or ml, logged by the amount eaten.
+    var label: NutritionLabelReading? = nil
     let onLogged: @MainActor (LogReceipt) -> Void
 
     @State private var name = ""
     @State private var kcal: Double?
     @State private var protein: Double?
+    /// Grams or ml eaten, label mode only.
+    @State private var amount: Double? = 100
     @State private var didSetUp = false
     @FocusState private var focus: Field?
 
@@ -905,8 +1027,9 @@ struct FoodQuickAddView: View {
 
     var body: some View {
         FoodStepScroll {
-            FoodStepHeader(step: 1, title: "Add by hand")
+            FoodStepHeader(step: 1, title: label == nil ? "Add by hand" : "From the label")
             MealSlotPicker(selection: $slot, compact: true)
+            if let label { labelSummary(label) }
             field("Name") {
                 HStack(spacing: Space.xs) {
                     TextField("What was it", text: $name)
@@ -935,7 +1058,9 @@ struct FoodQuickAddView: View {
                 Text(problem).textStyle(.footnote).foregroundStyle(Palette.attention)
                     .accessibilityIdentifier("quickAdd.problem")
             }
-            Text("Your numbers are saved as an estimate.").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+            Text(label == nil ? "Your numbers are saved as an estimate."
+                 : "Read from your label on this iPhone. Check the numbers, then log.")
+                .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
         }
         .navigationBarTitleDisplayMode(.inline)
         .keyboardDoneButton(previous: focus == Field.allCases.first ? nil : { move(-1) },
@@ -948,9 +1073,36 @@ struct FoodQuickAddView: View {
         .onAppear {
             guard !didSetUp else { return }
             didSetUp = true
-            name = initialName
-            focus = initialName.isEmpty ? .name : .kcal
+            name = label == nil ? initialName : "Food from label"
+            focus = label == nil ? (initialName.isEmpty ? .name : .kcal) : nil
+            applyLabel()
         }
+        .onChange(of: amount) { applyLabel() }
+    }
+
+    /// The label's values per 100, the amount eaten and what to check.
+    @ViewBuilder
+    private func labelSummary(_ label: NutritionLabelReading) -> some View {
+        let unit = label.basis == .per100ml ? "ml" : "g"
+        field("Amount eaten, \(unit)") {
+            TextField("100", value: $amount, format: .number.precision(.fractionLength(0...1)))
+                .keyboardType(.decimalPad)
+                .accessibilityIdentifier("label.amount")
+        }
+        let per100 = [("kcal", label.values[.energy]), ("g protein", label.values[.protein]),
+                      ("g carbs", label.values[.carbs]), ("g fat", label.values[.fat])]
+            .compactMap { name, value in value.map { "\(Format.number($0, decimals: name == "kcal" ? 0 : 1)) \(name)" } }
+        if label.basis != nil, !per100.isEmpty {
+            Text("Per 100 \(unit): " + per100.joined(separator: ", ")).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
+        }
+        ForEach(label.issues, id: \.self) { Notice(text: $0, isAttention: true) }
+    }
+
+    /// Calories and protein for the amount eaten, from the label. The person can still change them.
+    private func applyLabel() {
+        guard let label, label.basis != nil, let amount, amount > 0 else { return }
+        if let energy = label.values[.energy] { kcal = (energy * amount / 100).rounded() }
+        if let p = label.values[.protein] { protein = (p * amount / 10).rounded() / 10 }
     }
 
     private func field<Input: View>(_ label: String, @ViewBuilder _ input: () -> Input) -> some View {
@@ -971,10 +1123,17 @@ struct FoodQuickAddView: View {
         if Field.allCases.indices.contains(j) { self.focus = Field.allCases[j] }
     }
 
+    /// Carbs or fat for the amount eaten, from the label; 0 without one.
+    private func labelGrams(_ nutrient: NutritionLabelReading.Nutrient) -> Double {
+        guard let label, label.basis != nil, let amount, let per100 = label.values[nutrient] else { return 0 }
+        return (per100 * amount / 10).rounded() / 10
+    }
+
     private func save() {
         guard isValid, let kcal else { return }
         let draft = FoodLogDraft(name: trimmedName, slot: slot,
-                                 nutrients: Nutrients(kcal: kcal, proteinG: protein ?? 0, carbsG: 0, fatG: 0),
+                                 nutrients: Nutrients(kcal: kcal, proteinG: protein ?? 0,
+                                                      carbsG: labelGrams(.carbs), fatG: labelGrams(.fat)),
                                  servings: 1, unit: .serving, source: .manual)
         focus = nil
         onLogged(MealLogWriter.log(draft, context: context, isDemo: model.isDemo).receipt)

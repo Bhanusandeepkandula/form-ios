@@ -23,6 +23,8 @@ final class WalkTimeAdvisor {
     }
 
     private(set) var state: State = .idle
+    /// The weather right now (from the same request), for the live scene. nil until fetched.
+    private(set) var current: WalkTimeForecast.Now?
 
     @ObservationIgnored private let manager = CLLocationManager()
     @ObservationIgnored private var cachedAt: Date?
@@ -31,6 +33,7 @@ final class WalkTimeAdvisor {
 
     private struct Cache: Codable {
         var advice: WalkTimeAdvice?
+        var current: WalkTimeForecast.Now?
         var fetchedAt: Date
     }
 
@@ -39,6 +42,7 @@ final class WalkTimeAdvisor {
            let cache = try? JSONDecoder().decode(Cache.self, from: data), isFresh(cache.fetchedAt) {
             cachedAt = cache.fetchedAt
             state = cache.advice.map(State.ready) ?? .noDaylight
+            current = cache.current
         }
         if isDenied { state = .denied }
     }
@@ -90,10 +94,12 @@ final class WalkTimeAdvisor {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { state = .failed; return false }
             let now = Date.now
-            let advice = try WalkTimeForecast.decode(data).best(now: now)
+            let forecast = try WalkTimeForecast.decode(data)
+            let advice = forecast.best(now: now)
             state = advice.map(State.ready) ?? .noDaylight
+            current = forecast.now
             cachedAt = now
-            if let data = try? JSONEncoder().encode(Cache(advice: advice, fetchedAt: now)) {
+            if let data = try? JSONEncoder().encode(Cache(advice: advice, current: forecast.now, fetchedAt: now)) {
                 UserDefaults.standard.set(data, forKey: Self.cacheKey)
             }
             return true

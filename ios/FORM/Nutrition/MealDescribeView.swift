@@ -2,7 +2,8 @@ import SwiftUI
 import SwiftData
 import FormCore
 
-/// "Describe it": the person types or says what they ate, OpenAI estimates each item, and FORM
+/// "Describe it": the person types or says what they ate, AI estimates each item (Apple's model
+/// on this iPhone first, OpenAI only when it can't; see `estimateMeal`), and FORM
 /// puts its food database value next to it (catalog values from the cited source, scaled to the
 /// AI's grams). The person picks a value per item, fixes grams, removes items and logs the meal
 /// through the usual write path. Without a key or consent it still offers the database alone.
@@ -103,9 +104,11 @@ struct MealDescribeView: View {
                 EmptyView()
             }
         } else {
-            Text("What you write goes to OpenAI with your key. FORM then checks each item against its food database.")
+            Text(ai.cloudBlocker == nil
+                 ? "What you write goes to OpenAI with your key. The numbers come from FORM's food database wherever it has the food."
+                 : "Read on this iPhone, nothing leaves it. The numbers come from FORM's food database wherever it has the food.")
                 .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
-            if ai.openAI.status == .rejected {
+            if !ai.hasOnDeviceModel, ai.openAI.status == .rejected {
                 SecondaryButton(title: "Check your OpenAI key", systemImage: "key") { showKey = true }
                     .accessibilityIdentifier("describe.checkKey")
             }
@@ -133,7 +136,7 @@ struct MealDescribeView: View {
             Text(dropped == 1 ? "1 item couldn't be read and was left out." : "\(dropped) items couldn't be read and were left out.")
                 .textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
         }
-        MealDescribeTotal(totals: totals, usedAI: usedAI)
+        MealDescribeTotal(totals: totals, usedAI: usedAI, hasYourValues: items.contains { $0.yours != nil })
         if items.isEmpty {
             Text("No items left. Add one below or go back.").textStyle(.subheadline).foregroundStyle(Palette.inkSecondary)
         } else {
@@ -250,7 +253,7 @@ struct MealDescribeView: View {
                 if !reduceMotion {
                     try await Task.sleep(for: .seconds(0.9))
                 }
-                items = MealReview.items(from: estimate)
+                items = withYourValues(MealReview.items(from: estimate, fallback: FoodDatabase.match))
                 dropped = estimate.dropped
                 usedAI = true
                 addProblem = nil
@@ -274,7 +277,7 @@ struct MealDescribeView: View {
     /// Research values only, no AI: split the words, match each part, typical portions.
     private func databaseOnly() {
         focused = false
-        let rows = MealReview.databaseOnly(trimmed)
+        let rows = withYourValues(MealReview.databaseOnly(trimmed, fallback: FoodDatabase.match))
         guard rows.contains(where: { $0.match != nil }) else {
             Haptics.error()
             phase = .failed("None of that is in the food database yet. Try simpler names, like rice or dal, or add it by hand.")
@@ -291,7 +294,7 @@ struct MealDescribeView: View {
     private func add() {
         let words = addText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
-        let rows = MealReview.databaseOnly(words)
+        let rows = withYourValues(MealReview.databaseOnly(words, fallback: FoodDatabase.match))
         let found = rows.filter { $0.match != nil }
         guard !found.isEmpty else {
             Haptics.error()
@@ -310,10 +313,30 @@ struct MealDescribeView: View {
         withAnimation(Motion.resolve(Motion.step, reduceMotion: reduceMotion)) { items.removeAll { $0.id == id } }
     }
 
+    /// Foods the person keeps picking the AI's number for show their own value.
+    private func withYourValues(_ rows: [MealReviewItem]) -> [MealReviewItem] {
+        let values = AIMemory.shared.foodValues
+        return rows.map { row in
+            var row = row
+            row.yours = row.memoryKey.flatMap { values.yours($0) }
+            return row
+        }
+    }
+
+    /// Where both numbers were on screen, which one was logged counts towards `FoodValueMemory`.
+    private func rememberPicks() {
+        guard !model.isDemo else { return }
+        for item in items {
+            guard let key = item.memoryKey, let ai = item.aiPer100, let match = item.match, item.amount > 0 else { continue }
+            AIMemory.shared.recordPick(key, pickedAI: !item.usesDatabase, ai: ai, database: .init(match.per100g))
+        }
+    }
+
     /// One meal through the shared write path, so the day, widgets, snapshot and Health see it
     /// like any other log. `onLogged` plays the success haptic and shows the done screen.
     private func log() {
         guard canLog else { return }
+        rememberPicks()
         let draft = FoodLogDraft(name: MealReview.mealName(items), slot: slot, nutrients: totals.chosen,
                                  servings: 1, unit: .serving, source: .described, provenance: .estimated)
         onLogged(MealLogWriter.log(draft, context: context, isDemo: model.isDemo).receipt)
@@ -327,6 +350,9 @@ struct MealDescribeTotal: View {
     @Environment(\.surfaceTone) private var tone
     let totals: MealReviewTotals
     let usedAI: Bool
+    var hasYourValues = false
+
+    private var databaseTitle: String { hasYourValues ? "Database and your values" : "Food database" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
@@ -349,8 +375,8 @@ struct MealDescribeTotal: View {
                 }
                 if let db = totals.database {
                     Text(totals.matched == totals.count
-                         ? "Food database \(Format.number(db.kcal)) kcal"
-                         : "Food database \(Format.number(db.kcal)) kcal for \(totals.matched) of \(totals.count) items")
+                         ? "\(databaseTitle) \(Format.number(db.kcal)) kcal"
+                         : "\(databaseTitle) \(Format.number(db.kcal)) kcal for \(totals.matched) of \(totals.count) items")
                         .textStyle(.footnote).foregroundStyle(tone.ink2)
                 } else {
                     Text("Nothing here is in the food database").textStyle(.footnote).foregroundStyle(tone.ink2)
@@ -377,10 +403,49 @@ struct MealDescribeItemRow: View {
     let onDelete: @MainActor () -> Void
 
     private var canChoose: Bool { item.aiNutrients != nil && item.databaseNutrients != nil }
+    @State private var editing = false
+
+    /// The database food behind the item, so its picture can come from its category.
+    private var databaseFoodID: String? {
+        if case .food(let id)? = item.match?.kind { return id }
+        return nil
+    }
+
+    /// Pieces or helpings: +1 adds another roti. Steps a whole one; the grams stepper below is for fine tuning.
+    private var quantity: Binding<Double>? {
+        guard let piece = item.pieceGrams, piece > 0, item.quantity != nil else { return nil }
+        return Binding(get: { max((item.amount / piece * 2).rounded() / 2, 0.5) },
+                       set: { item.amount = min(max(($0 * piece).rounded(), 5), 3000) })
+    }
+
+    /// What the amount on screen is made of, for the edit sheet.
+    private var shownNutrients: Nutrients? { item.chosen }
+
+    /// The typed numbers: stored as the food's own value when it is in the database, else they
+    /// replace the AI's numbers for this log.
+    private func applyEdit(_ n: Nutrients, remember: Bool) {
+        guard item.amount > 0 else { return }
+        if let match = item.match {
+            let per100 = FoodValueMemory.Value(n.scaled(by: 100 / item.amount))
+            item.yours = per100
+            item.choice = .database
+            if remember, let key = item.memoryKey {
+                AIMemory.shared.setFoodValue(key, yours: per100, database: .init(match.per100g))
+            }
+        } else if var ai = item.ai {
+            ai.nutrients = n
+            ai.amount = item.amount
+            ai.assumption = "You edited these numbers."
+            item.ai = ai
+            item.choice = .ai
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .top, spacing: Space.xs) {
+                FoodArt(category: .picture(name: item.name, foodID: databaseFoodID), size: 44)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.xxs) {
                     Text(item.name).textStyle(.headline).foregroundStyle(tone.ink)
                     if !detail.isEmpty {
@@ -390,6 +455,21 @@ struct MealDescribeItemRow: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(summary)
                 Spacer(minLength: Space.xs)
+                if shownNutrients != nil {
+                    Button {
+                        Haptics.tap()
+                        editing = true
+                    } label: {
+                        Image(systemName: "pencil")
+                            .font(.body)
+                            .foregroundStyle(tone.ink2)
+                            .frame(width: Size.minTouch, height: Size.minTouch)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Edit numbers for \(item.name)")
+                    .accessibilityIdentifier("describe.item.edit")
+                }
                 Button(action: onDelete) {
                     Image(systemName: "trash")
                         .font(.body)
@@ -412,11 +492,41 @@ struct MealDescribeItemRow: View {
                     .textStyle(.footnote).foregroundStyle(tone.attention)
             } else {
                 values
-                if let diff = item.differenceText {
+                if item.yours == nil, let diff = item.differenceText {
                     Text(diff).textStyle(.footnote).foregroundStyle(tone.attention)
                 }
                 if let match = item.match {
-                    Text("\(match.basis). \(match.sourceLine).").textStyle(.footnote).foregroundStyle(tone.ink3)
+                    if item.yours == nil {
+                        Text("\(match.basis). \(match.sourceLine).").textStyle(.footnote).foregroundStyle(tone.ink3)
+                    } else {
+                        Text("Your value. \(match.basis) says \(Format.number(match.nutrients(grams: item.amount).kcal)) kcal for this amount.")
+                            .textStyle(.footnote).foregroundStyle(tone.ink3)
+                        Button("Use database value") {
+                            Haptics.warning()
+                            if let key = item.memoryKey { AIMemory.shared.resetFoodValue(key) }
+                            item.yours = nil
+                            item.choice = .database
+                        }
+                        .textStyle(.footnote)
+                        .frame(minHeight: Size.minTouch)
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("describe.item.resetValue")
+                    }
+                }
+                if let quantity, let piece = item.pieceGrams {
+                    Stepper(value: quantity, in: 0.5...30, step: 1) {
+                        HStack(spacing: Space.xs) {
+                            Text("Quantity").textStyle(.body).foregroundStyle(tone.ink)
+                            Text("\(MealLogging.quantityText(quantity.wrappedValue)) × \(Int(piece.rounded())) \(item.unit.rawValue)")
+                                .textStyle(.body).foregroundStyle(tone.ink2).monospacedDigit()
+                                .contentTransition(.numericText())
+                        }
+                    }
+                    .stepperFeedback(item.amount)
+                    .frame(minHeight: Size.minTouch)
+                    .accessibilityLabel("Quantity for \(item.name)")
+                    .accessibilityValue("\(MealLogging.quantityText(quantity.wrappedValue))")
+                    .accessibilityIdentifier("describe.item.quantity")
                 }
                 Stepper(value: $item.amount, in: 5...3000, step: 10) {
                     Text(item.amountText).textStyle(.body).foregroundStyle(tone.ink).monospacedDigit()
@@ -430,6 +540,12 @@ struct MealDescribeItemRow: View {
             }
         }
         .padding(.vertical, Space.s)
+        .sheet(isPresented: $editing) {
+            if let n = shownNutrients {
+                NutrientEditSheet(foodName: item.name, amountText: "\(item.portion.isEmpty ? "" : item.portion + ", ")\(item.amountText)",
+                                  initial: n, canRemember: item.match != nil && item.memoryKey != nil, onSave: applyEdit)
+            }
+        }
     }
 
     @ViewBuilder
@@ -444,7 +560,8 @@ struct MealDescribeItemRow: View {
                 .accessibilityIdentifier("describe.item.ai")
             }
             if let db = item.databaseNutrients {
-                MealValueTile(title: "Food database", nutrients: db, isSelected: item.usesDatabase, canChoose: canChoose) {
+                MealValueTile(title: item.yours == nil ? "Food database" : "Your value", nutrients: db,
+                              isSelected: item.usesDatabase, canChoose: canChoose) {
                     item.choice = .database
                 }
                 .accessibilityIdentifier("describe.item.database")
@@ -465,7 +582,8 @@ struct MealDescribeItemRow: View {
     private var detail: String {
         var parts: [String] = []
         if !item.portion.isEmpty { parts.append(item.portion) }
-        if item.amount > 0 { parts.append(item.amountText) }
+        // "100 g · 100 g" says it twice.
+        if item.amount > 0, !MealReviewItem.isMeasure(item.portion) { parts.append(item.amountText) }
         if let ai = item.ai { parts.append(ai.confidence.title) }
         return parts.joined(separator: " · ")
     }

@@ -16,11 +16,17 @@ struct FoodTrackerPage: View {
     /// holds the new day.
     @Query private var entries: [FoodLogEntry]
     @Query private var pantryItems: [PantryItem]
+    /// Today's workouts, for the day's calorie range (`DailyEnergyTarget`).
+    @Query(sort: \WorkoutSessionRecord.startedAt, order: .reverse) private var sessions: [WorkoutSessionRecord]
+    @State private var exerciseHealth = ExerciseHealth()
+    @State private var healthWorkouts: [ExerciseEntry] = []
     @State private var store = NutritionStore()
     @State private var period: TrackerPeriod = .day
     @State private var sheet: NutritionSheet?
     /// The meal being edited from its ••• menu.
     @State private var editing: MealLog?
+    /// Deleted from the details sheet: removed once the sheet has closed.
+    @State private var pendingDelete: MealLog?
     @State private var showsTrends = false
     @State private var prepDays: [NutritionPrepDay] = []
     @State private var weekSpendUSD: Double?
@@ -36,6 +42,15 @@ struct FoodTrackerPage: View {
     private var meals: [MealLog] { allMeals.filter { $0.isDemo == model.isDemo } }
     private var pantry: [PantryItem] { pantryItems.filter { $0.isDemo == model.isDemo } }
 
+    /// Today's range: the plan's, plus half of today's workouts when the activity level leaves
+    /// training out, with the line that says why.
+    private func dailyTarget(now: Date) -> DailyEnergyTarget? {
+        guard let plan = model.plan?.calories else { return nil }
+        let own = sessions.filter { $0.status == .completed && $0.isDemo == model.isDemo }.map(\.exerciseEntry)
+        let today = (own + healthWorkouts).filter { calendar.isDate($0.start, inSameDayAs: now) }
+        return DailyEnergyTarget.make(plan: plan, activity: model.profile?.activity, workouts: today)
+    }
+
     private var records: [NutritionMealRecord] {
         meals.map { NutritionMealRecord(day: $0.day, name: $0.name, status: $0.status, kcal: $0.kcal, proteinG: $0.proteinG) }
     }
@@ -45,15 +60,25 @@ struct FoodTrackerPage: View {
         let today = meals.filter { calendar.isDate($0.day, inSameDayAs: now) }
         let ledger = DayLedger(entries: today.map(\.entry))
         let todaysEntries = entries.filter { calendar.isDate($0.day, inSameDayAs: now) && $0.isDemo == model.isDemo }
+        let daily = dailyTarget(now: now)
         TrackerPage(tracker: .food, period: $period, onTrends: { showsTrends = true }) {
-            hero(today: today, now: now)
+            hero(today: today, now: now, daily: daily)
         } sheet: {
             TrackerHeadline(value: Format.number(ledger.eatenKcal), unit: "kcal", label: "Eaten today",
                             provenance: ledger.eatenKcal > 0 ? (ledger.estimatedKcal > 0 ? .estimated : .measured) : nil,
                             action: TrackerAction(title: "Log meal", systemImage: "plus", accessibilityID: "nutrition.addFood") {
                                 sheet = .log(plannedID: nil)
-                            })
+                            },
+                            share: TrackerShare(accessibilityID: "nutrition.weekButton", hint: "Every day's planned meals and recipes",
+                                                systemImage: "calendar", label: "This week") { sheet = .plan })
             TrackerStats(stats(ledger: ledger, entries: todaysEntries))
+            if let daily {
+                Text(daily.reason)
+                    .textStyle(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("nutrition.targetReason")
+            }
         } extras: {
             if model.plan?.calories == nil {
                 Notice(text: model.plan?.blockers.first?.message ?? "Finish your profile to see targets.")
@@ -62,8 +87,18 @@ struct FoodTrackerPage: View {
             mealsList(today)
             links(today)
         }
-        .sheet(item: $editing, onDismiss: { Task { await refreshWeek() } }) { meal in
-            MealEditSheet(meal: meal, entry: entry(for: meal)).formSheetStyle()
+        .task(id: model.isDemo) {
+            guard !model.isDemo else { healthWorkouts = []; return }
+            healthWorkouts = await exerciseHealth.workouts(since: calendar.startOfDay(for: .now))
+        }
+        .sheet(item: $editing, onDismiss: {
+            if let meal = pendingDelete {
+                pendingDelete = nil
+                delete(meal)
+            }
+            Task { await refreshWeek() }
+        }) { meal in
+            MealEditSheet(meal: meal, entry: entry(for: meal)) { pendingDelete = meal }.formSheetStyle()
         }
         .sheet(item: $sheet, onDismiss: { Task { await refreshWeek() } }) { which in
             sheetContent(which).environment(store)
@@ -112,7 +147,7 @@ struct FoodTrackerPage: View {
     // MARK: Hero
 
     @ViewBuilder
-    private func hero(today: [MealLog], now: Date) -> some View {
+    private func hero(today: [MealLog], now: Date, daily: DailyEnergyTarget?) -> some View {
         let (component, count): (Calendar.Component, Int) = switch period {
         case .day: (.day, 7)
         case .week: (.weekOfYear, 8)
@@ -125,7 +160,7 @@ struct FoodTrackerPage: View {
                         unit: period == .day ? "kcal" : "kcal a day", format: { Format.compact($0) })
             .frame(maxHeight: .infinity)
             .accessibilityIdentifier("nutrition.energy")
-        HeroChips(chips(today: today, kcal: kcal))
+        HeroChips(chips(today: today, kcal: daily?.calories ?? kcal))
     }
 
     private func label(_ start: Date) -> String {
@@ -173,35 +208,49 @@ struct FoodTrackerPage: View {
         let insights = NutritionInsights.insights(NutritionInsightInput(
             meals: records, now: now, kcalTarget: model.plan?.calories, proteinTarget: model.plan?.protein,
             budgetUSD: store.budget(model), weekSpendUSD: weekSpendUSD, prepDays: prepDays))
-        ForEach(insights.prefix(3)) { insight in
-            PastelCard(Self.pastel(insight.kind)) {
-                Text(insight.headline).textStyle(.headline)
-                Text(insight.evidence).textStyle(.footnote).foregroundStyle(.secondary)
-                if let action = insight.action {
-                    Button {
-                        Haptics.tap()
-                        perform(action)
-                    } label: {
-                        Label(Self.actionTitle(action), systemImage: "arrow.right")
-                            .labelStyle(.titleAndIcon)
-                            .textStyle(.headline)
-                            .frame(minHeight: Size.minTouch, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
+        ForEach(Array(insights.prefix(3).enumerated()), id: \.element.id) { index, insight in
+            if let action = insight.action {
+                Button {
+                    Haptics.tap()
+                    perform(action)
+                } label: { insightCard(insight, index: index, action: action) }
                     .buttonStyle(.plain)
-                }
+                    .accessibilityHint(Self.actionTitle(action))
+                    .accessibilityIdentifier("nutrition.insight.\(insight.id)")
+            } else {
+                insightCard(insight, index: index, action: nil)
+                    .accessibilityIdentifier("nutrition.insight.\(insight.id)")
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("nutrition.insight.\(insight.id)")
         }
     }
 
-    private nonisolated static func pastel(_ kind: NutritionInsight.Kind) -> Pastel {
-        switch kind {
-        case .good: .pistachio
-        case .watch: .peach
-        case .info: .sky
+    /// One compact row: the headline over its evidence, and the action as a small capsule on
+    /// the right. The whole card is the button.
+    private func insightCard(_ insight: NutritionInsight, index: Int, action: NutritionInsight.Action?) -> some View {
+        PastelCard(Pastel.distinct(index)) {
+            HStack(alignment: .center, spacing: Space.s) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text(insight.headline).textStyle(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(insight.evidence).textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let action {
+                    HStack(spacing: Space.xxs) {
+                        Text(Self.actionTitle(action)).textStyle(.subheadline)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                    }
+                    .padding(.horizontal, Space.s)
+                    .frame(minHeight: 32)
+                    .background(Capsule().fill(Palette.ink.opacity(0.08)))
+                    .fixedSize()
+                    .accessibilityHidden(true)
+                }
+            }
+            .foregroundStyle(Palette.ink)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private nonisolated static func actionTitle(_ a: NutritionInsight.Action) -> String {
@@ -382,7 +431,12 @@ struct FoodMealRow: View {
                     .buttonStyle(.plain)
                     .accessibilityHint("Log this planned meal")
             } else {
-                row
+                Button {
+                    Haptics.tap()
+                    edit()
+                } label: { row }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows the details, to edit or delete")
                     .contextMenu {
                         Button("Delete", systemImage: "trash", role: .destructive) {
                             Haptics.tap()
@@ -398,16 +452,21 @@ struct FoodMealRow: View {
         HStack(spacing: Space.s) {
             FoodArt(category: FoodArtCategory.category(name: meal.name), size: 48)
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(meal.name).textStyle(.headline).foregroundStyle(tone.ink).lineLimit(2)
-                Text("\(slotTitle) · \(Format.number(meal.kcal)) kcal").textStyle(.footnote)
-                    .foregroundStyle(tone.ink2).monospacedDigit()
+                // One line for the name: the Planned or Estimate tag sits on the line below.
+                Text(meal.name).textStyle(.headline).foregroundStyle(tone.ink)
+                    .lineLimit(1).truncationMode(.tail)
+                HStack(spacing: Space.xs) {
+                    Text("\(slotTitle) · \(Format.number(meal.kcal)) kcal").textStyle(.footnote)
+                        .foregroundStyle(tone.ink2).monospacedDigit()
+                        .lineLimit(1)
+                    if isPlanned {
+                        ProvenanceTag(provenance: .planned)
+                    } else if meal.isEstimate {
+                        ProvenanceTag(provenance: .estimated)
+                    }
+                }
             }
             Spacer(minLength: Space.xs)
-            if isPlanned {
-                ProvenanceTag(provenance: .planned)
-            } else if meal.isEstimate {
-                ProvenanceTag(provenance: .estimated)
-            }
         }
         .frame(minHeight: Size.choiceRow)
         .contentShape(Rectangle())

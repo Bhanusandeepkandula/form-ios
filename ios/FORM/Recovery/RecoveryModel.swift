@@ -13,6 +13,14 @@ final class RecoveryModel {
     private(set) var syncState: SyncState = .idle
     private(set) var restingHeartRate: [DatedValue] = []
     private(set) var hrv: [DatedValue] = []
+    /// What the person's watch or band records; phone only until Health shows otherwise. Kept
+    /// between launches so watch cards don't flash in.
+    private(set) var devices: DeviceCapabilities = {
+        guard let data = UserDefaults.standard.data(forKey: RecoveryModel.devicesKey),
+              let saved = try? JSONDecoder().decode(DeviceCapabilities.self, from: data) else { return .phoneOnly }
+        return saved
+    }()
+    nonisolated static let devicesKey = "recovery.devices.v1"
     private(set) var lastSync: Date?
 
     @ObservationIgnored private let service = SleepService()
@@ -32,6 +40,7 @@ final class RecoveryModel {
         if isDemo {
             restingHeartRate = RecoveryDemo.restingHeartRate()
             hrv = RecoveryDemo.hrv()
+            devices = DeviceCapabilities(wearableHeartRate: true, sleepStages: true, heartRateVariability: true)
             syncState = .synced
             return
         }
@@ -49,6 +58,11 @@ final class RecoveryModel {
         }
         restingHeartRate = await service.restingHeartRate()
         hrv = await service.heartRateVariability()
+        let found = await service.capabilities()
+        if found != devices {
+            devices = found
+            UserDefaults.standard.set(try? JSONEncoder().encode(found), forKey: Self.devicesKey)
+        }
         lastSync = .now
         syncState = .synced
     }

@@ -123,6 +123,7 @@ struct RecipeDraftingTests {
         let data = try RecipeDrafting.body(model: "m", request: "use <paneer>", count: 9, preferences: prefs)
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(root["store"] as? Bool == false)
+        #expect((root["reasoning"] as? [String: Any])?["effort"] as? String == "low")
         #expect(((root["text"] as? [String: Any])?["format"] as? [String: Any])?["strict"] as? Bool == true)
         let input = try #require((root["input"] as? [[String: Any]])?.first?["content"] as? String)
         #expect(input.contains("Write 5 recipes.") && input.contains("Diet: vegetarian") && input.contains("Allergies: peanut"))

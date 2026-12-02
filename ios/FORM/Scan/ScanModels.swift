@@ -22,6 +22,10 @@ struct ScanCandidate: Decodable, Sendable, Equatable, Identifiable {
     var mayContainHiddenFat: Bool
     var nutritionSource: String?
     var nutritionVerified: Bool?
+    /// Set when there is both a database number and an AI one to pick between (per 100 g).
+    var databaseKey: String?
+    var databasePer100: FoodValueMemory.Value?
+    var aiPer100: FoodValueMemory.Value?
 
     init(name: String, gramsLow: Double, gramsHigh: Double, kcalLow: Double?, kcalHigh: Double?,
          proteinLow: Double? = nil, proteinHigh: Double? = nil, confidence: Double?, assumptions: [String],
@@ -69,6 +73,14 @@ struct ScanCandidate: Decodable, Sendable, Equatable, Identifiable {
                   mayContainHiddenFat: v["may_contain_hidden_fat"]?.boolValue ?? false,
                   nutritionSource: nutrition?["source"]?.stringValue,
                   nutritionVerified: nutrition?["verified"]?.boolValue)
+        // A catalog food with the model's own number beside it.
+        if let key = v["food_key"]?.stringValue, let ai = v["ai_per_100g"]?["kcal"]?.doubleValue,
+           let kcalHigh, gramsHigh > 0 {
+            databaseKey = FoodValueMemory.key(.food(key))
+            databasePer100 = FoodValueMemory.Value(kcal: kcalHigh / gramsHigh * 100,
+                                                   protein: proteinHigh.map { $0 / gramsHigh * 100 })
+            aiPer100 = FoodValueMemory.Value(kcal: ai, protein: v["ai_per_100g"]?["protein"]?.doubleValue)
+        }
     }
 
     var gramsMid: Double { (gramsLow + gramsHigh) / 2 }

@@ -10,8 +10,6 @@ struct CapsuleColumns: View {
     let goal: Double
     var unit: String = "steps"
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var appeared = false
     @State private var selected: Date?
 
     private let calendar = Calendar.current
@@ -34,7 +32,6 @@ struct CapsuleColumns: View {
             }
             .accessibilityHidden(true)
         }
-        .onAppear { appeared = true }
         .accessibilityElement(children: .contain)
     }
 
@@ -45,8 +42,7 @@ struct CapsuleColumns: View {
             ZStack(alignment: .bottom) {
                 Capsule().fill(tone.unselected)
                 Capsule().fill(isToday ? (tone == .panel ? tone.accent : tone.ink) : tone.muted)
-                    .frame(height: max(geo.size.width, geo.size.height * fraction * (appeared ? 1 : 0)))
-                    .animation(reduceMotion ? nil : Motion.fill.delay(Double(index) * Motion.barStagger), value: appeared)
+                    .frame(height: max(geo.size.width, geo.size.height * fraction))
                 if selected == day.date {
                     Text(Format.compact(day.value))
                         .textStyle(.caption)

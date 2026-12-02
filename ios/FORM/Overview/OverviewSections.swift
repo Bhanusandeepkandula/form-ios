@@ -3,9 +3,8 @@ import FormCore
 
 // MARK: - Streaks
 
-/// The streak block of the main page: heading with a round button to the streak page, the step
-/// goal, steps left today on a stadium track, and current and longest streak over a warm glow.
-/// The month calendar lives on the streak page.
+/// The streak card of the main page: the current streak and the best on one line, the last 7
+/// days as circles (goal met, below, no data, today filling up). Tap for the streak page.
 struct OverviewStreakSection: View {
     let streak: OverviewStreak
     var onOpen: (@MainActor () -> Void)? = nil
@@ -15,71 +14,88 @@ struct OverviewStreakSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            DashedHairline()
-            HStack(alignment: .center, spacing: Space.s) {
-                Text("Streaks").textStyle(.title)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader)
-                if let onOpen {
-                    GlassIconButton(systemImage: "chevron.right", accessibilityLabel: "Open streaks", action: onOpen)
-                        .accessibilityIdentifier("overview.streaks.open")
+        Button {
+            Haptics.tap()
+            onOpen?()
+        } label: {
+            VStack(alignment: .leading, spacing: Space.s) {
+                HStack(spacing: Space.xs) {
+                    Image(systemName: "flame.fill").foregroundStyle(Palette.glowWarm).accessibilityHidden(true)
+                    Text("\(streak.current)-day streak").textStyle(.headline).foregroundStyle(Palette.onCanvas)
+                    Spacer(minLength: Space.xs)
+                    Text("Best \(Self.days(streak.longest))").textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.onCanvasSecondary)
+                        .accessibilityHidden(true)
                 }
-            }
-            Label("Daily step goal: \(Format.number(streak.goal))", systemImage: "flag.fill")
-                .textStyle(.subheadline)
-                .foregroundStyle(Palette.onCanvasSecondary)
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: Space.m) {
-                    stepsLeft.frame(maxWidth: .infinity, alignment: .leading)
-                    track.frame(width: 170)
+                HStack(spacing: 0) {
+                    ForEach(streak.week) { day in
+                        VStack(spacing: Space.xxs) {
+                            Text(day.date.formatted(.dateTime.weekday(.narrow))).textStyle(.caption)
+                                .foregroundStyle(Palette.onCanvasSecondary)
+                            StreakDayDot(dot: day.dot, todayFraction: todayFraction)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
                 }
-                VStack(alignment: .leading, spacing: Space.m) {
-                    stepsLeft
-                    track.frame(maxWidth: 240)
-                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Last 7 days")
+                .accessibilityValue(streak.week.map { day in
+                    "\(day.date.formatted(.dateTime.weekday(.wide))), \(Self.spoken(day.dot))"
+                }.joined(separator: ". "))
             }
-            HStack(alignment: .top, spacing: Space.l) {
-                count(streak.current, "Current streak")
-                count(streak.longest, "Longest streak")
-            }
-            .padding(.vertical, Space.m)
-            .background {
-                GlowBackground(.streak)
-                    .padding(.horizontal, -Space.gutter)
-                    .padding(.vertical, -Space.xl)
-            }
+            .padding(Space.m)
+            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.canvasWell))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens your streaks")
         .accessibilityIdentifier("overview.streaks")
     }
 
-    private var stepsLeft: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if streak.stepsLeftToday > 0 {
-                Text(Format.number(streak.stepsLeftToday)).textStyle(.numeralMedium).contentTransition(.numericText())
-                Text(streak.current > 0 ? "Steps to keep your streak" : "Steps to start a streak")
-                    .textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
-            } else {
-                Text("Done for today").textStyle(.numeralMedium)
-                Text("Goal reached, the streak lives on.").textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
+    private static func days(_ n: Int) -> String { n == 1 ? "1 day" : "\(n) days" }
+
+    private static func spoken(_ dot: OverviewStreak.Dot) -> String {
+        switch dot {
+        case .met: "goal met"
+        case .below: "below goal"
+        case .noData: "no data"
+        case .today: "today, in progress"
+        case .upcoming: "upcoming"
+        }
+    }
+}
+
+/// One day of the streak week: a filled accent dot with a tick when the goal was met, a ring
+/// when it wasn't, a dashed ring without data, and today's ring filling with the steps so far.
+private struct StreakDayDot: View {
+    let dot: OverviewStreak.Dot
+    let todayFraction: Double
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 32
+
+    var body: some View {
+        ZStack {
+            switch dot {
+            case .met:
+                Circle().fill(Palette.volt)
+                Image(systemName: "checkmark")
+                    .font(.system(size: size * 0.42, weight: .bold))
+                    .foregroundStyle(Palette.onVolt)
+            case .below:
+                Circle().strokeBorder(Palette.canvasTrack, lineWidth: 3)
+            case .noData, .upcoming:
+                Circle().strokeBorder(Palette.canvasTrack, style: StrokeStyle(lineWidth: 2, dash: [3, 4]))
+            case .today:
+                Circle().strokeBorder(Palette.canvasTrack, lineWidth: 3)
+                Circle()
+                    .trim(from: 0, to: todayFraction)
+                    .stroke(Palette.volt, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(1.5)
             }
         }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var track: some View {
-        OverviewMainStadiumTrack(fraction: todayFraction, label: "Today's step goal")
-            .frame(height: 80)
-    }
-
-    private func count(_ days: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Numeral(value: "\(days)", unit: "d", style: .numeralLarge)
-            Text(label).textStyle(.subheadline).foregroundStyle(Palette.onCanvasSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label), \(days) \(days == 1 ? "day" : "days")")
+        .frame(width: size, height: size)
     }
 }
 

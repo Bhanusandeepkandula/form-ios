@@ -137,8 +137,8 @@ struct ExerciseTrackerPage: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("exercise.empty")
         } else {
-            ForEach(lines) { line in
-                PastelCard(line.kind.pastel) {
+            ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                PastelCard(Pastel.distinct(index)) {
                     Label {
                         Text(line.text).textStyle(.headline)
                     } icon: {
@@ -337,15 +337,6 @@ private struct WorkoutEntryRow: View {
 }
 
 extension ExerciseInsight.Kind {
-    var pastel: Pastel {
-        switch self {
-        case .rest: .peach
-        case .goal: .lemon
-        case .trend: .mint
-        case .favourite: .lilac
-        }
-    }
-
     var symbol: String {
         switch self {
         case .rest: "figure.walk"

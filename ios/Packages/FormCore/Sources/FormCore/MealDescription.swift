@@ -71,12 +71,13 @@ public enum MealDescribing {
     /// Example shown in the empty field.
     public static let example = "2 rotis, a bowl of dal, some rice and a glass of buttermilk"
 
-    public static let systemVersion = "meal-describe-2026-11-30.1"
+    public static let systemVersion = "meal-describe-2026-12-02.1"
     public static let system = """
     You estimate the nutrition of a meal the person describes in words, for FORM, a fitness and nutrition app. The person reviews every item, and FORM compares each one with its food database before anything is logged.
 
     Rules:
-    - Split the description into the separate foods and drinks eaten, one item per dish or drink, at most 12. Oil, ghee and tempering cooked into a dish belong to that dish. Sides, drinks and toppings added at the table are their own items.
+    - Split the description into the separate foods and drinks eaten, one item per dish or drink, at most 12. Oil, ghee and tempering cooked into a dish belong to that dish. Sides, drinks and toppings added at the table are their own items. Never leave out a food they mention, however small, such as pickle, chutney or papad.
+    - The description is often dictated, so a word can be misheard. Read a word that makes no sense for a meal as the food it sounds like in context, for example "boiled leg" among other foods as "boiled egg", and say so in assumption.
     - name is the plain, common name of the dish in sentence case, without the amount and without cooking words unless they change the dish. For example "Roti", "Dal", "Rice", "Chicken curry", "Buttermilk". No brand names.
     - Use the amounts the person gives. When they give none, assume a typical home portion and say so in assumption.
     - portion is a short household amount, for example "2 rotis", "1 bowl" or "1 glass".
@@ -114,12 +115,13 @@ public enum MealDescribing {
     }
 
     /// Non-streamed Responses API body for the person's own key. Stateless (`store: false`).
-    public static func body(model: String, description: String, maxOutputTokens: Int = 2500) throws -> Data {
+    public static func body(model: String, description: String, maxOutputTokens: Int = 6000) throws -> Data {
         let body: [String: Any] = [
             "model": model, "instructions": system,
             "input": [["role": "user", "content": userMessage(description: description)]],
             "text": ["format": textFormat()],
             "store": false, "max_output_tokens": maxOutputTokens,
+            "reasoning": ["effort": OpenAIModelChoice.foodReasoningEffort],
         ]
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
     }
@@ -140,7 +142,9 @@ public enum MealDescribing {
     }
 
     static func number(_ value: Any?) -> Double? {
-        guard let n = value as? NSNumber, !(value is Bool) else { return nil }
+        // A real true or false only: `value is Bool` also matches the numbers 0 and 1, which
+        // dropped every item with, say, 1 g of fat.
+        guard let n = value as? NSNumber, CFGetTypeID(n as CFTypeRef) != CFBooleanGetTypeID() else { return nil }
         let d = n.doubleValue
         return d.isFinite ? d : nil
     }
@@ -156,13 +160,17 @@ public enum MealDescribing {
               let protein = number(e["protein_g"]), protein >= 0,
               let carbs = number(e["carbs_g"]), carbs >= 0,
               let fat = number(e["fat_g"]), fat >= 0 else { return nil }
+        // Calories that don't add up from the macros are recomputed from them (4, 4, 9 kcal per
+        // gram): an inflated kcal with sane macros is the most common AI slip.
+        let atwater = 4 * min(protein, 500) + 4 * min(carbs, 1000) + 9 * min(fat, 500)
+        let energy = atwater > 0 && abs(kcal - atwater) > 0.2 * atwater && abs(kcal - atwater) > 25 ? atwater : kcal
         let unit = MealEstimateItem.Unit(rawValue: text(e["unit"], max: 4).lowercased()) ?? .g
         let confidence = MealEstimateItem.Confidence(rawValue: text(e["confidence"], max: 8).lowercased()) ?? .low
         let portion = text(e["portion"], max: 60)
         return MealEstimateItem(
             name: name, portion: portion.isEmpty ? "1 serving" : portion,
             amount: min(amount, 3000), unit: unit,
-            nutrients: Nutrients(kcal: min(kcal, 5000).rounded(), proteinG: min(protein, 500).rounded(),
+            nutrients: Nutrients(kcal: min(energy, 5000).rounded(), proteinG: min(protein, 500).rounded(),
                                  carbsG: min(carbs, 1000).rounded(), fatG: min(fat, 500).rounded()),
             confidence: confidence, assumption: text(e["assumption"], max: 200))
     }
@@ -189,6 +197,12 @@ public struct MealDatabaseMatch: Sendable, Equatable {
     public var per100g: Nutrients
     /// One typical piece or serving as eaten, for amounts like "2 rotis" without grams.
     public var unitGrams: Double
+
+    public init(kind: Kind, basis: String, sourceName: String, verified: Bool, fdcIds: [Int], per100g: Nutrients,
+                unitGrams: Double) {
+        self.kind = kind; self.basis = basis; self.sourceName = sourceName; self.verified = verified
+        self.fdcIds = fdcIds; self.per100g = per100g; self.unitGrams = unitGrams
+    }
 
     public func nutrients(grams: Double) -> Nutrients { per100g.scaled(by: max(grams, 0) / 100) }
 
@@ -360,6 +374,8 @@ public struct MealReviewItem: Sendable, Equatable, Identifiable {
     public var choice: Choice
     /// What FORM assumed for the amount when there was no AI estimate.
     public var amountNote: String?
+    /// The person's own value for this food (`FoodValueMemory`), used in place of the database's.
+    public var yours: FoodValueMemory.Value?
 
     public init(id: UUID = UUID(), name: String, portion: String, ai: MealEstimateItem?, match: MealDatabaseMatch?,
                 amount: Double, unit: MealEstimateItem.Unit, choice: Choice? = nil, amountNote: String? = nil) {
@@ -374,8 +390,10 @@ public struct MealReviewItem: Sendable, Equatable, Identifiable {
         self.amountNote = amountNote
     }
 
-    public init(_ ai: MealEstimateItem, database: MealDatabase = .standard) {
-        self.init(name: ai.name, portion: ai.portion, ai: ai, match: database.match(ai.name), amount: ai.amount, unit: ai.unit)
+    /// `fallback` is a bigger food database, asked when FORM's curated phrases don't match.
+    public init(_ ai: MealEstimateItem, database: MealDatabase = .standard, fallback: ((String) -> MealDatabaseMatch?)? = nil) {
+        self.init(name: ai.name, portion: ai.portion, ai: ai, match: database.match(ai.name) ?? fallback?(ai.name),
+                  amount: ai.amount, unit: ai.unit)
     }
 
     /// The AI values scaled to the current amount.
@@ -384,8 +402,60 @@ public struct MealReviewItem: Sendable, Equatable, Identifiable {
         return ai.nutrients.scaled(by: amount / ai.amount)
     }
 
-    /// Catalog values for the current amount. Millilitres count as grams.
-    public var databaseNutrients: Nutrients? { match?.nutrients(grams: amount) }
+    /// Database values (or the person's own) for the current amount. Millilitres count as grams.
+    public var databaseNutrients: Nutrients? {
+        guard let match else { return nil }
+        return yours?.nutrients(grams: amount, fallback: match.per100g) ?? match.nutrients(grams: amount)
+    }
+
+    /// Grams (or ml) in one piece or helping, for a quantity counter. The count in the AI's words
+    /// comes first ("4 rotis" of 140 g is 35 g each), so the person's own count stays as they said
+    /// it; a plain weight ("100 g") has no pieces, only grams; otherwise the database's helping.
+    public var pieceGrams: Double? {
+        if let ai {
+            if Self.isMeasure(ai.portion) { return nil }
+            if let count = Self.leadingCount(ai.portion), count > 0 { return ai.amount / count }
+        }
+        if let match, match.unitGrams > 0 { return match.unitGrams }
+        return nil
+    }
+
+    /// The household amount is only a weight or volume ("100 g", "250 ml"), not a count.
+    public static func isMeasure(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespaces).lowercased()
+        let number = t.prefix { $0.isNumber || $0 == "." || $0 == "," }
+        guard !number.isEmpty else { return false }
+        let unit = t.dropFirst(number.count).trimmingCharacters(in: .whitespaces)
+        return ["g", "gm", "gms", "gram", "grams", "kg", "ml", "l", "litre", "litres", "liter", "liters"].contains(unit)
+    }
+
+    /// Pieces at the current amount, to the nearest half.
+    public var quantity: Double? {
+        guard let piece = pieceGrams, piece > 0 else { return nil }
+        return (amount / piece * 2).rounded() / 2
+    }
+
+    /// The number a household amount starts with: "2 rotis" is 2, "1/2 cup" 0.5, "a bowl" 1.
+    static func leadingCount(_ text: String) -> Double? {
+        let t = text.trimmingCharacters(in: .whitespaces).lowercased()
+        if t.hasPrefix("a ") || t.hasPrefix("an ") { return 1 }
+        let first = t.prefix { !$0.isWhitespace }
+        if first.contains("/") {
+            let parts = first.split(separator: "/")
+            if parts.count == 2, let a = Double(parts[0]), let b = Double(parts[1]), b > 0 { return a / b }
+            return nil
+        }
+        return Double(first.replacingOccurrences(of: ",", with: "."))
+    }
+
+    /// The matched food's key in `FoodValueMemory`.
+    public var memoryKey: String? { match.map { FoodValueMemory.key($0.kind) } }
+
+    /// The AI estimate per 100 g.
+    public var aiPer100: FoodValueMemory.Value? {
+        guard let ai, ai.amount > 0 else { return nil }
+        return FoodValueMemory.Value(ai.nutrients.scaled(by: 100 / ai.amount))
+    }
 
     /// The value that will be logged, or nil when there is none (not in the database and no AI).
     public var chosen: Nutrients? {
@@ -423,8 +493,9 @@ public struct MealReviewTotals: Sendable, Equatable {
 public enum MealReview {
     public static let differenceThreshold = 0.20
 
-    public static func items(from estimate: MealEstimate, database: MealDatabase = .standard) -> [MealReviewItem] {
-        estimate.items.map { MealReviewItem($0, database: database) }
+    public static func items(from estimate: MealEstimate, database: MealDatabase = .standard,
+                             fallback: ((String) -> MealDatabaseMatch?)? = nil) -> [MealReviewItem] {
+        estimate.items.map { MealReviewItem($0, database: database, fallback: fallback) }
     }
 
     /// "Database is 35% lower" when the database differs from the AI by more than 20%.
@@ -466,21 +537,23 @@ public enum MealReview {
     /// Without AI: splits the description on commas and "and", reads a leading amount ("2",
     /// "a bowl of") and matches each part. Unmatched parts come back without values so the
     /// person sees what wasn't found. Amounts without grams use a typical portion, said plainly.
-    public static func databaseOnly(_ description: String, database: MealDatabase = .standard) -> [MealReviewItem] {
+    public static func databaseOnly(_ description: String, database: MealDatabase = .standard,
+                                    fallback: ((String) -> MealDatabaseMatch?)? = nil) -> [MealReviewItem] {
         parts(description).prefix(MealDescribing.maxItems).flatMap { part -> [MealReviewItem] in
-            if let item = databaseItem(part, database: database) { return [item] }
+            if let item = databaseItem(part, database: database, fallback: fallback) { return [item] }
             // "rice with dal": try each side.
             let sides = part.components(separatedBy: " with ").map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty }
             if sides.count > 1 {
-                return sides.map { databaseItem($0, database: database) ?? unmatched($0) }
+                return sides.map { databaseItem($0, database: database, fallback: fallback) ?? unmatched($0) }
             }
             return [unmatched(part)]
         }
     }
 
     static func parts(_ description: String) -> [String] {
-        var text = " " + description.lowercased() + " "
+        // "1,5 roti" is one and a half, not two foods.
+        var text = " " + description.lowercased().replacingOccurrences(of: #"(\d),(\d)"#, with: "$1.$2", options: .regularExpression) + " "
         for joiner in [" and ", " & ", " + ", " plus ", " along with "] {
             text = text.replacingOccurrences(of: joiner, with: ",")
         }
@@ -534,9 +607,17 @@ public enum MealReview {
         return (min(max(quantity, 0.25), 20), unit, words.joined(separator: " "))
     }
 
-    static func databaseItem(_ part: String, database: MealDatabase) -> MealReviewItem? {
-        let a = amount(part)
-        guard !a.name.isEmpty, let match = database.match(a.name) else { return nil }
+    static func databaseItem(_ part: String, database: MealDatabase, fallback: ((String) -> MealDatabaseMatch?)? = nil) -> MealReviewItem? {
+        // A weight the person gave ("250gm paneer", "200 ml milk") is taken as it is.
+        if let line = FoodLineParser.line(part), line.unit == .grams || line.unit == .millilitres {
+            guard let match = database.match(line.name) ?? fallback?(line.name) else { return nil }
+            let unit = line.unit == .grams ? "g" : "ml"
+            return MealReviewItem(name: displayName(line.name), portion: "\(MealLogging.quantityText(line.amount)) \(unit)",
+                                  ai: nil, match: match, amount: line.amount, unit: line.unit == .grams ? .g : .ml,
+                                  choice: .database)
+        }
+        let a = amount(counted(part))
+        guard !a.name.isEmpty, let match = database.match(a.name) ?? fallback?(a.name) else { return nil }
         var each = match.unitGrams
         if let unit = a.unit, case .grams(let g)? = householdUnit(unit) { each = g }
         let grams = (a.quantity * each).rounded()
@@ -548,8 +629,19 @@ public enum MealReview {
                               amountNote: note + ". Change the grams if you know them.")
     }
 
+    /// Counts in the words people use, made plain for `amount`: "a couple of eggs" is "2 eggs",
+    /// "2 x banana" is "2 banana", "slice of bread" is "1 bread" (`FoodLineParser`).
+    static func counted(_ part: String) -> String {
+        guard let line = FoodLineParser.line(part), line.unit == .piece else { return part }
+        return "\(MealLogging.quantityText(line.amount)) \(line.name)"
+    }
+
     static func unmatched(_ part: String) -> MealReviewItem {
-        let a = amount(part)
+        if let line = FoodLineParser.line(part), line.unit == .grams || line.unit == .millilitres {
+            return MealReviewItem(name: displayName(line.name), portion: "", ai: nil, match: nil, amount: line.amount,
+                                  unit: line.unit == .grams ? .g : .ml)
+        }
+        let a = amount(counted(part))
         let name = a.name.isEmpty ? part : a.name
         return MealReviewItem(name: displayName(name), portion: "", ai: nil, match: nil, amount: 0, unit: .g)
     }

@@ -7,6 +7,8 @@ struct YouLinkRow: View {
     @Environment(\.isEnabled) private var isEnabled
     let symbol: String
     let title: String
+    /// An iOS Settings style coloured icon.
+    var tint: Color? = nil
     var value: String? = nil
     var isDestructive = false
     var showsChevron = true
@@ -25,7 +27,7 @@ struct YouLinkRow: View {
     }
 
     private var row: some View {
-        SettingsRow(symbol: symbol, title: title) {
+        SettingsRow(symbol: symbol, title: title, tint: tint) {
             HStack(spacing: Space.xs) {
                 if let value {
                     Text(value).textStyle(.subheadline).foregroundStyle(Palette.inkSecondary).lineLimit(1)
@@ -48,7 +50,7 @@ struct UnitsRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        SettingsRow(symbol: "ruler", title: "Units") {
+        SettingsRow(symbol: "ruler.fill", title: "Units", tint: Color(.systemBlue)) {
             Picker("Units", selection: Binding(get: { model.profile?.prefersMetric ?? true },
                                                set: { metric in
                                                    Haptics.selection()
@@ -72,7 +74,7 @@ struct AppLandingRow: View {
     @AppStorage(MainTabView.landingKey) private var landing = ""
 
     var body: some View {
-        SettingsRow(symbol: "house.fill", title: "App opens on") {
+        SettingsRow(symbol: "house.fill", title: "App opens on", tint: Color(.systemIndigo)) {
             Picker("App opens on", selection: Binding(get: { landing }, set: { value in
                 guard value != landing else { return }
                 Haptics.selection()
@@ -93,7 +95,7 @@ struct TodayLandingRow: View {
     @AppStorage(TrackerSelection.landingKey) private var landing = ""
 
     var body: some View {
-        SettingsRow(symbol: "figure.walk", title: "Today opens on") {
+        SettingsRow(symbol: "figure.walk", title: "Today opens on", tint: Color(.systemTeal)) {
             Picker("Today opens on", selection: Binding(get: { landing }, set: { value in
                 guard value != landing else { return }
                 Haptics.selection()
@@ -122,7 +124,7 @@ struct WidgetStatusRow: View {
             Haptics.tap()
             showsDetails = true
         } label: {
-            SettingsRow(symbol: "square.grid.2x2.fill", title: "Widgets") {
+            SettingsRow(symbol: "square.grid.2x2.fill", title: "Widgets", tint: Color(.systemPurple)) {
                 Label(ok ? "Connected" : "Not connected", systemImage: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .textStyle(.subheadline)
                     .foregroundStyle(ok ? Palette.success : Palette.attention)
@@ -161,11 +163,7 @@ struct SampleDataRow: View {
             if on { model.setSampleData(true) } else { confirmOff = true }
         })) {
             HStack(spacing: Space.s) {
-                Image(systemName: "testtube.2")
-                    .font(.body)
-                    .foregroundStyle(tone.ink)
-                    .frame(width: 28)
-                    .accessibilityHidden(true)
+                IconChip(symbol: "testtube.2", tint: Color(.systemGray))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Sample data").textStyle(.body).foregroundStyle(tone.ink)
                     Text("Two months of example data to explore every screen. Your own data is kept and comes back when you turn it off.")

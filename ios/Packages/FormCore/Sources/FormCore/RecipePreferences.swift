@@ -308,10 +308,10 @@ public struct RecipePreferences: Sendable, Equatable {
         }
         if !meatsEaten.isEmpty {
             let eaten = meatsEaten.subtracting(forbiddenMeats).sorted().map { $0.title.lowercased() }
-            if !eaten.isEmpty { lines.append("Meats they enjoy: " + eaten.joined(separator: ", ") + ".") }
+            if !eaten.isEmpty { lines.append("Meats they enjoy, for when the request leaves the protein open: " + eaten.joined(separator: ", ") + ".") }
         }
         if !favouriteCuisines.isEmpty {
-            lines.append("Favourite cuisines, lean towards these: " + favouriteCuisines.sorted().map(\.title).joined(separator: ", ") + ".")
+            lines.append("Favourite cuisines, lean towards these when the request leaves the cuisine open: " + favouriteCuisines.sorted().map(\.title).joined(separator: ", ") + ".")
         }
         if !avoidCuisines.isEmpty {
             lines.append("Never write these cuisines: " + avoidCuisines.sorted().map(\.title).joined(separator: ", ") + ".")

@@ -3,184 +3,8 @@ import UIKit
 import StoreKit
 import FormCore
 
-// Main Overview page pieces: the progress pager pages, the carousel's plan card, the best time
-// to walk, invite and rating. Real data only; a page or card without data is left out.
-
-// MARK: - Progress pager
-
-/// One page of the header pager: today's plan day, the step goal or the water goal. GO-style:
-/// a Regular title with the pill, one bold line, small chips and the track.
-struct OverviewMainProgressPage: Identifiable {
-    enum Kind: Hashable { case plan, steps, water }
-
-    struct Chip: Identifiable {
-        var id: String { label }
-        let symbol: String
-        let value: String
-        let unit: String?
-        let label: String
-    }
-
-    let kind: Kind
-    /// Regular title beside the pill ("Today's plan").
-    let title: String
-    /// The one bold line under it ("Steady walk").
-    let headline: String
-    let fraction: Double
-    let action: String
-    let chips: [Chip]
-    /// What the track's percent is of, read by VoiceOver.
-    let trackLabel: String
-    var id: Kind { kind }
-
-    /// "0.9" under 10 %, whole numbers above, always rounded down.
-    static func percentText(_ fraction: Double) -> String {
-        let p = (min(max(fraction, 0), 1) * 1000).rounded(.down) / 10
-        return p < 10 && p != p.rounded(.down) ? Format.number(p, decimals: 1) : Format.number(p.rounded(.down))
-    }
-
-    static func pages(context: OverviewContext, plan: OverviewWeekPlan?, progress: OverviewWeekProgress?, metric: Bool,
-                      calendar: Calendar) -> [Self] {
-        var pages: [Self] = []
-        let today = calendar.startOfDay(for: context.now)
-        func distance(_ m: Double) -> String { Format.number(metric ? m / 1_000 : m / 1_609.344, decimals: 1) }
-        let km = metric ? "km" : "mi"
-        let route = "point.bottomleft.forward.to.point.topright.scurvepath"
-
-        if let plan, let p = progress {
-            if let i = p.todayIndex, p.days.indices.contains(i) {
-                // Today's day of the plan: its name from the plan's words, its targets as chips.
-                let day = p.days[i]
-                let words = plan.text.days.indices.contains(i) ? plan.text.days : OverviewPlanWriter.template(plan.targets).days
-                var chips = [Chip(symbol: route, value: distance(day.target.distanceMeters), unit: km, label: "Distance target")]
-                if day.target.minutes > 0 {
-                    chips.append(Chip(symbol: "clock.fill", value: Format.number(day.target.minutes), unit: "min", label: "Active minutes target"))
-                }
-                chips.append(Chip(symbol: "shoeprints.fill", value: Format.number(day.target.steps), unit: nil, label: "Step target"))
-                pages.append(Self(kind: .plan, title: "Today's plan", headline: words.indices.contains(i) ? words[i].title : "Plan day",
-                                  fraction: day.fraction ?? 0, action: "View plan", chips: chips,
-                                  trackLabel: "Today's plan, steps done"))
-            } else {
-                var chips: [Chip] = []
-                if let m = p.distanceMetersSoFar { chips.append(Chip(symbol: route, value: distance(m), unit: km, label: "Distance this week")) }
-                if let k = p.activeKcalSoFar { chips.append(Chip(symbol: "flame.fill", value: Format.number(k), unit: "kcal", label: "Active energy this week")) }
-                if let s = p.stepsSoFar { chips.append(Chip(symbol: "shoeprints.fill", value: Format.number(s), unit: nil, label: "Steps this week")) }
-                pages.append(Self(kind: .plan, title: "This week's plan", headline: plan.text.weekTitle, fraction: p.fraction,
-                                  action: "View plan", chips: chips, trackLabel: "This week's plan, done"))
-            }
-        }
-
-        if context.stepGoal > 0, let steps = OverviewDates.byDay(context.steps, calendar: calendar)[today] {
-            var chips: [Chip] = []
-            if let m = OverviewDates.byDay(context.distanceMeters, calendar: calendar)[today] {
-                chips.append(Chip(symbol: route, value: distance(m), unit: km, label: "Distance today"))
-            }
-            if let minutes = OverviewDates.byDay(context.activeMinutes, calendar: calendar)[today] {
-                chips.append(Chip(symbol: "clock.fill", value: Format.number(minutes), unit: "min", label: "Active minutes today"))
-            }
-            if let k = OverviewDates.byDay(context.activeKcal, calendar: calendar)[today] {
-                chips.append(Chip(symbol: "flame.fill", value: Format.number(k), unit: "kcal", label: "Active energy today"))
-            }
-            pages.append(Self(kind: .steps, title: "Steps today",
-                              headline: "\(Format.number(steps)) of \(Format.number(context.stepGoal)) steps",
-                              fraction: steps / context.stepGoal, action: "View steps", chips: chips, trackLabel: "Step goal"))
-        }
-
-        // Only for people who log water at all; nothing logged today is then a real 0.
-        if let goal = context.person.waterGoalMl, goal > 0, !context.waterMl.isEmpty {
-            let unit = WaterUnit(rawValue: UserDefaults.standard.string(forKey: WaterUnit.storageKey) ?? "") ?? .ml
-            let todayDrinks = context.waterMl.filter { calendar.isDate($0.date, inSameDayAs: today) }
-            let total = todayDrinks.reduce(0) { $0 + $1.value }
-            let chips = [
-                Chip(symbol: "cup.and.saucer.fill", value: "\(todayDrinks.count)", unit: todayDrinks.count == 1 ? "drink" : "drinks", label: "Drinks today"),
-            ]
-            pages.append(Self(kind: .water, title: "Water today", headline: "\(unit.total(total)) of \(unit.total(goal))",
-                              fraction: total / goal, action: "View water", chips: chips, trackLabel: "Water goal"))
-        }
-        return pages
-    }
-}
-
-struct OverviewMainProgressView: View {
-    let page: OverviewMainProgressPage
-    let onOpen: @MainActor () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: Space.s) {
-                    titleText
-                    Spacer(minLength: 0)
-                    pill
-                }
-                VStack(alignment: .leading, spacing: Space.s) {
-                    titleText
-                    pill
-                }
-            }
-            Text(page.headline).textStyle(.headline).foregroundStyle(Palette.onCanvas)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, Space.xs)
-            if !page.chips.isEmpty {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Space.m) { chips }
-                    VStack(alignment: .leading, spacing: Space.xs) { chips }
-                }
-            }
-            OverviewTickTrack(fraction: page.fraction, solidDone: true, label: page.trackLabel)
-                .padding(.top, Space.xs)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityIdentifier("overview.progress.\(page.id)")
-    }
-
-    private var titleText: some View {
-        Text(page.title).textStyle(TextStyle.title.regular())
-            .foregroundStyle(Palette.onCanvas)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private var pill: some View {
-        Button {
-            Haptics.tap()
-            onOpen()
-        } label: {
-            Label(page.action, systemImage: "chevron.right")
-                .labelStyle(TrailingIconLabel())
-                .textStyle(.headline)
-                .padding(.horizontal, Space.m)
-                .frame(minHeight: Size.pill)
-                .foregroundStyle(Palette.onCanvas)
-                .glassBackground(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(page.kind == .plan ? "overview.viewPlan" : "overview.view.\(page.id)")
-    }
-
-    @ViewBuilder
-    private var chips: some View {
-        ForEach(page.chips) { chip in
-            HStack(spacing: Space.xs) {
-                Image(systemName: chip.symbol).font(.subheadline).accessibilityHidden(true)
-                Text(chip.unit.map { "\(chip.value) \($0)" } ?? chip.value).textStyle(.subheadline).monospacedDigit()
-            }
-            .foregroundStyle(Palette.onCanvas)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(chip.label), \(chip.value) \(chip.unit ?? "")")
-        }
-    }
-}
-
-extension TextStyle {
-    /// The same role in Regular (one of the ramp's three weights). The Overview's calm greeting
-    /// and pager titles use Title 1 this way, GO-style, without a new role.
-    func regular() -> TextStyle {
-        var style = self
-        style.weight = .regular
-        return style
-    }
-}
+// Main Overview page pieces: the carousel's plan card, the best time to walk, invite and rating.
+// Real data only; a card without data is left out. Today's tiles are in OverviewTodayTiles.swift.
 
 // MARK: - Carousel
 
@@ -205,24 +29,46 @@ enum OverviewMainCarouselItem: Identifiable {
 
 /// White card: the week's plan percent, huge, in the panel accent, and one line. Tapping opens the plan.
 struct OverviewMainPlanCard: View {
+    @Environment(\.surfaceTone) private var tone
     let fraction: Double
 
+    /// "0.9" under 10 %, whole numbers above, always rounded down.
     private var percent: String {
-        OverviewMainProgressPage.percentText(fraction)
+        let p = (min(max(fraction, 0), 1) * 1000).rounded(.down) / 10
+        return p < 10 && p != p.rounded(.down) ? Format.number(p, decimals: 1) : Format.number(p.rounded(.down))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.s) {
+            OverviewCardHeader(symbol: "map.fill", title: "This week's plan", chip: Palette.elevated)
             Spacer(minLength: 0)
-            Text("\(percent)%").textStyle(.numeralHero)
-                .lineLimit(1).minimumScaleFactor(0.5)
-                .foregroundStyle(Palette.panelAccent)
-            Text("of this week's plan done").textStyle(.sectionTitle).foregroundStyle(Palette.panelAccent)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(percent)%").textStyle(.numeralHero)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .foregroundStyle(Palette.panelAccent)
+                Text("of this week's plan done").textStyle(.headline).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            GeometryReader { geo in
+                let f = min(max(fraction, 0), 1)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Palette.elevated)
+                    Capsule().fill(Palette.panelAccent).frame(width: f > 0 ? max(geo.size.height, geo.size.width * f) : 0)
+                }
+            }
+            .frame(height: 14)
+            HStack(spacing: Space.xxs) {
+                Text("Open the plan").textStyle(.subheadline)
+                Image(systemName: "chevron.right").font(.caption.weight(.bold))
+            }
+            .foregroundStyle(Palette.panelAccent)
+            .padding(.top, Space.xxs)
         }
         .padding(Space.l - Space.xxs)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.surface))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // On a white surface the plan card takes the panel grey, so it keeps its edge.
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+            .fill(tone == .panel ? Palette.elevated : Palette.surface))
         .tone(.panel)
         .environment(\.colorScheme, .light)
         .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
@@ -240,25 +86,51 @@ struct OverviewMainPlanCard: View {
 struct WalkTimeCard: View {
     let metric: Bool
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var advisor: WalkTimeAdvisor { .shared }
 
+    /// The weather scene's width on the card's right side, and the part of it text keeps out of.
+    private static let sceneWidth: CGFloat = 168
+    private static let sceneClear: CGFloat = 96
+
     var body: some View {
-        PastelCard(fill: PastelCard<EmptyView>.sunshine) {
-            HStack(alignment: .top, spacing: Space.s) {
+        // The weather of the best hour once there is a forecast, else the time of day. The
+        // clock is read each minute so morning turns into day and evening into night.
+        TimelineView(.everyMinute) { timeline in
+            let live = advisor.current
+            let mood = WalkTimeMood.of(advisor.state, live: live, now: timeline.date)
+            // At accessibility text sizes the words take the whole card.
+            let showsScene = !typeSize.isAccessibilitySize
+            PastelCard(fill: mood.fill) {
                 VStack(alignment: .leading, spacing: Space.s) {
-                    Text("Find the best time to walk").textStyle(.title)
+                    Text("Best time to walk").textStyle(.title)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     message
                     button
                 }
+                .padding(.trailing, showsScene ? Self.sceneClear : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image("Objects/map-pin")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 88, height: 88)
-                    .accessibilityHidden(true)
             }
+            // A night is a dark card with a moon and stars.
+            .night(mood == .night)
+            // The sky hangs from the top edge and the hill runs off the right and bottom edges.
+            .art(Group {
+                if mood == .night {
+                    LinearGradient(colors: [Color(hex: 0x1D2266), Color(hex: 0x0E1137)], startPoint: .top, endPoint: .bottom)
+                }
+                if showsScene {
+                    WeatherScene(sky: live.map { WeatherScene.Sky(code: $0.code) } ?? .clear,
+                                 isDay: live?.isDay ?? (mood != .night), windKmh: live?.windKmh ?? 0)
+                        .frame(width: Self.sceneWidth)
+                        // Fades in from the left, so clouds and rain never end on a hard line.
+                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.28)],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                }
+            })
+            .animation(Motion.resolve(.smooth(duration: 0.6), reduceMotion: reduceMotion), value: mood)
         }
         .task { await advisor.refreshIfAllowed() }
         .accessibilityIdentifier("overview.walkTime")
@@ -276,6 +148,10 @@ struct WalkTimeCard: View {
                 Text("Best today: \(a.start.formatted(.dateTime.hour())), \(temperature(a.temperatureC)), \(rain(a.rainChance))")
                     .textStyle(.headline)
                     .fixedSize(horizontal: false, vertical: true)
+                if let now = advisor.current {
+                    Text("Now \(temperature(now.temperatureC)), \(wind(now.windKmh))")
+                        .textStyle(.subheadline).foregroundStyle(Palette.ink)
+                }
                 Text("Forecast from Open-Meteo").textStyle(.footnote).foregroundStyle(Palette.inkSecondary)
             }
             .accessibilityElement(children: .combine)
@@ -312,6 +188,8 @@ struct WalkTimeCard: View {
         }
     }
 
+    private var isNight: Bool { WalkTimeMood.of(advisor.state, live: advisor.current, now: .now) == .night }
+
     private func pill(_ title: String, action: @escaping @MainActor () async -> Void) -> some View {
         Button {
             Haptics.press()
@@ -320,8 +198,9 @@ struct WalkTimeCard: View {
             Text(title).textStyle(.headline)
                 .padding(.horizontal, Space.l)
                 .frame(minHeight: Size.pill)
+                // Dark on light, light on dark: the pill flips with the night card.
                 .background(Capsule().fill(Palette.ink))
-                .foregroundStyle(Color.white)
+                .foregroundStyle(isNight ? Color(hex: 0x0B0A1F) : Color.white)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("overview.walkTime.action")
@@ -340,8 +219,71 @@ struct WalkTimeCard: View {
         chance < 10 ? "dry" : "\(chance)% rain"
     }
 
+    /// "calm" under 5 km/h, else the speed in km/h or mph.
+    private func wind(_ kmh: Double) -> String {
+        if kmh < 5 { return "calm" }
+        return metric ? "wind \(Format.number(kmh)) km/h" : "wind \(Format.number(kmh * 0.621371)) mph"
+    }
+
     private func temperature(_ c: Double) -> String {
         metric ? "\(Format.number(c))°C" : "\(Format.number(c * 9 / 5 + 32))°F"
+    }
+}
+
+/// The walk card's look: the weather of the moment on a colour that keeps it readable (a dark
+/// navy night, a slate rainy day, warm sunrise and sunset, a pale icy cold). From the forecast's
+/// best hour when there is one (rain, cold, heat, strong sun, or a clear sky), else from the
+/// time of day (sunrise, day, sunset, night).
+enum WalkTimeMood: Equatable {
+    case sunrise, day, sunset, night, rain, cold, hot, strongSun
+
+    static func of(_ state: WalkTimeAdvisor.State, live: WalkTimeForecast.Now? = nil, now: Date,
+                   calendar: Calendar = .current) -> Self {
+        // The weather right now, when the forecast brought it.
+        if let live {
+            if !live.isDay { return .night }
+            switch WeatherScene.Sky(code: live.code) {
+            case .rain, .storm: return .rain
+            case .snow: return .cold
+            default: return live.temperatureC > 28 ? .hot : .day
+            }
+        }
+        switch state {
+        case .ready(let advice):
+            switch advice.reason {
+            case .wetDay: return .rain
+            case .cold: return .cold
+            case .hot: return .hot
+            case .strongSun: return .strongSun
+            case .ideal: return .day
+            }
+        case .noDaylight:
+            return .night
+        default:
+            switch calendar.component(.hour, from: now) {
+            case 5..<10: return .sunrise
+            case 10..<17: return .day
+            case 17..<20: return .sunset
+            default: return .night
+            }
+        }
+    }
+
+    /// Behind the scene: sky blue for a clear day, slate for rain, warm peach, orange and yellow
+    /// for sunrise, sunset, heat and strong sun, pale ice for cold, deep navy for the night, so the
+    /// sun, moon, clouds and trees all stand out. Never mint, the "Last 7 days" card right under it.
+    @MainActor var fill: Color {
+        switch self {
+        case .day: Pastel.sky.color
+        case .sunrise: Color(hex: 0xFFD9A6)
+        case .rain: Color(hex: 0xB4C3DA)
+        case .strongSun: Color(hex: 0xFFE27A)
+        case .sunset: Color(hex: 0xFFB79B)
+        case .hot: Color(hex: 0xFFC9A2)
+        case .cold: Color(hex: 0xDCEBFA)
+        // Deep navy; the card draws a gradient over it, with a moon and stars.
+        case .night: Color(hex: 0x141852)
+        }
     }
 }
 
@@ -365,6 +307,7 @@ struct OverviewMainInviteCard: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: 80, height: 80)
+                        .gentleFloat()
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Palette.ink)
@@ -385,13 +328,14 @@ struct OverviewMainInviteCard: View {
 /// Quiet rating prompt: secondary ink at Title 1 (4.5:1 on every canvas), one round button.
 struct OverviewMainReviewSection: View {
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.surfaceTone) private var tone
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             DashedHairline()
             HStack(alignment: .top, spacing: Space.s) {
                 Text("Enjoying FORM?").textStyle(.title)
-                    .foregroundStyle(Palette.onCanvasSecondary)
+                    .foregroundStyle(tone.ink2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                 GlassIconButton(systemImage: "arrow.up.right", accessibilityLabel: "Rate FORM") { requestReview() }
@@ -400,72 +344,8 @@ struct OverviewMainReviewSection: View {
             .padding(.top, Space.s)
             Text("A quick rating helps us improve and helps others find FORM.")
                 .textStyle(.subheadline)
-                .foregroundStyle(Palette.onCanvasSecondary)
+                .foregroundStyle(tone.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
-    }
-}
-
-// MARK: - Stadium track
-
-/// Ticks around a stadium (a capsule outline), filled with the accent clockwise from the top
-/// centre up to `fraction`, with an accent pill at the head. Used by the streak section.
-struct OverviewMainStadiumTrack: View {
-    let fraction: Double
-    let label: String
-
-    var body: some View {
-        let accent = Palette.volt, track = Palette.canvasTrack
-        let f = min(max(fraction, 0), 1)
-        Canvas { context, size in
-            let tickLength: CGFloat = 14, spacing: CGFloat = 5
-            let rect = CGRect(origin: .zero, size: size).insetBy(dx: tickLength / 2 + 2, dy: tickLength / 2 + 2)
-            guard rect.width > rect.height, rect.height > 0 else { return }
-            let r = rect.height / 2, straight = rect.width - rect.height
-            let perimeter = 2 * straight + 2 * .pi * r
-            let count = max(8, Int(perimeter / spacing))
-            for i in 0..<count {
-                let s = perimeter * CGFloat(i) / CGFloat(count)
-                let (p, n) = Self.point(s, rect: rect, r: r, straight: straight)
-                var line = Path()
-                line.move(to: CGPoint(x: p.x - n.dx * tickLength / 2, y: p.y - n.dy * tickLength / 2))
-                line.addLine(to: CGPoint(x: p.x + n.dx * tickLength / 2, y: p.y + n.dy * tickLength / 2))
-                let filled = Double(i) / Double(count) < f
-                context.stroke(line, with: .color(filled ? accent : track), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-            }
-            // The pill at the head, along the track.
-            let (head, normal) = Self.point(perimeter * CGFloat(f), rect: rect, r: r, straight: straight)
-            let angle = Angle(radians: atan2(normal.dy, normal.dx) + .pi / 2)
-            var pill = context
-            pill.translateBy(x: head.x, y: head.y)
-            pill.rotate(by: angle)
-            let pillRect = CGRect(x: -24, y: -tickLength / 2 - 2, width: 48, height: tickLength + 4)
-            pill.fill(Path(roundedRect: pillRect, cornerRadius: pillRect.height / 2), with: .color(accent))
-        }
-        .accessibilityElement()
-        .accessibilityLabel(label)
-        .accessibilityValue("\(Int((f * 100).rounded(.down))) percent")
-    }
-
-    /// The point `s` along the stadium, clockwise from the top centre, and its outward normal.
-    nonisolated static func point(_ s: CGFloat, rect: CGRect, r: CGFloat, straight: CGFloat) -> (CGPoint, CGVector) {
-        let half = straight / 2, arc = CGFloat.pi * r
-        let left = CGPoint(x: rect.minX + r, y: rect.midY), right = CGPoint(x: rect.maxX - r, y: rect.midY)
-        var d = s
-        if d < half { return (CGPoint(x: rect.midX + d, y: rect.minY), CGVector(dx: 0, dy: -1)) }
-        d -= half
-        if d < arc {
-            let a = -CGFloat.pi / 2 + d / r
-            return (CGPoint(x: right.x + r * cos(a), y: right.y + r * sin(a)), CGVector(dx: cos(a), dy: sin(a)))
-        }
-        d -= arc
-        if d < straight { return (CGPoint(x: rect.maxX - r - d, y: rect.maxY), CGVector(dx: 0, dy: 1)) }
-        d -= straight
-        if d < arc {
-            let a = CGFloat.pi / 2 + d / r
-            return (CGPoint(x: left.x + r * cos(a), y: left.y + r * sin(a)), CGVector(dx: cos(a), dy: sin(a)))
-        }
-        d -= arc
-        return (CGPoint(x: rect.minX + r + min(d, half), y: rect.minY), CGVector(dx: 0, dy: -1))
     }
 }

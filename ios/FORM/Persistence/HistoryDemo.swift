@@ -110,13 +110,15 @@ enum HistoryDemo {
         return SampleActivity.steps(from: start, through: now, calendar: calendar)
     }
 
-    /// Sample steps, distance, active energy and floors, all from the same days.
+    /// Sample steps, distance, active energy, floors and exercise minutes, all from the same days.
     static func activity(from start: Date, through now: Date, calendar: Calendar = .current) -> ActivityHistory {
         let days = SampleActivity.days(from: start, through: now, calendar: calendar)
         return ActivityHistory(steps: days.map { DatedValue(date: $0.date, value: $0.steps) },
                                distanceMeters: days.map { DatedValue(date: $0.date, value: $0.distanceMeters) },
                                activeKcal: days.map { DatedValue(date: $0.date, value: $0.activeKcal) },
-                               flights: days.map { DatedValue(date: $0.date, value: $0.floors) })
+                               flights: days.map { DatedValue(date: $0.date, value: $0.floors) },
+                               // About one brisk minute per 130 steps.
+                               exerciseMinutes: days.map { DatedValue(date: $0.date, value: ($0.steps / 130).rounded()) })
     }
 
     // MARK: - Rows

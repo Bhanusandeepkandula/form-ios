@@ -140,7 +140,8 @@ final class HealthKitService {
             steps: await dailySums(.stepCount, unit: .count(), from: start, through: end),
             distanceMeters: await dailySums(.distanceWalkingRunning, unit: .meter(), from: start, through: end),
             activeKcal: await dailySums(.activeEnergyBurned, unit: .kilocalorie(), from: start, through: end),
-            flights: await dailySums(.flightsClimbed, unit: .count(), from: start, through: end))
+            flights: await dailySums(.flightsClimbed, unit: .count(), from: start, through: end),
+            exerciseMinutes: await dailySums(.appleExerciseTime, unit: .minute(), from: start, through: end))
     }
 
     // MARK: Water
@@ -208,6 +209,8 @@ struct ActivityHistory: Sendable {
     var distanceMeters: [DatedValue] = []
     var activeKcal: [DatedValue] = []
     var flights: [DatedValue] = []
+    /// Apple Exercise Time (the green ring), minutes a day.
+    var exerciseMinutes: [DatedValue] = []
 }
 
 /// A vital sign over a stretch of time.

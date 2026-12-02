@@ -30,14 +30,14 @@ final class ScanModel {
                 let jpeg = try await ImageDownsampler.jpeg(from: original)
                 try Task.checkCancellation()
                 preview = UIImage(data: jpeg)
-                guard ai.network.isOnline else {
+                guard ai.network.isOnline || ai.scansOnDevice else {
                     phase = .failed("Scanning needs a connection. You can log this meal by hand.")
                     Haptics.error()
                     return
                 }
                 phase = .working("Estimating, this takes a few seconds")
                 let result: ScanResult
-                if ai.route == .direct {
+                if ai.route == .direct || ai.scansOnDevice {
                     result = try await ai.directScan(jpeg: jpeg)
                 } else {
                     result = try await ai.api.send(Self.endpoint(jpeg: jpeg))

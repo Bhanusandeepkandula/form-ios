@@ -2,12 +2,15 @@ import SwiftData
 import SwiftUI
 import FormCore
 
-/// Edit a logged meal: its name, meal time and the numbers the person gave (calories, protein,
-/// and carbs and fat when the log has them). Saves to the meal and its food log entry, so today's
-/// totals, widgets and the coach all see the change.
+/// A logged meal's details, opened by tapping it: when it was logged, whether the numbers are
+/// measured or an estimate, the amount and extra nutrients, then its name, meal time and numbers
+/// to edit (calories, protein, and carbs and fat when the log has them), and Delete. Saves to the
+/// meal and its food log entry, so today's totals, widgets and the coach all see the change.
 struct MealEditSheet: View {
     let meal: MealLog
     let entry: FoodLogEntry?
+    /// Deletes the meal once the sheet has closed; nil hides Delete.
+    var onDelete: (@MainActor () -> Void)? = nil
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -18,10 +21,12 @@ struct MealEditSheet: View {
     @State private var carbs = ""
     @State private var fat = ""
     @State private var loaded = false
+    @State private var confirmDelete = false
 
     var body: some View {
         NavigationStack {
             Form {
+                details
                 Section("Meal") {
                     HStack {
                         TextField("Name", text: $name)
@@ -42,8 +47,18 @@ struct MealEditSheet: View {
                         number("Fat", unit: "g", text: $fat, id: "mealEdit.fat")
                     }
                 }
+                if onDelete != nil {
+                    Section {
+                        Button("Delete meal", systemImage: "trash", role: .destructive) {
+                            Haptics.tap()
+                            confirmDelete = true
+                        }
+                        .foregroundStyle(Palette.attention)
+                        .accessibilityIdentifier("mealEdit.delete")
+                    }
+                }
             }
-            .navigationTitle("Edit meal")
+            .navigationTitle(meal.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -56,6 +71,36 @@ struct MealEditSheet: View {
             }
         }
         .onAppear(perform: load)
+        .alert("Delete \(meal.name)?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) {
+                Haptics.warning()
+                onDelete?()
+                dismiss()
+            }
+            Button("Keep it", role: .cancel) { Haptics.tap() }
+        } message: {
+            Text("It comes off today's total.")
+        }
+    }
+
+    /// What was logged: the time, measured or estimate, the amount and the extra nutrients.
+    private var details: some View {
+        Section("Details") {
+            LabeledContent("Logged", value: (entry?.createdAt ?? meal.updatedAt).formatted(date: .omitted, time: .shortened))
+            LabeledContent("Values") {
+                ProvenanceTag(provenance: meal.isEstimate ? .estimated : .measured)
+            }
+            if let entry {
+                if let grams = entry.grams, grams > 0 {
+                    LabeledContent("Amount", value: "\(Format.number(grams)) g")
+                } else if let servings = entry.servings, servings > 0 {
+                    LabeledContent("Amount", value: servings == 1 ? "1 serving" : "\(Format.number(servings, decimals: 1)) servings")
+                }
+                if entry.fiberG > 0 { LabeledContent("Fibre", value: "\(Format.number(entry.fiberG, decimals: 1)) g") }
+                if entry.sugarsG > 0 { LabeledContent("Sugars", value: "\(Format.number(entry.sugarsG, decimals: 1)) g") }
+                if entry.sodiumMg > 0 { LabeledContent("Sodium", value: "\(Format.number(entry.sodiumMg)) mg") }
+            }
+        }
     }
 
     private func number(_ title: String, unit: String, text: Binding<String>, id: String) -> some View {
@@ -87,12 +132,18 @@ struct MealEditSheet: View {
         loaded = true
         name = meal.name
         slot = MealLogging.slot(order: meal.slot) ?? .lunch
-        kcal = Format.number(meal.kcal)
-        protein = Format.number(meal.proteinG)
+        // No thousands separator: `value` reads a comma as a decimal point, so "1,200" would
+        // come back as 1.2.
+        kcal = Self.field(meal.kcal)
+        protein = Self.field(meal.proteinG)
         if let entry {
-            carbs = Format.number(entry.carbsG)
-            fat = Format.number(entry.fatG)
+            carbs = Self.field(entry.carbsG)
+            fat = Self.field(entry.fatG)
         }
+    }
+
+    private static func field(_ v: Double) -> String {
+        v.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
     }
 
     private func save() {

@@ -202,6 +202,7 @@ struct CoachPromptingTests {
         let body = json(try OpenAIResponses.chatBody(model: "gpt-6.2-sol", instructions: "be kind", history: history))
         #expect(body["model"] as? String == "gpt-6.2-sol")
         #expect(body["stream"] as? Bool == true)
+        #expect((body["reasoning"] as? [String: Any])?["effort"] as? String == "low")
         #expect(body["store"] as? Bool == false)
         #expect(body["instructions"] as? String == "be kind")
         let input = try #require(body["input"] as? [[String: Any]])
@@ -210,7 +211,20 @@ struct CoachPromptingTests {
         #expect(input.last?["role"] as? String == "user")
         let tools = try #require(body["tools"] as? [[String: Any]])
         #expect(tools.first?["name"] as? String == "show_blocks")
+        #expect(body["tool_choice"] as? String == "auto")
+        let forced = json(try OpenAIResponses.chatBody(model: "m", instructions: "i", history: history, requireCards: true))
+        #expect((forced["tool_choice"] as? [String: Any])?["name"] as? String == "show_blocks")
         #expect(tools.first?["strict"] as? Bool == true)
+    }
+
+    @Test func recipeRequestsAreSpottedTyposIncluded() {
+        for text in ["Give a recepi for the above ingredients", "chicken recipe please", "recice with paneer",
+                     "How do I make dal tadka?", "any reciepe for oats"] {
+            #expect(OpenAIResponses.asksForRecipe(text), "\(text)")
+        }
+        for text in ["How many steps today?", "I ate rice and dal", "Plan my week"] {
+            #expect(!OpenAIResponses.asksForRecipe(text), "\(text)")
+        }
     }
 
     @Test func streamEventsDecode() {
@@ -257,6 +271,7 @@ struct CoachPromptingTests {
     @Test func scanBodyCarriesImageAndStrictSchema() throws {
         let body = json(try DirectScanPrompting.body(model: OpenAIModelChoice.visionID, jpegBase64: "AAAA"))
         #expect(body["store"] as? Bool == false)
+        #expect((body["reasoning"] as? [String: Any])?["effort"] as? String == "medium")
         #expect(body["stream"] == nil)
         let input = try #require(body["input"] as? [[String: Any]])
         let content = try #require(input.first?["content"] as? [[String: Any]])

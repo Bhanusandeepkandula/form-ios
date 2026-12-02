@@ -82,6 +82,13 @@ enum Pastel: String, CaseIterable, Sendable {
         case .peach: Color(hex: 0xFFE1CF)
         }
     }
+
+    /// Colours for a run of cards on one page, so no two share one: the `index`th colour in an
+    /// order that alternates warm and cool, leaving out colours a fixed card nearby already uses.
+    static func distinct(_ index: Int, skipping used: [Pastel] = []) -> Pastel {
+        let free = [Pastel.pistachio, .sky, .lemon, .lilac, .blush, .peach, .mint].filter { !used.contains($0) }
+        return free[index % free.count]
+    }
 }
 
 /// Which surface a view sits on. Components read it and pick their colours, so the same
@@ -148,6 +155,12 @@ enum SurfaceTone: Sendable {
         }
     }
 
+    /// Tinted glass buttons (You > Appearance): the theme's own accent on every surface, the
+    /// canvas and white sheets alike, so every tinted button is one colour (owner's call,
+    /// 2026-11-30; ink on the accent measures 17.6:1). The night canvas keeps its accent.
+    var tintedAccent: Color { self == .night ? Palette.nightAccent : Palette.volt }
+    var onTintedAccent: Color { self == .night ? Color(hex: 0x0B0A1F) : Palette.onVolt }
+
     var attention: Color {
         switch self {
         case .canvas: Palette.attentionOnCanvas
@@ -196,6 +209,12 @@ enum Space {
     static let gutter: CGFloat = 20
 }
 
+extension EnvironmentValues {
+    /// Card corners: `Radius.card` on the canvas. Inside a rounded container (the white sheet)
+    /// it is the container's radius less its inset, so the corners run concentric.
+    @Entry var cardRadius: CGFloat = Radius.card
+}
+
 enum Radius {
     /// Top corners of the white sheet and of presented sheets.
     static let sheet: CGFloat = 40
@@ -219,8 +238,6 @@ enum Motion {
     static var step: Animation { .smooth(duration: 0.45) }
     static var tap: Animation { .bouncy(duration: 0.3) }
     static var number: Animation { .snappy }
-    /// Delay between capsule bars growing from the baseline.
-    static let barStagger: Double = 0.03
 
     static func resolve(_ animation: Animation, reduceMotion: Bool) -> Animation? {
         reduceMotion ? .easeInOut(duration: 0.2) : animation
