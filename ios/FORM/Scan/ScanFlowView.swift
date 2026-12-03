@@ -29,7 +29,7 @@ struct ScanFlowView: View {
     @State private var scan = ScanModel()
     @State private var showCamera = false
     @State private var showLibrary = false
-    @State private var pickerItem: PhotosPickerItem?
+    @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showKeySettings = false
 
     var body: some View {
@@ -57,7 +57,8 @@ struct ScanFlowView: View {
             })
             .ignoresSafeArea()
         }
-        .photosPicker(isPresented: $showLibrary, selection: $pickerItem, matching: .images)
+        // Up to 4 photos of the same meal, from different angles.
+        .photosPicker(isPresented: $showLibrary, selection: $pickerItems, maxSelectionCount: 4, matching: .images)
         .sheet(isPresented: $showKeySettings) {
             NavigationStack {
                 OpenAIKeySettingsView()
@@ -72,15 +73,19 @@ struct ScanFlowView: View {
             }
             .formSheet()
         }
-        .onChange(of: pickerItem) { _, item in
-            guard let item else { return }
+        .onChange(of: pickerItems) { _, items in
+            guard !items.isEmpty else { return }
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self) {
-                    scan.process(data, using: ai)
-                } else {
-                    scan.fail("That photo couldn't be opened. Try another one.")
+                var photos: [Data] = []
+                for item in items {
+                    if let data = try? await item.loadTransferable(type: Data.self) { photos.append(data) }
                 }
-                pickerItem = nil
+                if photos.isEmpty {
+                    scan.fail("That photo couldn't be opened. Try another one.")
+                } else {
+                    scan.process(photos, using: ai)
+                }
+                pickerItems = []
             }
         }
     }
@@ -145,7 +150,7 @@ struct ScanFlowView: View {
             VStack(spacing: Space.s) {
                 PrimaryButton(title: "Take a photo", isEnabled: CameraPicker.isAvailable) { showCamera = true }
                     .accessibilityIdentifier("scan.camera")
-                SecondaryButton(title: "Choose from library", systemImage: "photo.on.rectangle") { showLibrary = true }
+                SecondaryButton(title: "Choose up to 4 photos", systemImage: "photo.on.rectangle") { showLibrary = true }
                     .accessibilityIdentifier("scan.library")
             }
             .tone(.panel)

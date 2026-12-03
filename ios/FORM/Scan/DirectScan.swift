@@ -9,10 +9,16 @@ extension AIServices {
     /// has the same shape as FORM's server, so the review screen is unchanged. Nothing is saved
     /// here; the person reviews and saves.
     func directScan(jpeg: Data) async throws -> ScanResult {
+        try await directScan(jpegs: [jpeg])
+    }
+
+    /// One meal in up to 4 photos. OpenAI sees them all; Apple's model the first.
+    func directScan(jpegs: [Data]) async throws -> ScanResult {
+        guard let jpeg = jpegs.first else { throw DirectAIFailure.badResponse }
         // OpenAI when it can be used: it answers, or the person sees why it couldn't and can try
         // again. Apple's smaller model guessed foods and portions badly as a stand-in.
         if cloudBlocker == nil {
-            return try await scanWithOpenAI(jpeg: jpeg).withDatabaseNumbers()
+            return try await scanWithOpenAI(jpegs: jpegs).withDatabaseNumbers()
         }
         if scansOnDevice, let text = try? await OnDeviceAI.scanJSON(jpeg: jpeg),
            let enriched = DirectScanPrompting.enrich(modelOutput: text),
@@ -23,9 +29,9 @@ extension AIServices {
         throw DirectAIFailure.noKey
     }
 
-    private func scanWithOpenAI(jpeg: Data) async throws -> ScanResult {
+    private func scanWithOpenAI(jpegs: [Data]) async throws -> ScanResult {
         guard let key = openAI.currentKey(), consent.allowsAI else { throw DirectAIFailure.noKey }
-        let body = try DirectScanPrompting.body(model: OpenAIModelChoice.visionID, jpegBase64: jpeg.base64EncodedString())
+        let body = try DirectScanPrompting.body(model: OpenAIModelChoice.visionID, jpegsBase64: jpegs.map { $0.base64EncodedString() })
         let client = direct
         do {
             // One retry on a malformed answer, as FORM's server does.

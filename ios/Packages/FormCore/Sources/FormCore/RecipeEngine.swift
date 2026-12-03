@@ -224,3 +224,38 @@ public enum RecipeEngine {
         return total / recipe.servings
     }
 }
+
+// Adapted from FoodYou (github.com/maksimowiczm/FoodYou, UnpackFoodDiaryEntryUseCase), GNU GPL-3.0.
+// See NOTICES.md.
+
+/// One ingredient of a logged dish, scaled to the share of the recipe that was eaten.
+public struct UnpackedIngredient: Sendable, Equatable {
+    public var foodID: String
+    public var name: String
+    public var rawGrams: Double
+    public var nutrients: Nutrients
+}
+
+extension RecipeEngine {
+    /// The share of the whole recipe in a log: servings ÷ the recipe's servings, or cooked grams
+    /// ÷ the cooked weight of the whole recipe. Nil when it can't be told.
+    public static func share(of recipe: Recipe, servings: Double?, cookedGrams: Double?, catalog: FoodCatalog = .standard) -> Double? {
+        if let servings, servings > 0, recipe.servings > 0 { return servings / recipe.servings }
+        if let cookedGrams, cookedGrams > 0, let n = nutrition(recipe, catalog: catalog), n.cookedGramsPerServing > 0, recipe.servings > 0 {
+            return cookedGrams / (n.cookedGramsPerServing * recipe.servings)
+        }
+        return nil
+    }
+
+    /// The recipe's ingredients at `share` of the whole, in recipe order, so a logged dish can be
+    /// split into what went into it. Ingredients FORM's catalog doesn't know are left out.
+    public static func unpack(_ recipe: Recipe, share: Double, catalog: FoodCatalog = .standard) -> [UnpackedIngredient] {
+        guard share > 0, share.isFinite else { return [] }
+        return recipe.ingredients.compactMap { item in
+            guard let food = catalog.food(item.foodID), item.rawGrams > 0 else { return nil }
+            let grams = (item.rawGrams * share * 10).rounded() / 10
+            return UnpackedIngredient(foodID: food.id, name: food.plainName, rawGrams: grams,
+                                      nutrients: food.nutrients(grams: grams))
+        }
+    }
+}

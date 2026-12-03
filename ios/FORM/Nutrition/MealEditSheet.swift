@@ -9,6 +9,8 @@ import FormCore
 struct MealEditSheet: View {
     let meal: MealLog
     let entry: FoodLogEntry?
+    /// The recipe for a logged dish, for "Split into ingredients"; nil hides it.
+    var recipe: ((String) -> Recipe?)? = nil
     /// Deletes the meal once the sheet has closed; nil hides Delete.
     var onDelete: (@MainActor () -> Void)? = nil
 
@@ -22,6 +24,30 @@ struct MealEditSheet: View {
     @State private var fat = ""
     @State private var loaded = false
     @State private var confirmDelete = false
+
+    /// The dish's ingredients at the share that was eaten; empty when it isn't a FORM recipe.
+    private var unpacked: [UnpackedIngredient] {
+        guard let entry, let id = entry.recipeID, let recipe = recipe?(id),
+              let share = RecipeEngine.share(of: recipe, servings: entry.servings, cookedGrams: entry.grams) else { return [] }
+        return RecipeEngine.unpack(recipe, share: share)
+    }
+
+    /// Logs each ingredient on the same day and meal, then removes the dish.
+    private func split() {
+        let parts = unpacked
+        guard !parts.isEmpty else { return }
+        Haptics.success()
+        let slot = MealLogging.slot(order: meal.slot) ?? MealLogging.defaultSlot(for: meal.day)
+        for part in parts {
+            let draft = FoodLogDraft(name: part.name, slot: slot, nutrients: part.nutrients, foodID: part.foodID,
+                                     grams: part.rawGrams, unit: .raw, source: .catalog,
+                                     provenance: entry?.provenance ?? .estimated)
+            _ = MealLogWriter.log(draft, day: meal.day, replacePlanned: false, context: context, isDemo: meal.isDemo)
+        }
+        try? context.save()
+        onDelete?()
+        dismiss()
+    }
 
     /// A new log of the same food and portion today; the original stays as it was.
     private func logAgain() {
@@ -66,6 +92,12 @@ struct MealEditSheet: View {
                     Button(Calendar.current.isDateInToday(meal.day) ? "Log again" : "Log again today",
                            systemImage: "arrow.uturn.forward") { logAgain() }
                         .accessibilityIdentifier("mealEdit.logAgain")
+                    // FoodYou's "Unpack": a logged dish becomes the ingredients that went into it,
+                    // so one can be changed or removed.
+                    if onDelete != nil, !unpacked.isEmpty {
+                        Button("Split into \(unpacked.count) ingredients", systemImage: "square.split.2x2") { split() }
+                            .accessibilityIdentifier("mealEdit.split")
+                    }
                 }
                 if onDelete != nil {
                     Section {

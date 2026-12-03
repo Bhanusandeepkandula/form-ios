@@ -22,12 +22,18 @@ final class ScanModel {
     private(set) var preview: UIImage?
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    func process(_ original: Data, using ai: AIServices) {
+    func process(_ original: Data, using ai: AIServices) { process([original], using: ai) }
+
+    /// One meal in up to 4 photos (from the library); the first is the preview.
+    func process(_ originals: [Data], using ai: AIServices) {
+        guard let original = originals.first else { return }
         task?.cancel()
-        phase = .working("Preparing the photo")
+        phase = .working(originals.count > 1 ? "Preparing \(min(originals.count, 4)) photos" : "Preparing the photo")
         task = Task {
             do {
                 let jpeg = try await ImageDownsampler.jpeg(from: original)
+                var jpegs = [jpeg]
+                for more in originals.dropFirst().prefix(3) { jpegs.append(try await ImageDownsampler.jpeg(from: more)) }
                 try Task.checkCancellation()
                 preview = UIImage(data: jpeg)
                 guard ai.network.isOnline || ai.scansOnDevice else {
@@ -38,7 +44,7 @@ final class ScanModel {
                 phase = .working("Estimating, this takes a few seconds")
                 let result: ScanResult
                 if ai.route == .direct || ai.scansOnDevice {
-                    result = try await ai.directScan(jpeg: jpeg)
+                    result = try await ai.directScan(jpegs: jpegs)
                 } else {
                     result = try await ai.api.send(Self.endpoint(jpeg: jpeg))
                 }

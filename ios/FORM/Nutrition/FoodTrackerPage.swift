@@ -98,7 +98,8 @@ struct FoodTrackerPage: View {
             }
             Task { await refreshWeek() }
         }) { meal in
-            MealEditSheet(meal: meal, entry: entry(for: meal)) { pendingDelete = meal }.formSheetStyle()
+            MealEditSheet(meal: meal, entry: entry(for: meal), recipe: { store.recipe($0, model: model) }) { pendingDelete = meal }
+                .formSheetStyle()
         }
         .sheet(item: $sheet, onDismiss: { Task { await refreshWeek() } }) { which in
             sheetContent(which).environment(store)

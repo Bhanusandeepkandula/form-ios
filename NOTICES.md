@@ -49,15 +49,17 @@ against macros check, the impossible label checks and the barcode check digit in
 
 ## FoodYou
 
-FoodYou (https://github.com/maksimowiczm/FoodYou), GNU General Public License v3.0, is a source for
-the food logging plan in `docs/revamp/FOOD-APPS-2026-12-02.md`.
+FoodYou (https://github.com/maksimowiczm/FoodYou), GNU General Public License v3.0: splitting a logged
+dish into its ingredients (`RecipeEngine.unpack` in
+`ios/Packages/FormCore/Sources/FormCore/RecipeEngine.swift`) follows its UnpackFoodDiaryEntryUseCase.
 
 ## fud-ai
 
 Parts of FORM's food logging are adapted from fud-ai (https://github.com/apoorvdarshan/fud-ai):
 the barcode leading-zero matching in `FoodChecks.swift`, the label remembered for an unknown barcode in
 `ios/FORM/Nutrition/BarcodeLabelMemory.swift`, the portion rules in the meal photo and
-meal description prompts, and the single retry on a busy server in `DirectOpenAIClient.swift`, and typed amounts with sums in
+meal description prompts, and the single retry on a busy server in `DirectOpenAIClient.swift`, several photos of one meal in one scan (`DirectScanPrompting.body(jpegsBase64:)`), and typed amounts
+with sums in
 `ios/Packages/FormCore/Sources/FormCore/AmountExpression.swift`.
 
 ```

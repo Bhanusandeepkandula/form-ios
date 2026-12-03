@@ -601,11 +601,20 @@ public enum DirectScanPrompting {
     /// Non-streamed Responses API body with the photo as a base64 data URL.
     public static func body(model: String, jpegBase64: String, catalog: FoodCatalog = .standard,
                             maxOutputTokens: Int = 6000) throws -> Data {
+        try body(model: model, jpegsBase64: [jpegBase64], catalog: catalog, maxOutputTokens: maxOutputTokens)
+    }
+
+    /// Several photos of one meal (up to 4), each food counted once however many photos show it
+    /// (fud-ai's multi-photo rule, MIT, NOTICES.md).
+    public static func body(model: String, jpegsBase64: [String], catalog: FoodCatalog = .standard,
+                            maxOutputTokens: Int = 6000) throws -> Data {
         let keys = allowedKeys(catalog)
-        let content: [[String: Any]] = [
-            ["type": "input_text", "text": "Identify the foods in this photo for the person to review."],
-            ["type": "input_image", "image_url": "data:image/jpeg;base64,\(jpegBase64)", "detail": "high"],
-        ]
+        let images = Array(jpegsBase64.prefix(4))
+        let ask = images.count > 1
+            ? "Identify the foods in these \(images.count) photos of one meal for the person to review. Use every photo, and count each food once even when several photos show it from different angles."
+            : "Identify the foods in this photo for the person to review."
+        let content: [[String: Any]] = [["type": "input_text", "text": ask]]
+            + images.map { ["type": "input_image", "image_url": "data:image/jpeg;base64,\($0)", "detail": "high"] }
         let body: [String: Any] = [
             "model": model, "instructions": instructions(keys: keys),
             "input": [["role": "user", "content": content]],

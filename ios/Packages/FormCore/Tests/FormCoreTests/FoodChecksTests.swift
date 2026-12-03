@@ -32,3 +32,15 @@ struct FoodChecksTests {
         #expect(Barcode.variants("0036000291452").contains("036000291452"))
     }
 }
+
+@Suite("Multi-photo scan request")
+struct MultiPhotoScanTests {
+    @Test func sendsEveryPhotoUpToFour() throws {
+        let data = try DirectScanPrompting.body(model: "m", jpegsBase64: ["a", "b", "c", "d", "e"])
+        let text = String(decoding: data, as: UTF8.self)
+        #expect(text.components(separatedBy: "input_image").count - 1 == 4)
+        #expect(text.contains("these 4 photos of one meal"))
+        let one = String(decoding: try DirectScanPrompting.body(model: "m", jpegBase64: "a"), as: UTF8.self)
+        #expect(one.contains("this photo"))
+    }
+}
