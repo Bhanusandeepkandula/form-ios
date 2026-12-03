@@ -132,9 +132,15 @@ struct FoodLogSheet: View {
 
     var body: some View {
         Group {
-            if let receipt {
-                FoodLoggedView(receipt: receipt, todayKcal: DayLedger(entries: todays.map(\.entry)).eatenKcal,
-                               target: model.plan?.calories, onUndo: { undo(receipt) }, onDone: { dismiss() })
+            if let logged = receipt {
+                FoodLoggedView(receipt: logged, todayKcal: DayLedger(entries: todays.map(\.entry)).eatenKcal,
+                               target: model.plan?.calories, onUndo: { undo(logged) }, onDone: { dismiss() },
+                               onAnother: {
+                                   // Same meal, a fresh search, so a whole plate logs in a row.
+                                   receipt = nil
+                                   path = []
+                                   query = ""
+                               })
                     .transition(.opacity)
             } else if scanning {
                 ScanFlowView(host: ScanHost(save: { meal in
@@ -1184,6 +1190,8 @@ struct FoodLoggedView: View {
     let target: ValueRange?
     let onUndo: @MainActor () -> Void
     let onDone: @MainActor () -> Void
+    /// Back to search for the next food of the same meal; nil hides the button.
+    var onAnother: (@MainActor () -> Void)? = nil
     @State private var appeared = false
 
     var body: some View {
@@ -1204,6 +1212,10 @@ struct FoodLoggedView: View {
             VStack(spacing: Space.s) {
                 PrimaryButton(title: "Done") { onDone() }
                     .accessibilityIdentifier("foodLog.done")
+                if let onAnother {
+                    SecondaryButton(title: "Add another food", systemImage: "plus") { onAnother() }
+                        .accessibilityIdentifier("foodLog.another")
+                }
                 SecondaryButton(title: "Undo", systemImage: "arrow.uturn.backward") { onUndo() }
                     .accessibilityIdentifier("logToast.undo")
             }

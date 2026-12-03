@@ -182,28 +182,54 @@ struct UnitChips: View {
 }
 
 /// Big minus and plus around a large rolling number. VoiceOver swipes up and down to adjust.
+/// Tapping the number types an amount, sums included ("120+35").
 struct QuantityStepper: View {
     @Environment(\.surfaceTone) private var tone
     @Binding var value: Double
     let step: Double
     let range: ClosedRange<Double>
     let unit: String
+    @State private var typing = false
+    @State private var typed = ""
+    @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: Space.m) {
             button("minus", label: "Less", id: "portion.less", delta: -step)
                 .disabled(value <= range.lowerBound)
             VStack(spacing: 0) {
-                Text(MealLogging.quantityText(value))
-                    .textStyle(.numeralHero)
-                    .foregroundStyle(tone.ink)
-                    .contentTransition(.numericText(value: value))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                Text(unit).textStyle(.subheadline).foregroundStyle(tone.ink2)
+                if typing {
+                    TextField(MealLogging.quantityText(value), text: $typed)
+                        .textStyle(.numeralHero)
+                        .foregroundStyle(tone.ink)
+                        .multilineTextAlignment(.center)
+                        .keyboardType(.numbersAndPunctuation)
+                        .submitLabel(.done)
+                        .focused($focused)
+                        .onAppear { focused = true }
+                        .onSubmit(commit)
+                        .onChange(of: focused) { _, on in if !on { commit() } }
+                        .accessibilityIdentifier("portion.quantityField")
+                } else {
+                    Text(MealLogging.quantityText(value))
+                        .textStyle(.numeralHero)
+                        .foregroundStyle(tone.ink)
+                        .contentTransition(.numericText(value: value))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                }
+                Text(typing ? "Type an amount, sums like 120+35 work" : unit)
+                    .textStyle(.subheadline).foregroundStyle(tone.ink2)
             }
             .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard !typing else { return }
+                Haptics.tap()
+                typed = ""
+                typing = true
+            }
+            .accessibilityElement(children: typing ? .contain : .ignore)
             .accessibilityLabel("Amount")
             .accessibilityValue("\(MealLogging.quantityText(value)) \(unit)")
             .accessibilityAdjustableAction { direction in
@@ -232,6 +258,15 @@ struct QuantityStepper: View {
         .buttonRepeatBehavior(.enabled)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
+    }
+
+    /// The typed amount, kept inside the range; anything that isn't a number leaves the value.
+    private func commit() {
+        guard typing else { return }
+        typing = false
+        guard let amount = AmountExpression.evaluate(typed) else { return }
+        Haptics.selection()
+        withAnimation(Motion.number) { value = min(max(amount, range.lowerBound), range.upperBound) }
     }
 
     /// One selection tick per step, also while a button repeats.
