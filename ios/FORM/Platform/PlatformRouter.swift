@@ -25,6 +25,8 @@ final class PlatformRouter {
         case sleep
         /// Today's Steps page, starting a walk (move nudge, Control Center).
         case startWalk
+        /// Today's Food page with Log food open (Siri, Shortcuts).
+        case logFood
     }
 
     private(set) var destination: Destination?
@@ -72,6 +74,7 @@ final class PlatformRouter {
             case "water": open(.today, request: .water)
             case "sleep": open(.today, request: .sleep)
             case "walk": open(.today, request: .startWalk)
+            case "log-food": open(.today, request: .logFood)
             default: open(.today)
             }
         case "nutrition": open(.nutrition, request: path.first == "prep" ? .mealPrep : nil)

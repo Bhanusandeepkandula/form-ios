@@ -17,6 +17,19 @@ struct LogWaterControl: ControlWidget {
     }
 }
 
+struct LogFoodControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "app.form.control.food") {
+            ControlWidgetButton(action: LogFoodIntent()) {
+                Label("Log food", systemImage: "fork.knife")
+                    .controlWidgetActionHint("Log what you ate")
+            }
+        }
+        .displayName("Log food")
+        .description("Opens FORM to log a meal.")
+    }
+}
+
 struct StartWalkControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "app.form.control.walk") {

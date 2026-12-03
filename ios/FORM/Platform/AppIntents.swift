@@ -77,6 +77,9 @@ struct ShowTodayIntent: AppIntent {
 
 struct FORMShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: LogFoodIntent(),
+                    phrases: ["Log food in \(.applicationName)", "Log a meal in \(.applicationName)"],
+                    shortTitle: "Log food", systemImageName: "fork.knife")
         AppShortcut(intent: LogWeightIntent(),
                     phrases: ["Log my weight in \(.applicationName)", "Add a weigh-in to \(.applicationName)"],
                     shortTitle: "Log weight", systemImageName: "scalemass")

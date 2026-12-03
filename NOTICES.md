@@ -58,7 +58,8 @@ dish into its ingredients (`RecipeEngine.unpack` in
 Parts of FORM's food logging are adapted from fud-ai (https://github.com/apoorvdarshan/fud-ai):
 the barcode leading-zero matching in `FoodChecks.swift`, the label remembered for an unknown barcode in
 `ios/FORM/Nutrition/BarcodeLabelMemory.swift`, the portion rules in the meal photo and
-meal description prompts, and the single retry on a busy server in `DirectOpenAIClient.swift`, several photos of one meal in one scan (`DirectScanPrompting.body(jpegsBase64:)`), and typed amounts
+meal description prompts, and the single retry on a busy server in `DirectOpenAIClient.swift`, the "Log food" Siri shortcut and control (`LogFoodIntent` in
+`ios/FORM/Platform/Shared/SharedIntents.swift`), several photos of one meal in one scan (`DirectScanPrompting.body(jpegsBase64:)`), and typed amounts
 with sums in
 `ios/Packages/FormCore/Sources/FormCore/AmountExpression.swift`.
 

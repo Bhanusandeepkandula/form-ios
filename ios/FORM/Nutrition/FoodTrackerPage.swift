@@ -110,6 +110,10 @@ struct FoodTrackerPage: View {
             await refreshWeek()
         }
         .onChange(of: PlatformRouter.shared.request, initial: true) { _, request in
+            if request == .logFood {
+                _ = PlatformRouter.shared.consumeRequest()
+                sheet = .log(plannedID: nil)
+            }
             if request == .mealPrep {
                 _ = PlatformRouter.shared.consumeRequest()
                 sheet = .prep

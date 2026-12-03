@@ -170,4 +170,6 @@ enum FormLink {
     static var sleep: URL { URL(string: "formcoach://today/sleep")! }
     /// Today tab, Steps page, starting a walk.
     static var walk: URL { URL(string: "formcoach://today/walk")! }
+    /// Today tab, Food page, Log food open.
+    static var logFood: URL { URL(string: "formcoach://today/log-food")! }
 }

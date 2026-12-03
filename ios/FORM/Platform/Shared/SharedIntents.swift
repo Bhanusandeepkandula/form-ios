@@ -67,6 +67,22 @@ struct LogMealSkippedIntent: AppIntent {
 
 /// "Start walk" from Control Center, the Action button or Shortcuts. Opens FORM on Steps and
 /// starts the walk there (the walk needs the app for live step counts).
+/// "Log food in FORM", and the Log food control: opens Today's Food page with Log food
+/// (fud-ai's Siri shortcut and widget).
+struct LogFoodIntent: AppIntent {
+    static var title: LocalizedStringResource { "Log food" }
+    static var description: IntentDescription { IntentDescription("Opens FORM to log what you ate.") }
+    static var openAppWhenRun: Bool { true }
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        PlatformActionBridge.open(FormLink.logFood)
+        return .result()
+    }
+}
+
 struct StartWalkIntent: AppIntent {
     static var title: LocalizedStringResource { "Start walk" }
     static var description: IntentDescription { IntentDescription("Opens FORM and starts a walk.") }

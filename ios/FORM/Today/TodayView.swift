@@ -82,6 +82,9 @@ struct TodayView: View {
                 case .sleep?:
                     _ = PlatformRouter.shared.consumeRequest()
                     selection.current = .sleep
+                case .logFood?:
+                    // FoodTrackerPage takes the request and opens Log food.
+                    selection.current = .food
                 case .startWalk?:
                     _ = PlatformRouter.shared.consumeRequest()
                     selection.current = .steps
