@@ -44,6 +44,10 @@ public enum NightSound: String, Codable, Sendable, CaseIterable, Identifiable {
         }
     }
 
+    /// Confidence night right's snore model (`SnoreClassifier.mlmodel`) needs for snoring. It only
+    /// tells snoring from not snoring, so a window counts when snoring is the likelier answer.
+    public static let snoreModelConfidence = 0.5
+
     /// Windows (about half a second apart) that must hear the sound within `hitWindow` before it
     /// counts as an event, so one stray window from a passing car never becomes an event. Not in a
     /// row: snoring comes once a breath, with quiet windows between.
