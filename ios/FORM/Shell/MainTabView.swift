@@ -317,11 +317,11 @@ private struct BarGlass: ViewModifier {
     /// Near-black glass (Daylight in light mode).
     var black = false
     @Environment(\.colorScheme) private var colorScheme
-    /// Soft grey in light mode, readable over white and colour alike. In dark mode a dark tint,
-    /// so the glass never takes the colour of a pale card behind it and white labels hold.
+    /// A deeper grey in light mode, so the bar stands out over white and colour alike. In dark mode
+    /// a lighter grey, so the bar lifts off the dark canvas while white labels still hold.
     private var tint: Color {
         if black { return Color.black.opacity(0.85) }
-        return colorScheme == .dark ? Color(white: 0.08).opacity(0.6) : Color(white: 0.55).opacity(0.22)
+        return colorScheme == .dark ? Color(white: 0.42).opacity(0.5) : Color(white: 0.3).opacity(0.32)
     }
 
     func body(content: Content) -> some View {
