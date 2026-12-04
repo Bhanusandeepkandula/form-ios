@@ -32,6 +32,10 @@ struct SleepTrackerPage: View {
 
     private var calendar: Calendar { .current }
 
+    /// Hours a night for the person's age (NSF guide), the same range Overview uses.
+    private var sleepRange: ValueRange { OverviewPlanner.sleepRange(ageYears: model.profile?.ageYears) }
+    private var goalSeconds: Double { sleepRange.lower * 3600 }
+
     private var snapshot: RecoverySnapshot.Result {
         RecoverySnapshot.make(sleep: sleep, checkIns: checkIns, sessions: sessions,
                               restingHeartRate: recovery.restingHeartRate, hrv: recovery.hrv,
@@ -68,7 +72,7 @@ struct SleepTrackerPage: View {
                 trackedSection
                 windDown
                 VStack(alignment: .leading, spacing: Space.m) { insights(r) }
-                SleepNeedSection(nights: r.nights, lastNight: r.lastNight, devices: recovery.devices)
+                SleepNeedSection(nights: r.nights, lastNight: r.lastNight, devices: recovery.devices, goalSeconds: goalSeconds)
                 links(r)
             }
         }
@@ -127,9 +131,10 @@ struct SleepTrackerPage: View {
         let nights = r.nights.compactMap { n in n.asleepSeconds.map { DatedValue(date: n.night, value: $0 / 60) } }
         let lastNight = r.lastNight?.asleepSeconds.map { $0 / 60 }
         let cal = calendar
+        let goal = goalSeconds
         PlatformSync.updateTrackers {
             $0.sleepMinutesLastNight = lastNight
-            $0.sleepGoalMinutes = Readiness.enoughSleepSeconds / 60
+            $0.sleepGoalMinutes = goal / 60
             $0.week = SnapshotTrackers.week(endingAt: .now, calendar: cal, exerciseMinutes: $0.series(\.exerciseMinutes),
                                             sleepMinutes: nights)
         }
@@ -148,12 +153,12 @@ struct SleepTrackerPage: View {
         } else {
             let bars = SleepInsights.bars(r.nights, by: bucket.component, count: bucket.count, now: .now, calendar: calendar)
             CapsuleBarChart(values: bars.map(\.hours), labels: bars.map { label($0.start) },
-                            highlightIndex: bars.indices.last, goal: Readiness.enoughSleepSeconds / 3600,
+                            highlightIndex: bars.indices.last, goal: sleepRange.lower,
                             unit: period == .day ? "hours" : "hours a night", format: { Format.number($0, decimals: 1) })
                 .accessibilityIdentifier("sleep.chart")
         }
         HeroChips([
-            HeroChip(symbol: "flag.fill", value: "7 h", label: "Goal"),
+            HeroChip(symbol: "flag.fill", value: SleepAnalysis.durationText(goalSeconds), label: "Goal"),
             HeroChip(symbol: "moon.stars.fill", value: Self.duration(r.week.averageAsleepSeconds), label: "7-night average"),
         ])
     }
@@ -220,7 +225,7 @@ struct SleepTrackerPage: View {
 
     @ViewBuilder
     private func insights(_ r: RecoverySnapshot.Result) -> some View {
-        let lines = SleepInsights.make(r.week)
+        let lines = SleepInsights.make(r.week, target: goalSeconds, upper: sleepRange.upper * 3600)
         if r.nights.isEmpty {
             VStack(spacing: Space.s) {
                 Image("Scenes/empty-sleep")
