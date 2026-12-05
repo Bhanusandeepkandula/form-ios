@@ -13,12 +13,12 @@
       "tintColor": "3124F6",
       "versions": [
         {
-          "version": "5.10.0",
+          "version": "5.11.0",
           "buildVersion": "58",
-          "date": "2026-12-01",
+          "date": "2026-12-05",
           "localizedDescription": "FORM 5.8\n- Today info laid out cleanly: number and buttons on one row, label and tag on one line\n- Fewer animations: no stagger or parallax, calmer refresh and cooking, 1 s splash\n- Cooler and lighter: haptic engine sleeps when idle, water wave rests\n- Fixes: vibrations recover after iOS resets the engine, correct slide direction\n- Cooking animation shows its finish before results\n- Widgets follow your accent colour\n- Plain Coach spark icon",
           "downloadURL": "https://raw.githubusercontent.com/Bhanusandeepkandula/form-ios/releases/FORM.ipa",
-          "size": 96770497,
+          "size": 100440767,
           "minOSVersion": "18.0"
         }
       ],
@@ -26,11 +26,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "5.10.0",
-      "versionDate": "2026-12-01",
+      "version": "5.11.0",
+      "versionDate": "2026-12-05",
       "downloadURL": "https://raw.githubusercontent.com/Bhanusandeepkandula/form-ios/releases/FORM.ipa",
-      "size": 96770497,
-      "versionDescription": "FORM 5.10: real sleep recording with stages, snoring and phone use, smart notifications"
+      "size": 100440767,
+      "versionDescription": "FORM 5.11: export and import, food logging upgrades, exercise heart zones"
     }
   ],
   "news": [],
