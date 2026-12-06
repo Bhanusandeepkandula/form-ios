@@ -28,13 +28,23 @@ public enum SleepInsights {
         }
     }
 
-    public static func make(_ week: SleepWeekSummary, target: Double = Readiness.enoughSleepSeconds) -> [SleepInsight] {
+    /// `target` is the least sleep a night (seconds) and `upper` the most the guide for the person's
+    /// age suggests (`OverviewPlanner.sleepRange`). Averaging over half an hour above `upper` says so,
+    /// kindly: now and then is fine, a steady pattern with tiredness is worth a check.
+    public static func make(_ week: SleepWeekSummary, target: Double = Readiness.enoughSleepSeconds,
+                            upper: Double? = nil) -> [SleepInsight] {
         var result: [SleepInsight] = []
         if week.nights >= 3, let average = week.averageAsleepSeconds {
             let gap = target - average
-            result.append(.init(kind: .duration, text: gap >= 10 * 60
-                ? "Averaging \(SleepAnalysis.durationText(average)). About \(SleepAnalysis.durationText(gap)) short of 7 h."
-                : "Averaging \(SleepAnalysis.durationText(average)) a night. Well rested looks good on you."))
+            let text: String
+            if gap >= 10 * 60 {
+                text = "Averaging \(SleepAnalysis.durationText(average)). About \(SleepAnalysis.durationText(gap)) short of \(SleepAnalysis.durationText(target))."
+            } else if let upper, average - upper >= 30 * 60 {
+                text = "Averaging \(SleepAnalysis.durationText(average)), more than the \(SleepAnalysis.durationText(upper)) most people your age need. Fine now and then. If you still wake tired, a GP can check why."
+            } else {
+                text = "Averaging \(SleepAnalysis.durationText(average)) a night. Well rested looks good on you."
+            }
+            result.append(.init(kind: .duration, text: text))
         }
         if let spread = week.bedtimeSpreadMinutes {
             let minutes = Int(spread.rounded())

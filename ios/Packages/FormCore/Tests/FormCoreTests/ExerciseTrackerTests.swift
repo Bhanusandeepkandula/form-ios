@@ -96,6 +96,21 @@ struct SleepInsightsTests {
         #expect(weekly.first?.hours == 7)
     }
 
+    @Test func shortfallUsesTheGoalForYourAge() {
+        let insights = SleepInsights.make(week(nights: 5, average: 7 * 3600, spread: nil, change: nil),
+                                          target: 8 * 3600, upper: 10 * 3600)
+        #expect(insights.first?.text == "Averaging 7 h. About 1 h short of 8 h.")
+    }
+
+    @Test func longSleepAboveTheRangeSaysSoKindly() {
+        let long = SleepInsights.make(week(nights: 5, average: 10 * 3600, spread: nil, change: nil),
+                                      target: 7 * 3600, upper: 9 * 3600)
+        #expect(long.first?.text.hasPrefix("Averaging 10 h, more than the 9 h") == true)
+        let justAbove = SleepInsights.make(week(nights: 5, average: 9.25 * 3600, spread: nil, change: nil),
+                                           target: 7 * 3600, upper: 9 * 3600)
+        #expect(justAbove.first?.text.hasSuffix("Well rested looks good on you.") == true)
+    }
+
     @Test func middlingSpreadIsSkipped() {
         let insights = SleepInsights.make(week(nights: 4, average: 7.5 * 3600, spread: 45, change: 5 * 60))
         #expect(insights.map(\.kind) == [.duration])

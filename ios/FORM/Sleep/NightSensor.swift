@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreML
 import CoreMotion
 import SoundAnalysis
 import FormCore
@@ -12,8 +13,9 @@ struct NightSensorConfig: Sendable {
 
 /// Overnight sensing, off the main actor and on this iPhone only:
 /// - the microphone through `AVAudioEngine`: loudness per buffer, and Apple's built-in sound
-///   classifier (`SNClassifySoundRequest(classifierIdentifier: .version1)`) for snoring, sleep
-///   talk and coughs;
+///   classifier (`SNClassifySoundRequest(classifierIdentifier: .version1)`) for sleep talk and
+///   coughs, and night right's trained snore model (`SnoreClassifier.mlmodel`, see NOTICES.md) for
+///   snoring. If that model can't load, Apple's classifier hears snoring too;
 /// - the accelerometer through `CMMotionManager` at 10 samples a second, for movement.
 /// Every piece of state lives on one serial queue; audio, classifier, motion and timer callbacks
 /// run on it or hop onto it. Those closures are formed here, in nonisolated code, never in a
@@ -42,6 +44,9 @@ final class NightSensor: @unchecked Sendable {
     private var format: AVAudioFormat?
     private var analyzer: SNAudioStreamAnalyzer?
     private var soundObserver: NightSoundObserver?
+    private var snoreObserver: NightSoundObserver?
+    /// night right's snore model is running, so snoring comes from it, not Apple's classifier.
+    private var snoreModelActive = false
     private var timer: DispatchSourceTimer?
     private var notificationTokens: [NSObjectProtocol] = []
 
@@ -141,10 +146,18 @@ final class NightSensor: @unchecked Sendable {
         if config?.soundDetection == true, let request = try? SNClassifySoundRequest(classifierIdentifier: .version1) {
             request.overlapFactor = 0.5
             let analyzer = SNAudioStreamAnalyzer(format: format)
-            let observer = NightSoundObserver(sensor: self)
+            let snore = Self.snoreModel().flatMap { model -> NightSoundObserver? in
+                guard let snoreRequest = try? SNClassifySoundRequest(mlModel: model) else { return nil }
+                snoreRequest.overlapFactor = 0.5
+                let observer = NightSoundObserver(sensor: self, source: .snoreModel)
+                return (try? analyzer.add(snoreRequest, withObserver: observer)) != nil ? observer : nil
+            }
+            let observer = NightSoundObserver(sensor: self, source: snore == nil ? .apple : .appleWithoutSnoring)
             if (try? analyzer.add(request, withObserver: observer)) != nil {
                 self.analyzer = analyzer
                 soundObserver = observer
+                snoreObserver = snore
+                snoreModelActive = snore != nil
             }
         }
         installTap(on: input, format: format)
@@ -155,6 +168,8 @@ final class NightSensor: @unchecked Sendable {
             input.removeTap(onBus: 0)
             analyzer = nil
             soundObserver = nil
+            snoreObserver = nil
+            snoreModelActive = false
             return false
         }
         self.engine = engine
@@ -233,6 +248,8 @@ final class NightSensor: @unchecked Sendable {
         engine = nil
         analyzer = nil
         soundObserver = nil
+        snoreObserver = nil
+        snoreModelActive = false
         clip = nil
         preRoll = []
         preRollFrames = 0
@@ -241,16 +258,24 @@ final class NightSensor: @unchecked Sendable {
 
     // MARK: Sounds (on `queue`)
 
-    /// Classifier confidences for the three sounds in one window (about every half second).
-    fileprivate func classified(_ scores: [NightSound: Double], breathing: Double) {
+    /// night right's snore model, compiled into the app. nil if it is missing or fails to load.
+    private static func snoreModel() -> MLModel? {
+        guard let url = Bundle.main.url(forResource: "SnoreClassifier", withExtension: "mlmodelc") else { return nil }
+        return try? MLModel(contentsOf: url)
+    }
+
+    /// Classifier confidences for one window (about every half second). Each classifier reports
+    /// only the sounds it owns, so a sound missing from `scores` is left alone.
+    fileprivate func classified(_ scores: [NightSound: Double], breathing: Double?) {
         queue.async { self.handle(scores, breathing: breathing, at: Date()) }
     }
 
-    private func handle(_ scores: [NightSound: Double], breathing: Double, at now: Date) {
-        if breathing >= 0.3 { breathingHits += 1 }
+    private func handle(_ scores: [NightSound: Double], breathing: Double?, at now: Date) {
+        if let breathing, breathing >= 0.3 { breathingHits += 1 }
         for sound in NightSound.allCases {
-            let score = scores[sound] ?? 0
-            guard score >= sound.minimumConfidence else {
+            guard let score = scores[sound] else { continue }
+            let minimum = sound == .snoring && snoreModelActive ? NightSound.snoreModelConfidence : sound.minimumConfidence
+            guard score >= minimum else {
                 closeIfQuiet(sound, now: now)
                 continue
             }
@@ -436,6 +461,8 @@ final class NightSensor: @unchecked Sendable {
         analyzer?.removeAllRequests()
         analyzer = nil
         soundObserver = nil
+        snoreObserver = nil
+        snoreModelActive = false
         clip = nil
         preRoll = []
         preRollFrames = 0
@@ -450,18 +477,35 @@ final class NightSensor: @unchecked Sendable {
 
 /// Receives the classifier's results on the analyzer's own thread and passes plain numbers on.
 private final class NightSoundObserver: NSObject, SNResultsObserving, @unchecked Sendable {
-    private weak var sensor: NightSensor?
+    enum Source {
+        /// Apple's classifier for all three sounds.
+        case apple
+        /// Apple's classifier for talk and coughs; snoring comes from the snore model.
+        case appleWithoutSnoring
+        /// night right's snore model: snoring only.
+        case snoreModel
+    }
 
-    init(sensor: NightSensor) {
+    private weak var sensor: NightSensor?
+    private let source: Source
+
+    init(sensor: NightSensor, source: Source) {
         self.sensor = sensor
+        self.source = source
     }
 
     func request(_ request: SNRequest, didProduce result: SNResult) {
         guard let result = result as? SNClassificationResult else { return }
         var scores: [NightSound: Double] = [:]
-        for sound in NightSound.allCases {
-            if let match = result.classification(forIdentifier: sound.classifierLabel) { scores[sound] = match.confidence }
+        switch source {
+        case .snoreModel:
+            scores[.snoring] = result.classification(forIdentifier: "snoring")?.confidence ?? 0
+            sensor?.classified(scores, breathing: nil)
+        case .apple, .appleWithoutSnoring:
+            for sound in NightSound.allCases where !(source == .appleWithoutSnoring && sound == .snoring) {
+                scores[sound] = result.classification(forIdentifier: sound.classifierLabel)?.confidence ?? 0
+            }
+            sensor?.classified(scores, breathing: result.classification(forIdentifier: "breathing")?.confidence ?? 0)
         }
-        sensor?.classified(scores, breathing: result.classification(forIdentifier: "breathing")?.confidence ?? 0)
     }
 }
